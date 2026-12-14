@@ -14,6 +14,16 @@ services:
         fromDatabase:
           name: vacua-waitlist
           property: connectionString
+      # Render asks for these two when you apply the blueprint.
+      - key: VACUA_EMAIL_SENDER
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: VACUA_BASE_URL
+        sync: false
+      # Render makes a random signing key. It is never shown in the repo.
+      - key: VACUA_SECRET_KEY
+        generateValue: true
 
 databases:
   - name: vacua-waitlist
