@@ -520,7 +520,7 @@ main() {
     log_attempt "blocked"
     exit 1
   fi
-    log_attempt "allowed"
+  log_attempt "allowed"
   exit 0
 }
 
