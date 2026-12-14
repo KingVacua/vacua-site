@@ -97,3 +97,26 @@ footer p { margin: 0 0 8px; }
 footer ul { list-style: none; padding: 0; margin: 0; display: flex; gap: 18px; flex-wrap: wrap; }
 a { color: var(--paper); text-decoration-color: var(--hot); text-underline-offset: 3px; }
 a:hover { color: var(--hot); }
+
+.canon-panel {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 24px 24px 18px;
+  margin: 8px 0 32px;
+}
+.canon-panel h2 { margin: 4px 0 8px; }
+.canon-panel figure { margin: 16px 0 0; }
+.canon-panel img { display: block; max-width: 100%; border-radius: 2px; }
+.canon-panel .slot {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  border: 1px dashed var(--line);
+  border-radius: 2px;
+  color: var(--dim);
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+.canon-panel figcaption { color: var(--dim); font-size: 14px; margin-top: 8px; }
+.canon-panel .source { color: var(--dim); font-size: 13px; margin: 16px 0 0; }
