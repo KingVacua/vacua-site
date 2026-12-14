@@ -10,13 +10,13 @@ permissions:
 
 concurrency:
   group: site-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     name: Unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,14 +25,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -r requirements-dev.txt
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
       - name: Test without a database
         run: python -m pytest -q
 
   postgres:
     name: Real Postgres
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16-alpine
@@ -58,7 +58,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -r requirements-dev.txt
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
       - name: Save and read a real row
         run: |
           python -m pytest tests/test_postgres.py -v | tee postgres.log
