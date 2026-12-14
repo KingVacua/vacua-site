@@ -1,19 +1,20 @@
-"""Tests for the landing page and the waitlist route. No network, no database."""
+"""Tests for the landing page and the waitlist routes. No network, no database."""
 
 from fastapi.testclient import TestClient
 
 from app import main, store
 
 
-def client(monkeypatch, saved=None, offline=False):
+def client(monkeypatch, saved=None, offline=False, begin_status=None):
     calls = []
 
-    def fake_add(email, source="landing"):
+    def fake_begin(email, token_hash="", expires_at=None, source="landing"):
         calls.append((email, source))
-        return "offline" if offline else "ok"
+        return "offline" if offline else (begin_status or "new")
 
-    monkeypatch.setattr(main.store, "add", fake_add)
-    monkeypatch.setattr(main.store, "count", lambda: saved)
+    monkeypatch.setattr(main.store, "begin", fake_begin)
+    monkeypatch.setattr(main.store, "forget_token", lambda email: None)
+    monkeypatch.setattr(main.store, "count_confirmed", lambda: saved)
     return TestClient(main.app), calls
 
 
@@ -45,7 +46,7 @@ def test_good_email_is_saved(monkeypatch):
     c, calls = client(monkeypatch)
     r = c.post("/join", data={"email": "Reader@Example.com "}, follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"] == "/?joined=1"
+    assert r.headers["location"] == "/?joined=1&mail=off"
     assert calls == [("reader@example.com", "landing")]
 
 
@@ -59,13 +60,16 @@ def test_no_database_says_so(monkeypatch):
 
 def test_join_confirmation(monkeypatch):
     c, _ = client(monkeypatch, saved=12)
-    page = c.get("/?joined=1")
-    assert "You are on the list." in page.text
-    assert "12 on the list." in page.text
+    page = c.get("/?joined=1&mail=sent")
+    assert "Check your email." in page.text
+    assert "You are on the list." not in page.text
+    assert "12 confirmed on the list." in page.text
 
 
 def test_store_is_offline_without_url(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert store.enabled() is False
     assert store.add("reader@example.com") == "offline"
+    assert store.begin("reader@example.com") == "offline"
     assert store.count() is None
+    assert store.count_confirmed() is None
