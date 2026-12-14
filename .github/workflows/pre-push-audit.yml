@@ -1,0 +1,34 @@
+# ci-audit.yml — server-side copy of the pre-push audit
+# Catches anything pushed with --no-verify. Actions are pinned to commit SHAs,
+# with the release in a comment, so a moved tag cannot change what runs.
+name: pre-push audit
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0          # full history so divergence checks can compare
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        # The tests import the app, so the dev requirements are needed, not just
+        # pytest: the hook runs pytest when it finds it, and unittest cannot run
+        # this suite.
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+
+      - name: Run audit gates
+        run: bash hooks/pre-push-audit.sh --check
