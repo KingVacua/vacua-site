@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: vacua-site
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vacua-waitlist
+          property: connectionString
+
+databases:
+  - name: vacua-waitlist
+    plan: free
+    databaseName: vacua
+    user: vacua
