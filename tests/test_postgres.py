@@ -6,6 +6,7 @@ talks to a real server with the real table.
 """
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 import pytest
@@ -76,7 +77,7 @@ def test_the_form_saves_through_the_route():
     delete_row(email)
 
     assert answer.status_code == 303
-    assert answer.headers["location"] == "/?joined=1"
+    assert answer.headers["location"] == "/?joined=1&mail=off"
     assert rows == [(email, "landing")]
 
 
@@ -87,6 +88,82 @@ def test_the_email_is_lowercased_and_still_saved():
     rows = read_rows(email.lower())
     delete_row(email.lower())
     assert rows == [(email.lower(), "landing")]
+
+
+def test_confirm_marks_the_row_and_counts_it():
+    email = new_email()
+    token_hash = "a" * 64
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    assert store.begin(email, token_hash, expires) == "new"
+    before = store.count_confirmed()
+
+    assert store.confirm(email, token_hash) == "ok"
+    after = store.count_confirmed()
+
+    with psycopg.connect(URL) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select confirmed_at, token_hash from waitlist where email = %s", (email,)
+            )
+            row = cur.fetchone()
+    delete_row(email)
+
+    assert row is not None and row[0] is not None and row[1] is None
+    assert before is not None and after is not None
+    assert after == before + 1
+
+
+def test_a_second_signup_while_pending_is_pending():
+    email = new_email()
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    assert store.begin(email, "b" * 64, expires) == "new"
+    assert store.begin(email, "c" * 64, expires) == "pending"
+
+    rows = read_rows(email)
+    delete_row(email)
+    assert len(rows) == 1
+
+
+def test_an_expired_token_is_not_confirmed():
+    email = new_email()
+    past = datetime.now(timezone.utc) - timedelta(hours=1)
+    assert store.begin(email, "d" * 64, past) == "new"
+
+    assert store.confirm(email, "d" * 64) == "expired"
+
+    with psycopg.connect(URL) as conn:
+        with conn.cursor() as cur:
+            cur.execute("select confirmed_at from waitlist where email = %s", (email,))
+            row = cur.fetchone()
+    delete_row(email)
+    assert row is not None and row[0] is None
+
+
+def test_a_guessed_token_is_refused():
+    email = new_email()
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    assert store.begin(email, "e" * 64, expires) == "new"
+
+    assert store.confirm(email, "f" * 64) == "bad"
+
+    with psycopg.connect(URL) as conn:
+        with conn.cursor() as cur:
+            cur.execute("select confirmed_at from waitlist where email = %s", (email,))
+            row = cur.fetchone()
+    delete_row(email)
+    assert row is not None and row[0] is None
+
+
+def test_an_expired_signup_can_get_a_new_link():
+    email = new_email()
+    past = datetime.now(timezone.utc) - timedelta(hours=1)
+    soon = datetime.now(timezone.utc) + timedelta(hours=1)
+    assert store.begin(email, "1" * 64, past) == "new"
+
+    assert store.begin(email, "2" * 64, soon) == "resent"
+    assert store.confirm(email, "2" * 64) == "ok"
+
+    delete_row(email)
 
 
 def test_count_sees_the_saved_row():
