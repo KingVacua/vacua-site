@@ -20,6 +20,19 @@
   <p>Refused posts: {{ refused_count }}</p>
   <p>Unverified entries: {{ unverified_count }}</p>
 
+  <h2>Newest customers</h2>
+  {% if customer_error %}
+  <p>The customer list is not available right now.</p>
+  {% elif customers %}
+  <ul class="plain-list">
+    {% for item in customers %}
+    <li>{{ item.repository }} — {{ item.state }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No customers yet.</p>
+  {% endif %}
+
   <h2>Waitlist signups ({{ waitlist_total }})</h2>
   <p>Newest first. Showing the newest 100.</p>
   {% if waitlist %}

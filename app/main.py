@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, emailer, human, limits, owner, security, store, tokens
+from app import canon, customers as customer_feed, emailer, human, limits, owner, security, store, tokens
 from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
 
@@ -306,6 +306,14 @@ def _set_owner_cookie(response, request: Request, query_token: str):
                 max_age=owner.COOKIE_MAX_AGE,
             )
     return response
+
+
+def _owner_customers() -> tuple[list[dict], bool]:
+    try:
+        return customer_feed.fetch_customers(), False
+    except Exception:
+        logger.warning("owner customers unavailable")
+        return [], True
 
 
 def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool, int, int]:
@@ -608,10 +616,13 @@ def owner_page(request: Request, done: str = ""):
         refused_count,
         unverified_count,
     ) = _owner_lists()
+    customers, customer_error = _owner_customers()
     response = templates.TemplateResponse(
         request,
         "owner.html",
         {
+            "customers": customers,
+            "customer_error": customer_error,
             "waitlist": waitlist,
             "waitlist_total": waitlist_total,
             "requests": requests,
