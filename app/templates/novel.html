@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}The graphic novel — VacuaInterval{% endblock %}
-{% block description %}The VacuaInterval graphic novel is in production. Join the list for the first pages.{% endblock %}
+{% block title %}{{ content.novel.title }}{% endblock %}
+{% block description %}{{ content.novel.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">The graphic novel</p>
-  <h1>The graphic novel</h1>
-  <p class="lede">The VacuaInterval graphic novel is in production.</p>
-  <p>Script, panels and lettering.</p>
-  <p><a href="/#signup">Join the list for the first pages</a></p>
+  <p class="eyebrow">{{ content.novel.eyebrow }}</p>
+  <h1>{{ content.novel.heading }}</h1>
+  <p class="lede">{{ content.novel.lead }}</p>
+  <p>{{ content.novel.body }}</p>
+  <p><a href="/#signup">{{ content.novel.link }}</a></p>
 {% endblock %}

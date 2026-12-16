@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}VacuaInterval — check your email{% endblock %}
-{% block description %}Check your email to confirm your address for the VacuaInterval list.{% endblock %}
+{% block title %}{{ content.signup_link.title }}{% endblock %}
+{% block description %}{{ content.signup_link.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">VacuaInterval</p>
+  <p class="eyebrow">{{ content.signup_link.eyebrow }}</p>
   <section class="join done">
-    <h2>Check your email.</h2>
-    <p>I sent one mail with one link. Open the link to confirm your address. Until you do, you are not on the list.</p>
-    <p>Keep this link. You can use it to remove your email from the list.</p>
-    <p><a href="/leave?token={{ token }}">Remove my email</a></p>
+    <h2>{{ content.signup_link.heading }}</h2>
+    <p>{{ content.signup_link.body }}</p>
+    <p>{{ content.signup_link.keep_line }}</p>
+    <p><a href="/leave?token={{ token }}">{{ content.signup_link.link }}</a></p>
   </section>
-  <p class="status">In production. No date yet. The list hears first.</p>
+  <p class="status">{{ content.signup_link.status }}</p>
 {% endblock %}

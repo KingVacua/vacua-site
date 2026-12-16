@@ -38,8 +38,12 @@ jobs:
         run: python -m pytest tests/test_export_waitlist.py -v
       - name: Check public words
         run: python scripts/public_words_check.py
+      - name: Launch check
+        run: python scripts/launch_check.py --allow-marked
       - name: Test public words check
         run: python -m pytest tests/test_public_words.py -v
+      - name: Test content and launch check
+        run: python -m pytest tests/test_content.py -v
       - name: Test without a database
         run: python -m pytest -q
 

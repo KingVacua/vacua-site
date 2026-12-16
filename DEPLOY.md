@@ -141,7 +141,7 @@ panel is off today.
 
 ## 8. Before you share the link
 
-- Replace the sample contact address on `/contact` (`contact@example.com`) with a real address.
+- Replace the marked contact address and domain in `app/content.py` (`contact.address` and `site.domain`), then run `python scripts/launch_check.py` until it passes.
 - Set `VACUA_BASE_URL` to the real domain, for example `https://vacuainterval.com`.
 
 **The free Render Postgres expires.** Free databases are deleted about 30 days

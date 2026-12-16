@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Rift Wardens — VacuaInterval{% endblock %}
-{% block description %}Rift Wardens is a co-op game in the VacuaInterval universe, in development. Join the list for the first playtest.{% endblock %}
+{% block title %}{{ content.game.title }}{% endblock %}
+{% block description %}{{ content.game.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">Rift Wardens</p>
-  <h1>Rift Wardens</h1>
-  <p class="lede">Rift Wardens is a co-op game in the VacuaInterval universe.</p>
-  <p>It is in development. Same rules, its own play.</p>
-  <p><a href="/#signup">Join the list for the first playtest</a></p>
+  <p class="eyebrow">{{ content.game.eyebrow }}</p>
+  <h1>{{ content.game.heading }}</h1>
+  <p class="lede">{{ content.game.lead }}</p>
+  <p>{{ content.game.body }}</p>
+  <p><a href="/#signup">{{ content.game.link }}</a></p>
 {% endblock %}

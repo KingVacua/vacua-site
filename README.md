@@ -6,6 +6,11 @@ first playtest.
 
 No accounts and no payments yet. This is the first slice.
 
+## Edit the words
+
+To edit public words, change the text in `app/content.py`, grouped by page.
+Run `python scripts/launch_check.py` to find lines marked TODO before launch.
+
 ## What it does
 
 - `GET /` — the page, with three cards, the canon panel, and the signup form.

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}VacuaInterval — leave the list{% endblock %}
-{% block description %}Leave the VacuaInterval waitlist.{% endblock %}
+{% block title %}{{ content.leave_result.title }}{% endblock %}
+{% block description %}{{ content.leave_result.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">VacuaInterval</p>
+  <p class="eyebrow">{{ content.leave_result.eyebrow }}</p>
   <section class="join{% if removed %} done{% endif %}">
     {% if removed %}
-    <h2>You are off the list.</h2>
-    <p>Your address was removed. You will not get mail from this list.</p>
+    <h2>{{ content.leave_result.removed.heading }}</h2>
+    <p>{{ content.leave_result.removed.body }}</p>
     {% else %}
-    <h2>That link is not valid.</h2>
-    <p>Nothing changed. Use the removal link from your signup page.</p>
+    <h2>{{ content.leave_result.invalid.heading }}</h2>
+    <p>{{ content.leave_result.invalid.body }}</p>
     {% endif %}
   </section>
-  <p class="status"><a href="/">Back to the page</a></p>
+  <p class="status"><a href="/">{{ content.leave_result.back_link }}</a></p>
 {% endblock %}
