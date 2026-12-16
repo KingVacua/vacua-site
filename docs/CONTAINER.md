@@ -42,9 +42,13 @@ link page, the leave link, robots, the sitemap, 404, public words and the
 security headers. It stops on the first broken answer and prints the response
 code and path.
 
-The job also starts the image with one required setting blank and checks that
-the log names `missing required setting: DATABASE_URL`. It writes the image size
-and start time to the job summary.
+The job also sends two owner login requests to the running container: one with
+`X-Forwarded-Proto: https` from the trusted proxy and one without it. It checks
+that each cookie works on the next visit, that only the proxy-header request
+gets `Secure`, and prints which request kept the cookie. It starts the image
+with one required setting blank and checks that the log names
+`missing required setting: DATABASE_URL`. It writes the image size and start
+time to the job summary.
 
 The unit tests use the test client and SQLite. They do not prove that the
 container image builds, that the installed packages start the app, that the

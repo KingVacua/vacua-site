@@ -26,6 +26,7 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
 
 import env_check
 import launch_check
+from app.security import parse_trusted_proxy
 
 OWNER_JERMONT = "Jermont"
 OWNER_HOST = "the host"
@@ -103,6 +104,13 @@ ITEMS = (
         OWNER_JERMONT,
         "Done when VACUA_OWNER_TOKEN is set in Render with 32 or more "
         "characters and the owner page opens.",
+    ),
+    Item(
+        "trusted-proxy",
+        "Trusted proxy",
+        OWNER_JERMONT,
+        "Done when VACUA_TRUSTED_PROXY is set in Render to yes or the "
+        "proxy address and /owner opens without the token after one visit.",
     ),
     Item(
         "request-email",
@@ -218,6 +226,13 @@ def _valid_base_url(value: str) -> bool:
     return not parts.query and not parts.fragment
 
 
+def _valid_trusted_proxy(value: str) -> bool:
+    try:
+        return parse_trusted_proxy(value) != "no"
+    except ValueError:
+        return False
+
+
 def _host(value: str) -> str:
     host = (urlsplit((value or "").strip()).hostname or "").lower().strip(".")
     return host[4:] if host.startswith("www.") else host
@@ -251,6 +266,9 @@ def detect_statuses(root: Path | None = None, env: dict | None = None) -> dict[s
         "secret-key": len(values.get("VACUA_SECRET_KEY", "").strip()) >= 16,
         "database": bool(values.get("DATABASE_URL", "").strip()),
         "base-address": _valid_base_url(values.get("VACUA_BASE_URL", "")),
+        "trusted-proxy": _valid_trusted_proxy(
+            values.get("VACUA_TRUSTED_PROXY", "")
+        ),
         "mail-sender": bool(values.get("VACUA_EMAIL_SENDER", "").strip()),
         "mail-key": bool(values.get("RESEND_API_KEY", "").strip()),
         "owner-token": len(values.get("VACUA_OWNER_TOKEN", "").strip()) >= 32,

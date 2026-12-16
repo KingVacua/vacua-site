@@ -95,6 +95,7 @@ the missing setting.
 | `RESEND_API_KEY` | yes | none | the key for the mail provider. |
 | `VACUA_REQUEST_EMAIL` | no | sender | the inbox for service request notices. If empty, notices go to `VACUA_EMAIL_SENDER`. |
 | `VACUA_BASE_URL` | no | empty | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
+| `VACUA_TRUSTED_PROXY` | no | `no` | trust forwarded https headers only from this proxy. Use `yes`, an IP address, or a CIDR range; `no` ignores all forwarded headers. |
 | `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
 | `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log mailer lines go to standard output. |
 | `VACUA_OWNER_TOKEN` | no | empty | 32+ characters, opens the private `/owner` page. The blueprint generates it. |
@@ -110,10 +111,13 @@ provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
 
 Set `VACUA_OWNER_TOKEN` to 32 or more characters. The Render blueprint makes a
 random value for you. Open `/owner?token=THE_TOKEN` once. The page lists the
-newest 100 signups and service requests and sets a cookie, so later open
-`/owner`. It can mark a request handled and save a short owner note. A wrong or
-missing token shows the normal 404 page. The page is not indexed and is not in
-the sitemap or the robots allow list.
+newest 100 signups and service requests and sets a short-lived signed cookie
+for `/owner`, so later open `/owner` without the token. The cookie is `HttpOnly`
+and `SameSite=Lax`; it is `Secure` on a direct https request, or behind a proxy
+when `VACUA_TRUSTED_PROXY` names the proxy address (or is `yes`). The default
+`no` ignores forwarded headers. It can mark a request handled and save a short
+owner note. A wrong or missing token or cookie shows the normal 404 page. The
+page is not indexed and is not in the sitemap or the robots allow list.
 
 ### Set the service request inbox
 
@@ -123,6 +127,15 @@ empty and notices go to `VACUA_EMAIL_SENDER`. The app sends one notice to this
 address and one short receipt to the visitor. To use the local log mailer, set
 `VACUA_EMAIL_PROVIDER=log`. Set `VACUA_EMAIL_LOG` to a file path to append one
 JSON line per mail, or leave it empty to print each line.
+
+### Trust https behind a proxy
+
+When a proxy ends https and sends plain http to the app, set
+`VACUA_TRUSTED_PROXY` to the proxy address (for example `127.0.0.1` or a CIDR
+range), or to `yes` when only the proxy can reach the app. Leave it as `no` or
+empty to ignore all forwarded headers. Only a request from a trusted proxy can
+make the owner cookie `Secure` with `X-Forwarded-Proto: https` or a `Forwarded`
+header.
 
 ## Start on a host
 

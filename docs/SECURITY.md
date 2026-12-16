@@ -11,6 +11,7 @@ This site is the public front door. These protections are in place now. They do 
   - `Referrer-Policy: no-referrer` sends no referrer to other sites.
   - `Permissions-Policy: camera=(), microphone=(), geolocation=()` turns off camera, microphone and location.
 - **Cookies.** The signup removal cookie is sent with `HttpOnly` and `SameSite=Lax`. It also gets `Secure` when the base address is `https`. The base address is the `VACUA_BASE_URL` setting. If that setting is empty, the request address decides. Local tests can use an `http` base address, so confirm links and removal links still work there.
+- **Owner cookie.** The `/owner` token cookie is signed, expires after 12 hours, and is limited to `Path=/owner`. It is `HttpOnly` and `SameSite=Lax`. It gets `Secure` on a direct https request, or when a trusted proxy sends `X-Forwarded-Proto: https` or `Forwarded: proto=https`. Forwarded headers are ignored unless the direct peer matches `VACUA_TRUSTED_PROXY` (an address or range), or that setting is `yes`. The default is `no`.
 - **Form body size.** A signup body over 4096 bytes and a request body over 2048 bytes are refused before the form is parsed. Each gets one plain line.
 - **Email limits.** One email address may try the signup 5 times in 10 minutes and the request form 5 times in 10 minutes. The per-email limit stays as before.
 - **Address limits.** One client address may make 20 tries in total across the signup and request forms in 10 minutes. The check runs before the body is parsed or read. The 21st try gets one plain line and HTTP 429.
@@ -28,7 +29,7 @@ This site is the public front door. These protections are in place now. They do 
 - There is no cross-site request forgery (CSRF) token on the two public forms. `SameSite=Lax` limits cookie use from other sites, but it is not a full CSRF fix.
 - The app does not stop very large traffic floods by itself beyond the body size and address limits. Use the host proxy or a firewall for that.
 - GET pages, `/healthz`, `/robots.txt`, `/sitemap.xml` and `/.well-known/security.txt` have no rate limit.
-- `X-Forwarded-For` is trusted for the client address. This is correct behind a host proxy that sets it. Do not expose the app directly to the internet without a proxy that sets this header.
+- `X-Forwarded-For` is trusted for the client address only when the direct peer matches `VACUA_TRUSTED_PROXY` (or that setting is `yes`). Leave it as `no` when there is no trusted proxy, and do not expose the app directly to the internet without a proxy that sets this header.
 - The app does not add `Strict-Transport-Security`. The host should force HTTPS and can add that header there.
 - The database is protected by its connection and host settings, not by this app's code. Keep the connection string and keys secret.
 - The request form and waitlist can still receive false or abusive content that passes the field checks.
@@ -55,5 +56,5 @@ Other places to change:
 
 - Response headers: `app/security.py`, in `SECURITY_HEADERS` and `CONTENT_SECURITY_POLICY`.
 - Refusal lines and the security contact line: `app/content.py`.
-- Body and address checks, form handling and the cookie `Secure` rule: `app/main.py`, in `FormBodyLimitMiddleware`, `_cookie_secure`, `/join`, `/services/request` and `security_txt`.
+- Body and address checks, form handling and the cookie `Secure` rule: `app/main.py`, in `FormBodyLimitMiddleware`, `_cookie_secure`, `/join`, `/services/request` and `security_txt`. The owner cookie lifetime, path and signing are in `app/owner.py`; the proxy setting is parsed in `app/security.py`.
 - Attempt storage and limits checks: `app/store.py`, in `allow_signup_attempt`, `allow_request_attempt` and `allow_address_attempt`.

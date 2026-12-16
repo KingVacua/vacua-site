@@ -260,24 +260,30 @@ def _owner_supplied(request: Request) -> str:
 
 
 def _owner_guard(request: Request) -> str:
-    supplied = _owner_supplied(request)
-    if not owner.authorized(supplied):
+    query_token = request.query_params.get("token", "")
+    if query_token:
+        allowed = owner.authorized(query_token)
+    else:
+        allowed = owner.valid_cookie(request.cookies.get(owner.COOKIE_NAME, ""))
+    if not allowed:
         logger.warning("owner visit refused")
         raise StarletteHTTPException(status_code=404)
-    return request.query_params.get("token", "")
+    return query_token
 
 
 def _set_owner_cookie(response, request: Request, query_token: str):
     if query_token:
-        response.set_cookie(
-            owner.COOKIE_NAME,
-            owner.token(),
-            httponly=True,
-            secure=_cookie_secure(request),
-            samesite="lax",
-            path="/",
-            max_age=owner.COOKIE_MAX_AGE,
-        )
+        value = owner.cookie_value()
+        if value:
+            response.set_cookie(
+                owner.COOKIE_NAME,
+                value,
+                httponly=True,
+                secure=security.request_is_secure(request),
+                samesite="lax",
+                path=owner.COOKIE_PATH,
+                max_age=owner.COOKIE_MAX_AGE,
+            )
     return response
 
 

@@ -31,6 +31,9 @@ services:
       # Optional. Paste the public site address, for example https://vacua-site.onrender.com.
       - key: VACUA_BASE_URL
         sync: false
+      # Optional. Trust forwarded https headers only from this proxy: yes, an address, or no.
+      - key: VACUA_TRUSTED_PROXY
+        value: no
       # Optional. Mail provider name. Use resend on the live site and log for local runs.
       - key: VACUA_EMAIL_PROVIDER
         value: resend

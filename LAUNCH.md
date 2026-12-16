@@ -119,3 +119,12 @@ commands, see [DEPLOY.md](DEPLOY.md).
       opens again without the token in the address.
     - Check if it fails: A wrong or missing token says **Page not found.**
       Check the value in Render and open the link with the full token again.
+
+17. **Set the trusted proxy.** <!-- item: trusted-proxy -->
+    - Do: In Render **Environment**, set `VACUA_TRUSTED_PROXY` to `yes`
+      when only the host proxy reaches the app, or to the proxy address.
+      It defaults to `no`.
+    - Worked: Open `/owner?token=THE_TOKEN` once over HTTPS, then open
+      `/owner` without the token.
+    - Check if it fails: The default `no` ignores forwarded https headers.
+      Use the proxy address or `yes`, then open the token link once again.

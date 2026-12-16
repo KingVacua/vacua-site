@@ -23,6 +23,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = ROOT / "app"
 BLUEPRINT_PATH = ROOT / "render.yaml"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.security import parse_trusted_proxy
 
 EFFECTS = {
     "DATABASE_URL": (
@@ -45,6 +49,10 @@ EFFECTS = {
     "VACUA_BASE_URL": (
         "Links in mail and the sitemap use the request address instead of a "
         "fixed public address."
+    ),
+    "VACUA_TRUSTED_PROXY": (
+        "Forwarded https headers are ignored, so the owner cookie is not "
+        "marked Secure behind a https proxy. Use yes or the proxy address."
     ),
     "VACUA_REQUEST_EMAIL": (
         "Service request notices go to VACUA_EMAIL_SENDER instead of a "
@@ -398,6 +406,13 @@ def check_environment(
                 "FAIL: %s: required setting has no default and no note in render.yaml"
                 % key
             )
+        if key == "VACUA_TRUSTED_PROXY" and "value" in entry:
+            try:
+                parse_trusted_proxy(str(entry.get("value")))
+            except ValueError:
+                failures.append(
+                    "FAIL: VACUA_TRUSTED_PROXY: blueprint value cannot be read"
+                )
         if is_secret_name(key):
             if "value" in entry:
                 failures.append(
