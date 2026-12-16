@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, emailer, human, limits, owner, security, store, tokens
+from app import canon, customers as customer_feed, emailer, limits, owner, security, store, tokens
 from app.content import CONTENT
 
 logger = logging.getLogger(__name__)
@@ -57,15 +57,8 @@ PAGE_ROUTES = (
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
-def _record_refusal(scope_name: str) -> None:
-    try:
-        store.record_form_refusal(scope_name)
-    except Exception:
-        pass
-
-
 class FormBodyLimitMiddleware:
-    """Refuse form POSTs early: address limits, then body size, before parsing."""
+    """Refuse form POSTs early: address limit, then body size, before parsing."""
 
     def __init__(self, app, rules: dict | None = None):
         self.app = app
@@ -74,13 +67,13 @@ class FormBodyLimitMiddleware:
                 "/join": (
                     limits.MAX_SIGNUP_BODY_BYTES,
                     limits.TOO_BIG_LINE,
-                    "waitlist",
+                    "forms",
                     limits.TOO_MANY_LINE,
                 ),
                 "/services/request": (
                     limits.MAX_REQUEST_BODY_BYTES,
                     limits.REQUEST_TOO_BIG_LINE,
-                    "request",
+                    "forms",
                     limits.REQUEST_TOO_MANY_LINE,
                 ),
             }
@@ -105,28 +98,22 @@ class FormBodyLimitMiddleware:
         max_bytes, too_big_line, scope_name, too_many_line = rule
         address = security.client_address(scope)
         try:
-            outcome = store.allow_form_post(
+            allowed = store.allow_address_attempt(
                 scope_name,
                 address,
-                limits.form_hourly_limit(),
-                limits.form_daily_limit(),
+                limits.ADDRESS_LIMIT,
+                limits.ADDRESS_WINDOW_SECONDS,
             )
         except Exception:
-            outcome = "ok"
-        if outcome != "ok":
-            _record_refusal(scope_name)
-            retry = (
-                limits.FORM_HOUR_SECONDS
-                if outcome == "hourly"
-                else limits.FORM_DAY_SECONDS
-            )
+            allowed = True
+        if not allowed:
             await self._plain(
                 scope,
                 receive,
                 send,
                 too_many_line,
                 429,
-                {"Retry-After": str(retry)},
+                {"Retry-After": str(limits.ADDRESS_WINDOW_SECONDS)},
             )
             return
         headers = {
@@ -140,7 +127,6 @@ class FormBodyLimitMiddleware:
             except ValueError:
                 declared = 0
             if declared > max_bytes:
-                _record_refusal(scope_name)
                 await self._plain(scope, receive, send, too_big_line, 413)
                 return
         chunks = []
@@ -152,7 +138,6 @@ class FormBodyLimitMiddleware:
             chunk = message.get("body", b"")
             total += len(chunk)
             if total > max_bytes:
-                _record_refusal(scope_name)
                 await self._plain(scope, receive, send, too_big_line, 413)
                 return
             chunks.append(chunk)
@@ -225,12 +210,9 @@ app.add_middleware(security.SecurityHeadersMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
-def _page_view(template_name: str, form_scope: str = ""):
+def _page_view(template_name: str):
     def view(request: Request) -> HTMLResponse:
-        context = {}
-        if form_scope:
-            context["form_started"] = human.form_token(form_scope)
-        return templates.TemplateResponse(request, template_name, context)
+        return templates.TemplateResponse(request, template_name, {})
     return view
 
 
@@ -239,7 +221,7 @@ for _path, _template in PAGE_ROUTES:
         continue
     app.add_api_route(
         _path,
-        _page_view(_template, "request" if _path == "/services" else ""),
+        _page_view(_template),
         methods=["GET"],
         response_class=HTMLResponse,
         name="page_" + _path.strip("/").replace("/", "_"),
@@ -305,26 +287,24 @@ def _set_owner_cookie(response, request: Request, query_token: str):
     return response
 
 
-def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool, int, int]:
+def _owner_customers() -> tuple[list[dict], bool]:
+    try:
+        return customer_feed.fetch_customers(), False
+    except Exception:
+        logger.warning("owner customers unavailable")
+        return [], True
+
+
+def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool]:
     try:
         waitlist = store.owner_waitlist(owner.MAX_ROWS)
         waitlist_total = store.count() or 0
         requests = store.owner_service_requests(owner.MAX_ROWS)
         request_total = store.count_service_requests()
-        refused = store.count_form_refusals()
-        unverified = store.count_unverified_entries()
-        return (
-            waitlist,
-            int(waitlist_total),
-            requests,
-            int(request_total),
-            False,
-            int(refused),
-            int(unverified),
-        )
+        return waitlist, int(waitlist_total), requests, int(request_total), False
     except Exception:
         logger.warning("owner lists unavailable")
-        return [], 0, [], 0, True, 0, 0
+        return [], 0, [], 0, True
 
 
 @app.get("/healthz", response_class=PlainTextResponse)
@@ -364,7 +344,6 @@ def index(
             "error": error,
             "count": store.count_confirmed(),
             "panel": canon.panel(),
-            "form_started": human.form_token("waitlist") if state == "form" else "",
         },
     )
 
@@ -375,18 +354,15 @@ async def join(request: Request):
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
     if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
-        _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
     try:
         form = await request.form()
     except Exception:
-        _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
 
     raw_email = form.get("email", "")
     raw_source = form.get("source", "landing")
     if not isinstance(raw_email, str) or not isinstance(raw_source, str):
-        _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
 
     email = raw_email.strip().lower()
@@ -395,36 +371,26 @@ async def join(request: Request):
         len(email) > limits.EMAIL_MAX_LENGTH
         or len(source) > limits.SIGNUP_SOURCE_MAX_LENGTH
     ):
-        _record_refusal("waitlist")
         return PlainTextResponse(limits.TOO_LONG_LINE, status_code=400)
     if not EMAIL_RE.match(email):
-        _record_refusal("waitlist")
         return RedirectResponse("/?error=bad", status_code=303)
 
     if not store.allow_signup_attempt(
         email, limits.SIGNUP_LIMIT, limits.SIGNUP_WINDOW_SECONDS
     ):
-        _record_refusal("waitlist")
         return PlainTextResponse(
             limits.TOO_MANY_LINE,
             status_code=429,
             headers={"Retry-After": str(limits.SIGNUP_WINDOW_SECONDS)},
         )
 
-    human_ok = human.is_human("waitlist", form)
     token = ""
     expires_at = None
-    if tokens.configured() and human_ok:
+    if tokens.configured():
         token = tokens.make(email)
         expires_at = datetime.fromtimestamp(time.time() + tokens.TTL_SECONDS, timezone.utc)
 
-    status = store.begin(
-        email,
-        tokens.fingerprint(token) if token else "",
-        expires_at,
-        source,
-        verified=human_ok,
-    )
+    status = store.begin(email, tokens.fingerprint(token) if token else "", expires_at, source)
 
     if status == "offline":
         return RedirectResponse("/?error=offline", status_code=303)
@@ -432,20 +398,11 @@ async def join(request: Request):
         return RedirectResponse("/?already=1", status_code=303)
     if status == "pending":
         return RedirectResponse("/?joined=1&mail=pending", status_code=303)
-    if status == "unverified":
-        return RedirectResponse("/?joined=1&mail=off", status_code=303)
     if not token or not emailer.configured():
         store.forget_token(email)
         return RedirectResponse("/?joined=1&mail=off", status_code=303)
 
     answer = emailer.send_confirmation(email, _base_url(request) + "/confirm?token=" + token)
-    if answer == "limited":
-        store.forget_token(email)
-        try:
-            store.set_waitlist_mail_status(email, "mail not sent")
-        except Exception:
-            pass
-        return RedirectResponse("/?joined=1&mail=off", status_code=303)
     if answer != "sent":
         store.forget_token(email)
         return RedirectResponse("/?joined=1&mail=failed", status_code=303)
@@ -511,12 +468,10 @@ async def service_request(request: Request):
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
     if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
-        _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     try:
         form = await request.form()
     except Exception:
-        _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
 
     raw = {
@@ -524,7 +479,6 @@ async def service_request(request: Request):
         for key in ("name", "email", "repository", "note")
     }
     if not all(isinstance(value, str) for value in raw.values()):
-        _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
 
     name = raw["name"].strip()
@@ -537,26 +491,20 @@ async def service_request(request: Request):
         or len(repository) > limits.REQUEST_REPOSITORY_MAX_LENGTH
         or len(note) > limits.REQUEST_NOTE_MAX_LENGTH
     ):
-        _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
     errors = CONTENT["services"]["errors"]
     if not name:
-        _record_refusal("request")
         return PlainTextResponse(errors["name"], status_code=400)
     if not EMAIL_RE.match(email):
-        _record_refusal("request")
         return PlainTextResponse(errors["email"], status_code=400)
     if not repository or not REPOSITORY_RE.match(repository):
-        _record_refusal("request")
         return PlainTextResponse(errors["repository"], status_code=400)
 
-    human_ok = human.is_human("request", form)
     already_mailed = False
     try:
         if not store.allow_request_attempt(
             email, limits.REQUEST_LIMIT, limits.REQUEST_WINDOW_SECONDS
         ):
-            _record_refusal("request")
             return PlainTextResponse(
                 limits.REQUEST_TOO_MANY_LINE,
                 status_code=429,
@@ -565,29 +513,15 @@ async def service_request(request: Request):
         already_mailed = store.request_recently_mailed(
             email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
         )
-        status = store.add_service_request(
-            name,
-            email,
-            repository,
-            note,
-            verified=human_ok,
-            mail_status="" if human_ok else "mail not sent",
-        )
+        status = store.add_service_request(name, email, repository, note)
     except Exception:
         status = "offline"
     if status != "ok":
         return PlainTextResponse(errors["unavailable"], status_code=503)
-    if human_ok and not already_mailed:
+    if not already_mailed:
         try:
             store.mark_request_mailed(email, repository)
-            statuses = emailer.send_request_emails(name, email, repository, note)
-            if "limited" in statuses.values():
-                try:
-                    store.set_latest_request_mail_status(
-                        email, repository, "mail not sent"
-                    )
-                except Exception:
-                    pass
+            emailer.send_request_emails(name, email, repository, note)
         except Exception as error:
             emailer.log_failure("request", error)
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
@@ -596,25 +530,18 @@ async def service_request(request: Request):
 @app.get("/owner", response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
-    (
-        waitlist,
-        waitlist_total,
-        requests,
-        request_total,
-        load_error,
-        refused_count,
-        unverified_count,
-    ) = _owner_lists()
+    waitlist, waitlist_total, requests, request_total, load_error = _owner_lists()
+    customers, customer_error = _owner_customers()
     response = templates.TemplateResponse(
         request,
         "owner.html",
         {
+            "customers": customers,
+            "customer_error": customer_error,
             "waitlist": waitlist,
             "waitlist_total": waitlist_total,
             "requests": requests,
             "request_total": request_total,
-            "refused_count": refused_count,
-            "unverified_count": unverified_count,
             "done_line": owner.DONE_LINES.get(done, ""),
             "load_error": load_error,
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
