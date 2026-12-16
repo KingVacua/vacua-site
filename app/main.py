@@ -183,6 +183,11 @@ def index(
     confirmed: int = 0,
     error: str = "",
 ):
+    leave_token = request.cookies.get("vacua_leave", "")
+    if joined and mail == "sent" and leave_token:
+        return templates.TemplateResponse(
+            request, "signup_link.html", {"token": leave_token}
+        )
     state = "form"
     if confirmed:
         state = "confirmed"
@@ -255,7 +260,36 @@ async def join(request: Request):
     if answer != "sent":
         store.forget_token(email)
         return RedirectResponse("/?joined=1&mail=failed", status_code=303)
+
+    if status in ("new", "resent"):
+        leave_token = tokens.make_leave_token()
+        if store.set_leave_token(email, tokens.fingerprint(leave_token)):
+            response = templates.TemplateResponse(
+                request,
+                "signup_link.html",
+                {"token": leave_token},
+                status_code=303,
+                headers={"Location": "/?joined=1&mail=sent"},
+            )
+            response.set_cookie(
+                "vacua_leave",
+                leave_token,
+                httponly=True,
+                samesite="lax",
+                path="/",
+            )
+            return response
     return RedirectResponse("/?joined=1&mail=sent", status_code=303)
+
+
+@app.get("/leave", response_class=HTMLResponse)
+def leave(request: Request, token: str = "", email: str = ""):
+    removed = False
+    if token:
+        removed = store.leave_list(tokens.fingerprint(token), email)
+    return templates.TemplateResponse(
+        request, "leave_result.html", {"removed": removed}
+    )
 
 
 @app.get("/confirm")

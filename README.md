@@ -12,14 +12,16 @@ No accounts and no payments yet. This is the first slice.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
+- `GET /leave?token=…` — removes that address and shows "You are off the list." A bad or used link shows "That link is not valid." and changes nothing.
 - `GET /healthz` — answers 200 with `ok` when the app is up and the database
   answers, or 503 with `database unavailable` when it does not. It never shows
   a connection string or a secret.
 - `GET /robots.txt` — allows crawlers.
 
-One table: `waitlist(email primary key, source, created_at, confirmed_at,
+One waitlist table: `waitlist(email primary key, source, created_at, confirmed_at,
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
-and adds the last four columns to an older table.
+and adds the last four columns to an older table. It also makes small tables
+for signup attempts and removal tokens.
 
 ## How the list works
 
@@ -39,6 +41,8 @@ it stops at start and prints one line that names the missing setting.
 
 One email address may try to sign up 5 times in 10 minutes. Over that, the form answers "Too many tries. Wait a few minutes and try again." with HTTP 429.
 The window is 10 minutes and old attempts are cleared, so the same address can sign up again after the window.
+
+After a normal signup, the page shows a removal link for that address, and only a hash of its token is stored. Email sending for the removal link comes later.
 
 ## What the page says
 
