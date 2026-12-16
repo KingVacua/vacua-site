@@ -27,6 +27,10 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
 
+# Static files can stay cached for a year. Pages stay fresh for one minute.
+STATIC_CACHE_CONTROL = "public, max-age=31536000, immutable"
+PAGE_CACHE_CONTROL = "public, max-age=60"
+
 
 def client_address(scope: dict) -> str:
     """Return the client address for a request scope.
@@ -60,11 +64,15 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        is_static = scope.get("path", "").startswith("/static/")
+        cache_control = STATIC_CACHE_CONTROL if is_static else PAGE_CACHE_CONTROL
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
+                headers["Cache-Control"] = cache_control
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

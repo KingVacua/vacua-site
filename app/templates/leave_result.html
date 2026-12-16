@@ -3,7 +3,7 @@
 {% block description %}{{ content.leave_result.description }}{% endblock %}
 {% block content %}
   <p class="eyebrow">{{ content.leave_result.eyebrow }}</p>
-  <section class="join{% if removed %} done{% endif %}">
+  <section class="join{% if removed %} done{% endif %}" role="{{ 'status' if removed else 'alert' }}" aria-live="{{ 'polite' if removed else 'assertive' }}">
     {% if removed %}
     <h1>{{ content.leave_result.removed.heading }}</h1>
     <p>{{ content.leave_result.removed.body }}</p>
