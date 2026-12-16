@@ -15,8 +15,42 @@ body {
   font: 17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-main, footer { max-width: 760px; margin: 0 auto; padding: 0 24px; }
-main { padding-top: 72px; }
+header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+main { padding-top: 56px; }
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 14px;
+  z-index: 10;
+}
+.skip:focus { left: 24px; top: 16px; }
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px 28px;
+  padding-top: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.site-name {
+  font-weight: 650;
+  letter-spacing: .02em;
+  text-decoration: none;
+}
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 15px;
+}
+.site-header nav a { color: var(--dim); text-decoration: none; }
+.site-header nav a:hover, .site-header nav a:focus { color: var(--hot); text-decoration: underline; }
 
 .eyebrow {
   font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -84,6 +118,7 @@ button {
 button:hover { filter: brightness(1.08); }
 
 .error { color: var(--hot); font-size: 14px; margin: 14px 0 0; }
+.contact-line { font-size: 19px; }
 
 .status {
   font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;

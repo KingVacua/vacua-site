@@ -141,6 +141,9 @@ panel is off today.
 
 ## 8. Before you share the link
 
+- Replace the sample contact address on `/contact` (`contact@example.com`) with a real address.
+- Set `VACUA_BASE_URL` to the real domain, for example `https://vacuainterval.com`.
+
 **The free Render Postgres expires.** Free databases are deleted about 30 days
 after creation. Move `vacua-waitlist` to a paid plan before you share the page
 or the list is lost, confirmed rows included.
