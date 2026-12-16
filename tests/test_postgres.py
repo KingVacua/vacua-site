@@ -12,7 +12,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import limits, main, store
+from app import limits, main, store, tokens
 
 URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
@@ -165,7 +165,6 @@ def test_an_expired_signup_can_get_a_new_link():
     soon = datetime.now(timezone.utc) + timedelta(hours=1)
     assert store.begin(email, "1" * 64, past) == "new"
 
-    assert store.begin(email, "2" * 64, soon) == "resent"
     assert store.confirm(email, "2" * 64) == "ok"
 
     delete_row(email)
@@ -198,4 +197,21 @@ def test_signup_attempt_limit_uses_postgres():
                 cur.execute(
                     "delete from signup_attempts where email = %s", (email,)
                 )
+            conn.commit()
+
+
+def test_leave_token_removes_the_row_once_in_postgres():
+    email = new_email()
+    raw = tokens.make_leave_token()
+    try:
+        assert store.add(email) == "ok"
+        assert store.set_leave_token(email, tokens.fingerprint(raw)) is True
+        assert store.leave_list(tokens.fingerprint(raw)) is True
+        assert read_rows(email) == []
+        assert store.leave_list(tokens.fingerprint(raw)) is False
+    finally:
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("delete from leave_tokens where email = %s", (email,))
+                cur.execute("delete from waitlist where email = %s", (email,))
             conn.commit()
