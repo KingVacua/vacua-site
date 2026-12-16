@@ -133,6 +133,10 @@ class AssetParser(HTMLParser):
 
     def _check(self, tag, attrs):
         values = {key.lower(): (value or "") for key, value in attrs}
+        if tag == "link":
+            rel = set(values.get("rel", "").lower().split())
+            if "canonical" in rel or "image_src" in rel:
+                return
         for attr in ASSET_ATTRS.get(tag, ()):
             value = values.get(attr, "")
             if not value:

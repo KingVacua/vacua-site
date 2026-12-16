@@ -479,13 +479,16 @@ def robots(request: Request) -> str:
 @app.get("/sitemap.xml", response_class=Response)
 def sitemap(request: Request) -> Response:
     base = _base_url(request)
+    image_url = xml_escape(base + CONTENT["site"]["preview_image"])
     urls = [
-        "<url><loc>%s</loc></url>" % xml_escape(base + path)
+        "<url><loc>%s</loc><image:image><image:loc>%s</image:loc></image:image></url>"
+        % (xml_escape(base + path), image_url)
         for path in PUBLIC_PAGES
     ]
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
         + "\n".join(urls)
         + "\n</urlset>\n"
     )
