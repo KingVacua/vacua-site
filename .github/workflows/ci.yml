@@ -40,6 +40,12 @@ jobs:
         run: python scripts/public_words_check.py
       - name: Launch check
         run: python scripts/launch_check.py --allow-marked
+      - name: Report launch items
+        run: python scripts/launch_report.py
+      - name: Check LAUNCH.md matches launch report
+        run: python scripts/launch_doc_check.py
+      - name: Test launch report and doc check
+        run: python -m pytest tests/test_launch_report.py -v
       - name: Check settings match blueprint
         run: python scripts/env_check.py
       - name: Test settings check

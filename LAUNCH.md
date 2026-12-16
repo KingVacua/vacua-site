@@ -1,0 +1,97 @@
+# Launch day
+
+Do these in order. This is the short list. For the full click path and
+commands, see [DEPLOY.md](DEPLOY.md).
+
+1. **Replace the contact address.** <!-- item: content-contact -->
+   - Do: In `app/content.py`, set `contact.address` to your real address.
+   - Worked: `python scripts/launch_check.py` shows no OPEN line for
+     `contact.address`.
+   - Check if it fails: The address is not empty and the `TODO` comment is gone.
+
+2. **Set the site domain line.** <!-- item: content-domain -->
+   - Do: In `app/content.py`, set `site.domain` to your real domain.
+   - Worked: `python scripts/launch_check.py` shows no OPEN line for
+     `site.domain`.
+   - Check if it fails: The domain is plain text and the `TODO` comment is gone.
+
+3. **Match the privacy page to the app.** <!-- item: privacy-page -->
+   - Do: Open `/privacy`. Add a short line if the page does not say: the
+     email is kept, one confirmation mail is sent, the link removes the row,
+     and there are no accounts or payments.
+   - Worked: The page says all four facts and `python scripts/launch_report.py`
+     drops this item.
+   - Check if it fails: Edit `app/content.py` under `privacy`, run
+     `python scripts/launch_check.py`, and deploy again.
+
+4. **Get the secret key.** <!-- item: secret-key -->
+   - Do: Apply the Render blueprint. In the web service, open **Environment**
+     and check `VACUA_SECRET_KEY`. If it is missing, run
+     `python3 -c "import secrets;print(secrets.token_hex(32))"` and paste it.
+   - Worked: `VACUA_SECRET_KEY` is set and hidden, with 16 or more characters.
+   - Check if it fails: A short key stops the app at start. Paste 64 hex
+     characters and save.
+
+5. **Create the database.** <!-- item: database -->
+   - Do: On the Render blueprint page, click **Apply** for repo
+     `KingVacua/vacua-site` branch `main`. Wait for `vacua-waitlist` to be ready.
+   - Worked: Render shows `vacua-waitlist` and `DATABASE_URL` filled from it.
+   - Check if it fails: Check Render can read the repo and branch. Read the
+     first red line.
+
+6. **Set the base address.** <!-- item: base-address -->
+   - Do: Paste `https://vacua-site.onrender.com` into `VACUA_BASE_URL` in
+     Render **Environment**, using your real service name or domain. Save.
+   - Worked: `VACUA_BASE_URL` is saved and mail and sitemap links use it.
+   - Check if it fails: Use only `https://` and the host. No path and no query.
+
+7. **Set the mail sender.** <!-- item: mail-sender -->
+   - Do: In Resend, verify a domain or single sender address. Paste that
+     exact address into `VACUA_EMAIL_SENDER` in Render **Environment**. Save.
+   - Worked: The value is saved and Resend shows the sender as verified.
+   - Check if it fails: Resend will not send from an unverified address.
+     Verify it in Resend and save again.
+
+8. **Set the mail key.** <!-- item: mail-key -->
+   - Do: In Resend, open **API Keys**, create a key, and paste it into
+     `RESEND_API_KEY` in Render **Environment**. Save.
+   - Worked: `RESEND_API_KEY` is set and hidden.
+   - Check if it fails: Make a new key in Resend and paste it with no extra
+     spaces.
+
+9. **Point the domain.** <!-- item: domain -->
+   - Do: Point your domain to the Render web service. Make `site.domain` in
+     `app/content.py` match its host.
+   - Worked: Your domain answers and the site domain line matches the host
+     in `VACUA_BASE_URL`.
+   - Check if it fails: Check the Render custom domain and that both names
+     are the same host.
+
+10. **Move the database to a paid plan.** <!-- item: paid-database -->
+    - Do: In Render, change `vacua-waitlist` to a paid plan. In `render.yaml`,
+      change `plan: free` to the paid plan name. Deploy.
+    - Worked: Render shows a paid plan and `render.yaml` no longer says
+      `plan: free`.
+    - Check if it fails: Do not share the link on a free plan. Render deletes
+      it after about 30 days.
+
+11. **Make one real signup.** <!-- item: real-signup -->
+    - Do: Open the live site, enter your own email address, and click
+      **Join the list**.
+    - Worked: The page says **Check your email.** and shows a removal link.
+    - Check if it fails: Read the line on the page. Check the sender and mail
+      key in Render, then save and deploy again.
+
+12. **Confirm the email.** <!-- item: confirm-email -->
+    - Do: Open your inbox, check the spam folder, open the mail, and click
+      the link once.
+    - Worked: The page says **Your address is confirmed.**
+    - Check if it fails: No mail means Resend did not send it. Read **Logs**
+      in Resend and fix the sender or key.
+
+13. **Remove the signup with the link.** <!-- item: removal-link -->
+    - Do: Return to the signup page from step 11 and click the removal link.
+      Sign up again if you closed the page.
+    - Worked: The page says **You are off the list.**
+    - Check if it fails: A bad or used link says **That link is not valid.**
+      Sign up again for a new link.
