@@ -17,8 +17,9 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 - `GET /services` — the repair and watch service, the price, and the request form.
 - `GET /services/sample` — a short sample monthly report for a made-up repository.
 - `POST /services/request` — validates one request, saves it in `service_requests`,
-  and answers with one plain line. Over 5 requests per email in 10 minutes or a
-  body over 2048 bytes is refused with a plain line.
+  sends one notice to the owner and one receipt to the visitor, and answers
+  with one plain line. Over 5 requests per email in 10 minutes or a body over
+  2048 bytes is refused with a plain line.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
@@ -90,10 +91,12 @@ the missing setting.
 | --- | --- | --- | --- |
 | `DATABASE_URL` | yes | none | the Postgres address. A `sqlite://` address also works for local tests. |
 | `VACUA_SECRET_KEY` | yes | none | 16+ characters, signs the confirm links. Keep it secret. |
-| `VACUA_EMAIL_SENDER` | yes | none | the address the confirmation mail comes from. |
+| `VACUA_EMAIL_SENDER` | yes | none | the address site mail comes from. |
 | `RESEND_API_KEY` | yes | none | the key for the mail provider. |
+| `VACUA_REQUEST_EMAIL` | no | sender | the inbox for service request notices. If empty, notices go to `VACUA_EMAIL_SENDER`. |
 | `VACUA_BASE_URL` | no | empty | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
-| `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. |
+| `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
+| `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log mailer lines go to standard output. |
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app
 agree. `python scripts/env_check.py --list` prints every setting with its
@@ -101,6 +104,15 @@ default, whether it is required, and what breaks without it.
 
 The mail provider sits behind `app/emailer.py`. To swap Resend for another
 provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
+
+### Set the service request inbox
+
+Set `VACUA_REQUEST_EMAIL` to the address that should get service request
+notices. For example, `VACUA_REQUEST_EMAIL="you@your-domain.com"`. Leave it
+empty and notices go to `VACUA_EMAIL_SENDER`. The app sends one notice to this
+address and one short receipt to the visitor. To use the local log mailer, set
+`VACUA_EMAIL_PROVIDER=log`. Set `VACUA_EMAIL_LOG` to a file path to append one
+JSON line per mail, or leave it empty to print each line.
 
 ## Start on a host
 
@@ -130,6 +142,9 @@ export DATABASE_URL="sqlite:///$(pwd)/waitlist-local.db"
 export VACUA_SECRET_KEY="local-key-0123456789abcdef"
 export VACUA_EMAIL_SENDER="hello@example.com"
 export RESEND_API_KEY="re_local_test"
+export VACUA_EMAIL_PROVIDER="log"
+export VACUA_REQUEST_EMAIL="hello@example.com"
+export VACUA_EMAIL_LOG="mail-local.log"
 export PORT=8099
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
 ```

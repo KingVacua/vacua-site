@@ -120,6 +120,27 @@ create index if not exists request_attempts_email_time
   on request_attempts (email, attempted_at)
 """
 
+REQUEST_MAILS_TABLE = """
+create table if not exists request_mails (
+  email text not null,
+  repository text not null,
+  sent_at timestamptz not null
+)
+"""
+
+SQLITE_REQUEST_MAILS_TABLE = """
+create table if not exists request_mails (
+  email text not null,
+  repository text not null,
+  sent_at text not null
+)
+"""
+
+REQUEST_MAILS_INDEX = """
+create index if not exists request_mails_email_repository_time
+  on request_mails (email, repository, sent_at)
+"""
+
 ADDRESS_ATTEMPTS_TABLE = """
 create table if not exists address_attempts (
   scope text not null,
@@ -266,6 +287,8 @@ def ensure_table() -> None:
                 cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
                 cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
                 cur.execute(REQUEST_ATTEMPTS_INDEX)
+                cur.execute(SQLITE_REQUEST_MAILS_TABLE)
+                cur.execute(REQUEST_MAILS_INDEX)
                 cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
                 cur.execute(ADDRESS_ATTEMPTS_INDEX)
             conn.commit()
@@ -282,6 +305,8 @@ def ensure_table() -> None:
             cur.execute(SERVICE_REQUESTS_TABLE)
             cur.execute(REQUEST_ATTEMPTS_TABLE)
             cur.execute(REQUEST_ATTEMPTS_INDEX)
+            cur.execute(REQUEST_MAILS_TABLE)
+            cur.execute(REQUEST_MAILS_INDEX)
             cur.execute(ADDRESS_ATTEMPTS_TABLE)
             cur.execute(ADDRESS_ATTEMPTS_INDEX)
         conn.commit()
@@ -480,6 +505,40 @@ def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
     return True
 
 
+def request_recently_mailed(
+    email: str, repository: str, window_seconds: int
+) -> bool:
+    """True when the same email and repository got mail in the window."""
+    if not enabled():
+        return False
+    ensure_table()
+    cutoff = _now() - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select 1 from request_mails"
+                " where email = %s and repository = %s and sent_at > %s limit 1",
+                (email, repository, cutoff),
+            )
+            return cur.fetchone() is not None
+
+
+def mark_request_mailed(email: str, repository: str) -> None:
+    """Record that a mail pair was sent for this email and repository."""
+    if not enabled():
+        return
+    ensure_table()
+    now = _now()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into request_mails (email, repository, sent_at)"
+                " values (%s, %s, %s)",
+                (email, repository, now),
+            )
+        conn.commit()
+
+
 def add_service_request(
     name: str, email: str, repository: str, note: str = ""
 ) -> str:
@@ -487,12 +546,14 @@ def add_service_request(
     if not enabled():
         return "offline"
     ensure_table()
+    now = _now()
     with _connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "insert into service_requests"
-                " (name, email, repository, note) values (%s, %s, %s, %s)",
-                (name, email, repository, note),
+                " (name, email, repository, note, created_at)"
+                " values (%s, %s, %s, %s, %s)",
+                (name, email, repository, note, now),
             )
         conn.commit()
     return "ok"

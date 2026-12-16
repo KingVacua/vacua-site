@@ -357,6 +357,18 @@ def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
         if isinstance(address, str):
             line = line.replace("{address}", address)
         states.append(("security contact", line))
+    email = content.get("email", {}) if isinstance(content, dict) else {}
+    if isinstance(email, dict):
+        for key in ("subject", "text"):
+            if isinstance(email.get(key), str):
+                states.append(("email: %s" % key, email[key]))
+        for group in ("request_owner", "request_visitor"):
+            block = email.get(group)
+            if not isinstance(block, dict):
+                continue
+            for key in ("subject", "text", "html"):
+                if isinstance(block.get(key), str):
+                    states.append(("email: %s %s" % (group, key), block[key]))
     return states
 
 

@@ -95,3 +95,18 @@ commands, see [DEPLOY.md](DEPLOY.md).
     - Worked: The page says **You are off the list.**
     - Check if it fails: A bad or used link says **That link is not valid.**
       Sign up again for a new link.
+
+14. **Set the service request email.** <!-- item: request-email -->
+    - Do: In Render **Environment**, set `VACUA_REQUEST_EMAIL` to the
+      inbox you read for service requests. If empty, notices use
+      `VACUA_EMAIL_SENDER`.
+    - Worked: The value is set to an inbox you chose.
+    - Check if it fails: Request notices go to the sender address when it is
+      empty. Set a different address if you want them in another inbox.
+
+15. **Set the mail log path.** <!-- item: mail-log -->
+    - Do: In Render **Environment**, set `VACUA_EMAIL_LOG` to the file path
+      you chose for logged mail. If empty, log lines print to standard output.
+    - Worked: The value is set to the log file path you chose.
+    - Check if it fails: The log mailer writes to the log file only when
+      `VACUA_EMAIL_PROVIDER` is `log`.

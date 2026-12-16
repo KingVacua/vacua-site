@@ -98,6 +98,20 @@ ITEMS = (
         "Done when a Resend API key is saved as RESEND_API_KEY in Render.",
     ),
     Item(
+        "request-email",
+        "Service request email",
+        OWNER_JERMONT,
+        "Done when VACUA_REQUEST_EMAIL is set in Render to the inbox for "
+        "service request notices.",
+    ),
+    Item(
+        "mail-log",
+        "Mail log path",
+        OWNER_JERMONT,
+        "Done when VACUA_EMAIL_LOG is set in Render to the path for logged "
+        "mail.",
+    ),
+    Item(
         "domain",
         "Domain",
         OWNER_JERMONT,
@@ -232,6 +246,8 @@ def detect_statuses(root: Path | None = None, env: dict | None = None) -> dict[s
         "base-address": _valid_base_url(values.get("VACUA_BASE_URL", "")),
         "mail-sender": bool(values.get("VACUA_EMAIL_SENDER", "").strip()),
         "mail-key": bool(values.get("RESEND_API_KEY", "").strip()),
+        "request-email": bool(values.get("VACUA_REQUEST_EMAIL", "").strip()),
+        "mail-log": bool(values.get("VACUA_EMAIL_LOG", "").strip()),
         "domain": _domain_matches(content, values, marked),
         "paid-database": bool(plan and plan not in ("free", "none")),
         "real-signup": False,
