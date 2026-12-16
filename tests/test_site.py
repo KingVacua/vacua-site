@@ -8,14 +8,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app.content import CONTENT
 
-PUBLIC_TITLES = {
-    "/": "VacuaInterval — one universe, a novel and a game",
-    "/universe": "The universe — VacuaInterval",
-    "/novel": "The graphic novel — VacuaInterval",
-    "/game": "Rift Wardens — VacuaInterval",
-    "/privacy": "Privacy — VacuaInterval",
-    "/contact": "Contact — VacuaInterval",
+PAGE_CONTENT = {
+    "/": "home",
+    "/universe": "universe",
+    "/novel": "novel",
+    "/game": "game",
+    "/privacy": "privacy",
+    "/contact": "contact",
+}
+PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}
+PUBLIC_DESCRIPTIONS = {
+    path: CONTENT[key]["description"] for path, key in PAGE_CONTENT.items()
 }
 SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
@@ -71,7 +76,7 @@ def test_each_public_page_answers_200_with_its_own_title(client, path, title):
 
     assert answer.status_code == 200
     assert "<title>%s</title>" % title in answer.text
-    assert description_in(answer.text)
+    assert description_in(answer.text) == PUBLIC_DESCRIPTIONS[path]
     assert_shared_frame(answer.text)
 
 
@@ -107,14 +112,16 @@ def test_every_internal_link_on_every_public_page_resolves(client, path):
 def test_signup_and_leave_pages_use_the_shared_layout(client):
     leave_page = client.get("/leave")
     assert leave_page.status_code == 200
-    assert "<title>VacuaInterval — leave the list</title>" in leave_page.text
+    assert (
+        "<title>%s</title>" % CONTENT["leave_result"]["title"] in leave_page.text
+    )
     assert_shared_frame(leave_page.text)
 
     signup_html = main.templates.env.get_template("signup_link.html").render(
         token="sampleLeaveToken0123456789"
     )
-    assert "<title>VacuaInterval — check your email</title>" in signup_html
-    assert "Remove my email" in signup_html
+    assert "<title>%s</title>" % CONTENT["signup_link"]["title"] in signup_html
+    assert CONTENT["signup_link"]["link"] in signup_html
     assert_shared_frame(signup_html)
     for href in links_in(signup_html):
         if href.startswith("/"):
@@ -127,8 +134,8 @@ def test_unknown_path_answers_404_with_the_404_page(client):
 
     assert answer.status_code == 404
     assert answer.headers["content-type"].startswith("text/html")
-    assert "<title>Page not found — VacuaInterval</title>" in answer.text
-    assert "Page not found." in answer.text
+    assert "<title>%s</title>" % CONTENT["not_found"]["title"] in answer.text
+    assert CONTENT["not_found"]["heading"] in answer.text
     assert 'href="/"' in answer.text
     assert_shared_frame(answer.text)
 
@@ -151,7 +158,7 @@ def test_robots_allows_exactly_the_public_pages_and_names_the_sitemap(client):
 
     assert answer.status_code == 200
     lines = answer.text.strip().splitlines()
-    assert lines[0] == "User-agent: *"
+    assert lines[0] == CONTENT["robots"]["user_agent"]
     allowed = [line[len("Allow: "):] for line in lines if line.startswith("Allow: ")]
     assert allowed == list(main.PUBLIC_PAGES)
     sitemap_lines = [line for line in lines if line.startswith("Sitemap: ")]

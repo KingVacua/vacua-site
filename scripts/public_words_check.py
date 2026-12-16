@@ -93,19 +93,29 @@ def _load_templates():
     return main.templates.env
 
 
-def render_public_pages() -> list[tuple[str, str]]:
-    """Render every public template state with the app's own Jinja templates."""
-    env = _load_templates()
-    pages: list[tuple[str, str]] = []
+def template_env(strict: bool = False):
+    base = _load_templates()
+    if not strict:
+        return base
+    from jinja2 import Environment, StrictUndefined
 
-    def add(page_name: str, template_name: str, context: dict) -> None:
-        html = env.get_template(template_name).render(**context)
-        pages.append((page_name, html))
+    env = Environment(
+        loader=base.loader,
+        autoescape=base.autoescape,
+        undefined=StrictUndefined,
+    )
+    env.globals.update(base.globals)
+    return env
 
+
+def public_page_specs() -> list[tuple[str, str, str, dict]]:
+    """Return (label, content page, template, context) for every page state."""
     page = {"state": "form", "error": "", "count": None, "panel": None}
-    add("page: form", "index.html", page)
+    specs = [("page: form", "home", "index.html", page)]
     for error in ("bad", "offline", "link", "expired"):
-        add("page: error %s" % error, "index.html", {**page, "error": error})
+        specs.append(
+            ("page: error %s" % error, "home", "index.html", {**page, "error": error})
+        )
     for state in (
         "confirmed",
         "already",
@@ -114,7 +124,9 @@ def render_public_pages() -> list[tuple[str, str]]:
         "unsent",
         "unreachable",
     ):
-        add("page: %s" % state, "index.html", {**page, "state": state})
+        specs.append(
+            ("page: %s" % state, "home", "index.html", {**page, "state": state})
+        )
 
     panel = {
         "character": "Sample Character",
@@ -128,25 +140,47 @@ def render_public_pages() -> list[tuple[str, str]]:
             "commit": "a" * 40,
         },
     }
-    add("page: canon panel", "index.html", {**page, "panel": panel})
+    specs.append(("page: canon panel", "home", "index.html", {**page, "panel": panel}))
 
-    for template_name, label in (
-        ("universe.html", "page: universe"),
-        ("novel.html", "page: novel"),
-        ("game.html", "page: game"),
-        ("privacy.html", "page: privacy"),
-        ("contact.html", "page: contact"),
-        ("404.html", "page: 404"),
+    for template_name, label, page_name in (
+        ("universe.html", "page: universe", "universe"),
+        ("novel.html", "page: novel", "novel"),
+        ("game.html", "page: game", "game"),
+        ("privacy.html", "page: privacy", "privacy"),
+        ("contact.html", "page: contact", "contact"),
+        ("404.html", "page: 404", "not_found"),
     ):
-        add(label, template_name, {})
+        specs.append((label, page_name, template_name, {}))
 
-    add(
-        "signup link: check email",
-        "signup_link.html",
-        {"token": "Sample_leave-token0123456789ABCDEFGHIJ"},
+    specs.append(
+        (
+            "signup link: check email",
+            "signup_link",
+            "signup_link.html",
+            {"token": "Sample_leave-token0123456789ABCDEFGHIJ"},
+        )
     )
-    add("leave result: removed", "leave_result.html", {"removed": True})
-    add("leave result: invalid", "leave_result.html", {"removed": False})
+    specs.append(
+        ("leave result: removed", "leave_result", "leave_result.html", {"removed": True})
+    )
+    specs.append(
+        ("leave result: invalid", "leave_result", "leave_result.html", {"removed": False})
+    )
+    return specs
+
+
+def render_public_pages(
+    content: dict | None = None, strict: bool = False
+) -> list[tuple[str, str]]:
+    """Render every public template state with the app's own Jinja templates."""
+    env = template_env(strict=strict)
+    pages: list[tuple[str, str]] = []
+    for label, _page_name, template_name, context in public_page_specs():
+        render_context = dict(context)
+        if content is not None:
+            render_context["content"] = content
+        html = env.get_template(template_name).render(**render_context)
+        pages.append((label, html))
     return pages
 
 
