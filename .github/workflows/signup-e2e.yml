@@ -1,0 +1,31 @@
+name: signup e2e
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signup-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signup:
+    name: Signup end to end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Test signup end to end
+        run: python -m pytest tests/test_signup_e2e.py -v
