@@ -45,7 +45,16 @@ STEP_ROBOTS = "Robots file"
 STEP_SITEMAP = "Sitemap file"
 STEP_WORDS = "Public words"
 
-PUBLIC_PATHS = ("/", "/universe", "/novel", "/game", "/privacy", "/contact")
+PUBLIC_PATHS = (
+    "/",
+    "/universe",
+    "/novel",
+    "/game",
+    "/services",
+    "/services/sample",
+    "/privacy",
+    "/contact",
+)
 
 
 class StepFailed(Exception):

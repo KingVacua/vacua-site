@@ -218,6 +218,35 @@ def test_leave_token_removes_the_row_once_in_postgres():
             conn.commit()
 
 
+def test_service_request_saves_in_its_own_postgres_table():
+    email = new_email()
+    try:
+        assert store.add_service_request(
+            "Reader", email, "https://github.com/acme/widgets", "Check the tests"
+        ) == "ok"
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select name, email, repository, note, created_at"
+                    " from service_requests where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+        assert row is not None
+        assert row[:4] == (
+            "Reader",
+            email,
+            "https://github.com/acme/widgets",
+            "Check the tests",
+        )
+        assert row[4] is not None
+    finally:
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("delete from service_requests where email = %s", (email,))
+            conn.commit()
+
+
 def test_export_reads_confirmed_rows_in_order_in_postgres():
     emails = [new_email(), new_email()]
     try:

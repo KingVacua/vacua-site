@@ -146,6 +146,8 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         ("universe.html", "page: universe", "universe"),
         ("novel.html", "page: novel", "novel"),
         ("game.html", "page: game", "game"),
+        ("services.html", "page: services", "services"),
+        ("services_sample.html", "page: services sample", "services_sample"),
         ("privacy.html", "page: privacy", "privacy"),
         ("contact.html", "page: contact", "contact"),
         ("404.html", "page: 404", "not_found"),
@@ -184,11 +186,31 @@ def render_public_pages(
     return pages
 
 
+def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
+    """Plain request form response lines, checked like page text."""
+    if content is None:
+        from app.content import CONTENT as content
+    services = content.get("services", {}) if isinstance(content, dict) else {}
+    states: list[tuple[str, str]] = []
+    sent = services.get("sent")
+    if isinstance(sent, str):
+        states.append(("services response: sent", sent))
+    errors = services.get("errors", {})
+    if isinstance(errors, dict):
+        for key, line in errors.items():
+            if isinstance(line, str):
+                states.append(("services response: %s" % key, line))
+    return states
+
+
 def main(
     pages: list[tuple[str, str]] | None = None,
     out: Callable[[str], None] = print,
 ) -> int:
-    checked = render_public_pages() if pages is None else pages
+    if pages is None:
+        checked = render_public_pages() + response_text_states()
+    else:
+        checked = pages
     findings = scan(checked)
     if findings:
         for finding in findings:

@@ -14,6 +14,11 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 ## What it does
 
 - `GET /` — the page, with three cards, the canon panel, and the signup form.
+- `GET /services` — the repair and watch service, the price, and the request form.
+- `GET /services/sample` — a short sample monthly report for a made-up repository.
+- `POST /services/request` — validates one request, saves it in `service_requests`,
+  and answers with one plain line. Over 5 requests per email in 10 minutes or a
+  body over 2048 bytes is refused with a plain line.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
@@ -26,7 +31,8 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at,
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
 adds missing columns to an older table, and gives older rows an id. It also
-makes small tables for signup attempts and removal tokens.
+makes small tables for signup attempts, removal tokens, service requests and
+request attempts.
 
 ## How the list works
 

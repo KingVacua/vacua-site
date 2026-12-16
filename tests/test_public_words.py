@@ -78,6 +78,8 @@ def test_the_checker_covers_every_public_page_and_state():
         "page: universe",
         "page: novel",
         "page: game",
+        "page: services",
+        "page: services sample",
         "page: privacy",
         "page: contact",
         "page: 404",
@@ -86,6 +88,21 @@ def test_the_checker_covers_every_public_page_and_state():
         "leave result: invalid",
     ):
         assert expected in names
+
+
+def test_the_checker_covers_every_request_response_state():
+    names = [name for name, _ in checker.response_text_states()]
+    assert names[0] == "services response: sent"
+    for key in (
+        "name",
+        "email",
+        "repository",
+        "bad_form",
+        "too_many",
+        "too_big",
+        "unavailable",
+    ):
+        assert "services response: %s" % key in names
 
 
 def test_a_banned_word_on_a_new_page_names_the_page_and_word():
