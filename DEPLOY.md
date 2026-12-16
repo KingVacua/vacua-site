@@ -5,7 +5,7 @@ a commit, or a chat.
 
 **Free Render Postgres expires.** Free databases are deleted about 30 days
 after creation. Move `vacua-waitlist` to a paid plan before you share the page
-or the list is lost, confirmed rows included. Step 13 covers this.
+or the list is lost, confirmed rows included. Step 14 covers this.
 
 1. **Create the database and apply the blueprint.**
    - **Do:** Open <https://dashboard.render.com/blueprints>, click **New
@@ -42,7 +42,36 @@ or the list is lost, confirmed rows included. Step 13 covers this.
    - **If it fails:** A wrong or revoked key makes mail fail. Create a new key
      in Resend, paste it with no extra spaces, and save.
 
-5. **Set the base URL.**
+5. **Run the mail check (`mail-check`).**
+   - **Do:** Load `VACUA_EMAIL_SENDER` and `RESEND_API_KEY` into your shell
+     with the real values. Check that `VACUA_EMAIL_PROVIDER` is `resend` or
+     empty. Run the script to your own address from the repo:
+
+     ```sh
+     python scripts/send_test_mail.py your-own-address@example.com
+     ```
+
+     Replace the address with your own. This proves the mail path works before
+     launch day.
+   - **Done:** The command prints three lines:
+
+     ```text
+     Accepted: yes
+     Message id: <id>
+     Status code: 200
+     ```
+
+     The mail arrives in your inbox.
+   - **If it fails:** Read the `Message:` and `Status code:` lines. If the
+     message says the sender address is not verified, verify that exact address
+     in Resend or set `VACUA_EMAIL_SENDER` to a verified sender, then save and
+     run the command again. If the message says the domain is not verified or
+     is not set up, add the domain in Resend, add the DNS records Resend shows,
+     wait for verification, then save and run the command again. A missing
+     setting prints one line naming that setting. Run the command once; it does
+     not retry.
+
+6. **Set the base URL.**
    - **Do:** Paste `https://vacua-site.onrender.com` into `VACUA_BASE_URL`,
      using your real service name. If you already have a custom domain, use
      that instead. Save.
@@ -51,16 +80,16 @@ or the list is lost, confirmed rows included. Step 13 covers this.
    - **If it fails:** Links point to the wrong host. Use only `https://` and
      the host, with no path or query, then save.
 
-6. **Deploy.**
+7. **Deploy.**
    - **Do:** Click **Manual Deploy**, then **Deploy latest commit**. Saving an
      environment variable also starts a deploy.
    - **Done:** The service says **Live** and the log ends with
      `Application startup complete.`
    - **If it fails:** If the log shows `missing required setting: NAME`, set
-     that variable from steps 2 to 5 and save. For any other error, read the
+     that variable from steps 2 to 6 and save. For any other error, read the
      last error line in the log.
 
-7. **Check the health path.**
+8. **Check the health path.**
    - **Do:** Run:
 
      ```sh
@@ -74,7 +103,7 @@ or the list is lost, confirmed rows included. Step 13 covers this.
      service is not live yet; wait and run the command again. A missing
      setting is named in the Render log.
 
-8. **Run the live smoke check.**
+9. **Run the live smoke check.**
    - **Do:** From the repo, run:
 
      ```sh
@@ -90,7 +119,7 @@ or the list is lost, confirmed rows included. Step 13 covers this.
      leave link, check `VACUA_EMAIL_SENDER`, `RESEND_API_KEY`, and
      `VACUA_BASE_URL`.
 
-9. **Make one real signup.**
+10. **Make one real signup.**
    - **Do:** Open the site, enter your own email address, and click **Join the
      list**.
    - **Done:** The page says **Check your email.** It does not say you are on
@@ -99,7 +128,7 @@ or the list is lost, confirmed rows included. Step 13 covers this.
      `VACUA_EMAIL_SENDER`, `RESEND_API_KEY`, and that the sender is verified in
      Resend, then save and deploy again.
 
-10. **Confirm the email arrives.**
+11. **Confirm the email arrives.**
     - **Do:** Open your inbox, check the spam folder if needed, open the mail,
       and click the link once.
     - **Done:** The page says **Your address is confirmed.** The link works for
@@ -108,8 +137,8 @@ or the list is lost, confirmed rows included. Step 13 covers this.
       **Logs** page, read the error, fix the sender or key, and sign up again.
       An expired link needs a new signup.
 
-11. **Remove it with the link.**
-    - **Do:** Return to the signup page from step 9, or sign up with the same
+12. **Remove it with the link.**
+   - **Do:** Return to the signup page from step 10, or sign up with the same
       address again if you closed it, and click the removal link.
     - **Done:** The page says **You are off the list.** The row is gone from
       `waitlist`.
@@ -117,7 +146,7 @@ or the list is lost, confirmed rows included. Step 13 covers this.
       changes nothing. Sign up again to get a new removal link. If the page
       errors, check that the database is up.
 
-12. **Check the privacy page matches what the app does.**
+13. **Check the privacy page matches what the app does.**
     - **Do:** Open `/privacy` and compare its words with what the app really
       does: it stores the email address, sends one confirmation mail, removes
       the row with the removal link, and has no accounts or payments.
@@ -126,7 +155,7 @@ or the list is lost, confirmed rows included. Step 13 covers this.
       `python scripts/launch_check.py`, commit, and deploy again before you
       share the link.
 
-13. **Before you share the link.**
+14. **Before you share the link.**
     - **Do:** Replace the marked contact address and domain in `app/content.py`
       (`contact.address` and `site.domain`), then run
       `python scripts/launch_check.py` until it passes. Set `VACUA_BASE_URL` to

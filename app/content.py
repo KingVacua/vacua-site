@@ -282,5 +282,9 @@ CONTENT = {
             "text": "Hello {name},\n\nYour service request for {repository} arrived.\n\nI reply by email with the next step and a payment link.\n\nTo stop, reply to this email and say that you want to stop.\n",
             "html": "<!doctype html>\n<html lang='en'>\n<body>\n<p>Hello {name},</p>\n<p>Your service request for {repository} arrived.</p>\n<p>I reply by email with the next step and a payment link.</p>\n<p>To stop, reply to this email and say that you want to stop.</p>\n</body>\n</html>\n",
         },
+        "test": {
+            "subject": "VacuaInterval test mail",
+            "text": "Hello,\n\nThis is a test mail from the VacuaInterval site. Mail works.\n",
+        },
     },
 }

@@ -13,7 +13,8 @@ set; otherwise they go to the sender address. For local runs set
 empty.
 
 A provider failure never reaches the visitor. The app logs one short line with
-the kind of request mail that failed and the reason, with addresses removed.
+the kind of request mail that failed, the provider status code when there is
+one, and the reason, with addresses and keys removed.
 """
 from __future__ import annotations
 
@@ -37,6 +38,15 @@ logger = logging.getLogger(__name__)
 LOG: list[dict] = []
 
 
+class MailSendError(Exception):
+    """A provider refusal with its own message and HTTP status code."""
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
 def sender() -> str:
     return os.environ.get("VACUA_EMAIL_SENDER", "").strip()
 
@@ -58,37 +68,85 @@ def mail_log_path() -> str:
     return os.environ.get("VACUA_EMAIL_LOG", "").strip()
 
 
+def missing_settings() -> list[str]:
+    """Names of the mail settings that are missing for the active provider."""
+    missing: list[str] = []
+    if provider() not in SENDERS:
+        missing.append("VACUA_EMAIL_PROVIDER")
+    if not sender():
+        missing.append("VACUA_EMAIL_SENDER")
+    if provider() != "log" and not api_key():
+        missing.append("RESEND_API_KEY")
+    return missing
+
+
 def configured() -> bool:
     """True only when a provider, a sender address and its needs are set."""
-    name = provider()
-    if name not in SENDERS or not sender():
-        return False
-    if name == "log":
-        return True
-    return bool(api_key())
+    return not missing_settings()
 
 
-def _safe_reason(error) -> str:
-    text = str(error).strip() or error.__class__.__name__
-    text = re.sub(r"[\w.+-]+@[\w.-]+", "[address]", text)
-    text = " ".join(text.split())
-    return text[:160] or error.__class__.__name__
+def _scrub(text, recipient: str = "") -> str:
+    """Remove addresses and keys from one log or error line."""
+    value = str(text).strip() or "unknown mail error"
+    if recipient:
+        value = value.replace(recipient, "[address]")
+    value = re.sub(r"[\w.+-]+@[\w.-]+", "[address]", value)
+    key = api_key()
+    if key:
+        value = value.replace(key, "[key]")
+    value = re.sub(r"\bre_[A-Za-z0-9_-]{4,}\b", "[key]", value)
+    value = " ".join(value.split())
+    return value[:240] or "unknown mail error"
 
 
-def log_failure(kind: str, reason) -> None:
+def _safe_reason(error, recipient: str = "") -> str:
+    raw = getattr(error, "message", None) or str(error) or error.__class__.__name__
+    return _scrub(raw, recipient)
+
+
+def log_failure(kind: str, reason, status_code: int | None = None) -> None:
     """Log one safe line for a mail that did not go out."""
-    logger.warning("request %s mail failed: %s", kind, _safe_reason(reason))
+    safe = _scrub(reason)
+    if status_code is not None:
+        safe = "status %s: %s" % (status_code, safe)
+    logger.warning("request %s mail failed: %s", kind, safe)
 
 
-def _deliver(to: str, message: dict) -> tuple[str, str]:
-    """Send one message. Return status and a safe reason."""
+def _deliver(to: str, message: dict) -> tuple[str, dict]:
+    """Send one message. Return a status and the provider fields."""
     if not configured():
-        return "skipped", "mail is not configured"
+        return "skipped", {"error": "mail is not configured", "status_code": None}
+    name = provider()
     try:
-        SENDERS[provider()](to, message)
+        response = SENDERS[name](to, message)
     except Exception as error:
-        return "failed", _safe_reason(error)
-    return "sent", ""
+        if isinstance(error, urllib.error.HTTPError):
+            try:
+                raw = error.read()
+            except Exception:
+                raw = b""
+            raw_message = _provider_message(raw) or str(error)
+            status_code = getattr(error, "code", None)
+        else:
+            raw_message = (
+                getattr(error, "message", None)
+                or str(error)
+                or error.__class__.__name__
+            )
+            status_code = getattr(error, "status_code", None)
+            if status_code is None:
+                status_code = getattr(error, "code", None)
+        return "failed", {
+            "error": _scrub(raw_message, to),
+            "status_code": status_code,
+        }
+    if not isinstance(response, dict):
+        response = {}
+    return "sent", {
+        "id": str(response.get("id", "") or ""),
+        "status_code": response.get("status_code", 200),
+        "provider": name,
+    }
 
 
 def send_confirmation(to: str, link: str) -> str:
@@ -98,8 +156,22 @@ def send_confirmation(to: str, link: str) -> str:
         "text": TEXT.format(link=link),
         "html": "",
     }
-    status, _reason = _deliver(to, message)
+    status, _info = _deliver(to, message)
     return status
+
+
+def send_test_mail(to: str) -> dict:
+    """Send one short test message and return the provider result."""
+    template = CONTENT["email"]["test"]
+    message = {
+        "subject": str(template["subject"]),
+        "text": str(template["text"]),
+        "html": "",
+    }
+    status, info = _deliver(to, message)
+    result = {"status": status}
+    result.update(info)
+    return result
 
 
 def _build_message(template: dict, values: dict) -> dict:
@@ -145,14 +217,41 @@ def send_request_emails(
     )
     statuses: dict[str, str] = {}
     for kind, to, message in targets:
-        status, reason = _deliver(to, message)
+        status, info = _deliver(to, message)
         statuses[kind] = status
         if status != "sent":
-            log_failure(kind, reason)
+            log_failure(kind, info.get("error", ""), info.get("status_code"))
     return statuses
 
 
-def _send_resend(to: str, message: dict) -> None:
+def _provider_message(raw) -> str:
+    if raw is None:
+        return ""
+    if isinstance(raw, bytes):
+        text = raw.decode("utf-8", "replace")
+    else:
+        text = str(raw)
+    text = text.strip()
+    if not text:
+        return ""
+    try:
+        data = json.loads(text)
+    except Exception:
+        return " ".join(text.split())[:240]
+    if isinstance(data, dict):
+        for key in ("message", "error", "detail"):
+            value = data.get(key)
+            if isinstance(value, str) and value.strip():
+                return " ".join(value.split())[:240]
+            if isinstance(value, dict):
+                for sub in ("message", "detail"):
+                    sub_value = value.get(sub)
+                    if isinstance(sub_value, str) and sub_value.strip():
+                        return " ".join(sub_value.split())[:240]
+    return " ".join(text.split())[:240]
+
+
+def _send_resend(to: str, message: dict) -> dict:
     payload = {
         "from": sender(),
         "to": [to],
@@ -173,12 +272,33 @@ def _send_resend(to: str, message: dict) -> None:
             "Accept": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-        if response.status >= 300:
-            raise OSError("the mail service answered %s" % response.status)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            status = int(getattr(response, "status", 200) or 200)
+            raw = response.read()
+    except urllib.error.HTTPError as error:
+        try:
+            raw = error.read()
+        except Exception:
+            raw = b""
+        message_text = _provider_message(raw) or str(error)
+        raise MailSendError(message_text, getattr(error, "code", None)) from None
+    except urllib.error.URLError as error:
+        raise MailSendError(str(getattr(error, "reason", error)), None) from None
+    except TimeoutError:
+        raise MailSendError("mail service timed out", None) from None
+    if status >= 300:
+        message_text = _provider_message(raw) or "mail service answered %s" % status
+        raise MailSendError(message_text, status)
+    try:
+        data = json.loads(raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw))
+    except Exception:
+        data = {}
+    message_id = str(data.get("id", "") or "") if isinstance(data, dict) else ""
+    return {"id": message_id, "status_code": status}
 
 
-def _send_log(to: str, message: dict) -> None:
+def _send_log(to: str, message: dict) -> dict:
     record = {
         "from": sender(),
         "to": to,
@@ -196,6 +316,7 @@ def _send_log(to: str, message: dict) -> None:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
         logger.info("mail: %s", line)
+    return {"id": "log-%d" % len(LOG), "status_code": 200}
 
 
 SENDERS = {
