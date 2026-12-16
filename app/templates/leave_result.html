@@ -5,10 +5,10 @@
   <p class="eyebrow">{{ content.leave_result.eyebrow }}</p>
   <section class="join{% if removed %} done{% endif %}">
     {% if removed %}
-    <h2>{{ content.leave_result.removed.heading }}</h2>
+    <h1>{{ content.leave_result.removed.heading }}</h1>
     <p>{{ content.leave_result.removed.body }}</p>
     {% else %}
-    <h2>{{ content.leave_result.invalid.heading }}</h2>
+    <h1>{{ content.leave_result.invalid.heading }}</h1>
     <p>{{ content.leave_result.invalid.body }}</p>
     {% endif %}
   </section>

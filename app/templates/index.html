@@ -6,32 +6,6 @@
   <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
   <p class="lede">{{ content.home.lead }}</p>
 
-  <section class="cards">
-    {% for card in content.home.cards %}
-    <article>
-      <h2>{{ card.heading }}</h2>
-      <p>{{ card.body }}</p>
-    </article>
-    {% endfor %}
-  </section>
-
-  {% if panel %}
-  <section class="canon-panel">
-    <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
-    <h2>{{ panel.character }}</h2>
-    <p>{{ panel.action }}</p>
-    <figure>
-      {% if panel.image %}
-      <img src="{{ panel.image }}" alt="{{ panel.image_alt }}">
-      {% else %}
-      <div class="slot">{{ content.home.canon.image_slot }}</div>
-      {% endif %}
-      {% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
-    </figure>
-    <p class="source">{{ content.home.canon.source_line }}</p>
-  </section>
-  {% endif %}
-
   {% if state in content.home.states %}
   <section class="join done">
     <h2>{{ content.home.states[state].heading }}</h2>
@@ -51,6 +25,32 @@
     {% if error in content.home.errors %}
     <p class="error">{{ content.home.errors[error] }}</p>
     {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="cards">
+    {% for card in content.home.cards %}
+    <article>
+      <h2>{{ card.heading }}</h2>
+      <p>{{ card.body }}</p>
+    </article>
+    {% endfor %}
+  </section>
+
+  {% if panel %}
+  <section class="canon-panel">
+    <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
+    <figure>
+      {% if panel.image and panel.image_alt %}
+      <img src="{{ panel.image }}" alt="{{ panel.image_alt }}">
+      {% else %}
+      <div class="slot">{{ content.home.canon.image_slot }}</div>
+      {% endif %}
+      {% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
+    </figure>
+    <h2>{{ panel.character }}</h2>
+    <p>{{ panel.action }}</p>
+    <p class="source">{{ content.home.canon.source_line }}</p>
   </section>
   {% endif %}
 
