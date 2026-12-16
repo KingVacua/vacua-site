@@ -25,9 +25,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
 from app import canon, emailer, limits, store, tokens
+from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+templates.env.globals["content"] = CONTENT
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 
@@ -160,7 +162,7 @@ if _missing_at_import:
     # gives one plain line and a non-zero exit, with no half-ready server.
     raise SystemExit(_startup_line(_missing_at_import))
 
-app = FastAPI(title="VacuaInterval", docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(SignupBodyLimitMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
@@ -207,8 +209,8 @@ def _base_url(request: Request) -> str:
 def healthz() -> PlainTextResponse:
     """Say the app is up only when the database answers. Never show settings."""
     if store.ping():
-        return PlainTextResponse("ok\n", status_code=200)
-    return PlainTextResponse("database unavailable\n", status_code=503)
+        return PlainTextResponse(CONTENT["responses"]["health_ok"] + "\n", status_code=200)
+    return PlainTextResponse(CONTENT["responses"]["health_down"] + "\n", status_code=503)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -354,10 +356,10 @@ def confirm(token: str = ""):
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots(request: Request) -> str:
-    lines = ["User-agent: *"]
+    lines = [CONTENT["robots"]["user_agent"]]
     for path in PUBLIC_PAGES:
-        lines.append("Allow: %s" % path)
-    lines.append("Sitemap: %s/sitemap.xml" % _base_url(request))
+        lines.append(CONTENT["robots"]["allow"].format(path=path))
+    lines.append(CONTENT["robots"]["sitemap"].format(base=_base_url(request)))
     return "\n".join(lines) + "\n"
 
 
