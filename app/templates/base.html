@@ -3,27 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}VacuaInterval{% endblock %}</title>
-  <meta name="description" content="{% block description %}VacuaInterval — one universe, a novel and a game.{% endblock %}">
+  <title>{% block title %}{{ content.site.default_title }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ content.site.default_description }}{% endblock %}">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">{{ content.site.skip_link }}</a>
 <header class="site-header">
-  <a class="site-name" href="/">VacuaInterval</a>
-  <nav aria-label="Main">
-    <a href="/universe">Universe</a>
-    <a href="/novel">Novel</a>
-    <a href="/game">Game</a>
-    <a href="/privacy">Privacy</a>
-    <a href="/contact">Contact</a>
+  <a class="site-name" href="/">{{ content.site.name }}</a>
+  <nav aria-label="{{ content.site.nav_label }}">
+    {% for item in content.site.nav %}
+    <a href="{{ item.href }}">{{ item.label }}</a>
+    {% endfor %}
   </nav>
 </header>
 <main id="main">
 {% block content %}{% endblock %}
 </main>
 <footer>
-  <p>VacuaInterval</p>
+  <p>{{ content.site.footer }}</p>
 </footer>
 </body>
 </html>

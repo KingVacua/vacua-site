@@ -17,16 +17,12 @@ import os
 import urllib.error
 import urllib.request
 
+from app.content import CONTENT
+
 TIMEOUT = 10
 
-SUBJECT = "Confirm your address for the VacuaInterval list"
-TEXT = (
-    "Hello,\n\n"
-    "Open this link to confirm your address for the VacuaInterval list:\n\n"
-    "{link}\n\n"
-    "The link works for 48 hours and confirms one address.\n"
-    "If you did not ask for it, ignore this mail. Nothing happens.\n"
-)
+SUBJECT = CONTENT["email"]["subject"]
+TEXT = CONTENT["email"]["text"]
 
 
 def sender() -> str:

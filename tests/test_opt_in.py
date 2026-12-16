@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main, tokens
+from app.content import CONTENT
 
 KEY = "test-key-0123456789abcdef"
 EMAIL = "reader@example.com"
@@ -61,8 +62,8 @@ def test_unconfirmed_signup_says_check_your_email(monkeypatch):
     assert "/confirm?token=" in link
 
     page = c.get("/?joined=1&mail=sent")
-    assert "Check your email." in page.text
-    assert "You are on the list." not in page.text
+    assert CONTENT["home"]["states"]["check"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["already"]["heading"] not in page.text
 
 
 def test_the_confirm_link_marks_the_address(monkeypatch):
@@ -135,8 +136,8 @@ def test_a_second_signup_sends_no_second_mail(monkeypatch):
     assert r.headers["location"] == "/?joined=1&mail=pending"
     assert calls["mail"] == []
     page = c.get("/?joined=1&mail=pending")
-    assert "Check your email." in page.text
-    assert "mail I sent earlier" in page.text
+    assert CONTENT["home"]["states"]["waiting"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["waiting"]["body"] in page.text
 
 
 def test_a_confirmed_address_changes_nothing(monkeypatch):
@@ -151,7 +152,7 @@ def test_a_confirmed_address_changes_nothing(monkeypatch):
     assert r.headers["location"] == "/?already=1"
     assert calls["mail"] == []
     page = c.get("/?already=1")
-    assert "already confirmed" in page.text
+    assert CONTENT["home"]["states"]["already"]["body"] in page.text
 
 
 def test_missing_database_stops_startup(monkeypatch):
@@ -179,10 +180,10 @@ def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):
     assert calls["forget"] == [EMAIL]
 
     page = c.get("/?joined=1&mail=off")
-    assert "I could not send the email. Try again later." in page.text
-    assert "Saved, not confirmed." in page.text
-    assert "Check your email." not in page.text
-    assert "You are on the list." not in page.text
+    assert CONTENT["home"]["states"]["unsent"]["body"] in page.text
+    assert CONTENT["home"]["states"]["unsent"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["check"]["heading"] not in page.text
+    assert CONTENT["home"]["states"]["already"]["heading"] not in page.text
 
 
 def test_healthz_does_not_show_keys_or_database_url(monkeypatch):

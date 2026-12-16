@@ -1,95 +1,60 @@
 {% extends "base.html" %}
-{% block title %}VacuaInterval — one universe, a novel and a game{% endblock %}
-{% block description %}VacuaInterval is one universe. A graphic novel and a co-op game, Rift Wardens, grow from one shared canon.{% endblock %}
+{% block title %}{{ content.home.title }}{% endblock %}
+{% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">VacuaInterval</p>
-  <h1>One universe.<br>A novel and a game.</h1>
-  <p class="lede">
-    A graphic novel, and a co-op game called Rift Wardens. Both grow from one
-    shared canon, so the world keeps one shape in both.
-  </p>
+  <p class="eyebrow">{{ content.home.eyebrow }}</p>
+  <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
+  <p class="lede">{{ content.home.lead }}</p>
 
   <section class="cards">
+    {% for card in content.home.cards %}
     <article>
-      <h2>The graphic novel</h2>
-      <p>Script, panels and lettering. In production now.</p>
+      <h2>{{ card.heading }}</h2>
+      <p>{{ card.body }}</p>
     </article>
-    <article>
-      <h2>Rift Wardens</h2>
-      <p>A co-op game in the same world. Same rules, its own play.</p>
-    </article>
-    <article>
-      <h2>One canon</h2>
-      <p>Characters, factions, timeline and style sit in one place. Neither product makes its own version.</p>
-    </article>
+    {% endfor %}
   </section>
 
   {% if panel %}
   <section class="canon-panel">
-    <p class="eyebrow">From the canon</p>
+    <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
     <h2>{{ panel.character }}</h2>
     <p>{{ panel.action }}</p>
     <figure>
       {% if panel.image %}
       <img src="{{ panel.image }}" alt="{{ panel.image_alt }}">
       {% else %}
-      <div class="slot">Image slot</div>
+      <div class="slot">{{ content.home.canon.image_slot }}</div>
       {% endif %}
       {% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
     </figure>
-    <p class="source">From the canon of VacuaInterval.</p>
+    <p class="source">{{ content.home.canon.source_line }}</p>
   </section>
   {% endif %}
 
-  {% if state == 'confirmed' %}
+  {% if state in content.home.states %}
   <section class="join done">
-    <h2>Your address is confirmed.</h2>
-    <p>You are on the list. I will write when the first pages and the first playtest open. No other mail.</p>
-  </section>
-  {% elif state == 'already' %}
-  <section class="join done">
-    <h2>You are on the list.</h2>
-    <p>That address was already confirmed. Nothing changed.</p>
-  </section>
-  {% elif state == 'check' %}
-  <section class="join done">
-    <h2>Check your email.</h2>
-    <p>I sent one mail with one link. Open the link to confirm your address. Until you do, you are not on the list.</p>
-  </section>
-  {% elif state == 'waiting' %}
-  <section class="join done">
-    <h2>Check your email.</h2>
-    <p>This address is already waiting for confirmation. Open the link in the mail I sent earlier. If that link has expired, sign up again.</p>
-  </section>
-  {% elif state == 'unsent' or state == 'unreachable' %}
-  <section class="join done">
-    <h2>Saved, not confirmed.</h2>
-    <p>I could not send the email. Try again later.</p>
+    <h2>{{ content.home.states[state].heading }}</h2>
+    <p>{{ content.home.states[state].body }}</p>
   </section>
   {% else %}
   <section class="join" id="signup">
-    <h2>Get the first pages</h2>
-    <p>Join the list for the first issue preview and the first playtest. I send one mail to confirm your address.</p>
+    <h2>{{ content.home.signup.heading }}</h2>
+    <p>{{ content.home.signup.body }}</p>
     <form method="post" action="/join">
-      <label for="email">Your email</label>
+      <label for="email">{{ content.home.signup.email_label }}</label>
       <div class="row">
         <input id="email" name="email" type="email" required autocomplete="email">
-        <button type="submit">Join the list</button>
+        <button type="submit">{{ content.home.signup.button }}</button>
       </div>
     </form>
-    {% if error == 'bad' %}
-    <p class="error">That email looks wrong. Check it and try again.</p>
-    {% elif error == 'offline' %}
-    <p class="error">The list opens soon. Try again later.</p>
-    {% elif error == 'link' %}
-    <p class="error">That link is not valid. Sign up again to get a new one.</p>
-    {% elif error == 'expired' %}
-    <p class="error">That link has expired. Sign up again to get a new one.</p>
+    {% if error in content.home.errors %}
+    <p class="error">{{ content.home.errors[error] }}</p>
     {% endif %}
   </section>
   {% endif %}
 
   <p class="status">
-    In production. No date yet. The list hears first.{% if count %} {{ count }} confirmed on the list.{% endif %}
+    {{ content.home.status }}{% if count %} {{ content.home.count_line.format(count=count) }}{% endif %}
   </p>
 {% endblock %}

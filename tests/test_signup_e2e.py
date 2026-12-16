@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app.content import CONTENT
 
 KEY = "test-key-0123456789abcdef"
 EMAIL = "reader@example.com"
@@ -56,8 +57,8 @@ def test_valid_signup_stores_a_row_and_shows_success(site):
     assert answer.headers["location"] == "/?joined=1&mail=sent"
     page = client.get(answer.headers["location"])
     assert page.status_code == 200
-    assert "Check your email." in page.text
-    assert "You are on the list." not in page.text
+    assert CONTENT["home"]["states"]["check"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["already"]["heading"] not in page.text
 
     stored = rows(db_path)
     assert len(stored) == 1
@@ -86,8 +87,8 @@ def test_duplicate_email_keeps_one_row_and_shows_pending(site):
 
     page = client.get(second.headers["location"])
     assert page.status_code == 200
-    assert "Check your email." in page.text
-    assert "mail I sent earlier" in page.text
+    assert CONTENT["home"]["states"]["waiting"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["waiting"]["body"] in page.text
     assert len(rows(db_path)) == 1
     assert len(sent) == 1
 
@@ -101,7 +102,7 @@ def assert_refused(site, data):
     assert answer.headers["location"] == "/?error=bad"
     page = client.get(answer.headers["location"])
     assert page.status_code == 200
-    assert "That email looks wrong." in page.text
+    assert CONTENT["home"]["errors"]["bad"] in page.text
     assert rows(db_path) == []
     assert sent == []
 
