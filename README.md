@@ -130,6 +130,30 @@ real.
 Free Render Postgres expires. Move to a paid plan before you tell people about
 the list.
 
+## Check a live site
+
+After deploy, run one command from the repo:
+
+```sh
+python scripts/smoke_live.py https://vacua-site.onrender.com
+```
+
+It checks the live site in order and prints one line per step:
+
+- `PASS Address answers` — the live address answers.
+- `PASS Health path` — `/healthz` answers 200 with `ok`.
+- `PASS Signup page` — the signup page loads with its form.
+- `PASS Test signup` — a reserved test signup is accepted and gives a removal link.
+- `PASS Leave link` — the removal link removes the test row.
+
+The default test address is a random `smoke+...@example.com` address.
+Use `--email smoke+test@example.com` to choose one.
+The script refuses any address that is not clearly a test address.
+If you control a test domain later, add it to `RESERVED_DOMAINS` in the script.
+Use `--dry-run` to check the steps without posting a signup.
+When a line starts with `FAIL`, it names the step and the reason.
+See [DEPLOY.md](DEPLOY.md) for what to do when a step fails.
+
 ## Next steps, in order
 
 1. Add a payment page. Stripe Checkout with one plan is enough for the first
