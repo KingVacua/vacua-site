@@ -14,7 +14,7 @@ from __future__ import annotations
 import hmac
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 
@@ -44,6 +44,29 @@ create table if not exists waitlist (
   token_sent_at text
 )
 """
+
+ATTEMPTS_TABLE = """
+create table if not exists signup_attempts (
+  email text not null,
+  attempted_at timestamptz not null
+)
+"""
+
+SQLITE_ATTEMPTS_TABLE = """
+create table if not exists signup_attempts (
+  email text not null,
+  attempted_at text not null
+)
+"""
+
+ATTEMPTS_INDEX = """
+create index if not exists signup_attempts_email_time
+  on signup_attempts (email, attempted_at)
+"""
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def dsn() -> str:
@@ -134,6 +157,8 @@ def ensure_table() -> None:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(SQLITE_TABLE)
+                cur.execute(SQLITE_ATTEMPTS_TABLE)
+                cur.execute(ATTEMPTS_INDEX)
             conn.commit()
         return
     with _connect() as conn:
@@ -141,6 +166,8 @@ def ensure_table() -> None:
             cur.execute(TABLE)
             for column in COLUMNS:
                 cur.execute(column)
+            cur.execute(ATTEMPTS_TABLE)
+            cur.execute(ATTEMPTS_INDEX)
         conn.commit()
 
 
@@ -258,6 +285,37 @@ def forget_token(email: str) -> None:
                 (email,),
             )
         conn.commit()
+
+
+def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
+    """Record one signup try if this address is under the limit in the window."""
+    if not enabled():
+        return True
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from signup_attempts where email = %s and attempted_at <= %s",
+                (email, cutoff),
+            )
+            cur.execute(
+                "select count(*) from signup_attempts"
+                " where email = %s and attempted_at > %s",
+                (email, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+            if used >= limit:
+                conn.commit()
+                return False
+            cur.execute(
+                "insert into signup_attempts (email, attempted_at) values (%s, %s)",
+                (email, now),
+            )
+        conn.commit()
+    return True
 
 
 def ping() -> bool:
