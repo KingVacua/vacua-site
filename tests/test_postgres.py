@@ -12,7 +12,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, store
+from app import limits, main, store
 
 URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
@@ -180,3 +180,22 @@ def test_count_sees_the_saved_row():
 
     assert before is not None and after is not None
     assert after == before + 1
+
+
+def test_signup_attempt_limit_uses_postgres():
+    email = new_email()
+    try:
+        for _ in range(limits.SIGNUP_LIMIT):
+            assert store.allow_signup_attempt(
+                email, limits.SIGNUP_LIMIT, limits.SIGNUP_WINDOW_SECONDS
+            ) is True
+        assert store.allow_signup_attempt(
+            email, limits.SIGNUP_LIMIT, limits.SIGNUP_WINDOW_SECONDS
+        ) is False
+    finally:
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from signup_attempts where email = %s", (email,)
+                )
+            conn.commit()
