@@ -45,8 +45,11 @@ code and path.
 The job also sends two owner login requests to the running container: one with
 `X-Forwarded-Proto: https` from the trusted proxy and one without it. It checks
 that each cookie works on the next visit, that only the proxy-header request
-gets `Secure`, and prints which request kept the cookie. It starts the image
-with one required setting blank and checks that the log names
+gets `Secure`, and prints which request kept the cookie. It then sends one real
+form post and one script-style post with no person check. It checks that the
+real post saves and sends mail, that the script post stays saved as unverified
+with `mail not sent`, and prints both results. It starts the image with one
+required setting blank and checks that the log names
 `missing required setting: DATABASE_URL`. It writes the image size and start
 time to the job summary.
 

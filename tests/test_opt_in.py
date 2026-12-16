@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import main, tokens
 from app.content import CONTENT
+from form_helpers import form_fields
 
 KEY = "test-key-0123456789abcdef"
 EMAIL = "reader@example.com"
@@ -18,9 +19,15 @@ EMAIL = "reader@example.com"
 def wire(monkeypatch, begin_status="new", confirm_status="ok"):
     calls = {"begin": [], "confirm": [], "forget": [], "mail": []}
 
-    def fake_begin(email, token_hash="", expires_at=None, source="landing"):
+    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True):
         calls["begin"].append(
-            {"email": email, "hash": token_hash, "expires": expires_at, "source": source}
+            {
+                "email": email,
+                "hash": token_hash,
+                "expires": expires_at,
+                "source": source,
+                "verified": verified,
+            }
         )
         return begin_status
 
@@ -47,7 +54,11 @@ def test_unconfirmed_signup_says_check_your_email(monkeypatch):
     calls = wire(monkeypatch)
     c = TestClient(main.app)
 
-    r = c.post("/join", data={"email": "Reader@Example.com "}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data={"email": "Reader@Example.com ", **form_fields("waitlist")},
+        follow_redirects=False,
+    )
 
     assert r.headers["location"] == "/?joined=1&mail=sent"
     assert len(calls["begin"]) == 1
@@ -131,7 +142,11 @@ def test_a_second_signup_sends_no_second_mail(monkeypatch):
     calls = wire(monkeypatch, begin_status="pending")
     c = TestClient(main.app)
 
-    r = c.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data={"email": EMAIL, **form_fields("waitlist")},
+        follow_redirects=False,
+    )
 
     assert r.headers["location"] == "/?joined=1&mail=pending"
     assert calls["mail"] == []
@@ -147,7 +162,11 @@ def test_a_confirmed_address_changes_nothing(monkeypatch):
     calls = wire(monkeypatch, begin_status="confirmed")
     c = TestClient(main.app)
 
-    r = c.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data={"email": EMAIL, **form_fields("waitlist")},
+        follow_redirects=False,
+    )
 
     assert r.headers["location"] == "/?already=1"
     assert calls["mail"] == []
@@ -173,7 +192,11 @@ def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):
     calls = wire(monkeypatch)
     c = TestClient(main.app)
 
-    r = c.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data={"email": EMAIL, **form_fields("waitlist")},
+        follow_redirects=False,
+    )
 
     assert r.headers["location"] == "/?joined=1&mail=off"
     assert calls["mail"] == []

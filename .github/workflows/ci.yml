@@ -136,6 +136,10 @@ jobs:
               "VACUA_REQUEST_EMAIL": "owner@example.com",
               "VACUA_BASE_URL": "http://127.0.0.1:8000",
               "VACUA_TRUSTED_PROXY": "127.0.0.1",
+              "VACUA_FORM_HOURLY_LIMIT": "2",
+              "VACUA_FORM_DAILY_LIMIT": "10",
+              "VACUA_MAIL_HOURLY_LIMIT": "20",
+              "VACUA_FORM_MIN_SECONDS": "2",
               "VACUA_EMAIL_PROVIDER": "log",
               "VACUA_EMAIL_LOG": "",
           }
@@ -267,6 +271,81 @@ jobs:
               "Owner cookie result: with proxy header kept=yes (Secure=yes); "
               "without proxy header kept=yes (Secure=no)"
           )
+          PY
+      - name: Check form guard with real and script posts
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import re
+          import time
+          from urllib.parse import quote, urlencode
+
+          token = ""
+          for line in open(".container.env", encoding="utf-8"):
+              if line.startswith("VACUA_OWNER_TOKEN="):
+                  token = line.split("=", 1)[1].strip()
+          if not token:
+              raise SystemExit("no owner token in container settings")
+
+          def request(method, path, body=None, headers=None):
+              headers = dict(headers or {})
+              if body is not None:
+                  headers["Content-Type"] = "application/x-www-form-urlencoded"
+              conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+              conn.request(method, path, body=body, headers=headers)
+              answer = conn.getresponse()
+              data = answer.read().decode("utf-8", "replace")
+              status = answer.status
+              location = answer.getheader("Location", "")
+              conn.close()
+              return status, location, data
+
+          real_headers = {"X-Forwarded-For": "198.51.100.10", "X-Forwarded-Proto": "https"}
+          script_headers = {"X-Forwarded-For": "198.51.100.11", "X-Forwarded-Proto": "https"}
+
+          page_status, _, page = request("GET", "/", headers=real_headers)
+          found = re.search(r'name="form_started" value="([^"]+)"', page)
+          if page_status != 200 or not found:
+              raise SystemExit("GET / has no form open field (HTTP %d)" % page_status)
+          time.sleep(2.2)
+          real_body = urlencode(
+              {
+                  "email": "real-person@example.com",
+                  "form_started": found.group(1),
+                  "person_check": "blue",
+              }
+          )
+          real_status, real_location, _ = request(
+              "POST", "/join", body=real_body, headers=real_headers
+          )
+          if real_status != 303 or real_location != "/?joined=1&mail=sent":
+              raise SystemExit(
+                  "real post failed: HTTP %d %s" % (real_status, real_location)
+              )
+
+          script_body = urlencode({"email": "script-post@example.com"})
+          script_status, script_location, _ = request(
+              "POST", "/join", body=script_body, headers=script_headers
+          )
+          if script_status != 303 or script_location != "/?joined=1&mail=off":
+              raise SystemExit(
+                  "script post was not kept unverified: HTTP %d %s"
+                  % (script_status, script_location)
+              )
+
+          owner_status, _, owner_page = request(
+              "GET", "/owner?token=" + quote(token)
+          )
+          if owner_status != 200:
+              raise SystemExit("owner page failed: HTTP %d" % owner_status)
+          if "Unverified entries: 1" not in owner_page:
+              raise SystemExit("owner page does not show one unverified entry")
+          if "mail not sent" not in owner_page:
+              raise SystemExit("owner page does not show mail not sent")
+
+          print("real post: kept=yes, mail=sent, verified=yes")
+          print("script post: kept=yes, unverified=yes, mail=off (mail not sent)")
+          print("Form guard result: real post accepted with mail; script post refused mail and marked unverified")
           PY
       - name: Check missing setting stops the container
         run: |

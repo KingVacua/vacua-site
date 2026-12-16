@@ -95,6 +95,11 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "Check owner cookie behind proxy",
         "with proxy header",
         "without proxy header",
+        "Check form guard with real and script posts",
+        "real post",
+        "script post",
+        "VACUA_FORM_HOURLY_LIMIT",
+        "VACUA_MAIL_HOURLY_LIMIT",
     ):
         assert needle in job, needle
 

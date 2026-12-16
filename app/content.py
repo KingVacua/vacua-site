@@ -25,6 +25,9 @@ CONTENT = {
         "preview_image_width": 1200,
         "preview_image_height": 630,
     },
+    "forms": {
+        "person_check": "What color is the sky on a clear day?",
+    },
     "home": {
         "title": "VacuaInterval — one universe, a novel and a game",
         "description": "VacuaInterval is one universe. A graphic novel and a co-op game, Rift Wardens, grow from one shared canon.",

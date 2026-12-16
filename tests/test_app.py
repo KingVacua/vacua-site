@@ -4,12 +4,13 @@ from fastapi.testclient import TestClient
 
 from app import main, store
 from app.content import CONTENT
+from form_helpers import with_form
 
 
 def client(monkeypatch, saved=None, offline=False, begin_status=None):
     calls = []
 
-    def fake_begin(email, token_hash="", expires_at=None, source="landing"):
+    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True):
         calls.append((email, source))
         return "offline" if offline else (begin_status or "new")
 
@@ -46,7 +47,11 @@ def test_bad_email_is_refused(monkeypatch):
 
 def test_good_email_is_saved(monkeypatch):
     c, calls = client(monkeypatch)
-    r = c.post("/join", data={"email": "Reader@Example.com "}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data=with_form({"email": "Reader@Example.com "}, "waitlist"),
+        follow_redirects=False,
+    )
     assert r.status_code == 303
     assert r.headers["location"] == "/?joined=1&mail=off"
     assert calls == [("reader@example.com", "landing")]
@@ -54,7 +59,11 @@ def test_good_email_is_saved(monkeypatch):
 
 def test_no_database_says_so(monkeypatch):
     c, _ = client(monkeypatch, offline=True)
-    r = c.post("/join", data={"email": "reader@example.com"}, follow_redirects=False)
+    r = c.post(
+        "/join",
+        data=with_form({"email": "reader@example.com"}, "waitlist"),
+        follow_redirects=False,
+    )
     assert r.headers["location"] == "/?error=offline"
     page = c.get("/?error=offline")
     assert CONTENT["home"]["errors"]["offline"] in page.text

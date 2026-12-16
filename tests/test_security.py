@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import limits, main, security, store
 from app.content import CONTENT
+from form_helpers import with_form
 
 KEY = "test-key-0123456789abcdef"
 START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
@@ -36,6 +37,8 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "log")
     monkeypatch.setenv("VACUA_EMAIL_LOG", str(tmp_path / "mail.log"))
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     monkeypatch.setattr(
         main.emailer,
@@ -145,7 +148,9 @@ def test_cookie_flags_on_http_and_signing_link_still_works(site, monkeypatch):
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
 
     answer = client.post(
-        "/join", data={"email": "http-reader@example.com"}, follow_redirects=False
+        "/join",
+        data=with_form({"email": "http-reader@example.com"}, "waitlist"),
+        follow_redirects=False,
     )
 
     assert answer.status_code == 303
@@ -175,7 +180,9 @@ def test_cookie_flags_on_https(site, monkeypatch):
     monkeypatch.setenv("VACUA_BASE_URL", "https://vacua.example")
 
     answer = client.post(
-        "/join", data={"email": "https-reader@example.com"}, follow_redirects=False
+        "/join",
+        data=with_form({"email": "https-reader@example.com"}, "waitlist"),
+        follow_redirects=False,
     )
 
     assert answer.status_code == 303
@@ -187,27 +194,29 @@ def test_cookie_flags_on_https(site, monkeypatch):
     assert sent[-1][1].startswith("https://vacua.example/confirm?token=")
 
 
-def test_per_address_limit_refuses_the_21st_signup(site):
+def test_per_address_limit_refuses_third_signup_in_an_hour(site, monkeypatch):
     client, db_path, clock, _ = site
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "2")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "10")
 
-    for index in range(limits.ADDRESS_LIMIT):
+    for index in range(2):
         answer = client.post(
             "/join",
-            data={"email": "reader-%d@example.com" % index},
+            data=with_form({"email": "reader-%d@example.com" % index}, "waitlist"),
             follow_redirects=False,
         )
         assert answer.status_code == 303, (index, answer.text)
 
     refused = client.post(
         "/join",
-        data={"email": "reader-21@example.com"},
+        data=with_form({"email": "reader-2@example.com"}, "waitlist"),
         follow_redirects=False,
     )
 
     assert refused.status_code == 429
     assert refused.text == limits.TOO_MANY_LINE
-    assert refused.headers["retry-after"] == str(limits.ADDRESS_WINDOW_SECONDS)
-    assert len(query_rows(db_path, "select email from waitlist")) == limits.ADDRESS_LIMIT
+    assert refused.headers["retry-after"] == str(limits.FORM_HOUR_SECONDS)
+    assert len(query_rows(db_path, "select email from waitlist")) == 2
 
     early = client.post(
         "/join",
@@ -218,76 +227,74 @@ def test_per_address_limit_refuses_the_21st_signup(site):
     assert early.status_code == 429
     assert early.text == limits.TOO_MANY_LINE
 
-    clock["now"] = START + timedelta(seconds=limits.ADDRESS_WINDOW_SECONDS + 1)
+    clock["now"] = START + timedelta(seconds=limits.FORM_HOUR_SECONDS + 1)
     allowed = client.post(
         "/join",
-        data={"email": "reader-22@example.com"},
+        data=with_form({"email": "reader-3@example.com"}, "waitlist"),
         follow_redirects=False,
     )
     assert allowed.status_code == 303
 
 
-def test_per_address_limit_refuses_the_21st_request(site):
+def test_per_address_limit_refuses_third_request_in_an_hour(site, monkeypatch):
     client, db_path, clock, _ = site
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "2")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "10")
 
-    for index in range(limits.ADDRESS_LIMIT):
+    for index in range(2):
         answer = client.post(
             "/services/request",
-            data={**REQUEST, "email": "owner-%d@example.com" % index},
+            data=with_form(
+                {**REQUEST, "email": "owner-%d@example.com" % index}, "request"
+            ),
             follow_redirects=False,
         )
         assert answer.status_code == 200, (index, answer.text)
 
     refused = client.post(
         "/services/request",
-        data={**REQUEST, "email": "owner-21@example.com"},
+        data=with_form({**REQUEST, "email": "owner-2@example.com"}, "request"),
         follow_redirects=False,
     )
 
     assert refused.status_code == 429
     assert refused.text == limits.REQUEST_TOO_MANY_LINE
-    assert refused.headers["retry-after"] == str(limits.ADDRESS_WINDOW_SECONDS)
-    assert (
-        len(query_rows(db_path, "select email from service_requests"))
-        == limits.ADDRESS_LIMIT
-    )
+    assert refused.headers["retry-after"] == str(limits.FORM_HOUR_SECONDS)
+    assert len(query_rows(db_path, "select email from service_requests")) == 2
 
-    clock["now"] = START + timedelta(seconds=limits.ADDRESS_WINDOW_SECONDS + 1)
+    clock["now"] = START + timedelta(seconds=limits.FORM_HOUR_SECONDS + 1)
     allowed = client.post(
         "/services/request",
-        data={**REQUEST, "email": "owner-22@example.com"},
+        data=with_form({**REQUEST, "email": "owner-3@example.com"}, "request"),
         follow_redirects=False,
     )
     assert allowed.status_code == 200
 
 
-def test_address_limit_counts_both_forms_together(site):
+def test_each_form_address_limit_is_independent(site, monkeypatch):
     client, db_path, _, _ = site
-    for index in range(limits.ADDRESS_LIMIT // 2):
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "2")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "10")
+    for index in range(2):
         signup = client.post(
             "/join",
-            data={"email": "mixed-%d@example.com" % index},
+            data=with_form({"email": "mixed-%d@example.com" % index}, "waitlist"),
             follow_redirects=False,
         )
         assert signup.status_code == 303
-        request = client.post(
-            "/services/request",
-            data={**REQUEST, "email": "mixed-owner-%d@example.com" % index},
-            follow_redirects=False,
-        )
-        assert request.status_code == 200
-
     refused = client.post(
-        "/services/request",
-        data={**REQUEST, "email": "mixed-owner-20@example.com"},
+        "/join",
+        data=with_form({"email": "mixed-2@example.com"}, "waitlist"),
         follow_redirects=False,
     )
     assert refused.status_code == 429
-    assert refused.text == limits.REQUEST_TOO_MANY_LINE
-    assert (
-        len(query_rows(db_path, "select email from service_requests"))
-        == limits.ADDRESS_LIMIT // 2
+    request = client.post(
+        "/services/request",
+        data=with_form({**REQUEST, "email": "mixed-owner@example.com"}, "request"),
+        follow_redirects=False,
     )
+    assert request.status_code == 200
+    assert len(query_rows(db_path, "select email from waitlist")) == 2
 
 
 def test_overlong_request_fields_are_refused_with_its_plain_line(site):
@@ -334,12 +341,15 @@ def test_request_fields_are_stripped_before_saving(site):
 
     answer = client.post(
         "/services/request",
-        data={
-            "name": "  Sam Reader  ",
-            "email": "  Owner@Example.COM ",
-            "repository": "  https://example.org/example-org/sample-app  ",
-            "note": "  Please look at tests.  ",
-        },
+        data=with_form(
+            {
+                "name": "  Sam Reader  ",
+                "email": "  Owner@Example.COM ",
+                "repository": "  https://example.org/example-org/sample-app  ",
+                "note": "  Please look at tests.  ",
+            },
+            "request",
+        ),
         follow_redirects=False,
     )
 
@@ -373,16 +383,22 @@ def test_security_txt_answers_with_contact_from_content(site):
     assert_security_headers(answer)
 
 
-def test_rate_limit_and_body_limit_responses_keep_headers(site):
-    client, db_path, _, _ = site
-    for _ in range(limits.ADDRESS_LIMIT):
+def test_rate_limit_and_body_limit_responses_keep_headers(site, monkeypatch):
+    client, _db_path, _, _ = site
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "2")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "10")
+    for index in range(2):
         client.post(
             "/services/request",
-            data={**REQUEST, "email": "owner-%d@example.com" % _},
+            data=with_form(
+                {**REQUEST, "email": "owner-%d@example.com" % index}, "request"
+            ),
             follow_redirects=False,
         )
     limited = client.post(
-        "/services/request", data=REQUEST, follow_redirects=False
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
     )
     assert limited.status_code == 429
     assert_security_headers(limited)

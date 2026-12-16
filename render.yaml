@@ -34,6 +34,18 @@ services:
       # Optional. Trust forwarded https headers only from this proxy: yes, an address, or no.
       - key: VACUA_TRUSTED_PROXY
         value: no
+      # Optional. Form posts one address may make per hour for each form.
+      - key: VACUA_FORM_HOURLY_LIMIT
+        value: "2"
+      # Optional. Form posts one address may make per day for each form.
+      - key: VACUA_FORM_DAILY_LIMIT
+        value: "10"
+      # Optional. Mails the app may send in one hour across all forms.
+      - key: VACUA_MAIL_HOURLY_LIMIT
+        value: "20"
+      # Optional. Minimum seconds between opening a form and sending it.
+      - key: VACUA_FORM_MIN_SECONDS
+        value: "2"
       # Optional. Mail provider name. Use resend on the live site and log for local runs.
       - key: VACUA_EMAIL_PROVIDER
         value: resend

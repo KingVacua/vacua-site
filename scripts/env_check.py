@@ -66,6 +66,18 @@ EFFECTS = {
         "The log mailer prints one JSON line per mail instead of writing to "
         "this file."
     ),
+    "VACUA_FORM_HOURLY_LIMIT": (
+        "The app uses 2 posts per hour for each form from one address."
+    ),
+    "VACUA_FORM_DAILY_LIMIT": (
+        "The app uses 10 posts per day for each form from one address."
+    ),
+    "VACUA_MAIL_HOURLY_LIMIT": (
+        "The app uses 20 mails per hour across all forms."
+    ),
+    "VACUA_FORM_MIN_SECONDS": (
+        "The app uses 2 seconds as the minimum time from form open to send."
+    ),
 }
 
 SECRET_PARTS = ("SECRET", "KEY", "TOKEN", "PASSWORD", "PASS", "DATABASE_URL", "DSN")

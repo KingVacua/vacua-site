@@ -16,6 +16,10 @@ EXPECTED_KEYS = {
     "VACUA_REQUEST_EMAIL",
     "VACUA_BASE_URL",
     "VACUA_TRUSTED_PROXY",
+    "VACUA_FORM_HOURLY_LIMIT",
+    "VACUA_FORM_DAILY_LIMIT",
+    "VACUA_MAIL_HOURLY_LIMIT",
+    "VACUA_FORM_MIN_SECONDS",
     "VACUA_EMAIL_PROVIDER",
     "VACUA_EMAIL_LOG",
 }
@@ -42,7 +46,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 10 app settings match render.yaml."]
+    assert lines == ["PASS: 14 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -174,7 +178,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 10
+    assert len(lines) == 14
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
@@ -190,4 +194,8 @@ def test_list_names_every_setting_with_default_and_required_flag():
         in by_key["VACUA_EMAIL_PROVIDER"]
     )
     assert "VACUA_EMAIL_LOG: optional; default: ''" in by_key["VACUA_EMAIL_LOG"]
+    assert "VACUA_FORM_HOURLY_LIMIT: optional; default: '2'" in by_key["VACUA_FORM_HOURLY_LIMIT"]
+    assert "VACUA_FORM_DAILY_LIMIT: optional; default: '10'" in by_key["VACUA_FORM_DAILY_LIMIT"]
+    assert "VACUA_MAIL_HOURLY_LIMIT: optional; default: '20'" in by_key["VACUA_MAIL_HOURLY_LIMIT"]
+    assert "VACUA_FORM_MIN_SECONDS: optional; default: '2'" in by_key["VACUA_FORM_MIN_SECONDS"]
     assert all("if missing:" in line for line in lines)

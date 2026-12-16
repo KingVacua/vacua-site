@@ -27,6 +27,7 @@ import sys
 import urllib.error
 import urllib.request
 
+from app import limits, store
 from app.content import CONTENT
 
 TIMEOUT = 10
@@ -112,10 +113,23 @@ def log_failure(kind: str, reason, status_code: int | None = None) -> None:
     logger.warning("request %s mail failed: %s", kind, safe)
 
 
-def _deliver(to: str, message: dict) -> tuple[str, dict]:
+def _reserve(count: int) -> bool:
+    """Reserve room under the hourly mail cap. No address in any log line."""
+    try:
+        return store.claim_mail_slots(
+            count, limits.mail_hourly_limit(), limits.MAIL_HOUR_SECONDS
+        )
+    except Exception:
+        logger.warning("mail limit check failed")
+        return False
+
+
+def _deliver(to: str, message: dict, reserved: bool = False) -> tuple[str, dict]:
     """Send one message. Return a status and the provider fields."""
     if not configured():
         return "skipped", {"error": "mail is not configured", "status_code": None}
+    if not reserved and not _reserve(1):
+        return "limited", {"error": "hourly mail limit reached", "status_code": None}
     name = provider()
     try:
         response = SENDERS[name](to, message)
@@ -215,9 +229,11 @@ def send_request_emails(
         ("owner", request_email(), messages["owner"]),
         ("visitor", email, messages["visitor"]),
     )
+    if configured() and not _reserve(len(targets)):
+        return {"owner": "limited", "visitor": "limited"}
     statuses: dict[str, str] = {}
     for kind, to, message in targets:
-        status, info = _deliver(to, message)
+        status, info = _deliver(to, message, reserved=True)
         statuses[kind] = status
         if status != "sent":
             log_failure(kind, info.get("error", ""), info.get("status_code"))

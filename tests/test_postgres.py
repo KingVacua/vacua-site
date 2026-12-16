@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import limits, main, store, tokens
+from form_helpers import with_form
 
 URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 
@@ -76,7 +77,11 @@ def test_the_same_email_twice_saves_one_row():
 def test_the_form_saves_through_the_route():
     email = new_email()
     with TestClient(main.app) as client:
-        answer = client.post("/join", data={"email": email}, follow_redirects=False)
+        answer = client.post(
+            "/join",
+            data=with_form({"email": email}, "waitlist"),
+            follow_redirects=False,
+        )
 
     rows = read_rows(email)
     delete_row(email)
@@ -201,27 +206,29 @@ def test_signup_attempt_limit_uses_postgres():
             conn.commit()
 
 
-def test_address_attempt_limit_uses_postgres():
+def test_form_address_limit_uses_postgres():
     address = "probe-" + uuid.uuid4().hex[:10]
+    scope_name = "probe-" + uuid.uuid4().hex[:10]
     try:
-        for _ in range(limits.ADDRESS_LIMIT):
-            assert store.allow_address_attempt(
-                "forms",
+        for _ in range(limits.form_hourly_limit()):
+            assert store.allow_form_post(
+                scope_name,
                 address,
-                limits.ADDRESS_LIMIT,
-                limits.ADDRESS_WINDOW_SECONDS,
-            ) is True
-        assert store.allow_address_attempt(
-            "forms",
+                limits.form_hourly_limit(),
+                limits.form_daily_limit(),
+            ) == "ok"
+        assert store.allow_form_post(
+            scope_name,
             address,
-            limits.ADDRESS_LIMIT,
-            limits.ADDRESS_WINDOW_SECONDS,
-        ) is False
+            limits.form_hourly_limit(),
+            limits.form_daily_limit(),
+        ) == "hourly"
     finally:
         with psycopg.connect(URL) as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "delete from address_attempts where address = %s", (address,)
+                    "delete from address_attempts where scope = %s and address = %s",
+                    (scope_name, address),
                 )
             conn.commit()
 

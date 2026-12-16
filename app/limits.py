@@ -1,4 +1,6 @@
-"""Limits for the public forms. Change the numbers in one place here."""
+"""Limits for the public forms. Change the default numbers here."""
+
+import os
 
 from app.content import CONTENT
 
@@ -19,9 +21,43 @@ REQUEST_MAIL_WINDOW_SECONDS = 10 * 60
 # One request POST body may be this many bytes.
 MAX_REQUEST_BODY_BYTES = 2048
 
-# One client address may make this many form attempts in this many seconds.
-ADDRESS_LIMIT = 20
-ADDRESS_WINDOW_SECONDS = 10 * 60
+# Form and mail limits can be changed with environment settings.
+DEFAULT_FORM_HOURLY_LIMIT = 2
+DEFAULT_FORM_DAILY_LIMIT = 10
+DEFAULT_MAIL_HOURLY_LIMIT = 20
+DEFAULT_FORM_MIN_SECONDS = 2
+FORM_HOUR_SECONDS = 60 * 60
+FORM_DAY_SECONDS = 24 * 60 * 60
+MAIL_HOUR_SECONDS = 60 * 60
+
+
+def _positive(raw: str, default: int) -> int:
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def form_hourly_limit() -> int:
+    raw = os.environ.get("VACUA_FORM_HOURLY_LIMIT", "2")
+    return _positive(raw, DEFAULT_FORM_HOURLY_LIMIT)
+
+
+def form_daily_limit() -> int:
+    raw = os.environ.get("VACUA_FORM_DAILY_LIMIT", "10")
+    return _positive(raw, DEFAULT_FORM_DAILY_LIMIT)
+
+
+def mail_hourly_limit() -> int:
+    raw = os.environ.get("VACUA_MAIL_HOURLY_LIMIT", "20")
+    return _positive(raw, DEFAULT_MAIL_HOURLY_LIMIT)
+
+
+def form_min_seconds() -> int:
+    raw = os.environ.get("VACUA_FORM_MIN_SECONDS", "2")
+    return _positive(raw, DEFAULT_FORM_MIN_SECONDS)
+
 
 # Maximum number of characters in each form field, after stripping spaces.
 EMAIL_MAX_LENGTH = 254

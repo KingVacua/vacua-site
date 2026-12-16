@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.content import CONTENT
+from form_helpers import with_form
 
 KEY = "test-key-0123456789abcdef"
 EMAIL = "reader@example.com"
@@ -50,7 +51,9 @@ def test_valid_signup_stores_a_row_and_shows_success(site):
     client, db_path, sent = site
 
     answer = client.post(
-        "/join", data={"email": " Reader@Example.com "}, follow_redirects=False
+        "/join",
+        data=with_form({"email": " Reader@Example.com "}, "waitlist"),
+        follow_redirects=False,
     )
 
     assert answer.status_code == 303
@@ -75,12 +78,16 @@ def test_valid_signup_stores_a_row_and_shows_success(site):
 def test_duplicate_email_keeps_one_row_and_shows_pending(site):
     client, db_path, sent = site
 
-    first = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    first = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
     assert first.status_code == 303
     assert first.headers["location"] == "/?joined=1&mail=sent"
 
     second = client.post(
-        "/join", data={"email": "READER@example.com"}, follow_redirects=False
+        "/join",
+        data=with_form({"email": "READER@example.com"}, "waitlist"),
+        follow_redirects=False,
     )
     assert second.status_code == 303
     assert second.headers["location"] == "/?joined=1&mail=pending"
