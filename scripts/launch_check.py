@@ -211,6 +211,12 @@ def banned_findings(
             finding = (page_name, key, "banned word: %s" % word)
             if finding not in findings:
                 findings.append(finding)
+    for _label, line in public_words_check.response_text_states(content):
+        for word in public_words_check.find_banned_words(line):
+            key = _key_with_word(content, "services", word)
+            finding = ("services", key, "banned word: %s" % word)
+            if finding not in findings:
+                findings.append(finding)
     return findings
 
 

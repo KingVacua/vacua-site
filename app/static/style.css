@@ -187,6 +187,29 @@ button:hover { filter: brightness(1.08); }
 
 .error { color: var(--accent); font-size: 14px; margin: var(--space-2) 0 0; }
 .contact-line { font-size: 19px; }
+.price { font-size: 22px; font-weight: 650; margin: 0 0 var(--space-1); }
+main h2 { margin: var(--space-5) 0 var(--space-2); font-size: 20px; line-height: 1.3; }
+.plain-list { max-width: var(--measure); margin: 0 0 var(--space-4); padding-left: var(--space-4); }
+.plain-list li { margin: 0 0 var(--space-1); }
+.stack { display: grid; gap: var(--space-1); }
+.stack label { margin: var(--space-2) 0 0; }
+.stack label:first-child { margin-top: 0; }
+.stack button { margin-top: var(--space-2); }
+.sample-repo { font-weight: 650; margin: 0 0 var(--space-3); }
+.report {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.report section {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.report h2 { margin: 0 0 var(--space-2); font-size: 16px; line-height: 1.3; }
+.report ul { margin: 0; padding-left: var(--space-4); color: var(--muted); font-size: 15px; }
+.report li { margin: 0 0 var(--space-1); }
 
 .status {
   font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -269,4 +292,5 @@ footer p { margin: 0; }
   .join { padding: var(--space-4); }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cards article:last-child { grid-column: 1 / -1; }
+  .report { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

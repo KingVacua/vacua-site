@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ content.services.title }}{% endblock %}
+{% block description %}{{ content.services.description }}{% endblock %}
+{% block content %}
+  <p class="eyebrow">{{ content.services.eyebrow }}</p>
+  <h1>{{ content.services.heading }}</h1>
+  <p class="lede">{{ content.services.lead }}</p>
+  <p class="price">{{ content.services.price }}</p>
+  <p>{{ content.services.price_note }}</p>
+
+  <h2>{{ content.services.what_heading }}</h2>
+  <ul class="plain-list">
+    {% for line in content.services.what %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ul>
+
+  <section class="join" id="request">
+    <h2>{{ content.services.form.heading }}</h2>
+    <p>{{ content.services.form.body }}</p>
+    <form class="stack" method="post" action="/services/request">
+      <label for="name">{{ content.services.form.name_label }}</label>
+      <input id="name" name="name" type="text" required maxlength="100" autocomplete="name">
+      <label for="email">{{ content.services.form.email_label }}</label>
+      <input id="email" name="email" type="email" required autocomplete="email">
+      <label for="repository">{{ content.services.form.repository_label }}</label>
+      <input id="repository" name="repository" type="text" required maxlength="300">
+      <label for="note">{{ content.services.form.note_label }}</label>
+      <input id="note" name="note" type="text" maxlength="500">
+      <button type="submit">{{ content.services.form.button }}</button>
+    </form>
+  </section>
+
+  <h2>{{ content.services.start_heading }}</h2>
+  <p>{{ content.services.start }}</p>
+  <h2>{{ content.services.stop_heading }}</h2>
+  <p>{{ content.services.stop }}</p>
+  <p><a href="/services/sample">{{ content.services.sample_link }}</a></p>
+{% endblock %}

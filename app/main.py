@@ -32,6 +32,7 @@ templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["content"] = CONTENT
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
+REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
 
 STATE_FOR_MAIL = {
     "sent": "check",
@@ -45,35 +46,47 @@ PAGE_ROUTES = (
     ("/universe", "universe.html"),
     ("/novel", "novel.html"),
     ("/game", "game.html"),
+    ("/services", "services.html"),
+    ("/services/sample", "services_sample.html"),
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
 )
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
-class SignupBodyLimitMiddleware:
-    """Refuse POST /join bodies over the limit before form parsing."""
+class FormBodyLimitMiddleware:
+    """Refuse POST form bodies over each route limit before parsing."""
 
-    def __init__(self, app, max_bytes: int = limits.MAX_SIGNUP_BODY_BYTES):
+    def __init__(self, app, rules: dict | None = None):
         self.app = app
-        self.max_bytes = max_bytes
+        self.rules = (
+            {
+                "/join": (limits.MAX_SIGNUP_BODY_BYTES, limits.TOO_BIG_LINE),
+                "/services/request": (
+                    limits.MAX_REQUEST_BODY_BYTES,
+                    limits.REQUEST_TOO_BIG_LINE,
+                ),
+            }
+            if rules is None
+            else rules
+        )
 
-    async def _too_big(self, scope, receive, send):
+    async def _too_big(self, scope, receive, send, line: str):
         response = PlainTextResponse(
-            limits.TOO_BIG_LINE,
+            line,
             status_code=413,
             headers={"connection": "close"},
         )
         await response(scope, receive, send)
 
     async def __call__(self, scope, receive, send):
-        if (
-            scope["type"] != "http"
-            or scope.get("method") != "POST"
-            or scope.get("path") != "/join"
-        ):
+        rule = None
+        if scope["type"] == "http" and scope.get("method") == "POST":
+            rule = self.rules.get(scope.get("path", ""))
+        if rule is None:
             await self.app(scope, receive, send)
             return
+        max_bytes, line = rule
         headers = {
             key.decode("latin1").lower(): value.decode("latin1")
             for key, value in scope.get("headers", [])
@@ -84,8 +97,8 @@ class SignupBodyLimitMiddleware:
                 declared = int(length)
             except ValueError:
                 declared = 0
-            if declared > self.max_bytes:
-                await self._too_big(scope, receive, send)
+            if declared > max_bytes:
+                await self._too_big(scope, receive, send, line)
                 return
         chunks = []
         total = 0
@@ -95,8 +108,8 @@ class SignupBodyLimitMiddleware:
                 return
             chunk = message.get("body", b"")
             total += len(chunk)
-            if total > self.max_bytes:
-                await self._too_big(scope, receive, send)
+            if total > max_bytes:
+                await self._too_big(scope, receive, send, line)
                 return
             chunks.append(chunk)
             if not message.get("more_body", False):
@@ -163,7 +176,7 @@ if _missing_at_import:
     raise SystemExit(_startup_line(_missing_at_import))
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, lifespan=lifespan)
-app.add_middleware(SignupBodyLimitMiddleware)
+app.add_middleware(FormBodyLimitMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
@@ -352,6 +365,60 @@ def confirm(token: str = ""):
     if status == "offline":
         return RedirectResponse("/?error=offline", status_code=303)
     return RedirectResponse("/?error=link", status_code=303)
+
+
+@app.post("/services/request")
+async def service_request(request: Request):
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    try:
+        form = await request.form()
+    except Exception:
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    raw = {
+        key: form.get(key, "")
+        for key in ("name", "email", "repository", "note")
+    }
+    if not all(isinstance(value, str) for value in raw.values()):
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    name = raw["name"].strip()
+    email = raw["email"].strip().lower()
+    repository = raw["repository"].strip()
+    note = raw["note"].strip()
+    errors = CONTENT["services"]["errors"]
+    if not name or len(name) > 100:
+        return PlainTextResponse(errors["name"], status_code=400)
+    if len(email) > 254 or not EMAIL_RE.match(email):
+        return PlainTextResponse(errors["email"], status_code=400)
+    if (
+        not repository
+        or len(repository) > 300
+        or not REPOSITORY_RE.match(repository)
+    ):
+        return PlainTextResponse(errors["repository"], status_code=400)
+    if len(note) > 500:
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    try:
+        if not store.allow_request_attempt(
+            email, limits.REQUEST_LIMIT, limits.REQUEST_WINDOW_SECONDS
+        ):
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(limits.REQUEST_WINDOW_SECONDS)},
+            )
+        status = store.add_service_request(name, email, repository, note)
+    except Exception:
+        status = "offline"
+    if status != "ok":
+        return PlainTextResponse(errors["unavailable"], status_code=503)
+    return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)

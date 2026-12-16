@@ -79,6 +79,47 @@ create index if not exists leave_tokens_email
   on leave_tokens (email)
 """
 
+SERVICE_REQUESTS_TABLE = """
+create table if not exists service_requests (
+  id bigserial primary key,
+  name text not null,
+  email text not null,
+  repository text not null,
+  note text not null default '',
+  created_at timestamptz not null default now()
+)
+"""
+
+SQLITE_SERVICE_REQUESTS_TABLE = """
+create table if not exists service_requests (
+  id integer primary key autoincrement,
+  name text not null,
+  email text not null,
+  repository text not null,
+  note text not null default '',
+  created_at text not null default (datetime('now'))
+)
+"""
+
+REQUEST_ATTEMPTS_TABLE = """
+create table if not exists request_attempts (
+  email text not null,
+  attempted_at timestamptz not null
+)
+"""
+
+SQLITE_REQUEST_ATTEMPTS_TABLE = """
+create table if not exists request_attempts (
+  email text not null,
+  attempted_at text not null
+)
+"""
+
+REQUEST_ATTEMPTS_INDEX = """
+create index if not exists request_attempts_email_time
+  on request_attempts (email, attempted_at)
+"""
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -201,6 +242,9 @@ def ensure_table() -> None:
                 cur.execute(ATTEMPTS_INDEX)
                 cur.execute(LEAVE_TABLE)
                 cur.execute(LEAVE_INDEX)
+                cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
+                cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
+                cur.execute(REQUEST_ATTEMPTS_INDEX)
             conn.commit()
         return
     with _connect() as conn:
@@ -212,6 +256,9 @@ def ensure_table() -> None:
             cur.execute(ATTEMPTS_INDEX)
             cur.execute(LEAVE_TABLE)
             cur.execute(LEAVE_INDEX)
+            cur.execute(SERVICE_REQUESTS_TABLE)
+            cur.execute(REQUEST_ATTEMPTS_TABLE)
+            cur.execute(REQUEST_ATTEMPTS_INDEX)
         conn.commit()
 
 
@@ -402,6 +449,55 @@ def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
                 return False
             cur.execute(
                 "insert into signup_attempts (email, attempted_at) values (%s, %s)",
+                (email, now),
+            )
+        conn.commit()
+    return True
+
+
+def add_service_request(
+    name: str, email: str, repository: str, note: str = ""
+) -> str:
+    """Save one service request. Returns "ok" or "offline"."""
+    if not enabled():
+        return "offline"
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into service_requests"
+                " (name, email, repository, note) values (%s, %s, %s, %s)",
+                (name, email, repository, note),
+            )
+        conn.commit()
+    return "ok"
+
+
+def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
+    """Record one request try if this address is under the limit in the window."""
+    if not enabled():
+        return True
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from request_attempts where email = %s and attempted_at <= %s",
+                (email, cutoff),
+            )
+            cur.execute(
+                "select count(*) from request_attempts"
+                " where email = %s and attempted_at > %s",
+                (email, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+            if used >= limit:
+                conn.commit()
+                return False
+            cur.execute(
+                "insert into request_attempts (email, attempted_at) values (%s, %s)",
                 (email, now),
             )
         conn.commit()

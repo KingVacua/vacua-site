@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ content.services_sample.title }}{% endblock %}
+{% block description %}{{ content.services_sample.description }}{% endblock %}
+{% block content %}
+  <p class="eyebrow">{{ content.services_sample.eyebrow }}</p>
+  <h1>{{ content.services_sample.heading }}</h1>
+  <p class="lede">{{ content.services_sample.lead }}</p>
+  <p class="sample-repo">{{ content.services_sample.repository_label }} {{ content.services_sample.repository }}</p>
+
+  <div class="report">
+    {% for section in content.services_sample.sections %}
+    <section>
+      <h2>{{ section.heading }}</h2>
+      <ul>
+        {% for line in section.lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+
+  <p>
+    <a href="/services">{{ content.services_sample.back_link }}</a>
+    &middot;
+    <a href="/services#request">{{ content.services_sample.request_link }}</a>
+  </p>
+{% endblock %}
