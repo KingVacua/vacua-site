@@ -1,14 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VacuaInterval — leave the list</title>
-  <meta name="description" content="Leave the VacuaInterval waitlist.">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<main>
+{% extends "base.html" %}
+{% block title %}VacuaInterval — leave the list{% endblock %}
+{% block description %}Leave the VacuaInterval waitlist.{% endblock %}
+{% block content %}
   <p class="eyebrow">VacuaInterval</p>
   <section class="join{% if removed %} done{% endif %}">
     {% if removed %}
@@ -20,10 +13,4 @@
     {% endif %}
   </section>
   <p class="status"><a href="/">Back to the page</a></p>
-</main>
-
-<footer>
-  <p>VacuaInterval</p>
-</footer>
-</body>
-</html>
+{% endblock %}

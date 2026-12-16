@@ -1,14 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VacuaInterval — check your email</title>
-  <meta name="description" content="Check your email to confirm your address for the VacuaInterval list.">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<main>
+{% extends "base.html" %}
+{% block title %}VacuaInterval — check your email{% endblock %}
+{% block description %}Check your email to confirm your address for the VacuaInterval list.{% endblock %}
+{% block content %}
   <p class="eyebrow">VacuaInterval</p>
   <section class="join done">
     <h2>Check your email.</h2>
@@ -17,10 +10,4 @@
     <p><a href="/leave?token={{ token }}">Remove my email</a></p>
   </section>
   <p class="status">In production. No date yet. The list hears first.</p>
-</main>
-
-<footer>
-  <p>VacuaInterval</p>
-</footer>
-</body>
-</html>
+{% endblock %}
