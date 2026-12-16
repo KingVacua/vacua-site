@@ -17,12 +17,12 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import canon, emailer, store, tokens
+from app import canon, emailer, limits, store, tokens
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -35,6 +35,70 @@ STATE_FOR_MAIL = {
     "off": "unsent",
     "failed": "unreachable",
 }
+
+
+class SignupBodyLimitMiddleware:
+    """Refuse POST /join bodies over the limit before form parsing."""
+
+    def __init__(self, app, max_bytes: int = limits.MAX_SIGNUP_BODY_BYTES):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def _too_big(self, scope, receive, send):
+        response = PlainTextResponse(
+            limits.TOO_BIG_LINE,
+            status_code=413,
+            headers={"connection": "close"},
+        )
+        await response(scope, receive, send)
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope["type"] != "http"
+            or scope.get("method") != "POST"
+            or scope.get("path") != "/join"
+        ):
+            await self.app(scope, receive, send)
+            return
+        headers = {
+            key.decode("latin1").lower(): value.decode("latin1")
+            for key, value in scope.get("headers", [])
+        }
+        length = headers.get("content-length")
+        if length is not None:
+            try:
+                declared = int(length)
+            except ValueError:
+                declared = 0
+            if declared > self.max_bytes:
+                await self._too_big(scope, receive, send)
+                return
+        chunks = []
+        total = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            total += len(chunk)
+            if total > self.max_bytes:
+                await self._too_big(scope, receive, send)
+                return
+            chunks.append(chunk)
+            if not message.get("more_body", False):
+                break
+        body = b"".join(chunks)
+        replayed = False
+
+        async def replay_receive():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
 
 REQUIRED_SETTINGS = (
     "DATABASE_URL",
@@ -85,6 +149,7 @@ if _missing_at_import:
     raise SystemExit(_startup_line(_missing_at_import))
 
 app = FastAPI(title="VacuaInterval", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.add_middleware(SignupBodyLimitMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
@@ -138,10 +203,35 @@ def index(
 
 
 @app.post("/join")
-def join(request: Request, email: str = Form(default=""), source: str = Form(default="landing")):
-    email = email.strip().lower()
+async def join(request: Request):
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+    try:
+        form = await request.form()
+    except Exception:
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+
+    raw_email = form.get("email", "")
+    raw_source = form.get("source", "landing")
+    if not isinstance(raw_email, str) or not isinstance(raw_source, str):
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+
+    email = raw_email.strip().lower()
+    source = raw_source or "landing"
     if not EMAIL_RE.match(email):
         return RedirectResponse("/?error=bad", status_code=303)
+
+    if not store.allow_signup_attempt(
+        email, limits.SIGNUP_LIMIT, limits.SIGNUP_WINDOW_SECONDS
+    ):
+        return PlainTextResponse(
+            limits.TOO_MANY_LINE,
+            status_code=429,
+            headers={"Retry-After": str(limits.SIGNUP_WINDOW_SECONDS)},
+        )
 
     token = ""
     expires_at = None
