@@ -110,10 +110,21 @@ def test_all_steps_pass_against_a_local_start(live_site):
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     lines = answer.stdout.strip().splitlines()
-    assert len(lines) == 5, lines
+    assert len(lines) == 10, lines
     for line, name in zip(
         lines,
-        ["Address answers", "Health path", "Signup page", "Test signup", "Leave link"],
+        [
+            "Address answers",
+            "Health path",
+            "Signup page",
+            "Test signup",
+            "Leave link",
+            "Confirm page",
+            "404 page",
+            "Robots file",
+            "Sitemap file",
+            "Public words",
+        ],
     ):
         assert line.startswith("PASS %s:" % name), lines
     assert "smoke+" in answer.stdout
@@ -165,12 +176,15 @@ def test_dry_run_checks_steps_without_posting(live_site):
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     lines = answer.stdout.strip().splitlines()
-    assert len(lines) == 5, lines
+    assert len(lines) == 10, lines
     assert all(line.startswith("PASS ") for line in lines), lines
     assert lines[3].startswith("PASS Test signup:")
     assert "dry run" in lines[3]
     assert "not posted" in lines[3]
     assert lines[4].startswith("PASS Leave link:")
     assert "dry run" in lines[4]
+    assert lines[5].startswith("PASS Confirm page:")
+    assert lines[8].startswith("PASS Sitemap file:")
+    assert lines[9].startswith("PASS Public words:")
     assert rows(db_path, "waitlist") == []
     assert rows(db_path, "leave_tokens") == []

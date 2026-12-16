@@ -76,13 +76,18 @@ The app needs these settings. If `DATABASE_URL`, `VACUA_EMAIL_SENDER`,
 `RESEND_API_KEY` or `VACUA_SECRET_KEY` is missing, it stops at start and names
 the missing setting.
 
-| Key | What it does |
-| --- | --- |
-| `DATABASE_URL` | the Postgres address. Required; a `sqlite://` address also works for local tests. |
-| `VACUA_EMAIL_SENDER` | the address the confirmation mail comes from. Required. |
-| `RESEND_API_KEY` | the key for the mail provider. Required. |
-| `VACUA_SECRET_KEY` | 16+ characters, signs the confirm links. Required. Keep it secret. |
-| `VACUA_BASE_URL` | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
+| Key | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | yes | none | the Postgres address. A `sqlite://` address also works for local tests. |
+| `VACUA_SECRET_KEY` | yes | none | 16+ characters, signs the confirm links. Keep it secret. |
+| `VACUA_EMAIL_SENDER` | yes | none | the address the confirmation mail comes from. |
+| `RESEND_API_KEY` | yes | none | the key for the mail provider. |
+| `VACUA_BASE_URL` | no | empty | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
+| `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. |
+
+Run `python scripts/env_check.py` to check that `render.yaml` and the app
+agree. `python scripts/env_check.py --list` prints every setting with its
+default, whether it is required, and what breaks without it.
 
 The mail provider sits behind `app/emailer.py`. To swap Resend for another
 provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
@@ -150,6 +155,11 @@ It checks the live site in order and prints one line per step:
 - `PASS Signup page` — the signup page loads with its form.
 - `PASS Test signup` — a reserved test signup is accepted and gives a removal link.
 - `PASS Leave link` — the removal link removes the test row.
+- `PASS Confirm page` — a bad confirm token goes to the error page.
+- `PASS 404 page` — a missing page answers 404 with a link home.
+- `PASS Robots file` — robots allows the public pages and names the sitemap.
+- `PASS Sitemap file` — the sitemap lists exactly the six public pages.
+- `PASS Public words` — public pages show no internal word.
 
 The default test address is a random `smoke+...@example.com` address.
 Use `--email smoke+test@example.com` to choose one.
