@@ -3,7 +3,7 @@
 {% block description %}{{ content.signup_link.description }}{% endblock %}
 {% block content %}
   <p class="eyebrow">{{ content.signup_link.eyebrow }}</p>
-  <section class="join done">
+  <section class="join done" role="status" aria-live="polite">
     <h1>{{ content.signup_link.heading }}</h1>
     <p>{{ content.signup_link.body }}</p>
     <p>{{ content.signup_link.keep_line }}</p>

@@ -248,7 +248,7 @@ CONTENT = {
             "heading": "That link is not valid.",
             "body": "Nothing changed. Use the removal link from your signup page.",
         },
-        "back_link": "Back to the page",
+        "back_link": "Back to the home page",
     },
     "responses": {
         "too_many": "Too many tries. Wait a few minutes and try again.",

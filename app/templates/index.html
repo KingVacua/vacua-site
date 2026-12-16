@@ -7,7 +7,7 @@
   <p class="lede">{{ content.home.lead }}</p>
 
   {% if state in content.home.states %}
-  <section class="join done">
+  <section class="join done" role="status" aria-live="polite">
     <h2>{{ content.home.states[state].heading }}</h2>
     <p>{{ content.home.states[state].body }}</p>
   </section>
@@ -23,7 +23,7 @@
       </div>
     </form>
     {% if error in content.home.errors %}
-    <p class="error">{{ content.home.errors[error] }}</p>
+    <p class="error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
     {% endif %}
   </section>
   {% endif %}
@@ -42,7 +42,7 @@
     <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
     <figure>
       {% if panel.image and panel.image_alt %}
-      <img src="{{ panel.image }}" alt="{{ panel.image_alt }}">
+      <img src="{{ panel.image }}" alt="{{ panel.image_alt }}" width="1200" height="675" loading="lazy" decoding="async">
       {% else %}
       <div class="slot">{{ content.home.canon.image_slot }}</div>
       {% endif %}
