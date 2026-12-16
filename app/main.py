@@ -24,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, emailer, limits, store, tokens
+from app import canon, emailer, limits, security, store, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -55,28 +55,34 @@ PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
 class FormBodyLimitMiddleware:
-    """Refuse POST form bodies over each route limit before parsing."""
+    """Refuse form POSTs early: address limit, then body size, before parsing."""
 
     def __init__(self, app, rules: dict | None = None):
         self.app = app
         self.rules = (
             {
-                "/join": (limits.MAX_SIGNUP_BODY_BYTES, limits.TOO_BIG_LINE),
+                "/join": (
+                    limits.MAX_SIGNUP_BODY_BYTES,
+                    limits.TOO_BIG_LINE,
+                    "forms",
+                    limits.TOO_MANY_LINE,
+                ),
                 "/services/request": (
                     limits.MAX_REQUEST_BODY_BYTES,
                     limits.REQUEST_TOO_BIG_LINE,
+                    "forms",
+                    limits.REQUEST_TOO_MANY_LINE,
                 ),
             }
             if rules is None
             else rules
         )
 
-    async def _too_big(self, scope, receive, send, line: str):
-        response = PlainTextResponse(
-            line,
-            status_code=413,
-            headers={"connection": "close"},
-        )
+    async def _plain(self, scope, receive, send, line: str, status_code: int, extra=None):
+        headers = {"connection": "close"}
+        if extra:
+            headers.update(extra)
+        response = PlainTextResponse(line, status_code=status_code, headers=headers)
         await response(scope, receive, send)
 
     async def __call__(self, scope, receive, send):
@@ -86,7 +92,27 @@ class FormBodyLimitMiddleware:
         if rule is None:
             await self.app(scope, receive, send)
             return
-        max_bytes, line = rule
+        max_bytes, too_big_line, scope_name, too_many_line = rule
+        address = security.client_address(scope)
+        try:
+            allowed = store.allow_address_attempt(
+                scope_name,
+                address,
+                limits.ADDRESS_LIMIT,
+                limits.ADDRESS_WINDOW_SECONDS,
+            )
+        except Exception:
+            allowed = True
+        if not allowed:
+            await self._plain(
+                scope,
+                receive,
+                send,
+                too_many_line,
+                429,
+                {"Retry-After": str(limits.ADDRESS_WINDOW_SECONDS)},
+            )
+            return
         headers = {
             key.decode("latin1").lower(): value.decode("latin1")
             for key, value in scope.get("headers", [])
@@ -98,7 +124,7 @@ class FormBodyLimitMiddleware:
             except ValueError:
                 declared = 0
             if declared > max_bytes:
-                await self._too_big(scope, receive, send, line)
+                await self._plain(scope, receive, send, too_big_line, 413)
                 return
         chunks = []
         total = 0
@@ -109,7 +135,7 @@ class FormBodyLimitMiddleware:
             chunk = message.get("body", b"")
             total += len(chunk)
             if total > max_bytes:
-                await self._too_big(scope, receive, send, line)
+                await self._plain(scope, receive, send, too_big_line, 413)
                 return
             chunks.append(chunk)
             if not message.get("more_body", False):
@@ -177,6 +203,7 @@ if _missing_at_import:
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(FormBodyLimitMiddleware)
+app.add_middleware(security.SecurityHeadersMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
@@ -216,6 +243,10 @@ def _wiring() -> dict:
 def _base_url(request: Request) -> str:
     fixed = os.environ.get("VACUA_BASE_URL", "").strip().rstrip("/")
     return fixed or str(request.base_url).rstrip("/")
+
+
+def _cookie_secure(request: Request) -> bool:
+    return _base_url(request).lower().startswith("https://")
 
 
 @app.get("/healthz", response_class=PlainTextResponse)
@@ -277,7 +308,12 @@ async def join(request: Request):
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
 
     email = raw_email.strip().lower()
-    source = raw_source or "landing"
+    source = raw_source.strip() or "landing"
+    if (
+        len(email) > limits.EMAIL_MAX_LENGTH
+        or len(source) > limits.SIGNUP_SOURCE_MAX_LENGTH
+    ):
+        return PlainTextResponse(limits.TOO_LONG_LINE, status_code=400)
     if not EMAIL_RE.match(email):
         return RedirectResponse("/?error=bad", status_code=303)
 
@@ -327,6 +363,7 @@ async def join(request: Request):
                 "vacua_leave",
                 leave_token,
                 httponly=True,
+                secure=_cookie_secure(request),
                 samesite="lax",
                 path="/",
             )
@@ -390,19 +427,20 @@ async def service_request(request: Request):
     email = raw["email"].strip().lower()
     repository = raw["repository"].strip()
     note = raw["note"].strip()
-    errors = CONTENT["services"]["errors"]
-    if not name or len(name) > 100:
-        return PlainTextResponse(errors["name"], status_code=400)
-    if len(email) > 254 or not EMAIL_RE.match(email):
-        return PlainTextResponse(errors["email"], status_code=400)
     if (
-        not repository
-        or len(repository) > 300
-        or not REPOSITORY_RE.match(repository)
+        len(name) > limits.REQUEST_NAME_MAX_LENGTH
+        or len(email) > limits.REQUEST_EMAIL_MAX_LENGTH
+        or len(repository) > limits.REQUEST_REPOSITORY_MAX_LENGTH
+        or len(note) > limits.REQUEST_NOTE_MAX_LENGTH
     ):
+        return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+    errors = CONTENT["services"]["errors"]
+    if not name:
+        return PlainTextResponse(errors["name"], status_code=400)
+    if not EMAIL_RE.match(email):
+        return PlainTextResponse(errors["email"], status_code=400)
+    if not repository or not REPOSITORY_RE.match(repository):
         return PlainTextResponse(errors["repository"], status_code=400)
-    if len(note) > 500:
-        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
 
     try:
         if not store.allow_request_attempt(
@@ -419,6 +457,14 @@ async def service_request(request: Request):
     if status != "ok":
         return PlainTextResponse(errors["unavailable"], status_code=503)
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
+
+
+@app.get("/.well-known/security.txt", response_class=PlainTextResponse)
+def security_txt() -> str:
+    line = CONTENT["security"]["contact"].format(
+        address=CONTENT["contact"]["address"]
+    )
+    return line.strip() + "\n"
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)

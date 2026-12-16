@@ -97,12 +97,15 @@ def test_the_checker_covers_every_request_response_state():
         "name",
         "email",
         "repository",
+        "too_long",
         "bad_form",
         "too_many",
         "too_big",
         "unavailable",
     ):
         assert "services response: %s" % key in names
+    assert "signup response: too_long" in names
+    assert "security contact" in names
 
 
 def test_a_banned_word_on_a_new_page_names_the_page_and_word():

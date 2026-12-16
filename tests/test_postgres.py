@@ -201,6 +201,31 @@ def test_signup_attempt_limit_uses_postgres():
             conn.commit()
 
 
+def test_address_attempt_limit_uses_postgres():
+    address = "probe-" + uuid.uuid4().hex[:10]
+    try:
+        for _ in range(limits.ADDRESS_LIMIT):
+            assert store.allow_address_attempt(
+                "forms",
+                address,
+                limits.ADDRESS_LIMIT,
+                limits.ADDRESS_WINDOW_SECONDS,
+            ) is True
+        assert store.allow_address_attempt(
+            "forms",
+            address,
+            limits.ADDRESS_LIMIT,
+            limits.ADDRESS_WINDOW_SECONDS,
+        ) is False
+    finally:
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from address_attempts where address = %s", (address,)
+                )
+            conn.commit()
+
+
 def test_leave_token_removes_the_row_once_in_postgres():
     email = new_email()
     raw = tokens.make_leave_token()

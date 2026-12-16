@@ -1,0 +1,59 @@
+# Security
+
+This site is the public front door. These protections are in place now. They do not make the site perfect.
+
+## What is protected
+
+- **Response headers.** Every response carries the same headers. They come from one place: `app/security.py`.
+  - `Content-Security-Policy` allows only files from this site. It blocks inline scripts and inline styles.
+  - `X-Content-Type-Options: nosniff` stops browsers from guessing a content type.
+  - `X-Frame-Options: DENY` stops another site from framing these pages.
+  - `Referrer-Policy: no-referrer` sends no referrer to other sites.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=()` turns off camera, microphone and location.
+- **Cookies.** The signup removal cookie is sent with `HttpOnly` and `SameSite=Lax`. It also gets `Secure` when the base address is `https`. The base address is the `VACUA_BASE_URL` setting. If that setting is empty, the request address decides. Local tests can use an `http` base address, so confirm links and removal links still work there.
+- **Form body size.** A signup body over 4096 bytes and a request body over 2048 bytes are refused before the form is parsed. Each gets one plain line.
+- **Email limits.** One email address may try the signup 5 times in 10 minutes and the request form 5 times in 10 minutes. The per-email limit stays as before.
+- **Address limits.** One client address may make 20 tries in total across the signup and request forms in 10 minutes. The check runs before the body is parsed or read. The 21st try gets one plain line and HTTP 429.
+- **Field lengths.** Every field is stripped, then checked before it reaches the database.
+  - Signup: email 254 characters, source 100 characters.
+  - Request: name 100, email 254, repository address 300, note 500.
+  - An over-long field is refused with one plain line. It is never cut in silence.
+- **Plain errors.** Form errors and limit refusals show one plain line. They never show stack traces or database details.
+- **Security contact.** `/.well-known/security.txt` returns one `Contact` line. The line comes from `app/content.py`.
+- **Removal links.** A signup stores only a hash of the removal token. A bad or reused link changes nothing.
+
+## What is not protected
+
+- There is no login, account system or payment system yet.
+- There is no cross-site request forgery (CSRF) token on the two public forms. `SameSite=Lax` limits cookie use from other sites, but it is not a full CSRF fix.
+- The app does not stop very large traffic floods by itself beyond the body size and address limits. Use the host proxy or a firewall for that.
+- GET pages, `/healthz`, `/robots.txt`, `/sitemap.xml` and `/.well-known/security.txt` have no rate limit.
+- `X-Forwarded-For` is trusted for the client address. This is correct behind a host proxy that sets it. Do not expose the app directly to the internet without a proxy that sets this header.
+- The app does not add `Strict-Transport-Security`. The host should force HTTPS and can add that header there.
+- The database is protected by its connection and host settings, not by this app's code. Keep the connection string and keys secret.
+- The request form and waitlist can still receive false or abusive content that passes the field checks.
+
+## Where to change each limit
+
+All numbers are in `app/limits.py`.
+
+| What | Names in `app/limits.py` |
+| --- | --- |
+| Signup tries per email and window | `SIGNUP_LIMIT`, `SIGNUP_WINDOW_SECONDS` |
+| Request tries per email and window | `REQUEST_LIMIT`, `REQUEST_WINDOW_SECONDS` |
+| Form tries per client address and window | `ADDRESS_LIMIT`, `ADDRESS_WINDOW_SECONDS` |
+| Signup body size | `MAX_SIGNUP_BODY_BYTES` |
+| Request body size | `MAX_REQUEST_BODY_BYTES` |
+| Signup email length | `EMAIL_MAX_LENGTH` |
+| Signup source length | `SIGNUP_SOURCE_MAX_LENGTH` |
+| Request name length | `REQUEST_NAME_MAX_LENGTH` |
+| Request email length | `REQUEST_EMAIL_MAX_LENGTH` |
+| Request repository length | `REQUEST_REPOSITORY_MAX_LENGTH` |
+| Request note length | `REQUEST_NOTE_MAX_LENGTH` |
+
+Other places to change:
+
+- Response headers: `app/security.py`, in `SECURITY_HEADERS` and `CONTENT_SECURITY_POLICY`.
+- Refusal lines and the security contact line: `app/content.py`.
+- Body and address checks, form handling and the cookie `Secure` rule: `app/main.py`, in `FormBodyLimitMiddleware`, `_cookie_secure`, `/join`, `/services/request` and `security_txt`.
+- Attempt storage and limits checks: `app/store.py`, in `allow_signup_attempt`, `allow_request_attempt` and `allow_address_attempt`.

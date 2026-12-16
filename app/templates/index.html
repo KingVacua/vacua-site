@@ -18,7 +18,7 @@
     <form method="post" action="/join">
       <label for="email">{{ content.home.signup.email_label }}</label>
       <div class="row">
-        <input id="email" name="email" type="email" required autocomplete="email">
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
         <button type="submit">{{ content.home.signup.button }}</button>
       </div>
     </form>

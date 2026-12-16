@@ -149,6 +149,7 @@ CONTENT = {
             "name": "Add your name and try again.",
             "email": "That email looks wrong. Check it and try again.",
             "repository": "Add the repository address and try again.",
+            "too_long": "One field is too long. Shorten it and send it again.",
             "bad_form": "That request form is not valid. Send it again with your name, email and repository address.",
             "too_many": "Too many request tries. Wait a few minutes and try again.",
             "too_big": "That request is too big. Send it again with a shorter line.",
@@ -252,9 +253,13 @@ CONTENT = {
     "responses": {
         "too_many": "Too many tries. Wait a few minutes and try again.",
         "too_big": "That signup is too big. Send it again with just your email.",
+        "too_long": "One field is too long. Shorten it and send it again.",
         "bad_form": "That signup form is not valid. Send it again with your email.",
         "health_ok": "ok",
         "health_down": "database unavailable",
+    },
+    "security": {
+        "contact": "Contact: mailto:{address}",
     },
     "robots": {
         "user_agent": "User-agent: *",

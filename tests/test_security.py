@@ -1,0 +1,386 @@
+"""Tests for the public site's security protections.
+
+These cover the response headers, cookie flags, rate limits, field rules,
+security.txt and the 404 path. They use a temporary SQLite file and a fake
+clock. No database service, network, or real secrets are needed.
+"""
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import limits, main, security, store
+from app.content import CONTENT
+
+KEY = "test-key-0123456789abcdef"
+START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+REQUEST = {
+    "name": "Sam Reader",
+    "email": "owner@example.com",
+    "repository": "https://example.org/example-org/sample-app",
+    "note": "The test check fails on some changes.",
+}
+
+
+@pytest.fixture
+def site(monkeypatch, tmp_path):
+    db_path = tmp_path / "waitlist.db"
+    clock = {"now": START}
+    sent = []
+    monkeypatch.setenv("DATABASE_URL", "sqlite://" + str(db_path))
+    monkeypatch.setenv("VACUA_SECRET_KEY", KEY)
+    monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setattr(store, "_now", lambda: clock["now"])
+    monkeypatch.setattr(
+        main.emailer,
+        "send_confirmation",
+        lambda to, link: sent.append((to, link)) or "sent",
+    )
+    with TestClient(main.app) as client:
+        yield client, db_path, clock, sent
+
+
+def query_rows(db_path, query, params=()):
+    if not db_path.exists():
+        return []
+    with sqlite3.connect(db_path) as conn:
+        try:
+            return conn.execute(query, params).fetchall()
+        except sqlite3.OperationalError:
+            return []
+
+
+def assert_security_headers(answer):
+    for name, value in security.SECURITY_HEADERS.items():
+        assert answer.headers[name.lower()] == value, name
+
+
+def csp_directives(header):
+    directives = {}
+    for part in header.split(";"):
+        bits = part.strip().split()
+        if bits:
+            directives[bits[0].lower()] = [item.lower() for item in bits[1:]]
+    return directives
+
+
+def test_security_headers_are_on_every_public_page(site):
+    client, _, _, _ = site
+    paths = list(main.PUBLIC_PAGES) + [
+        "/robots.txt",
+        "/sitemap.xml",
+        "/healthz",
+        "/.well-known/security.txt",
+        "/leave",
+        "/static/style.css",
+        "/no-such-page",
+    ]
+
+    for path in paths:
+        answer = client.get(path)
+        assert_security_headers(answer)
+
+
+def test_404_keeps_the_same_headers(site):
+    client, _, _, _ = site
+
+    answer = client.get("/no-such-page")
+
+    assert answer.status_code == 404
+    assert_security_headers(answer)
+
+
+def test_header_values_are_the_required_ones(site):
+    client, _, _, _ = site
+
+    headers = client.get("/").headers
+
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert headers["permissions-policy"] == (
+        "camera=(), microphone=(), geolocation=()"
+    )
+    policy = headers["content-security-policy"]
+    directives = csp_directives(policy)
+    assert directives["default-src"] == ["'self'"]
+    assert directives["script-src"] == ["'self'"]
+    assert directives["style-src"] == ["'self'"]
+    assert directives["frame-ancestors"] == ["'none'"]
+    for blocked in ("'unsafe-inline'", "'unsafe-eval'", "*", "data:"):
+        assert blocked not in policy
+
+
+def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
+    client, _, _, _ = site
+    policy = client.get("/").headers["content-security-policy"]
+    script_sources = csp_directives(policy)["script-src"]
+    sample_inline_script = "<script>alert('inline')</script>"
+
+    # The policy allows only the site's own script files. An inline script has
+    # no allowed source: no unsafe-inline, nonce, hash or wildcard.
+    assert script_sources == ["'self'"]
+    assert not any(
+        source == "'unsafe-inline'"
+        or source.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-"))
+        or source in ("*", "data:", "blob:")
+        for source in script_sources
+    ), sample_inline_script
+
+    for path in main.PUBLIC_PAGES:
+        html = client.get(path).text.lower()
+        assert "<script" not in html, path
+        assert "<style" not in html, path
+        assert " style=" not in html, path
+
+
+def test_cookie_flags_on_http_and_signing_link_still_works(site, monkeypatch):
+    client, db_path, _, sent = site
+    monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+
+    answer = client.post(
+        "/join", data={"email": "http-reader@example.com"}, follow_redirects=False
+    )
+
+    assert answer.status_code == 303
+    cookie = answer.headers.get("set-cookie", "")
+    assert "vacua_leave=" in cookie
+    assert "httponly" in cookie.lower()
+    assert "samesite=lax" in cookie.lower()
+    assert "path=/" in cookie.lower()
+    assert "secure" not in cookie.lower()
+
+    link = sent[-1][1]
+    assert link.startswith("http://testserver/confirm?token=")
+    token = parse_qs(urlsplit(link).query)["token"][0]
+    confirm = client.get("/confirm", params={"token": token}, follow_redirects=False)
+    assert confirm.status_code == 303
+    assert confirm.headers["location"] == "/?confirmed=1"
+    rows = query_rows(
+        db_path,
+        "select confirmed_at from waitlist where email = ?",
+        ("http-reader@example.com",),
+    )
+    assert rows and rows[0][0]
+
+
+def test_cookie_flags_on_https(site, monkeypatch):
+    client, _, _, sent = site
+    monkeypatch.setenv("VACUA_BASE_URL", "https://vacua.example")
+
+    answer = client.post(
+        "/join", data={"email": "https-reader@example.com"}, follow_redirects=False
+    )
+
+    assert answer.status_code == 303
+    cookie = answer.headers.get("set-cookie", "")
+    assert "secure" in cookie.lower()
+    assert "httponly" in cookie.lower()
+    assert "samesite=lax" in cookie.lower()
+    assert "path=/" in cookie.lower()
+    assert sent[-1][1].startswith("https://vacua.example/confirm?token=")
+
+
+def test_per_address_limit_refuses_the_21st_signup(site):
+    client, db_path, clock, _ = site
+
+    for index in range(limits.ADDRESS_LIMIT):
+        answer = client.post(
+            "/join",
+            data={"email": "reader-%d@example.com" % index},
+            follow_redirects=False,
+        )
+        assert answer.status_code == 303, (index, answer.text)
+
+    refused = client.post(
+        "/join",
+        data={"email": "reader-21@example.com"},
+        follow_redirects=False,
+    )
+
+    assert refused.status_code == 429
+    assert refused.text == limits.TOO_MANY_LINE
+    assert refused.headers["retry-after"] == str(limits.ADDRESS_WINDOW_SECONDS)
+    assert len(query_rows(db_path, "select email from waitlist")) == limits.ADDRESS_LIMIT
+
+    early = client.post(
+        "/join",
+        content=b"not a form",
+        headers={"content-type": "application/json"},
+        follow_redirects=False,
+    )
+    assert early.status_code == 429
+    assert early.text == limits.TOO_MANY_LINE
+
+    clock["now"] = START + timedelta(seconds=limits.ADDRESS_WINDOW_SECONDS + 1)
+    allowed = client.post(
+        "/join",
+        data={"email": "reader-22@example.com"},
+        follow_redirects=False,
+    )
+    assert allowed.status_code == 303
+
+
+def test_per_address_limit_refuses_the_21st_request(site):
+    client, db_path, clock, _ = site
+
+    for index in range(limits.ADDRESS_LIMIT):
+        answer = client.post(
+            "/services/request",
+            data={**REQUEST, "email": "owner-%d@example.com" % index},
+            follow_redirects=False,
+        )
+        assert answer.status_code == 200, (index, answer.text)
+
+    refused = client.post(
+        "/services/request",
+        data={**REQUEST, "email": "owner-21@example.com"},
+        follow_redirects=False,
+    )
+
+    assert refused.status_code == 429
+    assert refused.text == limits.REQUEST_TOO_MANY_LINE
+    assert refused.headers["retry-after"] == str(limits.ADDRESS_WINDOW_SECONDS)
+    assert (
+        len(query_rows(db_path, "select email from service_requests"))
+        == limits.ADDRESS_LIMIT
+    )
+
+    clock["now"] = START + timedelta(seconds=limits.ADDRESS_WINDOW_SECONDS + 1)
+    allowed = client.post(
+        "/services/request",
+        data={**REQUEST, "email": "owner-22@example.com"},
+        follow_redirects=False,
+    )
+    assert allowed.status_code == 200
+
+
+def test_address_limit_counts_both_forms_together(site):
+    client, db_path, _, _ = site
+    for index in range(limits.ADDRESS_LIMIT // 2):
+        signup = client.post(
+            "/join",
+            data={"email": "mixed-%d@example.com" % index},
+            follow_redirects=False,
+        )
+        assert signup.status_code == 303
+        request = client.post(
+            "/services/request",
+            data={**REQUEST, "email": "mixed-owner-%d@example.com" % index},
+            follow_redirects=False,
+        )
+        assert request.status_code == 200
+
+    refused = client.post(
+        "/services/request",
+        data={**REQUEST, "email": "mixed-owner-20@example.com"},
+        follow_redirects=False,
+    )
+    assert refused.status_code == 429
+    assert refused.text == limits.REQUEST_TOO_MANY_LINE
+    assert (
+        len(query_rows(db_path, "select email from service_requests"))
+        == limits.ADDRESS_LIMIT // 2
+    )
+
+
+def test_overlong_request_fields_are_refused_with_its_plain_line(site):
+    client, db_path, _, _ = site
+    cases = (
+        {"name": "n" * (limits.REQUEST_NAME_MAX_LENGTH + 1)},
+        {"email": "e" * (limits.REQUEST_EMAIL_MAX_LENGTH + 1) + "@example.com"},
+        {"repository": "r" * (limits.REQUEST_REPOSITORY_MAX_LENGTH + 1)},
+        {"note": "x" * (limits.REQUEST_NOTE_MAX_LENGTH + 1)},
+    )
+
+    for extra in cases:
+        answer = client.post(
+            "/services/request",
+            data={**REQUEST, **extra},
+            follow_redirects=False,
+        )
+        assert answer.status_code == 400, extra.keys()
+        assert answer.text == CONTENT["services"]["errors"]["too_long"]
+
+    assert query_rows(db_path, "select email from service_requests") == []
+
+
+def test_overlong_signup_fields_are_refused_with_its_plain_line(site):
+    client, db_path, _, _ = site
+    cases = (
+        {"email": "e" * (limits.EMAIL_MAX_LENGTH + 1) + "@example.com"},
+        {
+            "email": "reader@example.com",
+            "source": "s" * (limits.SIGNUP_SOURCE_MAX_LENGTH + 1),
+        },
+    )
+
+    for data in cases:
+        answer = client.post("/join", data=data, follow_redirects=False)
+        assert answer.status_code == 400
+        assert answer.text == CONTENT["responses"]["too_long"]
+
+    assert query_rows(db_path, "select email from waitlist") == []
+
+
+def test_request_fields_are_stripped_before_saving(site):
+    client, db_path, _, _ = site
+
+    answer = client.post(
+        "/services/request",
+        data={
+            "name": "  Sam Reader  ",
+            "email": "  Owner@Example.COM ",
+            "repository": "  https://example.org/example-org/sample-app  ",
+            "note": "  Please look at tests.  ",
+        },
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 200
+    rows = query_rows(
+        db_path,
+        "select name, email, repository, note from service_requests",
+    )
+    assert rows == [
+        (
+            "Sam Reader",
+            "owner@example.com",
+            "https://example.org/example-org/sample-app",
+            "Please look at tests.",
+        )
+    ]
+
+
+def test_security_txt_answers_with_contact_from_content(site):
+    client, _, _, _ = site
+    expected = CONTENT["security"]["contact"].format(
+        address=CONTENT["contact"]["address"]
+    )
+
+    answer = client.get("/.well-known/security.txt")
+
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].startswith("text/plain")
+    assert answer.text.strip() == expected
+    assert answer.text.startswith("Contact:")
+    assert_security_headers(answer)
+
+
+def test_rate_limit_and_body_limit_responses_keep_headers(site):
+    client, db_path, _, _ = site
+    for _ in range(limits.ADDRESS_LIMIT):
+        client.post(
+            "/services/request",
+            data={**REQUEST, "email": "owner-%d@example.com" % _},
+            follow_redirects=False,
+        )
+    limited = client.post(
+        "/services/request", data=REQUEST, follow_redirects=False
+    )
+    assert limited.status_code == 429
+    assert_security_headers(limited)

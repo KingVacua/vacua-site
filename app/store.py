@@ -120,6 +120,27 @@ create index if not exists request_attempts_email_time
   on request_attempts (email, attempted_at)
 """
 
+ADDRESS_ATTEMPTS_TABLE = """
+create table if not exists address_attempts (
+  scope text not null,
+  address text not null,
+  attempted_at timestamptz not null
+)
+"""
+
+SQLITE_ADDRESS_ATTEMPTS_TABLE = """
+create table if not exists address_attempts (
+  scope text not null,
+  address text not null,
+  attempted_at text not null
+)
+"""
+
+ADDRESS_ATTEMPTS_INDEX = """
+create index if not exists address_attempts_scope_address_time
+  on address_attempts (scope, address, attempted_at)
+"""
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -245,6 +266,8 @@ def ensure_table() -> None:
                 cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
                 cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
                 cur.execute(REQUEST_ATTEMPTS_INDEX)
+                cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
+                cur.execute(ADDRESS_ATTEMPTS_INDEX)
             conn.commit()
         return
     with _connect() as conn:
@@ -259,6 +282,8 @@ def ensure_table() -> None:
             cur.execute(SERVICE_REQUESTS_TABLE)
             cur.execute(REQUEST_ATTEMPTS_TABLE)
             cur.execute(REQUEST_ATTEMPTS_INDEX)
+            cur.execute(ADDRESS_ATTEMPTS_TABLE)
+            cur.execute(ADDRESS_ATTEMPTS_INDEX)
         conn.commit()
 
 
@@ -499,6 +524,41 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
             cur.execute(
                 "insert into request_attempts (email, attempted_at) values (%s, %s)",
                 (email, now),
+            )
+        conn.commit()
+    return True
+
+
+def allow_address_attempt(
+    scope_name: str, address: str, limit: int, window_seconds: int
+) -> bool:
+    """Record one form try if this client address is under the limit in the window."""
+    if not enabled():
+        return True
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from address_attempts"
+                " where scope = %s and address = %s and attempted_at <= %s",
+                (scope_name, address, cutoff),
+            )
+            cur.execute(
+                "select count(*) from address_attempts"
+                " where scope = %s and address = %s and attempted_at > %s",
+                (scope_name, address, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+            if used >= limit:
+                conn.commit()
+                return False
+            cur.execute(
+                "insert into address_attempts (scope, address, attempted_at)"
+                " values (%s, %s, %s)",
+                (scope_name, address, now),
             )
         conn.commit()
     return True
