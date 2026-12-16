@@ -91,6 +91,9 @@ Open http://localhost:8099. Without `DATABASE_URL` the form answers
 flow locally, set `DATABASE_URL` and `VACUA_SECRET_KEY`, and read the confirm
 link from the app log instead of a mailbox.
 
+The signup end-to-end tests use a temporary SQLite file and need no database
+service or secrets: `.venv/bin/python -m pytest tests/test_signup_e2e.py -q`.
+
 ## Run it with a database
 
 ```sh
