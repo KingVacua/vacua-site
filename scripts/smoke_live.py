@@ -197,7 +197,7 @@ def check_page(base: str) -> str:
     status, _, body = fetch("GET", base + "/")
     if status != 200:
         raise StepFailed("answered HTTP %d, expected 200" % status)
-    if 'action="/join"' not in body and "action='/join'" in body:
+    if 'action="/join"' not in body and "action='/join'" not in body:
         raise StepFailed("loaded but has no signup form")
     return "HTTP 200, signup form found"
 
@@ -299,7 +299,7 @@ def check_not_found(base: str) -> str:
     status, _, body = fetch("GET", base + "/no-such-page")
     if status != 404:
         raise StepFailed("answered HTTP %d, expected 404" % status)
-    has_home = 'href="/"' in body or "href='/('" in body
+    has_home = 'href="/"' in body or "href='/'" in body
     if not has_home:
         raise StepFailed("the 404 page has no link home")
     return "HTTP 404 with a link home"
