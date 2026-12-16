@@ -10,6 +10,7 @@ that, and never says a mail went out when it did not.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import time
@@ -24,8 +25,10 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, emailer, limits, security, store, tokens
+from app import canon, emailer, limits, owner, security, store, tokens
 from app.content import CONTENT
+
+logger = logging.getLogger(__name__)
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -249,6 +252,47 @@ def _cookie_secure(request: Request) -> bool:
     return _base_url(request).lower().startswith("https://")
 
 
+def _owner_supplied(request: Request) -> str:
+    query_token = request.query_params.get("token", "")
+    if query_token:
+        return query_token
+    return request.cookies.get(owner.COOKIE_NAME, "")
+
+
+def _owner_guard(request: Request) -> str:
+    supplied = _owner_supplied(request)
+    if not owner.authorized(supplied):
+        logger.warning("owner visit refused")
+        raise StarletteHTTPException(status_code=404)
+    return request.query_params.get("token", "")
+
+
+def _set_owner_cookie(response, request: Request, query_token: str):
+    if query_token:
+        response.set_cookie(
+            owner.COOKIE_NAME,
+            owner.token(),
+            httponly=True,
+            secure=_cookie_secure(request),
+            samesite="lax",
+            path="/",
+            max_age=owner.COOKIE_MAX_AGE,
+        )
+    return response
+
+
+def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool]:
+    try:
+        waitlist = store.owner_waitlist(owner.MAX_ROWS)
+        waitlist_total = store.count() or 0
+        requests = store.owner_service_requests(owner.MAX_ROWS)
+        request_total = store.count_service_requests()
+        return waitlist, int(waitlist_total), requests, int(request_total), False
+    except Exception:
+        logger.warning("owner lists unavailable")
+        return [], 0, [], 0, True
+
+
 @app.get("/healthz", response_class=PlainTextResponse)
 def healthz() -> PlainTextResponse:
     """Say the app is up only when the database answers. Never show settings."""
@@ -467,6 +511,65 @@ async def service_request(request: Request):
         except Exception as error:
             emailer.log_failure("request", error)
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
+
+
+@app.get("/owner", response_class=HTMLResponse)
+def owner_page(request: Request, done: str = ""):
+    query_token = _owner_guard(request)
+    waitlist, waitlist_total, requests, request_total, load_error = _owner_lists()
+    response = templates.TemplateResponse(
+        request,
+        "owner.html",
+        {
+            "waitlist": waitlist,
+            "waitlist_total": waitlist_total,
+            "requests": requests,
+            "request_total": request_total,
+            "done_line": owner.DONE_LINES.get(done, ""),
+            "load_error": load_error,
+            "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+        },
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+    return _set_owner_cookie(response, request, query_token)
+
+
+@app.post("/owner/requests/{request_id}/handled")
+def owner_request_handled(request: Request, request_id: int):
+    query_token = _owner_guard(request)
+    try:
+        changed = store.mark_service_request_handled(request_id)
+    except Exception:
+        logger.warning("owner action failed")
+        changed = False
+    if not changed:
+        raise StarletteHTTPException(status_code=404)
+    response = RedirectResponse("/owner?done=handled", status_code=303)
+    return _set_owner_cookie(response, request, query_token)
+
+
+@app.post("/owner/requests/{request_id}/note")
+async def owner_request_note(request: Request, request_id: int):
+    query_token = _owner_guard(request)
+    try:
+        form = await request.form()
+        raw = form.get("note")
+        if raw is None:
+            raw = form.get("owner_note", "")
+        note = raw.strip() if isinstance(raw, str) else ""
+    except Exception:
+        note = ""
+    if len(note) > limits.REQUEST_NOTE_MAX_LENGTH:
+        note = note[: limits.REQUEST_NOTE_MAX_LENGTH]
+    try:
+        changed = store.set_service_request_owner_note(request_id, note)
+    except Exception:
+        logger.warning("owner action failed")
+        changed = False
+    if not changed:
+        raise StarletteHTTPException(status_code=404)
+    response = RedirectResponse("/owner?done=note", status_code=303)
+    return _set_owner_cookie(response, request, query_token)
 
 
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)

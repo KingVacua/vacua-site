@@ -16,6 +16,9 @@ services:
       # Required. Signs confirm links. Render generates a random value of 16+ characters.
       - key: VACUA_SECRET_KEY
         generateValue: true
+      # Required for the owner page. Render generates a random value of 32+ characters.
+      - key: VACUA_OWNER_TOKEN
+        generateValue: true
       # Required. Paste the address mail comes from. Use a verified Resend sender.
       - key: VACUA_EMAIL_SENDER
         sync: false
