@@ -14,7 +14,9 @@ This site is the public front door. These protections are in place now. They do 
 - **Owner cookie.** The `/owner` token cookie is signed, expires after 12 hours, and is limited to `Path=/owner`. It is `HttpOnly` and `SameSite=Lax`. It gets `Secure` on a direct https request, or when a trusted proxy sends `X-Forwarded-Proto: https` or `Forwarded: proto=https`. Forwarded headers are ignored unless the direct peer matches `VACUA_TRUSTED_PROXY` (an address or range), or that setting is `yes`. The default is `no`.
 - **Form body size.** A signup body over 4096 bytes and a request body over 2048 bytes are refused before the form is parsed. Each gets one plain line.
 - **Email limits.** One email address may try the signup 5 times in 10 minutes and the request form 5 times in 10 minutes. The per-email limit stays as before.
-- **Address limits.** One client address may make 20 tries in total across the signup and request forms in 10 minutes. The check runs before the body is parsed or read. The 21st try gets one plain line and HTTP 429.
+- **Address limits.** Each form has its own limits for one client address: `VACUA_FORM_HOURLY_LIMIT` posts per hour (default 2) and `VACUA_FORM_DAILY_LIMIT` posts per day (default 10). Counts are kept in the database, so a restart keeps them. The check runs before the body is parsed or read. Over a limit, the post gets one plain line and HTTP 429, and the owner page counts it as refused.
+- **Person check.** Each form carries a signed open time and one simple question that needs a person answer in the same request. A post sent before `VACUA_FORM_MIN_SECONDS` (default 2) or with a missing or wrong answer is kept as unverified. An unverified entry sends no mail and is counted on the owner page.
+- **Mail cap.** The app sends no more than `VACUA_MAIL_HOURLY_LIMIT` mails per hour (default 20) across both forms. The count is kept in the database. When the cap is reached, the entry stays saved, no mail goes out, and the owner page notes `mail not sent`.
 - **Field lengths.** Every field is stripped, then checked before it reaches the database.
   - Signup: email 254 characters, source 100 characters.
   - Request: name 100, email 254, repository address 300, note 500.
@@ -42,7 +44,9 @@ All numbers are in `app/limits.py`.
 | --- | --- |
 | Signup tries per email and window | `SIGNUP_LIMIT`, `SIGNUP_WINDOW_SECONDS` |
 | Request tries per email and window | `REQUEST_LIMIT`, `REQUEST_WINDOW_SECONDS` |
-| Form tries per client address and window | `ADDRESS_LIMIT`, `ADDRESS_WINDOW_SECONDS` |
+| Form posts per client address | `VACUA_FORM_HOURLY_LIMIT`, `VACUA_FORM_DAILY_LIMIT` |
+| Mails per hour across the app | `VACUA_MAIL_HOURLY_LIMIT` |
+| Minimum form open time | `VACUA_FORM_MIN_SECONDS` |
 | Signup body size | `MAX_SIGNUP_BODY_BYTES` |
 | Request body size | `MAX_REQUEST_BODY_BYTES` |
 | Signup email length | `EMAIL_MAX_LENGTH` |
@@ -57,4 +61,5 @@ Other places to change:
 - Response headers: `app/security.py`, in `SECURITY_HEADERS` and `CONTENT_SECURITY_POLICY`.
 - Refusal lines and the security contact line: `app/content.py`.
 - Body and address checks, form handling and the cookie `Secure` rule: `app/main.py`, in `FormBodyLimitMiddleware`, `_cookie_secure`, `/join`, `/services/request` and `security_txt`. The owner cookie lifetime, path and signing are in `app/owner.py`; the proxy setting is parsed in `app/security.py`.
-- Attempt storage and limits checks: `app/store.py`, in `allow_signup_attempt`, `allow_request_attempt` and `allow_address_attempt`.
+- Attempt storage and limits checks: `app/store.py`, in `allow_signup_attempt`, `allow_request_attempt`, `allow_form_post` and `claim_mail_slots`.
+- Person check: `app/human.py` and the `person_check` line in `app/content.py`.

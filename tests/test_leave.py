@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from app import main, tokens
 from app.content import CONTENT
+from form_helpers import with_form
 
 KEY = "test-key-0123456789abcdef"
 EMAIL_A = "reader@example.com"
@@ -58,7 +59,9 @@ def leave_token_rows(db_path):
 
 
 def signup(client, email):
-    answer = client.post("/join", data={"email": email}, follow_redirects=False)
+    answer = client.post(
+        "/join", data=with_form({"email": email}, "waitlist"), follow_redirects=False
+    )
     assert answer.status_code == 303
     match = re.search(r"/leave\?token=([A-Za-z0-9_-]+)", answer.text)
     assert match, answer.text

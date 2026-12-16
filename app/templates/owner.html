@@ -17,13 +17,15 @@
   <h1>Requests and signups</h1>
   {% if done_line %}<p class="lede" role="status">{{ done_line }}</p>{% endif %}
   {% if load_error %}<p class="lede">The lists are not available right now.</p>{% endif %}
+  <p>Refused posts: {{ refused_count }}</p>
+  <p>Unverified entries: {{ unverified_count }}</p>
 
   <h2>Waitlist signups ({{ waitlist_total }})</h2>
   <p>Newest first. Showing the newest 100.</p>
   {% if waitlist %}
   <ul class="plain-list">
     {% for item in waitlist %}
-    <li>{{ item.email }} — {{ item.date }} — {% if item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}</li>
+    <li>{{ item.email }} — {{ item.date }} — {% if not item.verified %}Unverified{% elif item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}{% if item.mail_status %} — {{ item.mail_status }}{% endif %}</li>
     {% endfor %}
   </ul>
   {% else %}
@@ -37,7 +39,8 @@
     {% for req in requests %}
     <li>
       <div>{{ req.date }} — {{ req.name }} — {{ req.email }} — {{ req.repository }}{% if req.note %} — {{ req.note }}{% endif %}</div>
-      <p>Status: {% if req.handled %}Handled{% else %}Open{% endif %}</p>
+      <p>Status: {% if not req.verified %}Unverified{% elif req.handled %}Handled{% else %}Open{% endif %}</p>
+      {% if req.mail_status %}<p>Mail: {{ req.mail_status }}</p>{% endif %}
       {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
       {% if not req.handled %}
       <form method="post" action="/owner/requests/{{ req.id }}/handled">

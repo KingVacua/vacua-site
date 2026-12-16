@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import limits, main, store
+from form_helpers import with_form
 
 KEY = "test-key-0123456789abcdef"
 EMAIL = "reader@example.com"
@@ -25,6 +26,8 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     monkeypatch.setattr(
         main.emailer,
@@ -56,7 +59,9 @@ def attempt_rows(db_path):
 def test_a_normal_signup_passes(site):
     client, db_path, _ = site
 
-    answer = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    answer = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
 
     assert answer.status_code == 303
     assert answer.headers["location"] == "/?joined=1&mail=sent"
@@ -68,10 +73,16 @@ def test_the_sixth_attempt_in_the_window_is_refused(site):
     client, db_path, _ = site
 
     for _ in range(limits.SIGNUP_LIMIT):
-        answer = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+        answer = client.post(
+            "/join",
+            data=with_form({"email": EMAIL}, "waitlist"),
+            follow_redirects=False,
+        )
         assert answer.status_code == 303
 
-    refused = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    refused = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
 
     assert refused.status_code == 429
     assert refused.text == limits.TOO_MANY_LINE
@@ -83,12 +94,20 @@ def test_the_limit_resets_after_the_window(site):
     client, db_path, clock = site
 
     for _ in range(limits.SIGNUP_LIMIT):
-        client.post("/join", data={"email": EMAIL}, follow_redirects=False)
-    refused = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+        client.post(
+            "/join",
+            data=with_form({"email": EMAIL}, "waitlist"),
+            follow_redirects=False,
+        )
+    refused = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
     assert refused.status_code == 429
 
     clock["now"] = START + timedelta(seconds=limits.SIGNUP_WINDOW_SECONDS + 1)
-    answer = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    answer = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
 
     assert answer.status_code == 303
     assert answer.headers["location"].startswith("/?joined=1")
@@ -105,7 +124,9 @@ def test_a_rate_limited_request_writes_no_waitlist_row(site):
             [(EMAIL, clock["now"].isoformat())] * limits.SIGNUP_LIMIT,
         )
 
-    answer = client.post("/join", data={"email": EMAIL}, follow_redirects=False)
+    answer = client.post(
+        "/join", data=with_form({"email": EMAIL}, "waitlist"), follow_redirects=False
+    )
 
     assert answer.status_code == 429
     assert answer.text == limits.TOO_MANY_LINE

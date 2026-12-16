@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import emailer, limits, main, store
 from app.content import CONTENT
+from form_helpers import with_form
 
 ROOT = Path(__file__).resolve().parent.parent
 WORDS_SCRIPT = ROOT / "scripts" / "public_words_check.py"
@@ -52,6 +53,8 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_LOG", str(log_path))
     monkeypatch.setenv("VACUA_REQUEST_EMAIL", OWNER)
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     with TestClient(main.app) as client:
         yield client, db_path, log_path, clock
@@ -104,7 +107,11 @@ def html_parts(html):
 def test_request_sends_owner_and_visitor_mail(site):
     client, db_path, log_path, _clock = site
 
-    answer = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
 
     assert answer.status_code == 200
     assert answer.text == CONTENT["services"]["sent"]
@@ -145,11 +152,19 @@ def test_owner_address_comes_from_setting_and_falls_back_to_sender(site, monkeyp
     client, _db_path, log_path, clock = site
     second = {**REQUEST, "repository": "https://example.org/example-org/other-app"}
 
-    first = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    first = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
     assert first.status_code == 200
     monkeypatch.delenv("VACUA_REQUEST_EMAIL", raising=False)
     clock["now"] = START + timedelta(seconds=61)
-    second_answer = client.post("/services/request", data=second, follow_redirects=False)
+    second_answer = client.post(
+        "/services/request",
+        data=with_form(second, "request"),
+        follow_redirects=False,
+    )
     assert second_answer.status_code == 200
 
     records = read_log(log_path)
@@ -171,7 +186,11 @@ def test_mail_failure_keeps_request_and_normal_answer(site, monkeypatch, caplog)
 
     monkeypatch.setitem(emailer.SENDERS, "log", fail_visitor)
     with caplog.at_level(logging.WARNING, logger="app.emailer"):
-        answer = client.post("/services/request", data=REQUEST, follow_redirects=False)
+        answer = client.post(
+            "/services/request",
+            data=with_form(REQUEST, "request"),
+            follow_redirects=False,
+        )
 
     assert answer.status_code == 200
     assert answer.text == CONTENT["services"]["sent"]
@@ -199,13 +218,21 @@ def test_mail_failure_keeps_request_and_normal_answer(site, monkeypatch, caplog)
 def test_repeat_same_email_and_repository_sends_one_pair(site):
     client, db_path, log_path, clock = site
 
-    first = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    first = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
     assert first.status_code == 200
     assert len(read_log(log_path)) == 2
     assert len(request_rows(db_path)) == 1
 
     clock["now"] = START + timedelta(minutes=5)
-    repeat = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    repeat = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
     assert repeat.status_code == 200
     assert repeat.text == CONTENT["services"]["sent"]
     assert len(request_rows(db_path)) == 2
@@ -213,13 +240,21 @@ def test_repeat_same_email_and_repository_sends_one_pair(site):
 
     clock["now"] = START + timedelta(minutes=5, seconds=1)
     other = {**REQUEST, "repository": "https://example.org/example-org/other-app"}
-    different = client.post("/services/request", data=other, follow_redirects=False)
+    different = client.post(
+        "/services/request",
+        data=with_form(other, "request"),
+        follow_redirects=False,
+    )
     assert different.status_code == 200
     assert len(request_rows(db_path)) == 3
     assert len(read_log(log_path)) == 4
 
     clock["now"] = START + timedelta(seconds=limits.REQUEST_MAIL_WINDOW_SECONDS + 1)
-    after = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    after = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
     assert after.status_code == 200
     assert len(request_rows(db_path)) == 4
     assert len(read_log(log_path)) == 6

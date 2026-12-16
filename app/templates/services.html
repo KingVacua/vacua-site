@@ -20,6 +20,7 @@
     <h2>{{ content.services.form.heading }}</h2>
     <p>{{ content.services.form.body }}</p>
     <form class="stack" method="post" action="/services/request">
+      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
       <label for="name">{{ content.services.form.name_label }}</label>
       <input id="name" name="name" type="text" required maxlength="100" autocomplete="name">
       <label for="email">{{ content.services.form.email_label }}</label>
@@ -28,6 +29,8 @@
       <input id="repository" name="repository" type="text" required maxlength="300">
       <label for="note">{{ content.services.form.note_label }}</label>
       <input id="note" name="note" type="text" maxlength="500">
+      <label for="person-check">{{ content.forms.person_check }}</label>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>

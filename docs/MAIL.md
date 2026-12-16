@@ -7,6 +7,7 @@ The site uses [Resend](https://resend.com) for mail.
 - Resend has a free tier: 3,000 mails a month and 100 mails a day. It needs no card.
 - One signup sends one confirmation mail. A service request sends one owner notice and one visitor receipt.
 - The site sends no mail for a repeat service request with the same email and repository inside 10 minutes.
+- The app sends no more than `VACUA_MAIL_HOURLY_LIMIT` mails in one hour (default 20). When the cap is reached, the entry is saved and the owner page says `mail not sent`.
 
 ## Sender
 
@@ -52,5 +53,6 @@ Change live values in the Render dashboard: **vacua-site** service, then **Envir
 | `VACUA_REQUEST_EMAIL` | Inbox for service request notices. Empty uses `VACUA_EMAIL_SENDER`. |
 | `VACUA_BASE_URL` | Public site address used in links in mail. |
 | `VACUA_EMAIL_LOG` | File path for the local log mailer. Empty prints log lines. |
+| `VACUA_MAIL_HOURLY_LIMIT` | Most mails the app sends in one hour. Default 20. |
 
 The code is in `app/emailer.py`. The blueprint is `render.yaml`.

@@ -36,8 +36,14 @@ Security protections and where to change each limit are in
 One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at,
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
 adds missing columns to an older table, and gives older rows an id. It also
-makes small tables for signup attempts, removal tokens, service requests and
-request attempts.
+makes small tables for signup attempts, removal tokens, service requests,
+request attempts, address attempts, form refusals and mail sends.
+
+Each public form keeps its own hourly and daily post count for each client
+address in the database. A simple person question and a signed form-open time
+mark doubtful posts unverified and send no mail. The app also caps mails per
+hour. The owner page shows plain counts of refused posts and unverified
+entries, and notes `mail not sent` when the cap stops a mail.
 
 ## How the list works
 
@@ -96,6 +102,10 @@ the missing setting.
 | `VACUA_REQUEST_EMAIL` | no | sender | the inbox for service request notices. If empty, notices go to `VACUA_EMAIL_SENDER`. |
 | `VACUA_BASE_URL` | no | empty | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
 | `VACUA_TRUSTED_PROXY` | no | `no` | trust forwarded https headers only from this proxy. Use `yes`, an IP address, or a CIDR range; `no` ignores all forwarded headers. |
+| `VACUA_FORM_HOURLY_LIMIT` | no | `2` | posts one address may make per hour on each public form. |
+| `VACUA_FORM_DAILY_LIMIT` | no | `10` | posts one address may make per day on each public form. |
+| `VACUA_MAIL_HOURLY_LIMIT` | no | `20` | mails the app may send in one hour across all forms. |
+| `VACUA_FORM_MIN_SECONDS` | no | `2` | minimum seconds between opening a form and sending it. |
 | `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
 | `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log mailer lines go to standard output. |
 | `VACUA_OWNER_TOKEN` | no | empty | 32+ characters, opens the private `/owner` page. The blueprint generates it. |

@@ -17,6 +17,7 @@ import secrets
 import socket
 import ssl
 import sys
+import time
 import xml.etree.ElementTree as ET
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -33,6 +34,11 @@ LEAVE_LINK_RE = re.compile(
     r'href=["\'](/leave\?token=[A-Za-z0-9_-]+)["\']'
 )
 LEAVE_LINK_FALLBACK_RE = re.compile(r"(/leave\?token=[A-Za-z0-9_-]+)")
+FORM_STARTED_RE = re.compile(
+    r'name=["\']form_started["\'][^>]*value=["\']([^"\']+)["\']'
+)
+PERSON_CHECK_ANSWER = "blue"
+FORM_MIN_WAIT_SECONDS = 2.2
 
 STEP_ADDRESS = "Address answers"
 STEP_HEALTH = "Health path"
@@ -255,7 +261,20 @@ def leave_cookie(set_cookie: str) -> str:
 
 
 def check_signup(base: str, email: str, state: dict[str, str]) -> str:
-    body = urlencode({"email": email}).encode("utf-8")
+    status, _, page = fetch("GET", base + "/")
+    if status != 200:
+        raise StepFailed("GET / answered HTTP %d, expected 200" % status)
+    started = FORM_STARTED_RE.search(page)
+    if not started:
+        raise StepFailed("GET / answered HTTP %d but has no form open field" % status)
+    time.sleep(FORM_MIN_WAIT_SECONDS)
+    body = urlencode(
+        {
+            "email": email,
+            "form_started": started.group(1),
+            "person_check": PERSON_CHECK_ANSWER,
+        }
+    ).encode("utf-8")
     status, headers, text = fetch(
         "POST",
         base + "/join",

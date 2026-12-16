@@ -17,11 +17,14 @@
     <h2>{{ content.home.signup.heading }}</h2>
     <p>{{ content.home.signup.body }}</p>
     <form method="post" action="/join">
+      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
       <label for="email">{{ content.home.signup.email_label }}</label>
       <div class="row">
         <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
         <button type="submit">{{ content.home.signup.button }}</button>
       </div>
+      <label for="person-check">{{ content.forms.person_check }}</label>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
     </form>
     {% if error in content.home.errors %}
     <p class="error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>

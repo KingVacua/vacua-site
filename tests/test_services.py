@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app import limits, main, store
 from app.content import CONTENT
+from form_helpers import with_form
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
@@ -49,6 +50,8 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "log")
     monkeypatch.setenv("VACUA_EMAIL_LOG", str(tmp_path / "mail.log"))
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     with TestClient(main.app) as client:
         yield client, db_path, clock
@@ -128,7 +131,11 @@ def test_sample_page_shows_the_four_report_parts(site):
 def test_request_form_saves_a_request_with_a_timestamp(site):
     client, db_path, _ = site
 
-    answer = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
 
     assert answer.status_code == 200
     assert answer.headers["content-type"].startswith("text/plain")
@@ -150,7 +157,11 @@ def test_request_note_is_optional(site):
     client, db_path, _ = site
     data = {key: value for key, value in REQUEST.items() if key != "note"}
 
-    answer = client.post("/services/request", data=data, follow_redirects=False)
+    answer = client.post(
+        "/services/request",
+        data=with_form(data, "request"),
+        follow_redirects=False,
+    )
 
     assert answer.status_code == 200
     rows = request_rows(db_path)
@@ -194,10 +205,18 @@ def test_sixth_request_in_the_window_is_refused(site):
     client, db_path, clock = site
 
     for _ in range(limits.REQUEST_LIMIT):
-        answer = client.post("/services/request", data=REQUEST, follow_redirects=False)
+        answer = client.post(
+            "/services/request",
+            data=with_form(REQUEST, "request"),
+            follow_redirects=False,
+        )
         assert answer.status_code == 200
 
-    refused = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    refused = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
 
     assert refused.status_code == 429
     assert refused.text == limits.REQUEST_TOO_MANY_LINE
@@ -206,7 +225,11 @@ def test_sixth_request_in_the_window_is_refused(site):
     assert len(attempt_rows(db_path)) == limits.REQUEST_LIMIT
 
     clock["now"] = START + timedelta(seconds=limits.REQUEST_WINDOW_SECONDS + 1)
-    allowed = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    allowed = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
     assert allowed.status_code == 200
     assert len(request_rows(db_path)) == limits.REQUEST_LIMIT + 1
     assert len(attempt_rows(db_path)) == 1
@@ -281,7 +304,11 @@ def test_request_error_never_shows_a_stack_detail(site, monkeypatch):
 
     monkeypatch.setattr(main.store, "add_service_request", fail)
 
-    answer = client.post("/services/request", data=REQUEST, follow_redirects=False)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
 
     assert answer.status_code == 503
     assert answer.text == CONTENT["services"]["errors"]["unavailable"]
