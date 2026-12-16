@@ -37,6 +37,9 @@ and adds the last four columns to an older table.
 The app needs its settings before it starts. If a required setting is missing,
 it stops at start and prints one line that names the missing setting.
 
+One email address may try to sign up 5 times in 10 minutes. Over that, the form answers "Too many tries. Wait a few minutes and try again." with HTTP 429.
+The window is 10 minutes and old attempts are cleared, so the same address can sign up again after the window.
+
 ## What the page says
 
 | After | The page says |
