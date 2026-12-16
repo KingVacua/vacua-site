@@ -1,9 +1,9 @@
 """Waitlist storage: one table in Postgres, or a local SQLite file for tests.
 
-The app runs without a database, so the page can always be seen. When
-DATABASE_URL is missing, ``begin()`` returns "offline" and the page says so.
-It never pretends to save an email. A DATABASE_URL that starts with ``sqlite://``
-uses a local SQLite file, so tests need no database service.
+The app checks its required settings at startup and stops if one is missing.
+When DATABASE_URL is missing, these helpers return "offline" and never pretend
+to save an email. A DATABASE_URL that starts with ``sqlite://`` uses a local
+SQLite file, so tests need no database service.
 
 An address is on the list only after it is confirmed. A signup first saves the
 row as unconfirmed, with a hash of the token and the time the token expires.
@@ -258,6 +258,19 @@ def forget_token(email: str) -> None:
                 (email,),
             )
         conn.commit()
+
+
+def ping() -> bool:
+    """True only when the database answers a simple query."""
+    if not enabled():
+        return False
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select 1")
+                return cur.fetchone() is not None
+    except (psycopg.Error, sqlite3.Error, OSError):
+        return False
 
 
 def count() -> int | None:
