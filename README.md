@@ -18,10 +18,10 @@ No accounts and no payments yet. This is the first slice.
   a connection string or a secret.
 - `GET /robots.txt` — allows crawlers.
 
-One waitlist table: `waitlist(email primary key, source, created_at, confirmed_at,
+One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at,
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
-and adds the last four columns to an older table. It also makes small tables
-for signup attempts and removal tokens.
+adds missing columns to an older table, and gives older rows an id. It also
+makes small tables for signup attempts and removal tokens.
 
 ## How the list works
 
@@ -153,6 +153,12 @@ If you control a test domain later, add it to `RESERVED_DOMAINS` in the script.
 Use `--dry-run` to check the steps without posting a signup.
 When a line starts with `FAIL`, it names the step and the reason.
 See [DEPLOY.md](DEPLOY.md) for what to do when a step fails.
+
+## Export the list
+
+To write a CSV copy of confirmed rows, run `python scripts/export_waitlist.py EXPORT_FOLDER OUTPUT_PATH`.
+The CSV has a header row and these columns in order: `email`, `created_at`, `id`.
+The file holds personal data because it lists people's email addresses, so keep it private and delete copies you no longer need.
 
 ## Next steps, in order
 

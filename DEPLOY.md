@@ -1,6 +1,6 @@
 # Go live
 
-Short and exact. Do these in order. Nothing here costs money until step 7.
+Short and exact. Do these in order. Nothing here costs money until step 8.
 
 ## 1. Apply the blueprint in Render
 
@@ -111,13 +111,35 @@ If a line starts with `FAIL`, it names the step and the reason:
 6. Sign up again with the same address. The page says you are already on the
    list. No second mail arrives.
 
-## 6. Check the canon panel (optional)
+## 6. Export a copy of the list
+
+The waitlist lives in one database. Export a copy by hand after a signup burst
+and before any host change. There is no automatic schedule.
+
+Set `DATABASE_URL` to the same value the app uses, then run:
+
+```sh
+python scripts/export_waitlist.py exports waitlist-2026-12-16.csv
+```
+
+The command writes one row for each confirmed person and prints only the row
+count and the file path. It never prints an email address.
+
+- It refuses a path outside `exports`.
+- It refuses to replace an existing file unless you pass `--overwrite`.
+- A relative output name is joined to the `exports` folder.
+
+The CSV holds email addresses, so it is personal data. Keep it private and off
+the public repo. Store copies in a private folder on your computer or in private
+storage you control. Do not upload it to a public place.
+
+## 7. Check the canon panel (optional)
 
 The panel shows only when `app/data/canon_panel.json` exists. See
 `app/data/README.md`. The Canon repo has no approved character yet, so the
 panel is off today.
 
-## 7. Before you share the link
+## 8. Before you share the link
 
 **The free Render Postgres expires.** Free databases are deleted about 30 days
 after creation. Move `vacua-waitlist` to a paid plan before you share the page
