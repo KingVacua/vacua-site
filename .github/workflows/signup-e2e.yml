@@ -1,3 +1,5 @@
+# Purpose: Run signup end-to-end tests.
+# State: live
 name: signup e2e
 
 on:
