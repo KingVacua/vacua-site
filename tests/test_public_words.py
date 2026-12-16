@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from app.sample_report import SAMPLE_REPORT
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "public_words_check.py"
 
@@ -80,6 +82,7 @@ def test_the_checker_covers_every_public_page_and_state():
         "page: game",
         "page: services",
         "page: services sample",
+        "page: sample report",
         "page: privacy",
         "page: contact",
         "page: 404",
@@ -112,6 +115,44 @@ def test_a_banned_word_on_a_new_page_names_the_page_and_word():
     findings = checker.scan([("page: contact", "<p>workflow</p>")])
 
     assert findings == ["page: contact: workflow"]
+
+
+def test_sample_report_check_fails_on_repository_name():
+    findings = checker.scan([("page: sample report", "<p>Stocks-Financial</p>")])
+
+    assert any("Stocks-Financial" in item for item in findings), findings
+
+
+def test_sample_report_check_fails_on_workflow_file_name():
+    findings = checker.scan([("page: sample report", "<p>ci.yml</p>")])
+
+    assert any(".yml" in item or "ci.yml" in item for item in findings), findings
+
+
+def test_sample_report_check_fails_on_token_key_path_and_owner_note():
+    for word in (
+        "ghp_abcdefghijklmnop",
+        "api key",
+        "app/sample_report.py",
+        "Decision",
+        "key",
+        "Fixed",
+    ):
+        findings = checker.scan(
+            [("page: sample report", "<p>%s</p>" % html.escape(word))]
+        )
+        assert findings, word
+
+
+def test_sample_report_leak_in_data_is_caught():
+    env = checker.template_env()
+    html = env.get_template("sample_report.html").render(
+        sample_report={**SAMPLE_REPORT, "checked": "The scan read Stocks-Financial."}
+    )
+
+    findings = checker.scan([("page: sample report", html)])
+
+    assert any("Stocks-Financial" in item for item in findings), findings
 
 
 def test_every_public_template_state_is_clean():

@@ -110,7 +110,7 @@ def test_services_page_shows_price_list_and_request_form(site):
     assert 'action="/services/request"' in answer.text
     for field in ("name", "email", "repository", "note"):
         assert 'name="%s"' % field in answer.text
-    assert 'href="/services/sample"' in answer.text
+    assert 'href="/sample-report"' in answer.text
 
 
 def test_sample_page_shows_the_four_report_parts(site):
@@ -272,7 +272,7 @@ def test_malformed_request_form_is_refused_with_a_plain_line(site):
 def test_no_banned_word_appears_on_either_page_or_response_line(site):
     client, _, _ = site
 
-    for path in ("/services", "/services/sample"):
+    for path in ("/services", "/services/sample", "/sample-report"):
         answer = client.get(path)
         assert checker.find_banned_words(answer.text) == [], path
     for label, line in checker.response_text_states():

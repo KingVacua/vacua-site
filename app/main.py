@@ -27,12 +27,14 @@ from xml.sax.saxutils import escape as xml_escape
 
 from app import canon, emailer, human, limits, owner, security, store, tokens
 from app.content import CONTENT
+from app.sample_report import SAMPLE_REPORT
 
 logger = logging.getLogger(__name__)
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["content"] = CONTENT
+templates.env.globals["sample_report"] = SAMPLE_REPORT
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -51,6 +53,7 @@ PAGE_ROUTES = (
     ("/game", "game.html"),
     ("/services", "services.html"),
     ("/services/sample", "services_sample.html"),
+    ("/sample-report", "sample_report.html"),
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
 )
