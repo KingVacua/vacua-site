@@ -1,12 +1,16 @@
 """Private owner page access: one long token from the environment."""
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import os
+import time
 
 TOKEN_MIN_LENGTH = 32
 COOKIE_NAME = "vacua_owner"
-COOKIE_MAX_AGE = 30 * 24 * 60 * 60
+COOKIE_PATH = "/owner"
+COOKIE_MAX_AGE = 12 * 60 * 60
 MAX_ROWS = 100
 
 DONE_LINES = {
@@ -30,3 +34,45 @@ def authorized(supplied: str) -> bool:
     if not expected or not supplied:
         return False
     return hmac.compare_digest(expected, supplied)
+
+
+def _now() -> float:
+    return time.time()
+
+
+def _sign(payload: str) -> str:
+    return hmac.new(token().encode(), payload.encode(), hashlib.sha256).hexdigest()
+
+
+def cookie_value(now: float | None = None) -> str:
+    """Return one signed, short-lived owner cookie value."""
+    if not configured():
+        return ""
+    expires = int(_now() if now is None else now) + COOKIE_MAX_AGE
+    payload = "owner|%d" % expires
+    raw = payload + "|" + _sign(payload)
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def valid_cookie(value: str, now: float | None = None) -> bool:
+    """True only for one of our owner cookies that has not expired."""
+    if not configured() or not value:
+        return False
+    try:
+        padded = value + "=" * (-len(value) % 4)
+        raw = base64.urlsafe_b64decode(padded.encode()).decode()
+    except (ValueError, UnicodeDecodeError):
+        return False
+    payload, _, signature = raw.rpartition("|")
+    if not payload or not signature:
+        return False
+    if not hmac.compare_digest(_sign(payload), signature):
+        return False
+    bits = payload.split("|")
+    if len(bits) != 2 or bits[0] != "owner":
+        return False
+    try:
+        expires = int(bits[1])
+    except ValueError:
+        return False
+    return expires > int(_now() if now is None else now)

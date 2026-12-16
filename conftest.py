@@ -26,6 +26,7 @@ APP_ENV = (
     "VACUA_OWNER_TOKEN",
     "RESEND_API_KEY",
     "VACUA_BASE_URL",
+    "VACUA_TRUSTED_PROXY",
 )
 
 

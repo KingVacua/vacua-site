@@ -91,6 +91,10 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "GITHUB_STEP_SUMMARY",
         "Image size:",
         "Start time:",
+        "VACUA_TRUSTED_PROXY",
+        "Check owner cookie behind proxy",
+        "with proxy header",
+        "without proxy header",
     ):
         assert needle in job, needle
 

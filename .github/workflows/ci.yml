@@ -135,6 +135,7 @@ jobs:
               "RESEND_API_KEY": "re_test",
               "VACUA_REQUEST_EMAIL": "owner@example.com",
               "VACUA_BASE_URL": "http://127.0.0.1:8000",
+              "VACUA_TRUSTED_PROXY": "127.0.0.1",
               "VACUA_EMAIL_PROVIDER": "log",
               "VACUA_EMAIL_LOG": "",
           }
@@ -191,6 +192,82 @@ jobs:
             echo "- Start time: ${START_SECONDS} s"
           } >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/smoke_live.py http://127.0.0.1:8000
+      - name: Check owner cookie behind proxy
+        run: |
+          python3 - <<'PY'
+          import http.client
+          from urllib.parse import quote
+
+          token = ""
+          for line in open(".container.env", encoding="utf-8"):
+              if line.startswith("VACUA_OWNER_TOKEN="):
+                  token = line.split("=", 1)[1].strip()
+          if not token:
+              raise SystemExit("no owner token in container settings")
+
+          def parse_cookie(header):
+              bits = [part.strip() for part in header.split(";")]
+              name, _, value = bits[0].partition("=")
+              attrs = {}
+              for part in bits[1:]:
+                  key, sep, val = part.partition("=")
+                  attrs[key.strip().lower()] = val.strip() if sep else ""
+              return name, value, attrs
+
+          def request(path, headers=None, cookie=None):
+              headers = dict(headers or {})
+              if cookie:
+                  headers["Cookie"] = cookie
+              conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+              conn.request("GET", path, headers=headers)
+              answer = conn.getresponse()
+              body = answer.read()
+              status = answer.status
+              set_cookie = answer.getheader("Set-Cookie", "")
+              conn.close()
+              return status, set_cookie, body
+
+          def check(label, proxy_headers):
+              status, set_cookie, _ = request(
+                  "/owner?token=" + quote(token), proxy_headers
+              )
+              if status != 200 or not set_cookie:
+                  raise SystemExit("%s: login failed (HTTP %d)" % (label, status))
+              name, value, attrs = parse_cookie(set_cookie)
+              if name != "vacua_owner":
+                  raise SystemExit("%s: wrong cookie name" % label)
+              if attrs.get("path") != "/owner":
+                  raise SystemExit("%s: cookie path is not /owner" % label)
+              if "httponly" not in attrs or attrs.get("samesite", "").lower() != "lax":
+                  raise SystemExit("%s: cookie flags are missing" % label)
+              max_age = attrs.get("max-age", "")
+              if not max_age.isdigit() or int(max_age) > 86400:
+                  raise SystemExit("%s: cookie lifetime is not short" % label)
+              secure = "secure" in attrs
+              next_status, _, _ = request(
+                  "/owner", proxy_headers, cookie="%s=%s" % (name, value)
+              )
+              if next_status != 200:
+                  raise SystemExit(
+                      "%s: next visit failed (HTTP %d)" % (label, next_status)
+                  )
+              print(
+                  "%s: kept cookie=yes, Secure=%s, next visit HTTP %d"
+                  % (label, "yes" if secure else "no", next_status)
+              )
+              return secure
+
+          with_proxy = check("with proxy header", {"X-Forwarded-Proto": "https"})
+          without_proxy = check("without proxy header", {})
+          if not with_proxy:
+              raise SystemExit("with proxy header did not set a Secure cookie")
+          if without_proxy:
+              raise SystemExit("without proxy header set Secure on plain http")
+          print(
+              "Owner cookie result: with proxy header kept=yes (Secure=yes); "
+              "without proxy header kept=yes (Secure=no)"
+          )
+          PY
       - name: Check missing setting stops the container
         run: |
           set -euo pipefail

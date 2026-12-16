@@ -15,6 +15,7 @@ EXPECTED_KEYS = {
     "RESEND_API_KEY",
     "VACUA_REQUEST_EMAIL",
     "VACUA_BASE_URL",
+    "VACUA_TRUSTED_PROXY",
     "VACUA_EMAIL_PROVIDER",
     "VACUA_EMAIL_LOG",
 }
@@ -41,7 +42,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 9 app settings match render.yaml."]
+    assert lines == ["PASS: 10 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -143,9 +144,29 @@ def test_blueprint_matches_the_app_start_and_health_path():
         assert entry.get("comment", "").strip(), entry["key"]
     by_key = {entry["key"]: entry for entry in service["envVars"]}
     assert by_key["VACUA_EMAIL_PROVIDER"]["value"] == "resend"
+    assert by_key["VACUA_TRUSTED_PROXY"]["value"] == "no"
     assert by_key["VACUA_SECRET_KEY"]["generateValue"] is True
     assert by_key["VACUA_OWNER_TOKEN"]["generateValue"] is True
 
+
+def test_blueprint_with_unreadable_trusted_proxy_fails():
+    text = blueprint_text()
+    block = (
+        "      # Optional. Trust forwarded https headers only from this proxy: "
+        "yes, an address, or no.\n"
+        "      - key: VACUA_TRUSTED_PROXY\n"
+        "        value: no\n"
+    )
+    assert block in text
+    lines = []
+
+    status = env_check.run(
+        blueprint_text=text.replace(block, block.replace("value: no", "value: perhaps")),
+        out=lines.append,
+    )
+
+    assert status == 1
+    assert "FAIL: VACUA_TRUSTED_PROXY: blueprint value cannot be read" in lines
 
 def test_list_names_every_setting_with_default_and_required_flag():
     lines = []
@@ -153,7 +174,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 9
+    assert len(lines) == 10
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
@@ -163,6 +184,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     assert "DATABASE_URL: required; default: (none)" in by_key["DATABASE_URL"]
     assert "VACUA_REQUEST_EMAIL: optional; default: ''" in by_key["VACUA_REQUEST_EMAIL"]
     assert "VACUA_BASE_URL: optional; default: ''" in by_key["VACUA_BASE_URL"]
+    assert "VACUA_TRUSTED_PROXY: optional; default: 'no'" in by_key["VACUA_TRUSTED_PROXY"]
     assert (
         "VACUA_EMAIL_PROVIDER: optional; default: 'resend'"
         in by_key["VACUA_EMAIL_PROVIDER"]

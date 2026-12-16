@@ -27,6 +27,7 @@ from jinja2 import UndefinedError
 
 import public_words_check
 from app import content as content_module
+from app.security import parse_trusted_proxy, trusted_proxy_value
 
 
 def _content_entries(source_text: str) -> list[tuple[int, int, tuple[str, ...]]]:
@@ -278,17 +279,35 @@ def collect_problems(
     return _unique(failures), _unique(marked), rendered
 
 
+def trusted_proxy_failure(value: str | None = None) -> tuple[str, str, str] | None:
+    """Return a failure line when the trusted proxy setting cannot be read."""
+    raw = trusted_proxy_value() if value is None else value
+    try:
+        parse_trusted_proxy(raw)
+    except ValueError:
+        return (
+            "settings",
+            "VACUA_TRUSTED_PROXY",
+            "value must be yes, no, or a proxy address",
+        )
+    return None
+
+
 def run(
     content: dict | None = None,
     source_text: str | None = None,
     out=print,
     allow_marked: bool = False,
+    trusted_proxy: str | None = None,
 ) -> int:
     if content is None:
         content = content_module.CONTENT
     if source_text is None:
         source_text = CONTENT_PATH.read_text(encoding="utf-8")
     failures, marked, _rendered = collect_problems(content, source_text)
+    proxy_failure = trusted_proxy_failure(trusted_proxy)
+    if proxy_failure:
+        failures = [proxy_failure, *failures]
     for page, key, problem in failures:
         out("FAIL: %s: %s: %s" % (page, key, problem))
     for page, key, problem in marked:

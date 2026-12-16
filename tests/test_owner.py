@@ -7,8 +7,9 @@ from xml.etree import ElementTree
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
-from app import main, security, store
+from app import main, owner, security, store
 
 KEY = "test-key-0123456789abcdef"
 OWNER_TOKEN = "owner-token-0123456789abcdefghijklmn"
@@ -27,6 +28,7 @@ def owner_site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_LOG", str(tmp_path / "mail.log"))
     monkeypatch.setenv("VACUA_OWNER_TOKEN", OWNER_TOKEN)
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "no")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     store.ensure_table()
     with TestClient(main.app) as client:
@@ -81,6 +83,34 @@ def login(client):
     return client.get("/owner", params={"token": OWNER_TOKEN})
 
 
+def cookie_pair(answer):
+    header = answer.headers.get("set-cookie", "")
+    first = header.split(";", 1)[0]
+    assert first.startswith("vacua_owner="), header
+    return first
+
+
+def fake_request(scheme="http", host="10.0.0.2", headers=None):
+    raw_headers = [
+        (name.lower().encode("latin1"), value.encode("latin1"))
+        for name, value in (headers or {}).items()
+    ]
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": scheme,
+        "path": "/owner",
+        "raw_path": b"/owner",
+        "query_string": b"",
+        "headers": raw_headers,
+        "client": (host, 12345),
+        "server": ("testserver", 80),
+    }
+    return Request(scope)
+
+
 def test_missing_or_wrong_token_looks_like_unknown_path(owner_site, caplog):
     client, _db_path, _clock = owner_site
     unknown = client.get("/no-such-page")
@@ -133,7 +163,8 @@ def test_good_token_shows_page_and_sets_cookie_that_works_next(owner_site):
     assert "vacua_owner=" in cookie
     assert "httponly" in cookie.lower()
     assert "samesite=lax" in cookie.lower()
-    assert "path=/" in cookie.lower()
+    assert "path=/owner" in cookie.lower()
+    assert "max-age=%d" % owner.COOKIE_MAX_AGE in cookie.lower()
     assert "secure" not in cookie.lower()
 
     second = client.get("/owner")
@@ -144,18 +175,177 @@ def test_good_token_shows_page_and_sets_cookie_that_works_next(owner_site):
     assert "set-cookie" not in second.headers
 
 
-def test_owner_cookie_is_secure_on_https(owner_site, monkeypatch):
-    client, _db_path, _clock = owner_site
-    monkeypatch.setenv("VACUA_BASE_URL", "https://vacua.example")
+def test_owner_cookie_on_direct_https_is_secure_and_works_next(owner_site):
+    _client, _db_path, _clock = owner_site
 
-    answer = login(client)
+    with TestClient(main.app, base_url="https://testserver") as client:
+        answer = login(client)
+
+        assert answer.status_code == 200
+        cookie = answer.headers.get("set-cookie", "").lower()
+        assert "vacua_owner=" in cookie
+        assert "secure" in cookie
+        assert "httponly" in cookie
+        assert "samesite=lax" in cookie
+        assert "path=/owner" in cookie
+        assert "max-age=%d" % owner.COOKIE_MAX_AGE in cookie
+
+        second = client.get("/owner")
+        assert second.status_code == 200
+        assert "set-cookie" not in second.headers
+
+
+def test_owner_cookie_behind_trusted_proxy_matches_https(owner_site, monkeypatch):
+    _client, _db_path, _clock = owner_site
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "10.0.0.1")
+
+    with TestClient(
+        main.app, base_url="http://testserver", client=("10.0.0.1", 50000)
+    ) as client:
+        answer = client.get(
+            "/owner",
+            params={"token": OWNER_TOKEN},
+            headers={"X-Forwarded-Proto": "https"},
+        )
+
+        assert answer.status_code == 200
+        cookie = answer.headers.get("set-cookie", "").lower()
+        assert "vacua_owner=" in cookie
+        assert "secure" in cookie
+        assert "httponly" in cookie
+        assert "samesite=lax" in cookie
+        assert "path=/owner" in cookie
+        assert "max-age=%d" % owner.COOKIE_MAX_AGE in cookie
+
+        second = client.get(
+            "/owner",
+            headers={
+                "X-Forwarded-Proto": "https",
+                "Cookie": cookie_pair(answer),
+            },
+        )
+        assert second.status_code == 200
+        assert "set-cookie" not in second.headers
+
+
+def test_owner_cookie_ignores_forwarded_header_from_unnamed_proxy(
+    owner_site, monkeypatch
+):
+    _client, _db_path, _clock = owner_site
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "10.0.0.1")
+
+    with TestClient(
+        main.app, base_url="http://testserver", client=("10.0.0.2", 50000)
+    ) as client:
+        answer = client.get(
+            "/owner",
+            params={"token": OWNER_TOKEN},
+            headers={"X-Forwarded-Proto": "https"},
+        )
+
+        assert answer.status_code == 200
+        cookie = answer.headers.get("set-cookie", "").lower()
+        assert "vacua_owner=" in cookie
+        assert "secure" not in cookie
+        assert "path=/owner" in cookie
+
+
+def test_owner_cookie_ignores_forwarded_header_when_proxy_is_not_trusted(
+    owner_site,
+):
+    client, _db_path, _clock = owner_site
+
+    answer = client.get(
+        "/owner",
+        params={"token": OWNER_TOKEN},
+        headers={"X-Forwarded-Proto": "https"},
+    )
 
     assert answer.status_code == 200
     cookie = answer.headers.get("set-cookie", "").lower()
     assert "vacua_owner=" in cookie
-    assert "secure" in cookie
-    assert "httponly" in cookie
-    assert "samesite=lax" in cookie
+    assert "secure" not in cookie
+    assert "path=/owner" in cookie
+
+
+def test_request_is_secure_reads_only_a_named_proxy_header(monkeypatch):
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "no")
+    assert security.request_is_secure(fake_request(scheme="https")) is True
+    assert (
+        security.request_is_secure(
+            fake_request(scheme="http", headers={"x-forwarded-proto": "https"})
+        )
+        is False
+    )
+
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "10.0.0.1")
+    assert (
+        security.request_is_secure(
+            fake_request(
+                host="10.0.0.1", headers={"x-forwarded-proto": "https"}
+            )
+        )
+        is True
+    )
+    assert (
+        security.request_is_secure(
+            fake_request(
+                host="10.0.0.2", headers={"x-forwarded-proto": "https"}
+            )
+        )
+        is False
+    )
+    assert (
+        security.request_is_secure(
+            fake_request(
+                host="10.0.0.1", headers={"forwarded": "for=1.2.3.4;proto=https"}
+            )
+        )
+        is True
+    )
+
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "yes")
+    assert (
+        security.request_is_secure(
+            fake_request(
+                host="10.0.0.2", headers={"x-forwarded-proto": "https"}
+            )
+        )
+        is True
+    )
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "not a proxy")
+    assert (
+        security.request_is_secure(
+            fake_request(
+                host="10.0.0.2", headers={"x-forwarded-proto": "https"}
+            )
+        )
+        is False
+    )
+
+
+def test_owner_cookie_works_next_visit_and_fails_after_lifetime(
+    owner_site, monkeypatch, caplog
+):
+    client, _db_path, clock = owner_site
+    monkeypatch.setattr(main.owner, "_now", lambda: clock["now"].timestamp())
+
+    first = login(client)
+    assert first.status_code == 200
+    second = client.get("/owner")
+    assert second.status_code == 200
+
+    clock["now"] = clock["now"] + timedelta(seconds=owner.COOKIE_MAX_AGE + 1)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="app.main"):
+        expired = client.get("/owner")
+
+    assert expired.status_code == 404
+    unknown = client.get("/no-such-page")
+    assert expired.text == unknown.text
+    lines = [record.getMessage() for record in caplog.records]
+    assert sum("owner" in line and "refused" in line for line in lines) == 1
+    assert OWNER_TOKEN not in caplog.text
 
 
 def test_marking_handled_changes_one_field_and_nothing_else(owner_site):

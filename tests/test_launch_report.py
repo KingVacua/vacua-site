@@ -29,6 +29,7 @@ REQUIRED_KEYS = {
     "mail-log",
     "secret-key",
     "owner-token",
+    "trusted-proxy",
     "database",
     "base-address",
     "domain",
@@ -168,6 +169,7 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
         "VACUA_REQUEST_EMAIL": "requests@vacuainterval.com",
         "VACUA_EMAIL_LOG": "mail.log",
         "VACUA_BASE_URL": "https://vacuainterval.com",
+        "VACUA_TRUSTED_PROXY": "yes",
     }
 
     statuses = report.detect_statuses(root=tmp_path, env=env)
@@ -182,6 +184,7 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
         "mail-sender",
         "mail-key",
         "owner-token",
+        "trusted-proxy",
         "request-email",
         "mail-log",
         "domain",
@@ -191,6 +194,13 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
     assert statuses["real-signup"] is False
     assert statuses["confirm-email"] is False
     assert statuses["removal-link"] is False
+
+
+def test_trusted_proxy_done_only_for_readable_enabled_values():
+    for value in ("yes", "YES", "10.0.0.1", "10.0.0.0/24", "::1"):
+        assert report._valid_trusted_proxy(value) is True, value
+    for value in ("", "no", "perhaps", "yes or no", "not a proxy"):
+        assert report._valid_trusted_proxy(value) is False, value
 
 
 def test_current_launch_doc_matches_report():

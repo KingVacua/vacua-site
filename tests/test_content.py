@@ -161,3 +161,26 @@ def test_a_banned_word_fails_with_page_and_key():
         line.startswith("FAIL: game: heading:") and "workflow" in line
         for line in lines
     ), lines
+
+
+def test_launch_check_refuses_unreadable_trusted_proxy(monkeypatch):
+    lines = []
+
+    status = launcher.run(
+        content=clean_content(),
+        source_text=CLEAN_SOURCE,
+        out=lines.append,
+        trusted_proxy="perhaps",
+    )
+
+    assert status == 1
+    assert (
+        "FAIL: settings: VACUA_TRUSTED_PROXY: value must be yes, no, or a proxy address"
+        in lines
+    ), lines
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "10.0.0.1")
+    lines.clear()
+    assert launcher.run(
+        content=clean_content(), source_text=CLEAN_SOURCE, out=lines.append
+    ) == 0
+    assert lines == ["PASS: content check ok"]
