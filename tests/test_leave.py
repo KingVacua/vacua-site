@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main, tokens
+from app.content import CONTENT
 
 KEY = "test-key-0123456789abcdef"
 EMAIL_A = "reader@example.com"
@@ -73,8 +74,12 @@ def test_signup_gives_a_removal_token_and_shows_its_link(site):
     assert len(token) >= 40
     page = client.get(answer.headers["location"])
     assert page.status_code == 200
-    assert "Check your email." in page.text
-    assert 'href="/leave?token=%s">Remove my email</a>' % token in page.text
+    assert CONTENT["signup_link"]["heading"] in page.text
+    assert (
+        'href="/leave?token=%s">%s</a>'
+        % (token, CONTENT["signup_link"]["link"])
+        in page.text
+    )
     assert ">/leave?token=" not in page.text
 
     stored = leave_token_rows(db_path)
@@ -91,8 +96,8 @@ def test_the_leave_link_removes_that_row(site):
     answer = client.get("/leave", params={"token": token})
 
     assert answer.status_code == 200
-    assert "You are off the list." in answer.text
-    assert "That link is not valid." not in answer.text
+    assert CONTENT["leave_result"]["removed"]["heading"] in answer.text
+    assert CONTENT["leave_result"]["invalid"]["heading"] not in answer.text
     assert waitlist_emails(db_path) == []
     assert leave_token_rows(db_path) == []
 
@@ -101,12 +106,12 @@ def test_a_second_use_is_refused(site):
     client, db_path, _ = site
     _, token = signup(client, EMAIL_A)
     first = client.get("/leave", params={"token": token})
-    assert "You are off the list." in first.text
+    assert CONTENT["leave_result"]["removed"]["heading"] in first.text
 
     second = client.get("/leave", params={"token": token})
 
     assert second.status_code == 200
-    assert "That link is not valid." in second.text
+    assert CONTENT["leave_result"]["invalid"]["heading"] in second.text
     assert waitlist_emails(db_path) == []
     assert leave_token_rows(db_path) == []
 
@@ -121,7 +126,7 @@ def test_a_bad_or_missing_token_changes_nothing(site):
     for params in ({"token": "not-a-real-token"}, {"token": tampered}, {}):
         answer = client.get("/leave", params=params)
         assert answer.status_code == 200
-        assert "That link is not valid." in answer.text
+        assert CONTENT["leave_result"]["invalid"]["heading"] in answer.text
         assert waitlist_emails(db_path) == rows_before
         assert leave_token_rows(db_path) == tokens_before
 
@@ -136,11 +141,11 @@ def test_a_token_from_another_row_is_refused(site):
     wrong = client.get("/leave", params={"token": token_a, "email": EMAIL_B})
 
     assert wrong.status_code == 200
-    assert "That link is not valid." in wrong.text
+    assert CONTENT["leave_result"]["invalid"]["heading"] in wrong.text
     assert waitlist_emails(db_path) == [EMAIL_B, EMAIL_A]
     assert len(leave_token_rows(db_path)) == 2
 
     own = client.get("/leave", params={"token": token_a})
-    assert "You are off the list." in own.text
+    assert CONTENT["leave_result"]["removed"]["heading"] in own.text
     assert waitlist_emails(db_path) == [EMAIL_B]
     assert leave_token_rows(db_path) == [(tokens.fingerprint(token_b), EMAIL_B)]

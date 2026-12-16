@@ -3,6 +3,7 @@
 from fastapi.testclient import TestClient
 
 from app import main, store
+from app.content import CONTENT
 
 
 def client(monkeypatch, saved=None, offline=False, begin_status=None):
@@ -30,8 +31,8 @@ def test_page_shows_the_promise(monkeypatch):
     c, _ = client(monkeypatch)
     r = c.get("/")
     assert r.status_code == 200
-    assert "One universe." in r.text
-    assert "Rift Wardens" in r.text
+    assert CONTENT["home"]["headline_line_one"] in r.text
+    assert CONTENT["home"]["cards"][1]["heading"] in r.text
     assert 'action="/join"' in r.text
 
 
@@ -56,16 +57,16 @@ def test_no_database_says_so(monkeypatch):
     r = c.post("/join", data={"email": "reader@example.com"}, follow_redirects=False)
     assert r.headers["location"] == "/?error=offline"
     page = c.get("/?error=offline")
-    assert "The list opens soon. Try again later." in page.text
+    assert CONTENT["home"]["errors"]["offline"] in page.text
     assert "not connected" not in page.text
 
 
 def test_join_confirmation(monkeypatch):
     c, _ = client(monkeypatch, saved=12)
     page = c.get("/?joined=1&mail=sent")
-    assert "Check your email." in page.text
-    assert "You are on the list." not in page.text
-    assert "12 confirmed on the list." in page.text
+    assert CONTENT["home"]["states"]["check"]["heading"] in page.text
+    assert CONTENT["home"]["states"]["already"]["heading"] not in page.text
+    assert CONTENT["home"]["count_line"].format(count=12) in page.text
 
 
 def test_store_is_offline_without_url(monkeypatch):
