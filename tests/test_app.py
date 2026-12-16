@@ -15,6 +15,7 @@ def client(monkeypatch, saved=None, offline=False, begin_status=None):
     monkeypatch.setattr(main.store, "begin", fake_begin)
     monkeypatch.setattr(main.store, "forget_token", lambda email: None)
     monkeypatch.setattr(main.store, "count_confirmed", lambda: saved)
+    monkeypatch.setattr(main.store, "ping", lambda: True)
     return TestClient(main.app), calls
 
 
@@ -22,7 +23,7 @@ def test_health(monkeypatch):
     c, _ = client(monkeypatch)
     r = c.get("/healthz")
     assert r.status_code == 200
-    assert r.json()["ok"] is True
+    assert r.text.strip() == "ok"
 
 
 def test_page_shows_the_promise(monkeypatch):

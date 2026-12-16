@@ -13,11 +13,12 @@ from __future__ import annotations
 import os
 import re
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -35,7 +36,55 @@ STATE_FOR_MAIL = {
     "failed": "unreachable",
 }
 
-app = FastAPI(title="VacuaInterval", docs_url=None, redoc_url=None)
+REQUIRED_SETTINGS = (
+    "DATABASE_URL",
+    "VACUA_EMAIL_SENDER",
+    "RESEND_API_KEY",
+    "VACUA_SECRET_KEY",
+)
+
+
+def missing_settings() -> list[str]:
+    missing = [
+        name for name in REQUIRED_SETTINGS if not os.environ.get(name, "").strip()
+    ]
+    if "VACUA_SECRET_KEY" not in missing and not tokens.configured():
+        missing.append("VACUA_SECRET_KEY")
+    if (
+        "VACUA_EMAIL_SENDER" not in missing
+        and "RESEND_API_KEY" not in missing
+        and not emailer.configured()
+    ):
+        missing.append("VACUA_EMAIL_PROVIDER")
+    return missing
+
+
+def _startup_line(missing: list[str]) -> str:
+    if len(missing) == 1:
+        return "missing required setting: %s" % missing[0]
+    return "missing required settings: %s" % ", ".join(missing)
+
+
+def check_settings() -> None:
+    """Stop startup before the app can serve while a required setting is missing."""
+    missing = missing_settings()
+    if missing:
+        raise RuntimeError(_startup_line(missing))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    check_settings()
+    yield
+
+
+_missing_at_import = missing_settings()
+if _missing_at_import:
+    # A host imports app.main before uvicorn does anything else. Stopping here
+    # gives one plain line and a non-zero exit, with no half-ready server.
+    raise SystemExit(_startup_line(_missing_at_import))
+
+app = FastAPI(title="VacuaInterval", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
@@ -52,14 +101,12 @@ def _base_url(request: Request) -> str:
     return fixed or str(request.base_url).rstrip("/")
 
 
-@app.get("/healthz")
-def healthz() -> dict:
-    """Say the app is alive, and which parts of the list are wired up.
-
-    It says whether each part is set. It never returns a key.
-    """
-    wiring = _wiring()
-    return {"ok": True, **wiring, "ready": all(wiring.values())}
+@app.get("/healthz", response_class=PlainTextResponse)
+def healthz() -> PlainTextResponse:
+    """Say the app is up only when the database answers. Never show settings."""
+    if store.ping():
+        return PlainTextResponse("ok\n", status_code=200)
+    return PlainTextResponse("database unavailable\n", status_code=503)
 
 
 @app.get("/", response_class=HTMLResponse)

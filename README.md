@@ -12,9 +12,9 @@ No accounts and no payments yet. This is the first slice.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
-- `GET /healthz` — says the app is alive, whether the list is connected,
-  whether the mail sender is set, and whether the signing key is set. It never
-  shows a key value.
+- `GET /healthz` — answers 200 with `ok` when the app is up and the database
+  answers, or 503 with `database unavailable` when it does not. It never shows
+  a connection string or a secret.
 - `GET /robots.txt` — allows crawlers.
 
 One table: `waitlist(email primary key, source, created_at, confirmed_at,
@@ -34,12 +34,8 @@ and adds the last four columns to an older table.
      to open the earlier mail;
    - unconfirmed and the link expired: one new mail.
 
-The app starts without a database. Then the page still loads, and the form says
-the list is not connected. It never says it saved an address when it did not.
-
-The app also starts without a mail sender or a signing key. Then the address is
-still saved as unconfirmed, the page says the sender is not connected yet, and
-nothing claims a mail went out.
+The app needs its settings before it starts. If a required setting is missing,
+it stops at start and prints one line that names the missing setting.
 
 ## What the page says
 
@@ -47,13 +43,11 @@ nothing claims a mail went out.
 | --- | --- |
 | a signup that sent the mail | Check your email. (never "you are on the list") |
 | a second signup, link still in date | Check your email. Open the link in the mail I sent earlier. |
-| a signup with no sender or no signing key | Saved, not confirmed. The mail sender is not connected yet, so no email went out. |
 | a signup where the mail service failed | Saved, not confirmed. I could not reach the mail service, so no email went out. |
 | a good confirm link | Your address is confirmed. |
 | a second signup of a confirmed address | You are on the list. That address was already confirmed. Nothing changed. |
 | an expired link | That link has expired. Sign up again to get a new one. |
 | a guessed or edited link | That link is not valid. |
-| no database | The list is not connected yet. |
 
 ## Canon panel
 
@@ -66,16 +60,32 @@ loads. See `app/data/README.md`.
 
 ## Environment variables
 
+The app needs these settings. If `DATABASE_URL`, `VACUA_EMAIL_SENDER`,
+`RESEND_API_KEY` or `VACUA_SECRET_KEY` is missing, it stops at start and names
+the missing setting.
+
 | Key | What it does |
 | --- | --- |
-| `DATABASE_URL` | the Postgres address. Missing: the list is off, the page still loads. |
-| `VACUA_EMAIL_SENDER` | the address the confirmation mail comes from. |
-| `RESEND_API_KEY` | the key for the mail provider. |
-| `VACUA_SECRET_KEY` | 16+ characters, signs the confirm links. Keep it secret. |
-| `VACUA_BASE_URL` | the public address used in links, for example `https://vacua-site.onrender.com`. |
+| `DATABASE_URL` | the Postgres address. Required; a `sqlite://` address also works for local tests. |
+| `VACUA_EMAIL_SENDER` | the address the confirmation mail comes from. Required. |
+| `RESEND_API_KEY` | the key for the mail provider. Required. |
+| `VACUA_SECRET_KEY` | 16+ characters, signs the confirm links. Required. Keep it secret. |
+| `VACUA_BASE_URL` | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
 
 The mail provider sits behind `app/emailer.py`. To swap Resend for another
 provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
+
+## Start on a host
+
+The host uses the same start command as `render.yaml`:
+
+```sh
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+The health path is `/healthz`. It answers 200 with `ok` when the app is up and
+the database answers. It answers 503 with `database unavailable` when the
+database does not answer.
 
 ## Run it here
 
@@ -83,23 +93,23 @@ provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8099
 ```
 
-Open http://localhost:8099. Without `DATABASE_URL` the form answers
-"the list is not connected yet". That is correct, not a fault. To see the whole
-flow locally, set `DATABASE_URL` and `VACUA_SECRET_KEY`, and read the confirm
-link from the app log instead of a mailbox.
-
-The signup end-to-end tests use a temporary SQLite file and need no database
-service or secrets: `.venv/bin/python -m pytest tests/test_signup_e2e.py -q`.
-
-## Run it with a database
+To start it locally, set the required settings and use the start command above
+with a local port. For example:
 
 ```sh
-export DATABASE_URL="postgresql://user:pass@host:5432/vacua"
-.venv/bin/uvicorn app.main:app --port 8099
+export DATABASE_URL="sqlite:///$(pwd)/waitlist-local.db"
+export VACUA_SECRET_KEY="local-key-0123456789abcdef"
+export VACUA_EMAIL_SENDER="hello@example.com"
+export RESEND_API_KEY="re_local_test"
+export PORT=8099
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
 ```
+
+Open http://localhost:8099/healthz to check the app. The signup end-to-end
+tests use a temporary SQLite file and need no database service or secrets:
+`.venv/bin/python -m pytest tests/test_signup_e2e.py -q`.
 
 ## Deploy
 

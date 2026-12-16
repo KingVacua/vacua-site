@@ -23,12 +23,14 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_SECRET_KEY", KEY)
     monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
     monkeypatch.setattr(
         main.emailer,
         "send_confirmation",
         lambda to, link: sent.append((to, link)) or "sent",
     )
-    return TestClient(main.app), db_path, sent
+    with TestClient(main.app) as client:
+        yield client, db_path, sent
 
 
 def rows(db_path):
@@ -88,23 +90,6 @@ def test_duplicate_email_keeps_one_row_and_shows_pending(site):
     assert "mail I sent earlier" in page.text
     assert len(rows(db_path)) == 1
     assert len(sent) == 1
-
-
-def test_signup_without_mail_settings_still_saves_the_row(monkeypatch, tmp_path):
-    db_path = tmp_path / "waitlist.db"
-    monkeypatch.setenv("DATABASE_URL", "sqlite://" + str(db_path))
-    client = TestClient(main.app)
-
-    answer = client.post(
-        "/join", data={"email": EMAIL}, follow_redirects=False
-    )
-
-    assert answer.status_code == 303
-    assert answer.headers["location"] == "/?joined=1&mail=off"
-    page = client.get(answer.headers["location"])
-    assert page.status_code == 200
-    assert "Saved, not confirmed." in page.text
-    assert len(rows(db_path)) == 1
 
 
 def assert_refused(site, data):

@@ -5,6 +5,7 @@ so the test can see exactly what the route asked it to do.
 """
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main, tokens
@@ -153,18 +154,17 @@ def test_a_confirmed_address_changes_nothing(monkeypatch):
     assert "already confirmed" in page.text
 
 
-def test_missing_database_still_loads(monkeypatch):
+def test_missing_database_stops_startup(monkeypatch):
+    monkeypatch.setenv("VACUA_SECRET_KEY", KEY)
+    monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    c = TestClient(main.app)
 
-    page = c.get("/")
-    assert page.status_code == 200
-    assert 'action="/join"' in page.text
-    assert c.get("/healthz").json()["waitlist"] is False
+    with pytest.raises(RuntimeError) as stopped:
+        with TestClient(main.app):
+            pass
 
-    r = c.post("/join", data={"email": EMAIL}, follow_redirects=False)
-    assert r.headers["location"] == "/?error=offline"
-    assert "not connected yet" in c.get("/?error=offline").text
+    assert str(stopped.value) == "missing required setting: DATABASE_URL"
 
 
 def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):
@@ -184,19 +184,16 @@ def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):
     assert "Check your email." not in page.text
 
 
-def test_healthz_reports_the_wiring_and_no_key(monkeypatch):
+def test_healthz_does_not_show_keys_or_database_url(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secretpass@example.test/vacua")
     monkeypatch.setenv("VACUA_SECRET_KEY", KEY)
-    c = TestClient(main.app)
-
-    first = c.get("/healthz").json()
-    assert first["signing"] is True
-    assert first["email"] is False
-    assert first["waitlist"] is False
-    assert first["ready"] is False
-
     monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
     monkeypatch.setenv("RESEND_API_KEY", "re_secret_value")
-    second = c.get("/healthz")
-    assert second.json()["email"] is True
-    assert "re_secret_value" not in second.text
-    assert KEY not in second.text
+    monkeypatch.setattr(main.store, "ping", lambda: True)
+
+    answer = TestClient(main.app).get("/healthz")
+
+    assert answer.status_code == 200
+    assert "re_secret_value" not in answer.text
+    assert "secretpass" not in answer.text
+    assert KEY not in answer.text

@@ -46,23 +46,20 @@ Save. Render redeploys on its own.
 curl -s https://vacua-site.onrender.com/healthz
 ```
 
-You want:
+You want an HTTP 200 answer with:
 
-```json
-{"ok":true,"waitlist":true,"email":true,"signing":true,"ready":true}
+```text
+ok
 ```
 
-Read it field by field:
+If a required setting is missing, the app stops at start. The Render log shows
+one line that names the missing setting, for example
+`missing required setting: DATABASE_URL`.
 
-- `waitlist` — false means `DATABASE_URL` is missing or wrong. The page still
-  loads, but no address is saved.
-- `email` — false means `VACUA_EMAIL_SENDER` or `RESEND_API_KEY` is missing.
-  Signups are saved as unconfirmed and no mail goes out.
-- `signing` — false means `VACUA_SECRET_KEY` is missing or shorter than 16
-  characters. No confirm link can be made or checked.
-- `ready` — true only when all three are true. This is the field to watch.
+An HTTP 503 answer with `database unavailable` means the app is up but the
+database is not answering. Check `DATABASE_URL` and the Postgres service.
 
-The check never shows a key. It shows only whether one is set.
+The check never shows a connection string or a key.
 
 ## 4. Sign up once for real
 
