@@ -40,6 +40,10 @@ jobs:
         run: python scripts/public_words_check.py
       - name: Launch check
         run: python scripts/launch_check.py --allow-marked
+      - name: Check settings match blueprint
+        run: python scripts/env_check.py
+      - name: Test settings check
+        run: python -m pytest tests/test_env_check.py -v
       - name: Test public words check
         run: python -m pytest tests/test_public_words.py -v
       - name: Test content and launch check

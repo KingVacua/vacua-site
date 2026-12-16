@@ -8,22 +8,26 @@ services:
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.12.6"
+      # Required. Postgres address. Render fills this from the database below.
       - key: DATABASE_URL
         fromDatabase:
           name: vacua-waitlist
           property: connectionString
-      # Render asks for these two when you apply the blueprint.
-      - key: VACUA_EMAIL_SENDER
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: VACUA_BASE_URL
-        sync: false
-      # Render makes a random signing key. It is never shown in the repo.
+      # Required. Signs confirm links. Render generates a random value of 16+ characters.
       - key: VACUA_SECRET_KEY
         generateValue: true
+      # Required. Paste the address mail comes from. Use a verified Resend sender.
+      - key: VACUA_EMAIL_SENDER
+        sync: false
+      # Required and secret. Paste the Resend API key. Do not commit it.
+      - key: RESEND_API_KEY
+        sync: false
+      # Optional. Paste the public site address, for example https://vacua-site.onrender.com.
+      - key: VACUA_BASE_URL
+        sync: false
+      # Optional. Mail provider name. Leave as resend.
+      - key: VACUA_EMAIL_PROVIDER
+        value: resend
 
 databases:
   - name: vacua-waitlist

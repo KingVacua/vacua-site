@@ -17,7 +17,9 @@ import secrets
 import socket
 import ssl
 import sys
+import xml.etree.ElementTree as ET
 from http.cookies import SimpleCookie
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 TIMEOUT_SECONDS = 30
@@ -37,6 +39,13 @@ STEP_HEALTH = "Health path"
 STEP_PAGE = "Signup page"
 STEP_SIGNUP = "Test signup"
 STEP_LEAVE = "Leave link"
+STEP_CONFIRM = "Confirm page"
+STEP_NOT_FOUND = "404 page"
+STEP_ROBOTS = "Robots file"
+STEP_SITEMAP = "Sitemap file"
+STEP_WORDS = "Public words"
+
+PUBLIC_PATHS = ("/", "/universe", "/novel", "/game", "/privacy", "/contact")
 
 
 class StepFailed(Exception):
@@ -264,6 +273,99 @@ def check_leave(state: dict[str, str]) -> str:
     return "test row removed"
 
 
+def check_confirm_page(base: str) -> str:
+    status, headers, _ = fetch(
+        "GET", base + "/confirm?token=not-a-valid-token", follow=False
+    )
+    location = headers.get("location", "")
+    if status != 303 or location != "/?error=link":
+        if location:
+            raise StepFailed(
+                "answered HTTP %d to %s, expected HTTP 303 to /?error=link"
+                % (status, location)
+            )
+        raise StepFailed(
+            "answered HTTP %d, expected HTTP 303 to /?error=link" % status
+        )
+    page_status, _, body = fetch("GET", base + "/?error=link")
+    if page_status != 200:
+        raise StepFailed("the error page answered HTTP %d, expected 200" % page_status)
+    if "That link is not valid." not in body:
+        raise StepFailed("the page did not say That link is not valid.")
+    return "bad token sent to error=link, page says the link is not valid"
+
+
+def check_not_found(base: str) -> str:
+    status, _, body = fetch("GET", base + "/no-such-page")
+    if status != 404:
+        raise StepFailed("answered HTTP %d, expected 404" % status)
+    has_home = 'href="/"' in body or "href='/'" in body
+    if not has_home:
+        raise StepFailed("the 404 page has no link home")
+    return "HTTP 404 with a link home"
+
+
+def check_robots(base: str) -> str:
+    status, _, body = fetch("GET", base + "/robots.txt")
+    if status != 200:
+        raise StepFailed("answered HTTP %d, expected 200" % status)
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    expected = ["User-agent: *"] + ["Allow: " + path for path in PUBLIC_PATHS]
+    if lines[: len(expected)] != expected:
+        raise StepFailed("did not list User-agent: * and Allow for each public page")
+    sitemap_lines = [line for line in lines if line.startswith("Sitemap: ")]
+    if len(sitemap_lines) != 1 or not sitemap_lines[0].endswith("/sitemap.xml"):
+        raise StepFailed("expected exactly one Sitemap line ending /sitemap.xml")
+    if len(lines) != len(expected) + 1:
+        raise StepFailed("listed unexpected lines beyond allows and one sitemap")
+    return "allows %d public pages and names one sitemap" % len(PUBLIC_PATHS)
+
+
+def check_sitemap(base: str) -> str:
+    status, headers, body = fetch("GET", base + "/sitemap.xml")
+    if status != 200:
+        raise StepFailed("answered HTTP %d, expected 200" % status)
+    content_type = headers.get("content-type", "")
+    if "xml" not in content_type.lower():
+        raise StepFailed("answered with content type %r, expected XML" % content_type)
+    try:
+        root = ET.fromstring(body)
+    except ET.ParseError:
+        raise StepFailed("did not return valid XML") from None
+    namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    paths = [
+        urlsplit(loc.text or "").path for loc in root.iter(namespace + "loc")
+    ]
+    expected = list(PUBLIC_PATHS)
+    if paths != expected:
+        raise StepFailed("listed %s, expected %s" % (paths, expected))
+    return "XML lists the %d public pages" % len(expected)
+
+
+def check_public_words(base: str) -> str:
+    script_dir = str(Path(__file__).resolve().parent)
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    from public_words_check import find_banned_words
+
+    pages = [(path, 200) for path in PUBLIC_PATHS]
+    pages += [("/no-such-page", 404), ("/leave", 200)]
+    checked = 0
+    for path, wanted in pages:
+        status, _, body = fetch("GET", base + path)
+        if status != wanted:
+            raise StepFailed(
+                "%s answered HTTP %d, expected %d" % (path, status, wanted)
+            )
+        found = find_banned_words(body)
+        if found:
+            raise StepFailed(
+                "%s shows an internal word: %s" % (path, ", ".join(found))
+            )
+        checked += 1
+    return "%d pages checked, no internal words" % checked
+
+
 def perform_step(name: str, action, out) -> bool:
     try:
         detail = action()
@@ -310,12 +412,24 @@ def run(site: str, email: str | None, dry_run: bool, out=print) -> int:
             % (STEP_SIGNUP, test_email)
         )
         out("PASS %s: dry run, not posted" % STEP_LEAVE)
-        return 0
+    else:
+        state: dict[str, str] = {}
+        if not perform_step(
+            STEP_SIGNUP, lambda: check_signup(base, test_email, state), out
+        ):
+            return 1
+        if not perform_step(STEP_LEAVE, lambda: check_leave(state), out):
+            return 1
 
-    state: dict[str, str] = {}
-    if not perform_step(STEP_SIGNUP, lambda: check_signup(base, test_email, state), out):
+    if not perform_step(STEP_CONFIRM, lambda: check_confirm_page(base), out):
         return 1
-    if not perform_step(STEP_LEAVE, lambda: check_leave(state), out):
+    if not perform_step(STEP_NOT_FOUND, lambda: check_not_found(base), out):
+        return 1
+    if not perform_step(STEP_ROBOTS, lambda: check_robots(base), out):
+        return 1
+    if not perform_step(STEP_SITEMAP, lambda: check_sitemap(base), out):
+        return 1
+    if not perform_step(STEP_WORDS, lambda: check_public_words(base), out):
         return 1
     return 0
 
