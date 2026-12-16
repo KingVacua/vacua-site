@@ -39,3 +39,6 @@ def clean_app_env(monkeypatch):
     """No test inherits a real key or sender. Each test sets what it needs."""
     for name in APP_ENV:
         monkeypatch.delenv(name, raising=False)
+    app_main = sys.modules.get("app.main")
+    if app_main is not None:
+        monkeypatch.setattr(app_main, "_owner_customers", lambda: ([], False))
