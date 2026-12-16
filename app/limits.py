@@ -13,6 +13,9 @@ MAX_SIGNUP_BODY_BYTES = 4096
 REQUEST_LIMIT = 5
 REQUEST_WINDOW_SECONDS = 10 * 60
 
+# A repeat of the same email and repository in this window sends no new mail.
+REQUEST_MAIL_WINDOW_SECONDS = 10 * 60
+
 # One request POST body may be this many bytes.
 MAX_REQUEST_BODY_BYTES = 2048
 

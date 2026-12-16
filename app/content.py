@@ -272,5 +272,15 @@ CONTENT = {
     "email": {
         "subject": "Confirm your address for the VacuaInterval list",
         "text": "Hello,\n\nOpen this link to confirm your address for the VacuaInterval list:\n\n{link}\n\nThe link works for 48 hours and confirms one address.\nIf you did not ask for it, ignore this mail. Nothing happens.\n",
+        "request_owner": {
+            "subject": "New service request from {name}",
+            "text": "New service request.\n\nName: {name}\nEmail: {email}\nRepository: {repository}\nNote: {note}\n",
+            "html": "<!doctype html>\n<html lang='en'>\n<body>\n<p>New service request.</p>\n<p>Name: {name}<br>Email: {email}<br>Repository: {repository}<br>Note: {note}</p>\n</body>\n</html>\n",
+        },
+        "request_visitor": {
+            "subject": "Your VacuaInterval service request arrived",
+            "text": "Hello {name},\n\nYour service request for {repository} arrived.\n\nI reply by email with the next step and a payment link.\n\nTo stop, reply to this email and say that you want to stop.\n",
+            "html": "<!doctype html>\n<html lang='en'>\n<body>\n<p>Hello {name},</p>\n<p>Your service request for {repository} arrived.</p>\n<p>I reply by email with the next step and a payment link.</p>\n<p>To stop, reply to this email and say that you want to stop.</p>\n</body>\n</html>\n",
+        },
     },
 }

@@ -22,12 +22,18 @@ services:
       # Required and secret. Paste the Resend API key. Do not commit it.
       - key: RESEND_API_KEY
         sync: false
+      # Optional. Paste the address for service request notices. Empty uses the sender address.
+      - key: VACUA_REQUEST_EMAIL
+        sync: false
       # Optional. Paste the public site address, for example https://vacua-site.onrender.com.
       - key: VACUA_BASE_URL
         sync: false
-      # Optional. Mail provider name. Leave as resend.
+      # Optional. Mail provider name. Use resend on the live site and log for local runs.
       - key: VACUA_EMAIL_PROVIDER
         value: resend
+      # Optional. Paste a file path for the local mail log, or leave empty to print log lines.
+      - key: VACUA_EMAIL_LOG
+        sync: false
 
 databases:
   - name: vacua-waitlist

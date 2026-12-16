@@ -25,6 +25,8 @@ REQUIRED_KEYS = {
     "privacy-page",
     "mail-sender",
     "mail-key",
+    "request-email",
+    "mail-log",
     "secret-key",
     "database",
     "base-address",
@@ -161,6 +163,8 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
         "VACUA_SECRET_KEY": "0123456789abcdef",
         "VACUA_EMAIL_SENDER": "hello@vacuainterval.com",
         "RESEND_API_KEY": "re_test",
+        "VACUA_REQUEST_EMAIL": "requests@vacuainterval.com",
+        "VACUA_EMAIL_LOG": "mail.log",
         "VACUA_BASE_URL": "https://vacuainterval.com",
     }
 
@@ -175,6 +179,8 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
         "base-address",
         "mail-sender",
         "mail-key",
+        "request-email",
+        "mail-log",
         "domain",
         "paid-database",
     ):

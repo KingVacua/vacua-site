@@ -43,9 +43,17 @@ EFFECTS = {
         "Links in mail and the sitemap use the request address instead of a "
         "fixed public address."
     ),
+    "VACUA_REQUEST_EMAIL": (
+        "Service request notices go to VACUA_EMAIL_SENDER instead of a "
+        "separate inbox."
+    ),
     "VACUA_EMAIL_PROVIDER": (
         "The app uses resend by default. An unknown provider makes mail not "
         "configured, and the app stops with missing VACUA_EMAIL_PROVIDER."
+    ),
+    "VACUA_EMAIL_LOG": (
+        "The log mailer prints one JSON line per mail instead of writing to "
+        "this file."
     ),
 }
 

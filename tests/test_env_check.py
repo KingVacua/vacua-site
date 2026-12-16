@@ -12,8 +12,10 @@ EXPECTED_KEYS = {
     "VACUA_SECRET_KEY",
     "VACUA_EMAIL_SENDER",
     "RESEND_API_KEY",
+    "VACUA_REQUEST_EMAIL",
     "VACUA_BASE_URL",
     "VACUA_EMAIL_PROVIDER",
+    "VACUA_EMAIL_LOG",
 }
 
 
@@ -38,7 +40,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 6 app settings match render.yaml."]
+    assert lines == ["PASS: 8 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -149,16 +151,18 @@ def test_list_names_every_setting_with_default_and_required_flag():
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 6
+    assert len(lines) == 8
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
     assert "VACUA_EMAIL_SENDER: required; default: (none)" in by_key["VACUA_EMAIL_SENDER"]
     assert "RESEND_API_KEY: required; default: (none)" in by_key["RESEND_API_KEY"]
     assert "DATABASE_URL: required; default: (none)" in by_key["DATABASE_URL"]
+    assert "VACUA_REQUEST_EMAIL: optional; default: ''" in by_key["VACUA_REQUEST_EMAIL"]
     assert "VACUA_BASE_URL: optional; default: ''" in by_key["VACUA_BASE_URL"]
     assert (
         "VACUA_EMAIL_PROVIDER: optional; default: 'resend'"
         in by_key["VACUA_EMAIL_PROVIDER"]
     )
+    assert "VACUA_EMAIL_LOG: optional; default: ''" in by_key["VACUA_EMAIL_LOG"]
     assert all("if missing:" in line for line in lines)

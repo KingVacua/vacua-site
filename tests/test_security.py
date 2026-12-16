@@ -33,6 +33,8 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_SECRET_KEY", KEY)
     monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
     monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "log")
+    monkeypatch.setenv("VACUA_EMAIL_LOG", str(tmp_path / "mail.log"))
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
     monkeypatch.setattr(store, "_now", lambda: clock["now"])
     monkeypatch.setattr(

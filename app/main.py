@@ -442,6 +442,7 @@ async def service_request(request: Request):
     if not repository or not REPOSITORY_RE.match(repository):
         return PlainTextResponse(errors["repository"], status_code=400)
 
+    already_mailed = False
     try:
         if not store.allow_request_attempt(
             email, limits.REQUEST_LIMIT, limits.REQUEST_WINDOW_SECONDS
@@ -451,11 +452,20 @@ async def service_request(request: Request):
                 status_code=429,
                 headers={"Retry-After": str(limits.REQUEST_WINDOW_SECONDS)},
             )
+        already_mailed = store.request_recently_mailed(
+            email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
+        )
         status = store.add_service_request(name, email, repository, note)
     except Exception:
         status = "offline"
     if status != "ok":
         return PlainTextResponse(errors["unavailable"], status_code=503)
+    if not already_mailed:
+        try:
+            store.mark_request_mailed(email, repository)
+            emailer.send_request_emails(name, email, repository, note)
+        except Exception as error:
+            emailer.log_failure("request", error)
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
