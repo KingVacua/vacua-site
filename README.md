@@ -97,6 +97,7 @@ the missing setting.
 | `VACUA_BASE_URL` | no | empty | the public address used in links, for example `https://vacua-site.onrender.com`. If empty, links use the request address. |
 | `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
 | `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log mailer lines go to standard output. |
+| `VACUA_OWNER_TOKEN` | no | empty | 32+ characters, opens the private `/owner` page. The blueprint generates it. |
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app
 agree. `python scripts/env_check.py --list` prints every setting with its
@@ -104,6 +105,15 @@ default, whether it is required, and what breaks without it.
 
 The mail provider sits behind `app/emailer.py`. To swap Resend for another
 provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
+
+### Open the owner page
+
+Set `VACUA_OWNER_TOKEN` to 32 or more characters. The Render blueprint makes a
+random value for you. Open `/owner?token=THE_TOKEN` once. The page lists the
+newest 100 signups and service requests and sets a cookie, so later open
+`/owner`. It can mark a request handled and save a short owner note. A wrong or
+missing token shows the normal 404 page. The page is not indexed and is not in
+the sitemap or the robots allow list.
 
 ### Set the service request inbox
 

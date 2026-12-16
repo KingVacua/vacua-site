@@ -86,9 +86,16 @@ create table if not exists service_requests (
   email text not null,
   repository text not null,
   note text not null default '',
+  owner_note text not null default '',
+  handled_at timestamptz,
   created_at timestamptz not null default now()
 )
 """
+
+SERVICE_REQUEST_COLUMNS = (
+    "alter table service_requests add column if not exists owner_note text not null default ''",
+    "alter table service_requests add column if not exists handled_at timestamptz",
+)
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
 create table if not exists service_requests (
@@ -97,6 +104,8 @@ create table if not exists service_requests (
   email text not null,
   repository text not null,
   note text not null default '',
+  owner_note text not null default '',
+  handled_at text,
   created_at text not null default (datetime('now'))
 )
 """
@@ -271,6 +280,20 @@ def _sqlite_ensure_id(conn) -> None:
         cur.execute("drop table waitlist_old")
 
 
+def _sqlite_ensure_service_columns(conn) -> None:
+    """Give an older SQLite service_requests table the owner columns."""
+    with conn.cursor() as cur:
+        cur.execute("select name from pragma_table_info('service_requests')")
+        columns = {row[0] for row in cur.fetchall()}
+        if "owner_note" not in columns:
+            cur.execute(
+                "alter table service_requests add column owner_note"
+                " text not null default ''"
+            )
+        if "handled_at" not in columns:
+            cur.execute("alter table service_requests add column handled_at text")
+
+
 def ensure_table() -> None:
     if not enabled():
         return
@@ -291,6 +314,7 @@ def ensure_table() -> None:
                 cur.execute(REQUEST_MAILS_INDEX)
                 cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
                 cur.execute(ADDRESS_ATTEMPTS_INDEX)
+            _sqlite_ensure_service_columns(conn)
             conn.commit()
         return
     with _connect() as conn:
@@ -303,6 +327,8 @@ def ensure_table() -> None:
             cur.execute(LEAVE_TABLE)
             cur.execute(LEAVE_INDEX)
             cur.execute(SERVICE_REQUESTS_TABLE)
+            for column in SERVICE_REQUEST_COLUMNS:
+                cur.execute(column)
             cur.execute(REQUEST_ATTEMPTS_TABLE)
             cur.execute(REQUEST_ATTEMPTS_INDEX)
             cur.execute(REQUEST_MAILS_TABLE)
@@ -537,6 +563,111 @@ def mark_request_mailed(email: str, repository: str) -> None:
                 (email, repository, now),
             )
         conn.commit()
+
+
+def _date_only(value) -> str:
+    if value is None:
+        return ""
+    try:
+        stamp = _timestamp(value)
+        return stamp.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    except Exception:
+        return str(value)[:10]
+
+
+def owner_waitlist(limit: int = 100) -> list[dict]:
+    """Newest waitlist signups first, for the owner page."""
+    if not enabled():
+        return []
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select email, created_at, confirmed_at from waitlist"
+                " order by created_at desc, id desc limit %s",
+                (int(limit),),
+            )
+            rows = cur.fetchall()
+    return [
+        {
+            "email": str(row[0]),
+            "date": _date_only(row[1]),
+            "confirmed": bool(row[2]),
+        }
+        for row in rows
+    ]
+
+
+def count_service_requests() -> int:
+    if not enabled():
+        return 0
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("select count(*) from service_requests")
+            row = cur.fetchone()
+    return int(row[0]) if row else 0
+
+
+def owner_service_requests(limit: int = 100) -> list[dict]:
+    """Newest service requests first, for the owner page."""
+    if not enabled():
+        return []
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select id, name, email, repository, note, owner_note,"
+                " handled_at, created_at from service_requests"
+                " order by created_at desc, id desc limit %s",
+                (int(limit),),
+            )
+            rows = cur.fetchall()
+    return [
+        {
+            "id": int(row[0]),
+            "name": str(row[1]),
+            "email": str(row[2]),
+            "repository": str(row[3]),
+            "note": str(row[4] or ""),
+            "owner_note": str(row[5] or ""),
+            "handled": row[6] is not None,
+            "date": _date_only(row[7]),
+        }
+        for row in rows
+    ]
+
+
+def mark_service_request_handled(request_id: int) -> bool:
+    """Set handled_at only. Return False when the request does not exist."""
+    if not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "update service_requests set handled_at = %s where id = %s",
+                (_now(), int(request_id)),
+            )
+            changed = cur.rowcount
+        conn.commit()
+    return bool(changed)
+
+
+def set_service_request_owner_note(request_id: int, note: str) -> bool:
+    """Set owner_note only. Return False when the request does not exist."""
+    if not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "update service_requests set owner_note = %s where id = %s",
+                (str(note), int(request_id)),
+            )
+            changed = cur.rowcount
+        conn.commit()
+    return bool(changed)
 
 
 def add_service_request(

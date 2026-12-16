@@ -110,3 +110,12 @@ commands, see [DEPLOY.md](DEPLOY.md).
     - Worked: The value is set to the log file path you chose.
     - Check if it fails: The log mailer writes to the log file only when
       `VACUA_EMAIL_PROVIDER` is `log`.
+
+16. **Open the owner page.** <!-- item: owner-token -->
+    - Do: Copy `VACUA_OWNER_TOKEN` from Render **Environment**. It has 32
+      or more characters. Open `https://your-site/owner?token=THE_TOKEN` on
+      your phone once. The page sets a cookie, so later open `/owner` only.
+    - Worked: The page shows the waitlist and service requests, and `/owner`
+      opens again without the token in the address.
+    - Check if it fails: A wrong or missing token says **Page not found.**
+      Check the value in Render and open the link with the full token again.

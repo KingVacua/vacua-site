@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Owner — VacuaInterval</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <span class="site-name">Owner</span>
+</header>
+<main id="main" tabindex="-1">
+  <p class="eyebrow">Owner</p>
+  <h1>Requests and signups</h1>
+  {% if done_line %}<p class="lede" role="status">{{ done_line }}</p>{% endif %}
+  {% if load_error %}<p class="lede">The lists are not available right now.</p>{% endif %}
+
+  <h2>Waitlist signups ({{ waitlist_total }})</h2>
+  <p>Newest first. Showing the newest 100.</p>
+  {% if waitlist %}
+  <ul class="plain-list">
+    {% for item in waitlist %}
+    <li>{{ item.email }} — {{ item.date }} — {% if item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No signups yet.</p>
+  {% endif %}
+
+  <h2>Service requests ({{ request_total }})</h2>
+  <p>Newest first. Showing the newest 100.</p>
+  {% if requests %}
+  <ul class="plain-list">
+    {% for req in requests %}
+    <li>
+      <div>{{ req.date }} — {{ req.name }} — {{ req.email }} — {{ req.repository }}{% if req.note %} — {{ req.note }}{% endif %}</div>
+      <p>Status: {% if req.handled %}Handled{% else %}Open{% endif %}</p>
+      {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
+      {% if not req.handled %}
+      <form method="post" action="/owner/requests/{{ req.id }}/handled">
+        <button type="submit">Mark handled</button>
+      </form>
+      {% endif %}
+      <form class="stack" method="post" action="/owner/requests/{{ req.id }}/note">
+        <label for="note-{{ req.id }}">Note</label>
+        <input id="note-{{ req.id }}" name="note" type="text" maxlength="{{ note_max }}" value="{{ req.owner_note }}">
+        <button type="submit">Save note</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No requests yet.</p>
+  {% endif %}
+</main>
+<footer>
+  <p>VacuaInterval</p>
+</footer>
+</body>
+</html>

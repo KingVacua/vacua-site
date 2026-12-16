@@ -98,6 +98,13 @@ ITEMS = (
         "Done when a Resend API key is saved as RESEND_API_KEY in Render.",
     ),
     Item(
+        "owner-token",
+        "Owner page token",
+        OWNER_JERMONT,
+        "Done when VACUA_OWNER_TOKEN is set in Render with 32 or more "
+        "characters and the owner page opens.",
+    ),
+    Item(
         "request-email",
         "Service request email",
         OWNER_JERMONT,
@@ -246,6 +253,7 @@ def detect_statuses(root: Path | None = None, env: dict | None = None) -> dict[s
         "base-address": _valid_base_url(values.get("VACUA_BASE_URL", "")),
         "mail-sender": bool(values.get("VACUA_EMAIL_SENDER", "").strip()),
         "mail-key": bool(values.get("RESEND_API_KEY", "").strip()),
+        "owner-token": len(values.get("VACUA_OWNER_TOKEN", "").strip()) >= 32,
         "request-email": bool(values.get("VACUA_REQUEST_EMAIL", "").strip()),
         "mail-log": bool(values.get("VACUA_EMAIL_LOG", "").strip()),
         "domain": _domain_matches(content, values, marked),

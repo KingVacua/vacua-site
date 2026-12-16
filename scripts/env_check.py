@@ -33,6 +33,9 @@ EFFECTS = {
         "The app stops at start. It needs 16 or more characters. "
         "Confirm links cannot be signed or checked."
     ),
+    "VACUA_OWNER_TOKEN": (
+        "/owner answers not found and the owner page cannot be opened."
+    ),
     "VACUA_EMAIL_SENDER": (
         "The app stops at start. Confirmation mail cannot be sent."
     ),
