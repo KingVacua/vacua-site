@@ -12,6 +12,7 @@ COOKIE_NAME = "vacua_owner"
 COOKIE_PATH = "/owner"
 COOKIE_MAX_AGE = 12 * 60 * 60
 MAX_ROWS = 100
+FORM_FIELD = "owner_form"
 
 DONE_LINES = {
     "handled": "Request marked handled.",
@@ -52,6 +53,22 @@ def cookie_value(now: float | None = None) -> str:
     payload = "owner|%d" % expires
     raw = payload + "|" + _sign(payload)
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def form_token(cookie_value: str) -> str:
+    """Return one form token tied to this valid owner session cookie."""
+    if not configured() or not valid_cookie(cookie_value):
+        return ""
+    payload = "owner-form|" + cookie_value
+    return hmac.new(token().encode(), payload.encode(), hashlib.sha256).hexdigest()
+
+
+def valid_form_token(cookie_value: str, supplied: str) -> bool:
+    """True only for the form token that matches this session cookie."""
+    expected = form_token(cookie_value)
+    if not expected or not supplied:
+        return False
+    return hmac.compare_digest(expected, supplied)
 
 
 def valid_cookie(value: str, now: float | None = None) -> bool:

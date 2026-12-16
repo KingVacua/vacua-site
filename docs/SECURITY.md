@@ -12,6 +12,9 @@ This site is the public front door. These protections are in place now. They do 
   - `Permissions-Policy: camera=(), microphone=(), geolocation=()` turns off camera, microphone and location.
 - **Cookies.** The signup removal cookie is sent with `HttpOnly` and `SameSite=Lax`. It also gets `Secure` when the base address is `https`. The base address is the `VACUA_BASE_URL` setting. If that setting is empty, the request address decides. Local tests can use an `http` base address, so confirm links and removal links still work there.
 - **Owner cookie.** The `/owner` token cookie is signed, expires after 12 hours, and is limited to `Path=/owner`. It is `HttpOnly` and `SameSite=Lax`. It gets `Secure` on a direct https request, or when a trusted proxy sends `X-Forwarded-Proto: https` or `Forwarded: proto=https`. Forwarded headers are ignored unless the direct peer matches `VACUA_TRUSTED_PROXY` (an address or range), or that setting is `yes`. The default is `no`.
+- **Owner token tries.** One client address may make `OWNER_TRY_LIMIT` bad owner token tries in `OWNER_TRY_WINDOW_SECONDS` (10 tries in 15 minutes). Counts are kept in the database. A missing, short or wrong token gets the same 404 page as an unknown path while under the limit. Over the limit, the response is one plain wait line with HTTP 429 and `Retry-After`. The line is the same for a missing, short or wrong token. No email address or token is written to logs; the server access log also replaces token and email query values with `[redacted]` or `[address]`.
+- **Owner form actions.** The mark-handled and note forms carry a token tied to the owner session cookie. The action routes need a valid owner session cookie, the matching form token and a same-origin `Origin` or `Referer` when the browser sends one. A missing session, another session's token, a wrong token or another site is refused with a 404 page. A posted query token alone does not work.
+- **Owner response headers.** Every response under `/owner` sends `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. The owner page also has a `noindex` meta tag and is absent from the sitemap and the robots allow list.
 - **Form body size.** A signup body over 4096 bytes and a request body over 2048 bytes are refused before the form is parsed. Each gets one plain line.
 - **Email limits.** One email address may try the signup 5 times in 10 minutes and the request form 5 times in 10 minutes. The per-email limit stays as before.
 - **Address limits.** Each form has its own limits for one client address: `VACUA_FORM_HOURLY_LIMIT` posts per hour (default 2) and `VACUA_FORM_DAILY_LIMIT` posts per day (default 10). Counts are kept in the database, so a restart keeps them. The check runs before the body is parsed or read. Over a limit, the post gets one plain line and HTTP 429, and the owner page counts it as refused.
@@ -28,7 +31,7 @@ This site is the public front door. These protections are in place now. They do 
 ## What is not protected
 
 - There is no login, account system or payment system yet.
-- There is no cross-site request forgery (CSRF) token on the two public forms. `SameSite=Lax` limits cookie use from other sites, but it is not a full CSRF fix.
+- There is no cross-site request forgery (CSRF) token on the two public forms. `SameSite=Lax` limits cookie use from other sites, but it is not a full CSRF fix. The owner action forms do carry a session-bound form token.
 - The app does not stop very large traffic floods by itself beyond the body size and address limits. Use the host proxy or a firewall for that.
 - GET pages, `/healthz`, `/robots.txt`, `/sitemap.xml` and `/.well-known/security.txt` have no rate limit.
 - `X-Forwarded-For` is trusted for the client address only when the direct peer matches `VACUA_TRUSTED_PROXY` (or that setting is `yes`). Leave it as `no` when there is no trusted proxy, and do not expose the app directly to the internet without a proxy that sets this header.
@@ -47,6 +50,7 @@ All numbers are in `app/limits.py`.
 | Form posts per client address | `VACUA_FORM_HOURLY_LIMIT`, `VACUA_FORM_DAILY_LIMIT` |
 | Mails per hour across the app | `VACUA_MAIL_HOURLY_LIMIT` |
 | Minimum form open time | `VACUA_FORM_MIN_SECONDS` |
+| Bad owner token tries per client address | `OWNER_TRY_LIMIT`, `OWNER_TRY_WINDOW_SECONDS` |
 | Signup body size | `MAX_SIGNUP_BODY_BYTES` |
 | Request body size | `MAX_REQUEST_BODY_BYTES` |
 | Signup email length | `EMAIL_MAX_LENGTH` |

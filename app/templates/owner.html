@@ -57,10 +57,12 @@
       {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
       {% if not req.handled %}
       <form method="post" action="/owner/requests/{{ req.id }}/handled">
+        <input type="hidden" name="owner_form" value="{{ form_token }}">
         <button type="submit">Mark handled</button>
       </form>
       {% endif %}
       <form class="stack" method="post" action="/owner/requests/{{ req.id }}/note">
+        <input type="hidden" name="owner_form" value="{{ form_token }}">
         <label for="note-{{ req.id }}">Note</label>
         <input id="note-{{ req.id }}" name="note" type="text" maxlength="{{ note_max }}" value="{{ req.owner_note }}">
         <button type="submit">Save note</button>

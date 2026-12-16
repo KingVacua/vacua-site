@@ -34,8 +34,11 @@ SECURITY_HEADERS = {
 }
 
 # Static files can stay cached for a year. Pages stay fresh for one minute.
+# The private owner page is never stored, and search engines get noindex.
 STATIC_CACHE_CONTROL = "public, max-age=31536000, immutable"
 PAGE_CACHE_CONTROL = "public, max-age=60"
+NO_STORE_CACHE_CONTROL = "no-store"
+OWNER_ROBOTS_HEADER = "noindex, nofollow"
 
 
 def trusted_proxy_value() -> str:
@@ -159,8 +162,12 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        is_static = scope.get("path", "").startswith("/static/")
+        path = scope.get("path", "")
+        is_static = path.startswith("/static/")
+        is_owner = path == "/owner" or path.startswith("/owner/")
         cache_control = STATIC_CACHE_CONTROL if is_static else PAGE_CACHE_CONTROL
+        if is_owner:
+            cache_control = NO_STORE_CACHE_CONTROL
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
@@ -170,6 +177,8 @@ class SecurityHeadersMiddleware:
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
                 headers["Cache-Control"] = cache_control
+                if is_owner:
+                    headers["X-Robots-Tag"] = OWNER_ROBOTS_HEADER
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

@@ -1,5 +1,6 @@
 """Tests for the private owner page and its single-field request actions."""
 import logging
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -9,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from app import main, owner, security, store
+from app import limits, main, owner, security, store
 
 KEY = "test-key-0123456789abcdef"
 OWNER_TOKEN = "owner-token-0123456789abcdefghijklmn"
@@ -90,6 +91,12 @@ def cookie_pair(answer):
     return first
 
 
+def form_token_from(html):
+    match = re.search(r'name="owner_form" value="([0-9a-f]{64})"', html)
+    assert match, "owner form token not found"
+    return match.group(1)
+
+
 def fake_request(scheme="http", host="10.0.0.2", headers=None):
     raw_headers = [
         (name.lower().encode("latin1"), value.encode("latin1"))
@@ -159,6 +166,7 @@ def test_good_token_shows_page_and_sets_cookie_that_works_next(owner_site):
     assert "Please check the build." in first.text
     assert "/owner/requests/%d/handled" % request_id in first.text
     assert "/owner/requests/%d/note" % request_id in first.text
+    assert first.text.count('name="owner_form"') == 2
     cookie = first.headers.get("set-cookie", "")
     assert "vacua_owner=" in cookie
     assert "httponly" in cookie.lower()
@@ -350,7 +358,6 @@ def test_owner_cookie_works_next_visit_and_fails_after_lifetime(
 
 def test_marking_handled_changes_one_field_and_nothing_else(owner_site):
     client, db_path, _clock = owner_site
-    login(client)
     request_id = seed_request(
         db_path,
         "Sam Reader",
@@ -359,10 +366,13 @@ def test_marking_handled_changes_one_field_and_nothing_else(owner_site):
         "Visitor note.",
         START,
     )
+    token = form_token_from(login(client).text)
     before = row_dict(db_path, "service_requests", request_id)
 
     answer = client.post(
-        "/owner/requests/%d/handled" % request_id, follow_redirects=False
+        "/owner/requests/%d/handled" % request_id,
+        data={"owner_form": token},
+        follow_redirects=False,
     )
 
     assert answer.status_code == 303
@@ -378,7 +388,6 @@ def test_marking_handled_changes_one_field_and_nothing_else(owner_site):
 
 def test_adding_note_changes_only_owner_note(owner_site):
     client, db_path, _clock = owner_site
-    login(client)
     request_id = seed_request(
         db_path,
         "Sam Reader",
@@ -387,11 +396,12 @@ def test_adding_note_changes_only_owner_note(owner_site):
         "Visitor note.",
         START,
     )
+    token = form_token_from(login(client).text)
     before = row_dict(db_path, "service_requests", request_id)
 
     answer = client.post(
         "/owner/requests/%d/note" % request_id,
-        data={"note": "Call Sam on Monday."},
+        data={"note": "Call Sam on Monday.", "owner_form": token},
         follow_redirects=False,
     )
 
@@ -415,6 +425,7 @@ def test_owner_page_is_noindex_and_absent_from_sitemap_and_robots_allow(owner_si
     assert page.status_code == 200
     assert '<meta name="robots" content="noindex, nofollow">' in page.text
     assert "noindex" in page.headers.get("x-robots-tag", "").lower()
+    assert page.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
     for name, value in security.SECURITY_HEADERS.items():
         assert page.headers.get(name) == value
     sitemap = client.get("/sitemap.xml")
@@ -486,3 +497,249 @@ def test_owner_page_has_no_token_key_or_database_text(owner_site):
     assert "database" not in lowered
     assert "secret" not in lowered
     assert "postgres" not in lowered
+
+
+def test_bad_owner_token_tries_are_limited_per_address_with_one_wait_line(
+    owner_site,
+):
+    client, _db_path, clock = owner_site
+    unknown = client.get("/no-such-page")
+    bad_params = ({}, {"token": "short"}, {"token": "wrong-token"})
+
+    for index in range(limits.OWNER_TRY_LIMIT):
+        answer = client.get("/owner", params=bad_params[index % len(bad_params)])
+        assert answer.status_code == 404
+        assert answer.text == unknown.text
+        assert answer.headers["content-type"] == unknown.headers["content-type"]
+
+    wait_lines = []
+    for params in bad_params:
+        answer = client.get("/owner", params=params)
+        assert answer.status_code == 429
+        assert answer.headers["retry-after"] == str(limits.OWNER_TRY_WINDOW_SECONDS)
+        assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+        assert "noindex" in answer.headers.get("x-robots-tag", "").lower()
+        assert OWNER_TOKEN not in answer.text
+        supplied = params.get("token", "")
+        if supplied:
+            assert supplied not in answer.text
+        wait_lines.append(answer.text)
+    assert wait_lines == [limits.OWNER_WAIT_LINE] * 3
+
+    blocked = client.get("/owner", params={"token": OWNER_TOKEN})
+    assert blocked.status_code == 429
+    assert blocked.text == limits.OWNER_WAIT_LINE
+
+    with TestClient(main.app, client=("10.0.0.9", 50000)) as other:
+        allowed = other.get("/owner", params={"token": OWNER_TOKEN})
+        assert allowed.status_code == 200
+
+    clock["now"] = START + timedelta(seconds=limits.OWNER_TRY_WINDOW_SECONDS + 1)
+    later = client.get("/owner", params={"token": OWNER_TOKEN})
+    assert later.status_code == 200
+
+
+def test_owner_action_forms_need_session_bound_token_and_same_origin(
+    owner_site, monkeypatch
+):
+    client, db_path, _clock = owner_site
+    request_id = seed_request(
+        db_path,
+        "Sam Reader",
+        "sam@example.com",
+        "https://example.org/acme/widgets",
+        "Visitor note.",
+        START,
+    )
+    before = row_dict(db_path, "service_requests", request_id)
+    handled_url = "/owner/requests/%d/handled" % request_id
+    note_url = "/owner/requests/%d/note" % request_id
+    page = login(client)
+    token = form_token_from(page.text)
+
+    with TestClient(main.app, client=("10.0.0.13", 50000)) as anonymous:
+        no_session = anonymous.post(
+            handled_url, data={"owner_form": token}, follow_redirects=False
+        )
+        assert no_session.status_code == 404
+        query_only = anonymous.post(
+            handled_url,
+            params={"token": OWNER_TOKEN},
+            data={"owner_form": token},
+            follow_redirects=False,
+        )
+        assert query_only.status_code == 404
+
+    missing = client.post(handled_url, follow_redirects=False)
+    assert missing.status_code == 404
+    wrong = client.post(
+        handled_url, data={"owner_form": "0" * 64}, follow_redirects=False
+    )
+    assert wrong.status_code == 404
+    cross_site = client.post(
+        handled_url,
+        data={"owner_form": token},
+        headers={"Origin": "https://evil.example"},
+        follow_redirects=False,
+    )
+    assert cross_site.status_code == 404
+    assert row_dict(db_path, "service_requests", request_id) == before
+
+    first_client = TestClient(main.app, client=("10.0.0.11", 50000))
+    second_client = TestClient(main.app, client=("10.0.0.12", 50000))
+    with first_client as one, second_client as two:
+        monkeypatch.setattr(main.owner, "_now", lambda: START.timestamp())
+        page_one = one.get("/owner", params={"token": OWNER_TOKEN})
+        token_one = form_token_from(page_one.text)
+        monkeypatch.setattr(main.owner, "_now", lambda: START.timestamp() + 1)
+        page_two = two.get("/owner", params={"token": OWNER_TOKEN})
+        assert cookie_pair(page_one) != cookie_pair(page_two)
+        other_session = two.post(
+            handled_url, data={"owner_form": token_one}, follow_redirects=False
+        )
+        assert other_session.status_code == 404
+        wrong_note = one.post(
+            note_url,
+            data={"note": "Call Sam.", "owner_form": "0" * 64},
+            follow_redirects=False,
+        )
+        assert wrong_note.status_code == 404
+        evil_note = one.post(
+            note_url,
+            data={"note": "Call Sam.", "owner_form": token_one},
+            headers={"Origin": "https://evil.example"},
+            follow_redirects=False,
+        )
+        assert evil_note.status_code == 404
+        handled = one.post(
+            handled_url,
+            data={"owner_form": token_one},
+            headers={"Origin": "http://testserver"},
+            follow_redirects=False,
+        )
+        assert handled.status_code == 303
+        saved = one.post(
+            note_url,
+            data={"note": "Call Sam Monday.", "owner_form": token_one},
+            follow_redirects=False,
+        )
+        assert saved.status_code == 303
+
+    after = row_dict(db_path, "service_requests", request_id)
+    assert after["handled_at"] is not None
+    assert after["owner_note"] == "Call Sam Monday."
+
+
+def test_owner_responses_are_no_store_and_noindex(owner_site):
+    client, db_path, _clock = owner_site
+    request_id = seed_request(
+        db_path,
+        "Sam Reader",
+        "sam@example.com",
+        "https://example.org/acme/widgets",
+        "Visitor note.",
+        START,
+    )
+    page = login(client)
+    token = form_token_from(page.text)
+    redirect = client.post(
+        "/owner/requests/%d/handled" % request_id,
+        data={"owner_form": token},
+        follow_redirects=False,
+    )
+    refused = client.get("/owner", params={"token": "wrong-token"})
+    public = client.get("/")
+
+    for answer in (page, redirect, refused):
+        assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+        assert answer.headers["x-robots-tag"] == security.OWNER_ROBOTS_HEADER
+    assert public.headers["cache-control"] == security.PAGE_CACHE_CONTROL
+    for name, value in security.SECURITY_HEADERS.items():
+        assert page.headers.get(name) == value
+
+
+def test_owner_flows_log_no_email_addresses_or_tokens(owner_site, caplog):
+    client, db_path, _clock = owner_site
+    waitlist_email = "private-reader@example.com"
+    request_email = "sam.private@example.com"
+    seed_waitlist(db_path, waitlist_email, START)
+    request_id = seed_request(
+        db_path,
+        "Sam Reader",
+        request_email,
+        "https://example.org/acme/widgets",
+        "Visitor note.",
+        START,
+    )
+    wrong_token = "wrong-owner-token-value"
+
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        bad = client.get("/owner", params={"token": wrong_token})
+        assert bad.status_code == 404
+        page = login(client)
+        form_token = form_token_from(page.text)
+        session = cookie_pair(page).split("=", 1)[1]
+        handled = client.post(
+            "/owner/requests/%d/handled" % request_id,
+            data={"owner_form": form_token},
+            follow_redirects=False,
+        )
+        assert handled.status_code == 303
+        note = client.post(
+            "/owner/requests/%d/note" % request_id,
+            data={"note": "Call Sam.", "owner_form": form_token},
+            follow_redirects=False,
+        )
+        assert note.status_code == 303
+
+    logged = "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if record.name.startswith("app.")
+    )
+    assert "owner visit refused" in logged
+    for secret in (
+        OWNER_TOKEN,
+        wrong_token,
+        form_token,
+        session,
+        waitlist_email,
+        request_email,
+    ):
+            assert secret not in logged
+
+
+def test_access_log_scrubs_tokens_and_email_addresses(caplog):
+    access_log = logging.getLogger("uvicorn.access")
+    with caplog.at_level(logging.INFO, logger="uvicorn.access"):
+        access_log.info(
+            '%s - "%s %s HTTP/%s" %d',
+            "10.0.0.5:5000",
+            "GET",
+            "/owner?token=secret-owner-token-value",
+            "1.1",
+            200,
+        )
+        access_log.info(
+            '%s - "%s %s HTTP/%s" %d',
+            "10.0.0.5:5000",
+            "GET",
+            "/leave?email=reader@example.com",
+            "1.1",
+            200,
+        )
+        access_log.info(
+            '%s - "%s %s HTTP/%s" %d',
+            "10.0.0.5:5000",
+            "GET",
+            "/healthz",
+            "1.1",
+            200,
+        )
+
+    logged = caplog.text
+    assert "secret-owner-token-value" not in logged
+    assert "reader@example.com" not in logged
+    assert "/owner?token=[redacted]" in logged
+    assert "/leave?email=[redacted]" in logged
+    assert "/healthz" in logged
