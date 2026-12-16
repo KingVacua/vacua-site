@@ -24,7 +24,8 @@ and adds the last four columns to an older table.
 ## How the list works
 
 1. A signup saves the address as unconfirmed and mails one link.
-2. The link is signed and expires after 48 hours. A guessed or edited link
+2. The link is signed and expires
+after 48 hours. A guessed or edited link
    confirms nothing.
 3. Only a confirmed address is on the list. The page count counts confirmed
    rows only.
@@ -80,7 +81,7 @@ provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
 ## Run it here
 
 ```sh
-python3 -m venv .venv
+python3 -m venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8099
@@ -90,6 +91,9 @@ Open http://localhost:8099. Without `DATABASE_URL` the form answers
 "the list is not connected yet". That is correct, not a fault. To see the whole
 flow locally, set `DATABASE_URL` and `VACUA_SECRET_KEY`, and read the confirm
 link from the app log instead of a mailbox.
+
+The signup end-to-end tests use a temporary SQLite file and need no database
+service or secrets: `.venv/bin/python -m pytest tests/test_signup_e2e.py -q`.
 
 ## Run it with a database
 
