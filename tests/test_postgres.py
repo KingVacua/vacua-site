@@ -216,3 +216,43 @@ def test_leave_token_removes_the_row_once_in_postgres():
                 cur.execute("delete from leave_tokens where email = %s", (email,))
                 cur.execute("delete from waitlist where email = %s", (email,))
             conn.commit()
+
+
+def test_export_reads_confirmed_rows_in_order_in_postgres():
+    emails = [new_email(), new_email()]
+    try:
+        expires = datetime.now(timezone.utc) + timedelta(hours=1)
+        for email in emails:
+            token_hash = tokens.fingerprint(tokens.make_leave_token())
+            assert store.begin(email, token_hash, expires) == "new"
+            assert store.confirm(email, token_hash) == "ok"
+        rows = [row for row in store.confirmed_rows() if row[0] in emails]
+        assert [row[0] for row in rows] == emails
+        assert all(isinstance(row[2], int) and row[2] > 0 for row in rows)
+        assert all(row[1] for row in rows)
+    finally:
+        for email in emails:
+            delete_row(email)
+
+
+def test_old_postgres_table_gets_an_id_column():
+    email = new_email()
+    with psycopg.connect(URL, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute("drop table if exists waitlist")
+            cur.execute(
+                "create table waitlist ("
+                "email text primary key, "
+                "source text not null default 'landing', "
+                "created_at timestamptz not null default now())"
+            )
+    store.ensure_table()
+    try:
+        assert store.add(email) == "ok"
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("select id from waitlist where email = %s", (email,))
+                row = cur.fetchone()
+        assert row is not None and isinstance(row[0], int) and row[0] > 0
+    finally:
+        delete_row(email)

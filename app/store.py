@@ -20,7 +20,8 @@ import psycopg
 
 TABLE = """
 create table if not exists waitlist (
-  email text primary key,
+  id bigserial primary key,
+  email text not null unique,
   source text not null default 'landing',
   created_at timestamptz not null default now()
 )
@@ -31,11 +32,13 @@ COLUMNS = (
     "alter table waitlist add column if not exists token_hash text",
     "alter table waitlist add column if not exists token_expires_at timestamptz",
     "alter table waitlist add column if not exists token_sent_at timestamptz",
+    "alter table waitlist add column if not exists id bigserial",
 )
 
 SQLITE_TABLE = """
 create table if not exists waitlist (
-  email text primary key,
+  id integer primary key autoincrement,
+  email text not null unique,
   source text not null default 'landing',
   created_at text not null default (datetime('now')),
   confirmed_at text,
@@ -127,6 +130,9 @@ class _SqliteCursor:
     def fetchone(self):
         return self._cursor.fetchone()
 
+    def fetchall(self):
+        return self._cursor.fetchall()
+
     @property
     def rowcount(self):
         return self._cursor.rowcount
@@ -162,6 +168,26 @@ def _connect():
     return psycopg.connect(dsn(), connect_timeout=10)
 
 
+def _sqlite_ensure_id(conn) -> None:
+    """Give an older SQLite waitlist table a stable integer id column."""
+    with conn.cursor() as cur:
+        cur.execute("select name from pragma_table_info('waitlist')")
+        columns = {row[0] for row in cur.fetchall()}
+        if "id" in columns:
+            return
+        cur.execute("alter table waitlist rename to waitlist_old")
+        cur.execute(SQLITE_TABLE)
+        cur.execute(
+            "insert into waitlist"
+            " (email, source, created_at, confirmed_at, token_hash,"
+            " token_expires_at, token_sent_at)"
+            " select email, source, created_at, confirmed_at, token_hash,"
+            " token_expires_at, token_sent_at"
+            " from waitlist_old order by rowid"
+        )
+        cur.execute("drop table waitlist_old")
+
+
 def ensure_table() -> None:
     if not enabled():
         return
@@ -169,6 +195,8 @@ def ensure_table() -> None:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(SQLITE_TABLE)
+            _sqlite_ensure_id(conn)
+            with conn.cursor() as cur:
                 cur.execute(SQLITE_ATTEMPTS_TABLE)
                 cur.execute(ATTEMPTS_INDEX)
                 cur.execute(LEAVE_TABLE)
@@ -421,3 +449,34 @@ def count_confirmed() -> int | None:
         return int(row[0]) if row else 0
     except (psycopg.Error, sqlite3.Error):
         return None
+
+
+def _export_time(value) -> str:
+    if isinstance(value, str):
+        try:
+            value = _timestamp(value)
+        except ValueError:
+            return value
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).isoformat()
+    return str(value)
+
+
+def confirmed_rows() -> list[tuple[str, str, int]]:
+    """Return confirmed rows in row id order: (email, created_at, id)."""
+    if not enabled():
+        raise RuntimeError("DATABASE_URL is not set")
+    ensure_table()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select email, created_at, id from waitlist"
+                    " where confirmed_at is not null order by id"
+                )
+                rows = cur.fetchall()
+    except (psycopg.Error, sqlite3.Error, OSError):
+        raise RuntimeError("could not read the waitlist") from None
+    return [(str(row[0]), _export_time(row[1]), int(row[2])) for row in rows]
