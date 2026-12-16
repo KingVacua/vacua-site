@@ -179,9 +179,10 @@ def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):
     assert calls["forget"] == [EMAIL]
 
     page = c.get("/?joined=1&mail=off")
-    assert "not connected yet" in page.text
-    assert "no email went out" in page.text
+    assert "I could not send the email. Try again later." in page.text
+    assert "Saved, not confirmed." in page.text
     assert "Check your email." not in page.text
+    assert "You are on the list." not in page.text
 
 
 def test_healthz_does_not_show_keys_or_database_url(monkeypatch):

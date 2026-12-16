@@ -74,7 +74,8 @@ def test_signup_gives_a_removal_token_and_shows_its_link(site):
     page = client.get(answer.headers["location"])
     assert page.status_code == 200
     assert "Check your email." in page.text
-    assert "/leave?token=" + token in page.text
+    assert 'href="/leave?token=%s">Remove my email</a>' % token in page.text
+    assert ">/leave?token=" not in page.text
 
     stored = leave_token_rows(db_path)
     assert len(stored) == 1

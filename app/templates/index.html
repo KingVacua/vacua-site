@@ -44,10 +44,7 @@
       {% endif %}
       {% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
     </figure>
-    <p class="source">
-      From <a href="https://github.com/{{ panel.source.repo }}/blob/{{ panel.source.commit }}/{{ panel.source.file }}">{{ panel.source.file }}</a>
-      at commit {{ panel.source.commit[:7] }}.
-    </p>
+    <p class="source">From the canon of VacuaInterval.</p>
   </section>
   {% endif %}
 
@@ -71,15 +68,10 @@
     <h2>Check your email.</h2>
     <p>This address is already waiting for confirmation. Open the link in the mail I sent earlier. If that link has expired, sign up again.</p>
   </section>
-  {% elif state == 'unsent' %}
+  {% elif state == 'unsent' or state == 'unreachable' %}
   <section class="join done">
     <h2>Saved, not confirmed.</h2>
-    <p>Your address is saved as unconfirmed. The mail sender is not connected yet, so no email went out. Sign up again once it is connected.</p>
-  </section>
-  {% elif state == 'unreachable' %}
-  <section class="join done">
-    <h2>Saved, not confirmed.</h2>
-    <p>Your address is saved as unconfirmed. I could not reach the mail service, so no email went out. Try again later.</p>
+    <p>I could not send the email. Try again later.</p>
   </section>
   {% else %}
   <section class="join">
@@ -88,14 +80,14 @@
     <form method="post" action="/join">
       <label for="email">Your email</label>
       <div class="row">
-        <input id="email" name="email" type="email" required placeholder="you@example.com" autocomplete="email">
+        <input id="email" name="email" type="email" required autocomplete="email">
         <button type="submit">Join the list</button>
       </div>
     </form>
     {% if error == 'bad' %}
     <p class="error">That email looks wrong. Check it and try again.</p>
     {% elif error == 'offline' %}
-    <p class="error">The list is not connected yet. Try again later.</p>
+    <p class="error">The list opens soon. Try again later.</p>
     {% elif error == 'link' %}
     <p class="error">That link is not valid. Sign up again to get a new one.</p>
     {% elif error == 'expired' %}
@@ -110,12 +102,7 @@
 </main>
 
 <footer>
-  <p>One canon, two products:</p>
-  <ul>
-    <li><a href="https://github.com/KingVacua/VacuaInterval-Canon">The canon</a></li>
-    <li><a href="https://github.com/KingVacua/VacuaInterval-GraphicNovel">The graphic novel</a></li>
-    <li><a href="https://github.com/KingVacua/VacuaInterval-RiftWardens">Rift Wardens</a></li>
-  </ul>
+  <p>VacuaInterval</p>
 </footer>
 </body>
 </html>

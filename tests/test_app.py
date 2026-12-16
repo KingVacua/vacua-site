@@ -56,7 +56,8 @@ def test_no_database_says_so(monkeypatch):
     r = c.post("/join", data={"email": "reader@example.com"}, follow_redirects=False)
     assert r.headers["location"] == "/?error=offline"
     page = c.get("/?error=offline")
-    assert "not connected yet" in page.text
+    assert "The list opens soon. Try again later." in page.text
+    assert "not connected" not in page.text
 
 
 def test_join_confirmation(monkeypatch):
