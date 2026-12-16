@@ -70,6 +70,30 @@ def test_the_command_names_a_failing_page_and_word():
     assert lines == ["FAIL: Page under test: github.com"]
 
 
+def test_the_checker_covers_every_public_page_and_state():
+    names = [name for name, _ in checker.render_public_pages()]
+    for expected in (
+        "page: form",
+        "page: confirmed",
+        "page: universe",
+        "page: novel",
+        "page: game",
+        "page: privacy",
+        "page: contact",
+        "page: 404",
+        "signup link: check email",
+        "leave result: removed",
+        "leave result: invalid",
+    ):
+        assert expected in names
+
+
+def test_a_banned_word_on_a_new_page_names_the_page_and_word():
+    findings = checker.scan([("page: contact", "<p>workflow</p>")])
+
+    assert findings == ["page: contact: workflow"]
+
+
 def test_every_public_template_state_is_clean():
     answer = subprocess.run(
         [sys.executable, str(SCRIPT)],
