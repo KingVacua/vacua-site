@@ -165,6 +165,7 @@ def test_an_expired_signup_can_get_a_new_link():
     soon = datetime.now(timezone.utc) + timedelta(hours=1)
     assert store.begin(email, "1" * 64, past) == "new"
 
+    assert store.begin(email, "2" * 64, soon) == "resent"
     assert store.confirm(email, "2" * 64) == "ok"
 
     delete_row(email)
