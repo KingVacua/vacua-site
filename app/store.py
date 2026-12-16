@@ -64,6 +64,18 @@ create index if not exists signup_attempts_email_time
   on signup_attempts (email, attempted_at)
 """
 
+LEAVE_TABLE = """
+create table if not exists leave_tokens (
+  token_hash text primary key,
+  email text not null
+)
+"""
+
+LEAVE_INDEX = """
+create index if not exists leave_tokens_email
+  on leave_tokens (email)
+"""
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -159,6 +171,8 @@ def ensure_table() -> None:
                 cur.execute(SQLITE_TABLE)
                 cur.execute(SQLITE_ATTEMPTS_TABLE)
                 cur.execute(ATTEMPTS_INDEX)
+                cur.execute(LEAVE_TABLE)
+                cur.execute(LEAVE_INDEX)
             conn.commit()
         return
     with _connect() as conn:
@@ -168,6 +182,8 @@ def ensure_table() -> None:
                 cur.execute(column)
             cur.execute(ATTEMPTS_TABLE)
             cur.execute(ATTEMPTS_INDEX)
+            cur.execute(LEAVE_TABLE)
+            cur.execute(LEAVE_INDEX)
         conn.commit()
 
 
@@ -285,6 +301,52 @@ def forget_token(email: str) -> None:
                 (email,),
             )
         conn.commit()
+
+
+def set_leave_token(email: str, token_hash: str) -> bool:
+    """Store only the removal-token hash for one existing row."""
+    if not token_hash or not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("select 1 from waitlist where email = %s", (email,))
+            if cur.fetchone() is None:
+                conn.commit()
+                return False
+            cur.execute("delete from leave_tokens where email = %s", (email,))
+            cur.execute(
+                "insert into leave_tokens (token_hash, email) values (%s, %s)",
+                (token_hash, email),
+            )
+        conn.commit()
+    return True
+
+
+def leave_list(token_hash: str, email: str = "") -> bool:
+    """Remove the row that owns this token hash. False means nothing changed."""
+    if not token_hash or not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select email from leave_tokens where token_hash = %s",
+                (token_hash,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                conn.commit()
+                return False
+            owner = row[0]
+            if email and email.strip().lower() != owner:
+                conn.commit()
+                return False
+            cur.execute("delete from waitlist where email = %s", (owner,))
+            removed = cur.rowcount
+            cur.execute("delete from leave_tokens where email = %s", (owner,))
+        conn.commit()
+    return bool(removed)
 
 
 def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:

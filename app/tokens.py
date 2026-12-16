@@ -15,10 +15,12 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 import time
 
 PURPOSE = "confirm"
 TTL_SECONDS = 48 * 3600
+LEAVE_TOKEN_BYTES = 32
 
 
 class BadToken(Exception):
@@ -74,6 +76,11 @@ def parse(token: str, now: float | None = None) -> tuple[str, int]:
     if expires <= int(time.time() if now is None else now):
         raise ExpiredToken("out of date")
     return bits[1], expires
+
+
+def make_leave_token() -> str:
+    """Return one long random token for a removal link."""
+    return secrets.token_urlsafe(LEAVE_TOKEN_BYTES)
 
 
 def fingerprint(token: str) -> str:

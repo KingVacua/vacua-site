@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VacuaInterval — leave the list</title>
+  <meta name="description" content="Leave the VacuaInterval waitlist.">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <p class="eyebrow">VacuaInterval</p>
+  <section class="join{% if removed %} done{% endif %}">
+    {% if removed %}
+    <h2>You are off the list.</h2>
+    <p>Your address was removed. You will not get mail from this list.</p>
+    {% else %}
+    <h2>That link is not valid.</h2>
+    <p>Nothing changed. Use the removal link from your signup page.</p>
+    {% endif %}
+  </section>
+  <p class="status"><a href="/">Back to the page</a></p>
+</main>
+
+<footer>
+  <p>One canon, two products:</p>
+  <ul>
+    <li><a href="https://github.com/KingVacua/VacuaInterval-Canon">The canon</a></li>
+    <li><a href="https://github.com/KingVacua/VacuaInterval-GraphicNovel">The graphic novel</a></li>
+    <li><a href="https://github.com/KingVacua/VacuaInterval-RiftWardens">Rift Wardens</a></li>
+  </ul>
+</footer>
+</body>
+</html>
