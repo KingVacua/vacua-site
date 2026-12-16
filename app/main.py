@@ -17,6 +17,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
@@ -30,6 +31,39 @@ from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
 
 logger = logging.getLogger(__name__)
+
+ACCESS_TOKEN_RE = re.compile(r"(?i)([?&](?:token|email|owner_form)=)[^&\s\"]*")
+ACCESS_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
+
+
+def scrub_access_line(text: str) -> str:
+    """Remove query secrets and email addresses from one access log line."""
+    cleaned = ACCESS_TOKEN_RE.sub(r"\1[redacted]", str(text))
+    return ACCESS_EMAIL_RE.sub("[address]", cleaned)
+
+
+class SafeAccessLogFilter(logging.Filter):
+    """Keep tokens and email addresses out of the server access log."""
+
+    def filter(self, record):
+        try:
+            message = record.getMessage()
+        except Exception:
+            return True
+        cleaned = scrub_access_line(message)
+        if cleaned != message:
+            record.msg = cleaned
+            record.args = ()
+        return True
+
+
+def _install_access_log_filter() -> None:
+    access_log = logging.getLogger("uvicorn.access")
+    if not any(isinstance(item, SafeAccessLogFilter) for item in access_log.filters):
+        access_log.addFilter(SafeAccessLogFilter())
+
+
+_install_access_log_filter()
 
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
@@ -280,31 +314,110 @@ def _owner_supplied(request: Request) -> str:
     return request.cookies.get(owner.COOKIE_NAME, "")
 
 
+class OwnerWait(Exception):
+    """The client address used too many owner token tries."""
+
+    def __init__(self, retry_after: int):
+        self.retry_after = retry_after
+
+
+@app.exception_handler(OwnerWait)
+async def owner_wait(request: Request, exc: OwnerWait):
+    return PlainTextResponse(
+        limits.OWNER_WAIT_LINE,
+        status_code=429,
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+def _owner_refuse(request: Request):
+    address = security.client_address(request.scope)
+    try:
+        store.record_owner_try(address)
+    except Exception:
+        pass
+    logger.warning("owner visit refused")
+    raise StarletteHTTPException(status_code=404)
+
+
+def _owner_try_limited(request: Request) -> bool:
+    address = security.client_address(request.scope)
+    try:
+        return store.owner_try_limited(
+            address, limits.OWNER_TRY_LIMIT, limits.OWNER_TRY_WINDOW_SECONDS
+        )
+    except Exception:
+        return False
+
+
 def _owner_guard(request: Request) -> str:
+    if _owner_try_limited(request):
+        logger.warning("owner visit refused")
+        raise OwnerWait(limits.OWNER_TRY_WINDOW_SECONDS)
     query_token = request.query_params.get("token", "")
     if query_token:
         allowed = owner.authorized(query_token)
     else:
         allowed = owner.valid_cookie(request.cookies.get(owner.COOKIE_NAME, ""))
     if not allowed:
-        logger.warning("owner visit refused")
-        raise StarletteHTTPException(status_code=404)
+        _owner_refuse(request)
     return query_token
 
 
-def _set_owner_cookie(response, request: Request, query_token: str):
-    if query_token:
-        value = owner.cookie_value()
-        if value:
-            response.set_cookie(
-                owner.COOKIE_NAME,
-                value,
-                httponly=True,
-                secure=security.request_is_secure(request),
-                samesite="lax",
-                path=owner.COOKIE_PATH,
-                max_age=owner.COOKIE_MAX_AGE,
-            )
+def _origin_host(value: str) -> str:
+    try:
+        return urlsplit(value).netloc.lower()
+    except ValueError:
+        return ""
+
+
+def _same_origin(request: Request) -> bool:
+    source = request.headers.get("origin", "").strip()
+    if not source:
+        source = request.headers.get("referer", "").strip()
+    if not source:
+        return True
+    source_host = _origin_host(source)
+    if not source_host:
+        return False
+    allowed = []
+    host = request.headers.get("host", "").strip().lower()
+    if host:
+        allowed.append(host)
+    base_host = _origin_host(_base_url(request))
+    if base_host:
+        allowed.append(base_host)
+    return source_host in allowed
+
+
+async def _owner_action_guard(request: Request):
+    if _owner_try_limited(request):
+        logger.warning("owner visit refused")
+        raise OwnerWait(limits.OWNER_TRY_WINDOW_SECONDS)
+    cookie_value = request.cookies.get(owner.COOKIE_NAME, "")
+    if not owner.valid_cookie(cookie_value) or not _same_origin(request):
+        _owner_refuse(request)
+    try:
+        form = await request.form()
+    except Exception:
+        _owner_refuse(request)
+    supplied = form.get(owner.FORM_FIELD, "")
+    if not isinstance(supplied, str) or not owner.valid_form_token(cookie_value, supplied):
+        _owner_refuse(request)
+    return form
+
+
+def _set_owner_cookie(response, request: Request, value: str):
+    if value:
+        response.set_cookie(
+            owner.COOKIE_NAME,
+            value,
+            httponly=True,
+            secure=security.request_is_secure(request),
+            samesite="lax",
+            path=owner.COOKIE_PATH,
+            max_age=owner.COOKIE_MAX_AGE,
+        )
     return response
 
 
@@ -607,6 +720,9 @@ async def service_request(request: Request):
 @app.get("/owner", response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
+    session_value = request.cookies.get(owner.COOKIE_NAME, "")
+    if query_token:
+        session_value = owner.cookie_value()
     (
         waitlist,
         waitlist_total,
@@ -632,15 +748,18 @@ def owner_page(request: Request, done: str = ""):
             "done_line": owner.DONE_LINES.get(done, ""),
             "load_error": load_error,
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+            "form_token": owner.form_token(session_value),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
-    return _set_owner_cookie(response, request, query_token)
+    if query_token:
+        _set_owner_cookie(response, request, session_value)
+    return response
 
 
 @app.post("/owner/requests/{request_id}/handled")
-def owner_request_handled(request: Request, request_id: int):
-    query_token = _owner_guard(request)
+async def owner_request_handled(request: Request, request_id: int):
+    await _owner_action_guard(request)
     try:
         changed = store.mark_service_request_handled(request_id)
     except Exception:
@@ -648,15 +767,13 @@ def owner_request_handled(request: Request, request_id: int):
         changed = False
     if not changed:
         raise StarletteHTTPException(status_code=404)
-    response = RedirectResponse("/owner?done=handled", status_code=303)
-    return _set_owner_cookie(response, request, query_token)
+    return RedirectResponse("/owner?done=handled", status_code=303)
 
 
 @app.post("/owner/requests/{request_id}/note")
 async def owner_request_note(request: Request, request_id: int):
-    query_token = _owner_guard(request)
+    form = await _owner_action_guard(request)
     try:
-        form = await request.form()
         raw = form.get("note")
         if raw is None:
             raw = form.get("owner_note", "")
@@ -672,8 +789,7 @@ async def owner_request_note(request: Request, request_id: int):
         changed = False
     if not changed:
         raise StarletteHTTPException(status_code=404)
-    response = RedirectResponse("/owner?done=note", status_code=303)
-    return _set_owner_cookie(response, request, query_token)
+    return RedirectResponse("/owner?done=note", status_code=303)
 
 
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)

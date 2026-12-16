@@ -277,6 +277,7 @@ CONTENT = {
         "too_big": "That signup is too big. Send it again with just your email.",
         "too_long": "One field is too long. Shorten it and send it again.",
         "bad_form": "That signup form is not valid. Send it again with your email.",
+        "owner_wait": "Too many tries. Wait a few minutes and try again.",
         "health_ok": "ok",
         "health_down": "database unavailable",
     },

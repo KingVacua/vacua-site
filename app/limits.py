@@ -21,6 +21,10 @@ REQUEST_MAIL_WINDOW_SECONDS = 10 * 60
 # One request POST body may be this many bytes.
 MAX_REQUEST_BODY_BYTES = 2048
 
+# One address may make this many bad owner token tries in this many seconds.
+OWNER_TRY_LIMIT = 10
+OWNER_TRY_WINDOW_SECONDS = 15 * 60
+
 # Form and mail limits can be changed with environment settings.
 DEFAULT_FORM_HOURLY_LIMIT = 2
 DEFAULT_FORM_DAILY_LIMIT = 10
@@ -71,6 +75,7 @@ TOO_MANY_LINE = CONTENT["responses"]["too_many"]
 TOO_BIG_LINE = CONTENT["responses"]["too_big"]
 TOO_LONG_LINE = CONTENT["responses"]["too_long"]
 BAD_FORM_LINE = CONTENT["responses"]["bad_form"]
+OWNER_WAIT_LINE = CONTENT["responses"]["owner_wait"]
 REQUEST_TOO_MANY_LINE = CONTENT["services"]["errors"]["too_many"]
 REQUEST_TOO_BIG_LINE = CONTENT["services"]["errors"]["too_big"]
 REQUEST_TOO_LONG_LINE = CONTENT["services"]["errors"]["too_long"]

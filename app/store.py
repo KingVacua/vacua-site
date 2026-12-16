@@ -921,6 +921,46 @@ def allow_form_post(
     return "ok"
 
 
+def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
+    """True when this address used its recent owner token tries."""
+    if not enabled():
+        return False
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from address_attempts"
+                " where scope = 'owner' and address = %s and attempted_at <= %s",
+                (address, cutoff),
+            )
+            cur.execute(
+                "select count(*) from address_attempts"
+                " where scope = 'owner' and address = %s and attempted_at > %s",
+                (address, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+        conn.commit()
+    return used >= limit
+
+
+def record_owner_try(address: str) -> None:
+    """Store one failed owner token try for this address. No token text."""
+    if not enabled():
+        return
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into address_attempts (scope, address, attempted_at)"
+                " values ('owner', %s, %s)",
+                (address, _now()),
+            )
+        conn.commit()
+
+
 def record_form_refusal(form: str) -> None:
     """Add one refused form post to the owner count. No address or detail."""
     if not enabled():
