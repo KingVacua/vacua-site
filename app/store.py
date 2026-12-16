@@ -1,8 +1,9 @@
-"""Waitlist storage: one table in one Postgres database.
+"""Waitlist storage: one table in Postgres, or a local SQLite file for tests.
 
 The app runs without a database, so the page can always be seen. When
 DATABASE_URL is missing, ``begin()`` returns "offline" and the page says so.
-It never pretends to save an email.
+It never pretends to save an email. A DATABASE_URL that starts with ``sqlite://``
+uses a local SQLite file, so tests need no database service.
 
 An address is on the list only after it is confirmed. A signup first saves the
 row as unconfirmed, with a hash of the token and the time the token expires.
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import sqlite3
 from datetime import datetime, timezone
 
 import psycopg
@@ -31,6 +33,18 @@ COLUMNS = (
     "alter table waitlist add column if not exists token_sent_at timestamptz",
 )
 
+SQLITE_TABLE = """
+create table if not exists waitlist (
+  email text primary key,
+  source text not null default 'landing',
+  created_at text not null default (datetime('now')),
+  confirmed_at text,
+  token_hash text,
+  token_expires_at text,
+  token_sent_at text
+)
+"""
+
 
 def dsn() -> str:
     return os.environ.get("DATABASE_URL", "").strip()
@@ -40,12 +54,87 @@ def enabled() -> bool:
     return bool(dsn())
 
 
+def _is_sqlite() -> bool:
+    return dsn().startswith("sqlite://")
+
+
+def _sqlite_target() -> str:
+    target = dsn()[len("sqlite://"):]
+    if target in (":memory:", "/:memory:"):
+        return ":memory:"
+    while target.startswith("//"):
+        target = target[1:]
+    return target
+
+
+def _timestamp(value):
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    if isinstance(value, datetime) and value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
+
+
+class _SqliteCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self._cursor.close()
+
+    def execute(self, query, params=()):
+        args = tuple(p.isoformat() if isinstance(p, datetime) else p for p in params)
+        return self._cursor.execute(query.replace("%s", "?"), args)
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+
+class _SqliteConnection:
+    def __init__(self, target):
+        self._conn = sqlite3.connect(target)
+        self._conn.create_function(
+            "now", 0, lambda: datetime.now(timezone.utc).isoformat()
+        )
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self._conn.commit()
+        else:
+            self._conn.rollback()
+        self._conn.close()
+
+    def cursor(self):
+        return _SqliteCursor(self._conn.cursor())
+
+    def commit(self):
+        self._conn.commit()
+
+
 def _connect():
+    if _is_sqlite():
+        return _SqliteConnection(_sqlite_target())
     return psycopg.connect(dsn(), connect_timeout=10)
 
 
 def ensure_table() -> None:
     if not enabled():
+        return
+    if _is_sqlite():
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(SQLITE_TABLE)
+            conn.commit()
         return
     with _connect() as conn:
         with conn.cursor() as cur:
@@ -100,6 +189,7 @@ def begin(
                 (email,),
             )
             row = cur.fetchone()
+            expires = _timestamp(row[1]) if row is not None else None
             if row is None:
                 cur.execute(
                     "insert into waitlist"
@@ -110,7 +200,7 @@ def begin(
                 status = "new"
             elif row[0] is not None:
                 status = "confirmed"
-            elif row[1] is not None and row[1] > now:
+            elif expires is not None and expires > now:
                 status = "pending"
             else:
                 cur.execute(
@@ -141,7 +231,7 @@ def confirm(email: str, token_hash: str) -> str:
                 return "bad"
             if row[0] is not None:
                 return "already"
-            stored, expires = row[1], row[2]
+            stored, expires = row[1], _timestamp(row[2])
             if not stored or not token_hash or not hmac.compare_digest(stored, token_hash):
                 return "bad"
             if expires is None or expires <= now:
@@ -181,7 +271,7 @@ def count() -> int | None:
                 cur.execute("select count(*) from waitlist")
                 row = cur.fetchone()
         return int(row[0]) if row else 0
-    except psycopg.Error:
+    except (psycopg.Error, sqlite3.Error):
         return None
 
 
@@ -196,5 +286,5 @@ def count_confirmed() -> int | None:
                 cur.execute("select count(*) from waitlist where confirmed_at is not null")
                 row = cur.fetchone()
         return int(row[0]) if row else 0
-    except psycopg.Error:
+    except (psycopg.Error, sqlite3.Error):
         return None
