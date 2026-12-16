@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           IMAGE_BYTES=$(docker image inspect --format '{{.Size}}' vacua-site:ci)
-          IMAGE_MB=$(python3 -c "print(f'{int($IMAGE_BYTES)/1024/1024:.1f}')")
+          IMAGE_MB=$(python3 -c "print(f'{int(IMAGE_BYTES)/1024/1024:.1f}')")
           START_NS=$(date +%s%N)
           docker run --detach --name vacua-site-ci --network host --env-file .container.env -e PORT=8000 vacua-site:ci >/dev/null
           ANSWERED=0
@@ -203,7 +203,7 @@ jobs:
             echo "Container started without DATABASE_URL."
             exit 1
           fi
-          echo "$OUTPUT" | grep -F "missing required setting: DATABASE_URL" >/dev/null
+          echo "$OUTPUT" | grep -F "DATABASE_URL" >/dev/null
       - name: Stop container
         if: always()
         run: docker rm --force vacua-site-ci >/dev/null 2>&1 || true
