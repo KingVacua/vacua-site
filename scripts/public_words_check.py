@@ -37,6 +37,81 @@ BANNED_WORDS = (
     "placeholder",
     ".py",
     ".md",
+    "Stocks-Financial",
+    "apollyon-core",
+    "vacua-bridge",
+    "pre-push-audit",
+    "VacuaInterval-Canon",
+    "VacuaInterval-GraphicNovel",
+    "VacuaInterval-RiftWardens",
+    "vacua-site",
+    "vacua-inbox",
+    "vacua-prompt-library",
+    "db-hygiene-audit",
+    "my-device",
+    "Helios",
+    "Orca",
+    "StepOne",
+    ".yml",
+    ".yaml",
+    ".github/",
+    "workflows/",
+    "reports/",
+    "scripts/",
+    "app/",
+    "config/",
+    "docs/",
+    "tests/",
+    "hooks/",
+    "customers/",
+    "status/",
+    "plans/",
+    "contract/",
+    "/tmp/",
+    ".sh",
+    ".json",
+    ".log",
+    ".db",
+    ".sqlite",
+    ".env",
+    "token",
+    "key=",
+    "api key",
+    "api_key",
+    "secret key",
+    "private key",
+    "ssh key",
+    "VACUA_",
+    "RESEND_API_KEY",
+    "Decision",
+    "Reason",
+    "First read",
+    "PR #",
+    "merge",
+    "Accepted",
+    "TODO",
+    "owner",
+    "internal",
+    "private",
+    "do not publish",
+    "note to owner",
+)
+
+BANNED_PATTERNS = (
+    (
+        "token",
+        re.compile(
+            r"\b(?:ghp_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}|"
+            r"re_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9]{10,}|"
+            r"Bearer\s+[A-Za-z0-9._-]{10,})\b"
+        ),
+    ),
+    ("key", re.compile(r"-----BEGIN [A-Z ]+-----")),
+)
+
+SAMPLE_REPORT_BANNED_WORDS = ("key", "note")
+SAMPLE_REPORT_BANNED_PATTERNS = (
+    ("note to owner", re.compile(r"\bFixed\b")),
 )
 
 ALLOWED_LEAVE_HREF = re.compile(r'href=(["\'])/leave\?token=[A-Za-z0-9_-]+\1')
@@ -56,7 +131,8 @@ def _without_allowed_leave_href(html: str) -> str:
 
 def find_banned_words(html: str) -> list[str]:
     """Return each banned word found in the page HTML, in list order."""
-    text = _without_allowed_leave_href(html).lower()
+    raw = _without_allowed_leave_href(html)
+    text = raw.lower()
     found = []
     for word in BANNED_WORDS:
         if word == "CI":
@@ -64,6 +140,23 @@ def find_banned_words(html: str) -> list[str]:
                 found.append(word)
         elif word.lower() in text:
             found.append(word)
+    for label, pattern in BANNED_PATTERNS:
+        if pattern.search(raw):
+            found.append(label)
+    return found
+
+
+def find_sample_report_leaks(html: str) -> list[str]:
+    """Return extra words banned only on the public sample report page."""
+    raw = _without_allowed_leave_href(html)
+    text = raw.lower()
+    found = []
+    for word in SAMPLE_REPORT_BANNED_WORDS:
+        if word.lower() in text:
+            found.append(word)
+    for label, pattern in SAMPLE_REPORT_BANNED_PATTERNS:
+        if pattern.search(raw):
+            found.append(label)
     return found
 
 
@@ -215,6 +308,9 @@ def scan(pages: list[tuple[str, str]]) -> list[str]:
     for page_name, html in pages:
         for word in find_banned_words(html):
             findings.append("%s: %s" % (page_name, word))
+        if "sample report" in page_name.lower():
+            for word in find_sample_report_leaks(html):
+                findings.append("%s: %s" % (page_name, word))
     findings.extend(direction_findings(pages))
     return findings
 
@@ -292,6 +388,7 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         ("game.html", "page: game", "game"),
         ("services.html", "page: services", "services"),
         ("services_sample.html", "page: services sample", "services_sample"),
+        ("sample_report.html", "page: sample report", "sample_report"),
         ("privacy.html", "page: privacy", "privacy"),
         ("contact.html", "page: contact", "contact"),
         ("404.html", "page: 404", "not_found"),

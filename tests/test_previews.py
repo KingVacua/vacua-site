@@ -24,6 +24,7 @@ PAGE_CONTENT = {
     "/game": "game",
     "/services": "services",
     "/services/sample": "services_sample",
+    "/sample-report": "sample_report",
     "/privacy": "privacy",
     "/contact": "contact",
 }

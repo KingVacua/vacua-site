@@ -79,6 +79,7 @@ PUBLIC_PATHS = (
     "/game",
     "/services",
     "/services/sample",
+    "/sample-report",
     "/privacy",
     "/contact",
 )
