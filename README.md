@@ -24,8 +24,7 @@ and adds the last four columns to an older table.
 ## How the list works
 
 1. A signup saves the address as unconfirmed and mails one link.
-2. The link is signed and expires
-after 48 hours. A guessed or edited link
+2. The link is signed and expires after 48 hours. A guessed or edited link
    confirms nothing.
 3. Only a confirmed address is on the list. The page count counts confirmed
    rows only.
@@ -81,7 +80,7 @@ provider, write one function there and set `VACUA_EMAIL_PROVIDER`.
 ## Run it here
 
 ```sh
-python3 -m venv
+python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8099
