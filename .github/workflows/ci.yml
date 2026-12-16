@@ -44,6 +44,8 @@ jobs:
         run: python -m pytest tests/test_public_words.py -v
       - name: Test content and launch check
         run: python -m pytest tests/test_content.py -v
+      - name: Test look and contrast
+        run: python -m pytest tests/test_look.py -v
       - name: Test without a database
         run: python -m pytest -q
 
