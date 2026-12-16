@@ -21,6 +21,9 @@ CONTENT = {
         ),
         "footer": "VacuaInterval",
         "domain": "vacuainterval.com",  # TODO: replace before launch with the real domain
+        "preview_image": "/static/preview.png",
+        "preview_image_width": 1200,
+        "preview_image_height": 630,
     },
     "home": {
         "title": "VacuaInterval — one universe, a novel and a game",
@@ -140,7 +143,7 @@ CONTENT = {
             "button": "Send request",
         },
         "start_heading": "How it starts",
-        "start": "Send the request form below. I reply by email with the next step and a payment link.",
+        "start": "Send the request form above. I reply by email with the next step and a payment link.",
         "stop_heading": "How it stops",
         "stop": "Cancel any time. Send a note and I stop the watch for that repository.",
         "sample_link": "See a sample report",

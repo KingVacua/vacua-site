@@ -12,6 +12,7 @@ import os
 import re
 import sys
 from collections.abc import Callable
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,12 +67,155 @@ def find_banned_words(html: str) -> list[str]:
     return found
 
 
+DIRECTION_RE = re.compile(r"\b(below|above)\b", re.I)
+DIRECTION_TARGETS = (
+    (re.compile(r"\bforms?\b", re.I), frozenset({"form"})),
+    (re.compile(r"\blinks?\b", re.I), frozenset({"a"})),
+    (re.compile(r"\bbuttons?\b", re.I), frozenset({"button"})),
+    (re.compile(r"\b(?:lists?|bullets?)\b", re.I), frozenset({"ul", "ol"})),
+    (re.compile(r"\b(?:images?|pictures?|photos?)\b", re.I), frozenset({"img"})),
+    (re.compile(r"\btables?\b", re.I), frozenset({"table"})),
+    (
+        re.compile(r"\b(?:fields?|inputs?|boxes?)\b", re.I),
+        frozenset({"input", "select", "textarea"}),
+    ),
+    (re.compile(r"\bsections?\b", re.I), frozenset({"section"})),
+    (
+        re.compile(r"\bheadings?\b", re.I),
+        frozenset({"h1", "h2", "h3", "h4", "h5", "h6"}),
+    ),
+)
+DIRECTION_FALLBACK = frozenset(
+    {"form", "a", "button", "ul", "ol", "img", "input", "select", "textarea", "table"}
+)
+VOID_HTML_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+}
+SKIP_HTML_TAGS = {"head", "script", "style", "template"}
+BLOCK_HTML_TAGS = {
+    "a", "article", "blockquote", "button", "div", "figcaption", "figure",
+    "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "label",
+    "li", "main", "nav", "p", "section", "td", "th",
+}
+
+
+class _DirectionParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.order = 0
+        self.elements: list[tuple[int, str]] = []
+        self.blocks: list[dict] = []
+        self.stack: list[tuple[str, int | None]] = []
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        self.order += 1
+        self.elements.append((self.order, tag))
+        block_index = None
+        if tag in BLOCK_HTML_TAGS:
+            block_index = len(self.blocks)
+            self.blocks.append({"order": None, "text": []})
+        if tag in VOID_HTML_TAGS:
+            return
+        self.stack.append((tag, block_index))
+        if tag in SKIP_HTML_TAGS:
+            self.skip_depth += 1
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag in VOID_HTML_TAGS:
+            return
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                for open_tag, _index in self.stack[index:]:
+                    if open_tag in SKIP_HTML_TAGS:
+                        self.skip_depth -= 1
+                del self.stack[index:]
+                break
+
+    def handle_data(self, data):
+        if self.skip_depth or not data.strip():
+            return
+        block_index = None
+        for _tag, index in reversed(self.stack):
+            if index is not None:
+                block_index = index
+                break
+        if block_index is None:
+            block_index = len(self.blocks)
+            self.blocks.append({"order": None, "text": []})
+        self.order += 1
+        block = self.blocks[block_index]
+        if block["order"] is None:
+            block["order"] = self.order
+        block["text"].append(data)
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                for open_tag, _index in self.stack[index:]:
+                    if open_tag in SKIP_HTML_TAGS:
+                        self.skip_depth -= 1
+                del self.stack[index:]
+                break
+
+
+def find_direction_problems(html: str) -> list[str]:
+    """Return one line for each below/above word with no matching element."""
+    parser = _DirectionParser()
+    parser.feed(html)
+    problems: list[str] = []
+    for block in parser.blocks:
+        if block["order"] is None:
+            continue
+        text = "".join(block["text"])
+        if not DIRECTION_RE.search(text):
+            continue
+        targets: set[str] = set()
+        for pattern, tags in DIRECTION_TARGETS:
+            if pattern.search(text):
+                targets.update(tags)
+        if not targets:
+            targets = set(DIRECTION_FALLBACK)
+        for match in DIRECTION_RE.finditer(text):
+            direction = match.group(1).lower()
+            matched = False
+            for order, tag in parser.elements:
+                if tag not in targets:
+                    continue
+                if direction == "below" and order > block["order"]:
+                    matched = True
+                    break
+                if direction == "above" and order < block["order"]:
+                    matched = True
+                    break
+            if not matched:
+                found = "line says '%s' but no matching %s element is %s" % (
+                    direction,
+                    "/".join(sorted(targets)),
+                    direction,
+                )
+                if found not in problems:
+                    problems.append(found)
+    return problems
+
+
+def direction_findings(pages: list[tuple[str, str]]) -> list[str]:
+    findings = []
+    for page_name, html in pages:
+        for problem in find_direction_problems(html):
+            findings.append("%s: %s" % (page_name, problem))
+    return findings
+
+
 def scan(pages: list[tuple[str, str]]) -> list[str]:
-    """Check named pages and return one finding per page and banned word."""
+    """Check named pages for banned words and lost below/above pointers."""
     findings = []
     for page_name, html in pages:
         for word in find_banned_words(html):
             findings.append("%s: %s" % (page_name, word))
+    findings.extend(direction_findings(pages))
     return findings
 
 

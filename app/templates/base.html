@@ -1,10 +1,34 @@
+{% set page_title %}{% block title %}{{ content.site.default_title }}{% endblock %}{% endset %}
+{% set page_description %}{% block description %}{{ content.site.default_description }}{% endblock %}{% endset %}
+{% set site_domain = content.site.domain.strip().rstrip("/") %}
+{% set site_root = site_domain if site_domain.startswith("http://") or site_domain.startswith("https://") else "https://" ~ site_domain %}
+{% set page_path = page_path|default("/") %}
+{% set page_url = site_root ~ page_path %}
+{% set preview_url = site_root ~ content.site.preview_image %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{{ content.site.default_title }}{% endblock %}</title>
-  <meta name="description" content="{% block description %}{{ content.site.default_description }}{% endblock %}">
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_description }}">
+  <link rel="canonical" href="{{ page_url }}">
+  <link rel="image_src" href="{{ preview_url }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ content.site.name }}">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:url" content="{{ page_url }}">
+  <meta property="og:image" content="{{ preview_url }}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="{{ content.site.preview_image_width }}">
+  <meta property="og:image:height" content="{{ content.site.preview_image_height }}">
+  <meta property="og:image:alt" content="{{ content.site.default_description }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_description }}">
+  <meta name="twitter:image" content="{{ preview_url }}">
+  <meta name="twitter:image:alt" content="{{ content.site.default_description }}">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>

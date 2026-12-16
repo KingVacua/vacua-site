@@ -118,8 +118,9 @@ def test_sample_page_shows_the_four_report_parts(site):
         assert section["heading"] in answer.text
         for line in section["lines"]:
             assert line in answer.text
-    assert "http://" not in answer.text
-    assert "https://" not in answer.text
+    body = answer.text.split("<main", 1)[1]
+    assert "http://" not in body
+    assert "https://" not in body
 
 
 def test_request_form_saves_a_request_with_a_timestamp(site):

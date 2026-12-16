@@ -201,6 +201,40 @@ def _key_with_word(content: dict, page_name: str, word: str) -> str:
     return "page output"
 
 
+def _key_with_direction(content: dict, page_name: str) -> str:
+    group = content.get(page_name) if isinstance(content, dict) else None
+    queue = [(group, [])]
+    pattern = re.compile(r"\b(?:below|above)\b", re.I)
+    while queue:
+        node, path = queue.pop(0)
+        if isinstance(node, str):
+            if pattern.search(node):
+                return ".".join(path) if path else page_name
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                queue.append((value, path + [str(key)]))
+        elif isinstance(node, (list, tuple)):
+            for index, value in enumerate(node):
+                queue.append((value, path + [str(index)]))
+    return "page output"
+
+
+def direction_findings(
+    content: dict, rendered: list[tuple[str, str, str]]
+) -> list[tuple[str, str, str]]:
+    findings: list[tuple[str, str, str]] = []
+    for _label, page_name, html in rendered:
+        problems = public_words_check.find_direction_problems(html)
+        if not problems:
+            continue
+        key = _key_with_direction(content, page_name)
+        for problem in problems:
+            finding = (page_name, key, problem)
+            if finding not in findings:
+                findings.append(finding)
+    return findings
+
+
 def banned_findings(
     content: dict, rendered: list[tuple[str, str, str]]
 ) -> list[tuple[str, str, str]]:
@@ -240,6 +274,7 @@ def collect_problems(
     render_findings, rendered = rendered_pages(content)
     failures.extend(render_findings)
     failures.extend(banned_findings(content, rendered))
+    failures.extend(direction_findings(content, rendered))
     return _unique(failures), _unique(marked), rendered
 
 
