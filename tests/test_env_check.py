@@ -1,0 +1,164 @@
+"""Tests for the app-setting and blueprint agreement check."""
+import importlib.util
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "env_check.py"
+BLUEPRINT = ROOT / "render.yaml"
+
+EXPECTED_KEYS = {
+    "DATABASE_URL",
+    "VACUA_SECRET_KEY",
+    "VACUA_EMAIL_SENDER",
+    "RESEND_API_KEY",
+    "VACUA_BASE_URL",
+    "VACUA_EMAIL_PROVIDER",
+}
+
+
+def load_env_check():
+    spec = importlib.util.spec_from_file_location("env_check", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+env_check = load_env_check()
+
+
+def blueprint_text() -> str:
+    return BLUEPRINT.read_text(encoding="utf-8")
+
+
+def test_matching_blueprint_passes():
+    lines = []
+
+    status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
+
+    assert status == 0, lines
+    assert lines == ["PASS: 6 app settings match render.yaml."]
+
+
+def test_missing_required_setting_fails():
+    text = blueprint_text()
+    missing_block = (
+        "      # Required. Paste the address mail comes from. "
+        "Use a verified Resend sender.\n"
+        "      - key: VACUA_EMAIL_SENDER\n"
+        "        sync: false\n"
+    )
+    assert missing_block in text
+    lines = []
+
+    status = env_check.run(
+        blueprint_text=text.replace(missing_block, ""), out=lines.append
+    )
+
+    assert status == 1
+    assert (
+        "FAIL: VACUA_EMAIL_SENDER: read by the app but missing from render.yaml"
+        in lines
+    ), lines
+
+
+def test_extra_blueprint_setting_fails():
+    text = blueprint_text()
+    extra = "      - key: UNUSED_SETTING\n        value: hello\n"
+    text = text.replace("databases:\n", extra + "\ndatabases:\n")
+    lines = []
+
+    status = env_check.run(blueprint_text=text, out=lines.append)
+
+    assert status == 1
+    assert (
+        "FAIL: UNUSED_SETTING: in render.yaml but the app never reads it" in lines
+    ), lines
+
+
+def test_secret_marked_plain_fails():
+    text = blueprint_text()
+    plain = (
+        "      # Required and secret. Paste the Resend API key. "
+        "Do not commit it.\n"
+        "      - key: RESEND_API_KEY\n"
+        "        value: re_plain_key\n"
+    )
+    secret_block = (
+        "      # Required and secret. Paste the Resend API key. "
+        "Do not commit it.\n"
+        "      - key: RESEND_API_KEY\n"
+        "        sync: false\n"
+    )
+    assert secret_block in text
+    lines = []
+
+    status = env_check.run(
+        blueprint_text=text.replace(secret_block, plain), out=lines.append
+    )
+
+    assert status == 1
+    assert "FAIL: RESEND_API_KEY: secret is marked as plain in render.yaml" in lines
+
+
+def test_required_setting_without_a_note_fails():
+    text = blueprint_text()
+    comment = (
+        "      # Required. Signs confirm links. "
+        "Render generates a random value of 16+ characters.\n"
+    )
+    assert comment in text
+    lines = []
+
+    status = env_check.run(
+        blueprint_text=text.replace(comment, ""), out=lines.append
+    )
+
+    assert status == 1
+    assert (
+        "FAIL: VACUA_SECRET_KEY: required setting has no default and no note in "
+        "render.yaml" in lines
+    ), lines
+
+
+def test_blueprint_matches_the_app_start_and_health_path():
+    blueprint = env_check.parse_blueprint(blueprint_text())
+
+    assert len(blueprint["services"]) == 1
+    service = blueprint["services"][0]
+    assert service["startCommand"] == "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    assert service["healthCheckPath"] == "/healthz"
+    assert len(blueprint["databases"]) == 1
+    database = blueprint["databases"][0]
+    assert database["name"] == "vacua-waitlist"
+    assert database["plan"] == "free"
+
+    keys = [entry["key"] for entry in service["envVars"]]
+    assert set(keys) == EXPECTED_KEYS
+    for entry in service["envVars"]:
+        assert entry.get("comment", "").strip(), entry["key"]
+    by_key = {entry["key"]: entry for entry in service["envVars"]}
+    assert by_key["VACUA_EMAIL_PROVIDER"]["value"] == "resend"
+    assert by_key["VACUA_SECRET_KEY"]["generateValue"] is True
+
+
+def test_list_names_every_setting_with_default_and_required_flag():
+    lines = []
+
+    status = env_check.main(["--list"], out=lines.append)
+
+    assert status == 0
+    assert len(lines) == 6
+    by_key = {line.split(":", 1)[0]: line for line in lines}
+    assert set(by_key) == EXPECTED_KEYS
+    assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
+    assert "VACUA_EMAIL_SENDER: required; default: (none)" in by_key["VACUA_EMAIL_SENDER"]
+    assert "RESEND_API_KEY: required; default: (none)" in by_key["RESEND_API_KEY"]
+    assert "DATABASE_URL: required; default: (none)" in by_key["DATABASE_URL"]
+    assert "VACUA_BASE_URL: optional; default: ''" in by_key["VACUA_BASE_URL"]
+    assert (
+        "VACUA_EMAIL_PROVIDER: optional; default: 'resend'"
+        in by_key["VACUA_EMAIL_PROVIDER"]
+    )
+    assert all("if missing:" in line for line in lines)
