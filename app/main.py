@@ -18,9 +18,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from xml.sax.saxutils import escape as xml_escape
 
 from app import canon, emailer, limits, store, tokens
 
@@ -35,6 +37,16 @@ STATE_FOR_MAIL = {
     "off": "unsent",
     "failed": "unreachable",
 }
+
+PAGE_ROUTES = (
+    ("/", "index.html"),
+    ("/universe", "universe.html"),
+    ("/novel", "novel.html"),
+    ("/game", "game.html"),
+    ("/privacy", "privacy.html"),
+    ("/contact", "contact.html"),
+)
+PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
 class SignupBodyLimitMiddleware:
@@ -151,6 +163,31 @@ if _missing_at_import:
 app = FastAPI(title="VacuaInterval", docs_url=None, redoc_url=None, lifespan=lifespan)
 app.add_middleware(SignupBodyLimitMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
+
+
+def _page_view(template_name: str):
+    def view(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(request, template_name, {})
+    return view
+
+
+for _path, _template in PAGE_ROUTES:
+    if _path == "/":
+        continue
+    app.add_api_route(
+        _path,
+        _page_view(_template),
+        methods=["GET"],
+        response_class=HTMLResponse,
+        name="page_" + _path.strip("/").replace("/", "_"),
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return templates.TemplateResponse(request, "404.html", {}, status_code=404)
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
 def _wiring() -> dict:
@@ -315,6 +352,26 @@ def confirm(token: str = ""):
     return RedirectResponse("/?error=link", status_code=303)
 
 
-@app.get("/robots.txt", response_class=HTMLResponse)
-def robots() -> str:
-    return "User-agent: *\nAllow: /\n"
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots(request: Request) -> str:
+    lines = ["User-agent: *"]
+    for path in PUBLIC_PAGES:
+        lines.append("Allow: %s" % path)
+    lines.append("Sitemap: %s/sitemap.xml" % _base_url(request))
+    return "\n".join(lines) + "\n"
+
+
+@app.get("/sitemap.xml", response_class=Response)
+def sitemap(request: Request) -> Response:
+    base = _base_url(request)
+    urls = [
+        "<url><loc>%s</loc></url>" % xml_escape(base + path)
+        for path in PUBLIC_PAGES
+    ]
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(urls)
+        + "\n</urlset>\n"
+    )
+    return Response(content=body, media_type="application/xml")

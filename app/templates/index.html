@@ -1,14 +1,7 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VacuaInterval — one universe, a novel and a game</title>
-  <meta name="description" content="VacuaInterval is one universe. A graphic novel and a co-op game, Rift Wardens, grow from one shared canon.">
-  <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-<main>
+{% extends "base.html" %}
+{% block title %}VacuaInterval — one universe, a novel and a game{% endblock %}
+{% block description %}VacuaInterval is one universe. A graphic novel and a co-op game, Rift Wardens, grow from one shared canon.{% endblock %}
+{% block content %}
   <p class="eyebrow">VacuaInterval</p>
   <h1>One universe.<br>A novel and a game.</h1>
   <p class="lede">
@@ -74,7 +67,7 @@
     <p>I could not send the email. Try again later.</p>
   </section>
   {% else %}
-  <section class="join">
+  <section class="join" id="signup">
     <h2>Get the first pages</h2>
     <p>Join the list for the first issue preview and the first playtest. I send one mail to confirm your address.</p>
     <form method="post" action="/join">
@@ -99,10 +92,4 @@
   <p class="status">
     In production. No date yet. The list hears first.{% if count %} {{ count }} confirmed on the list.{% endif %}
   </p>
-</main>
-
-<footer>
-  <p>VacuaInterval</p>
-</footer>
-</body>
-</html>
+{% endblock %}

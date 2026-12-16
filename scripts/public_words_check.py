@@ -130,6 +130,16 @@ def render_public_pages() -> list[tuple[str, str]]:
     }
     add("page: canon panel", "index.html", {**page, "panel": panel})
 
+    for template_name, label in (
+        ("universe.html", "page: universe"),
+        ("novel.html", "page: novel"),
+        ("game.html", "page: game"),
+        ("privacy.html", "page: privacy"),
+        ("contact.html", "page: contact"),
+        ("404.html", "page: 404"),
+    ):
+        add(label, template_name, {})
+
     add(
         "signup link: check email",
         "signup_link.html",
