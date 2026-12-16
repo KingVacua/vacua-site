@@ -135,7 +135,8 @@ database, and it gives the service the database address as `DATABASE_URL`.
 
 The full go-live runbook is in [DEPLOY.md](DEPLOY.md): what to click, which
 variables to set, how to read the health check, and how to sign up once for
-real.
+real. The short launch-day list is in [LAUNCH.md](LAUNCH.md). Run
+`python scripts/launch_report.py` to see what is still open and who does it.
 
 Free Render Postgres expires. Move to a paid plan before you tell people about
 the list.
