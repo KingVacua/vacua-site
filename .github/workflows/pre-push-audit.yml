@@ -1,3 +1,5 @@
+# Purpose: Run the pre-push audit gates in CI.
+# State: live
 # ci-audit.yml — server-side copy of the pre-push audit
 # Catches anything pushed with --no-verify. Actions are pinned to commit SHAs,
 # with the release in a comment, so a moved tag cannot change what runs.
