@@ -44,6 +44,27 @@ STEP_NOT_FOUND = "404 page"
 STEP_ROBOTS = "Robots file"
 STEP_SITEMAP = "Sitemap file"
 STEP_WORDS = "Public words"
+STEP_HEADERS = "Security headers"
+
+DEFAULT_HEALTH_PATH = "/healthz"
+EXPECTED_SECURITY_HEADERS = {
+    "content-security-policy": (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self'; "
+        "img-src 'self'; "
+        "font-src 'self'; "
+        "connect-src 'self'; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "frame-ancestors 'none'"
+    ),
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "permissions-policy": "camera=(), microphone=(), geolocation=()",
+}
 
 PUBLIC_PATHS = (
     "/",
@@ -189,25 +210,32 @@ def short_text(text: str, limit: int = 120) -> str:
 
 def check_address(base: str) -> str:
     status, _, _ = fetch("GET", base + "/")
+    if status != 200:
+        raise StepFailed("GET / answered HTTP %d, expected 200" % status)
     return "answered HTTP %d" % status
 
 
-def check_health(base: str) -> str:
-    status, _, body = fetch("GET", base + "/healthz")
+def check_health(base: str, health_path: str = DEFAULT_HEALTH_PATH) -> str:
+    status, _, body = fetch("GET", base + health_path)
     if status != 200:
-        raise StepFailed("answered HTTP %d, expected 200 with ok" % status)
+        raise StepFailed(
+            "GET %s answered HTTP %d, expected 200 with ok" % (health_path, status)
+        )
     if body.strip() != "ok":
         said = short_text(body) or "an empty body"
-        raise StepFailed("answered HTTP 200 but said %r, not ok" % said)
+        raise StepFailed(
+            "GET %s answered HTTP %d but said %r, not ok"
+            % (health_path, status, said)
+        )
     return "HTTP 200, ok"
 
 
 def check_page(base: str) -> str:
     status, _, body = fetch("GET", base + "/")
     if status != 200:
-        raise StepFailed("answered HTTP %d, expected 200" % status)
+        raise StepFailed("GET / answered HTTP %d, expected 200" % status)
     if 'action="/join"' not in body and "action='/join'" not in body:
-        raise StepFailed("loaded but has no signup form")
+        raise StepFailed("GET / answered HTTP %d but has no signup form" % status)
     return "HTTP 200, signup form found"
 
 
@@ -245,11 +273,17 @@ def check_signup(base: str, email: str, state: dict[str, str]) -> str:
     if not accepted:
         if location:
             raise StepFailed(
-                "answered HTTP %d to %s, expected HTTP 303 to /?joined=1&mail=sent"
+                "POST /join answered HTTP %d to %s, expected HTTP 303 to /?joined=1&mail=sent"
                 % (status, location)
             )
         raise StepFailed(
-            "answered HTTP %d, expected HTTP 303 to /?joined=1&mail=sent" % status
+            "POST /join answered HTTP %d, expected HTTP 303 to /?joined=1&mail=sent"
+            % status
+        )
+    if "Check your email." not in text:
+        raise StepFailed(
+            "POST /join answered HTTP %d but the signup link page did not say Check your email."
+            % status
         )
     leave_path = leave_link_from(text)
     if not leave_path and location:
@@ -263,7 +297,9 @@ def check_signup(base: str, email: str, state: dict[str, str]) -> str:
             if page_status == 200:
                 leave_path = leave_link_from(page_text)
     if not leave_path:
-        raise StepFailed("was accepted but gave no removal link")
+        raise StepFailed(
+            "POST /join answered HTTP %d but gave no removal link" % status
+        )
     state["leave_url"] = urljoin(base + "/", leave_path)
     return "%s accepted, removal link found" % email
 
@@ -274,11 +310,17 @@ def check_leave(state: dict[str, str]) -> str:
         raise StepFailed("no removal link was found from the signup step")
     status, _, body = fetch("GET", leave_url)
     if status != 200:
-        raise StepFailed("answered HTTP %d, expected 200" % status)
+        raise StepFailed("GET /leave answered HTTP %d, expected 200" % status)
     if "That link is not valid." in body:
-        raise StepFailed("the site said the removal link is not valid")
+        raise StepFailed(
+            "GET /leave answered HTTP %d but said the removal link is not valid"
+            % status
+        )
     if "You are off the list." not in body:
-        raise StepFailed("the page did not say You are off the list.")
+        raise StepFailed(
+            "GET /leave answered HTTP %d but did not say You are off the list."
+            % status
+        )
     return "test row removed"
 
 
@@ -290,65 +332,104 @@ def check_confirm_page(base: str) -> str:
     if status != 303 or location != "/?error=link":
         if location:
             raise StepFailed(
-                "answered HTTP %d to %s, expected HTTP 303 to /?error=link"
+                "GET /confirm answered HTTP %d to %s, expected HTTP 303 to /?error=link"
                 % (status, location)
             )
         raise StepFailed(
-            "answered HTTP %d, expected HTTP 303 to /?error=link" % status
+            "GET /confirm answered HTTP %d, expected HTTP 303 to /?error=link"
+            % status
         )
     page_status, _, body = fetch("GET", base + "/?error=link")
     if page_status != 200:
-        raise StepFailed("the error page answered HTTP %d, expected 200" % page_status)
+        raise StepFailed(
+            "GET /?error=link answered HTTP %d, expected 200" % page_status
+        )
     if "That link is not valid." not in body:
-        raise StepFailed("the page did not say That link is not valid.")
+        raise StepFailed(
+            "GET /?error=link answered HTTP %d but did not say That link is not valid."
+            % page_status
+        )
     return "bad token sent to error=link, page says the link is not valid"
 
 
 def check_not_found(base: str) -> str:
     status, _, body = fetch("GET", base + "/no-such-page")
     if status != 404:
-        raise StepFailed("answered HTTP %d, expected 404" % status)
+        raise StepFailed("GET /no-such-page answered HTTP %d, expected 404" % status)
     has_home = 'href="/"' in body or "href='/'" in body
     if not has_home:
-        raise StepFailed("the 404 page has no link home")
+        raise StepFailed(
+            "GET /no-such-page answered HTTP %d but has no link home" % status
+        )
     return "HTTP 404 with a link home"
 
 
 def check_robots(base: str) -> str:
     status, _, body = fetch("GET", base + "/robots.txt")
     if status != 200:
-        raise StepFailed("answered HTTP %d, expected 200" % status)
+        raise StepFailed("GET /robots.txt answered HTTP %d, expected 200" % status)
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     expected = ["User-agent: *"] + ["Allow: " + path for path in PUBLIC_PATHS]
     if lines[: len(expected)] != expected:
-        raise StepFailed("did not list User-agent: * and Allow for each public page")
+        raise StepFailed(
+            "GET /robots.txt answered HTTP %d but did not list User-agent: * and Allow for each public page"
+            % status
+        )
     sitemap_lines = [line for line in lines if line.startswith("Sitemap: ")]
     if len(sitemap_lines) != 1 or not sitemap_lines[0].endswith("/sitemap.xml"):
-        raise StepFailed("expected exactly one Sitemap line ending /sitemap.xml")
+        raise StepFailed(
+            "GET /robots.txt answered HTTP %d but expected exactly one Sitemap line ending /sitemap.xml"
+            % status
+        )
     if len(lines) != len(expected) + 1:
-        raise StepFailed("listed unexpected lines beyond allows and one sitemap")
+        raise StepFailed(
+            "GET /robots.txt answered HTTP %d but listed unexpected lines beyond allows and one sitemap"
+            % status
+        )
     return "allows %d public pages and names one sitemap" % len(PUBLIC_PATHS)
 
 
 def check_sitemap(base: str) -> str:
     status, headers, body = fetch("GET", base + "/sitemap.xml")
     if status != 200:
-        raise StepFailed("answered HTTP %d, expected 200" % status)
+        raise StepFailed("GET /sitemap.xml answered HTTP %d, expected 200" % status)
     content_type = headers.get("content-type", "")
     if "xml" not in content_type.lower():
-        raise StepFailed("answered with content type %r, expected XML" % content_type)
+        raise StepFailed(
+            "GET /sitemap.xml answered HTTP %d with content type %r, expected XML"
+            % (status, content_type)
+        )
     try:
         root = ET.fromstring(body)
     except ET.ParseError:
-        raise StepFailed("did not return valid XML") from None
+        raise StepFailed(
+            "GET /sitemap.xml answered HTTP %d but did not return valid XML" % status
+        ) from None
     namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
     paths = [
         urlsplit(loc.text or "").path for loc in root.iter(namespace + "loc")
     ]
     expected = list(PUBLIC_PATHS)
     if paths != expected:
-        raise StepFailed("listed %s, expected %s" % (paths, expected))
+        raise StepFailed(
+            "GET /sitemap.xml answered HTTP %d and listed %s, expected %s"
+            % (status, paths, expected)
+        )
     return "XML lists the %d public pages" % len(expected)
+
+
+def check_security_headers(base: str) -> str:
+    status, headers, _ = fetch("GET", base + "/")
+    if status != 200:
+        raise StepFailed("GET / answered HTTP %d, expected 200" % status)
+    for name, expected in EXPECTED_SECURITY_HEADERS.items():
+        actual = headers.get(name.lower(), "")
+        if actual != expected:
+            raise StepFailed(
+                "GET / answered HTTP %d with %s=%r, expected %r"
+                % (status, name, actual, expected)
+            )
+    return "HTTP 200, security headers present"
 
 
 def check_public_words(base: str) -> str:
@@ -364,12 +445,13 @@ def check_public_words(base: str) -> str:
         status, _, body = fetch("GET", base + path)
         if status != wanted:
             raise StepFailed(
-                "%s answered HTTP %d, expected %d" % (path, status, wanted)
+                "GET %s answered HTTP %d, expected %d" % (path, status, wanted)
             )
         found = find_banned_words(body)
         if found:
             raise StepFailed(
-                "%s shows an internal word: %s" % (path, ", ".join(found))
+                "GET %s answered HTTP %d and shows an internal word: %s"
+                % (path, status, ", ".join(found))
             )
         checked += 1
     return "%d pages checked, no internal words" % checked
@@ -389,7 +471,13 @@ def perform_step(name: str, action, out) -> bool:
     return True
 
 
-def run(site: str, email: str | None, dry_run: bool, out=print) -> int:
+def run(
+    site: str,
+    email: str | None,
+    dry_run: bool,
+    out=print,
+    health_path: str = DEFAULT_HEALTH_PATH,
+) -> int:
     if email is None:
         test_email = make_test_address()
     else:
@@ -410,7 +498,9 @@ def run(site: str, email: str | None, dry_run: bool, out=print) -> int:
 
     if not perform_step(STEP_ADDRESS, lambda: check_address(base), out):
         return 1
-    if not perform_step(STEP_HEALTH, lambda: check_health(base), out):
+    if not perform_step(
+        STEP_HEALTH, lambda: check_health(base, health_path), out
+    ):
         return 1
     if not perform_step(STEP_PAGE, lambda: check_page(base), out):
         return 1
@@ -440,6 +530,8 @@ def run(site: str, email: str | None, dry_run: bool, out=print) -> int:
         return 1
     if not perform_step(STEP_WORDS, lambda: check_public_words(base), out):
         return 1
+    if not perform_step(STEP_HEADERS, lambda: check_security_headers(base), out):
+        return 1
     return 0
 
 
@@ -461,8 +553,19 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="check the address rule and the first steps without posting a signup",
     )
+    parser.add_argument(
+        "--health-path",
+        default=DEFAULT_HEALTH_PATH,
+        help="health path to check (default: /healthz)",
+    )
     args = parser.parse_args(argv)
-    return run(args.site, args.email, args.dry_run, out=out)
+    return run(
+        args.site,
+        args.email,
+        args.dry_run,
+        out=out,
+        health_path=args.health_path,
+    )
 
 
 if __name__ == "__main__":

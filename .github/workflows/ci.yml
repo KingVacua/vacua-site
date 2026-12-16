@@ -1,4 +1,4 @@
-# Purpose: Run site unit tests and real Postgres tests.
+# Purpose: Run site unit tests, real Postgres tests and the container start check.
 # State: live
 name: site tests
 
@@ -97,3 +97,113 @@ jobs:
             echo "The database tests skipped. That proves nothing."
             exit 1
           fi
+
+  container:
+    name: Container start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vacua
+          POSTGRES_PASSWORD: vacua
+          POSTGRES_DB: vacua_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vacua -d vacua_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Write container settings from blueprint
+        run: |
+          python3 - <<'PY' > .container.env
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          import env_check
+          values = {
+              "DATABASE_URL": "postgresql://vacua:vacua@127.0.0.1:5432/vacua_test",
+              "VACUA_SECRET_KEY": "ci-container-secret-key-0123456789",
+              "VACUA_OWNER_TOKEN": "ci-container-owner-token-0123456789abcdef",
+              "VACUA_EMAIL_SENDER": "hello@example.com",
+              "RESEND_API_KEY": "re_test",
+              "VACUA_REQUEST_EMAIL": "owner@example.com",
+              "VACUA_BASE_URL": "http://127.0.0.1:8000",
+              "VACUA_EMAIL_PROVIDER": "log",
+              "VACUA_EMAIL_LOG": "",
+          }
+          plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
+          keys = []
+          for service in plan["services"]:
+              for entry in service.get("envVars", []):
+                  key = entry.get("key")
+                  if key and key not in keys:
+                      keys.append(key)
+          missing = [key for key in keys if key not in values]
+          if missing:
+              print("No CI value for blueprint setting: " + ", ".join(missing), file=sys.stderr)
+              sys.exit(1)
+          for key in keys:
+              print("%s=%s" % (key, values[key]))
+          PY
+          test -s .container.env
+      - name: Build image
+        run: docker build --tag vacua-site:ci .
+      - name: Run container, smoke check and record summary
+        run: |
+          set -euo pipefail
+          IMAGE_BYTES=$(docker image inspect --format '{{.Size}}' vacua-site:ci)
+          IMAGE_MB=$(python3 -c "print(f'{int($IMAGE_BYTES)/1024/1024:.1f}')")
+          START_NS=$(date +%s%N)
+          docker run --detach --name vacua-site-ci --network host --env-file .container.env -e PORT=8000 vacua-site:ci >/dev/null
+          ANSWERED=0
+          for attempt in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:8000/healthz" >/dev/null 2>&1; then
+              ANSWERED=1
+              break
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' vacua-site-ci 2>/dev/null || echo false)" != "true" ]; then
+              echo "Container stopped before the health path answered."
+              docker logs vacua-site-ci || true
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ANSWERED" -ne 1 ]; then
+            echo "Container did not answer /healthz within 60 seconds."
+            docker logs vacua-site-ci || true
+            exit 1
+          fi
+          END_NS=$(date +%s%N)
+          START_SECONDS=$(python3 -c "print(f'{($END_NS - $START_NS)/1000000000:.1f}')")
+          echo "Image size: ${IMAGE_MB} MB"
+          echo "Start time: ${START_SECONDS} s"
+          {
+            echo "## Container run"
+            echo ""
+            echo "- Image size: ${IMAGE_MB} MB"
+            echo "- Start time: ${START_SECONDS} s"
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/smoke_live.py http://127.0.0.1:8000
+      - name: Check missing setting stops the container
+        run: |
+          set -euo pipefail
+          set +e
+          OUTPUT=$(docker run --rm --network host --env-file .container.env -e PORT=8001 -e DATABASE_URL= vacua-site:ci 2>&1)
+          STATUS=$?
+          set -e
+          echo "$OUTPUT"
+          if [ "$STATUS" -eq 0 ]; then
+            echo "Container started without DATABASE_URL."
+            exit 1
+          fi
+          echo "$OUTPUT" | grep -F "missing required setting: DATABASE_URL" >/dev/null
+      - name: Stop container
+        if: always()
+        run: docker rm --force vacua-site-ci >/dev/null 2>&1 || true

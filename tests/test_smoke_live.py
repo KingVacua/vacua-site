@@ -110,7 +110,7 @@ def test_all_steps_pass_against_a_local_start(live_site):
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     lines = answer.stdout.strip().splitlines()
-    assert len(lines) == 10, lines
+    assert len(lines) == 11, lines
     for line, name in zip(
         lines,
         [
@@ -124,6 +124,7 @@ def test_all_steps_pass_against_a_local_start(live_site):
             "Robots file",
             "Sitemap file",
             "Public words",
+            "Security headers",
         ],
     ):
         assert line.startswith("PASS %s:" % name), lines
@@ -144,6 +145,22 @@ def test_dead_address_fails_at_step_1_with_its_line():
     assert len(lines) == 1, lines
     assert lines[0].startswith("FAIL Address answers:")
     assert "Traceback" not in answer.stdout + answer.stderr
+
+
+def test_wrong_health_path_fails_with_path_and_code(live_site):
+    base, db_path = live_site
+
+    answer = run_smoke(base, "--health-path", "/wrong-health")
+
+    assert answer.returncode == 1
+    lines = answer.stdout.strip().splitlines()
+    assert len(lines) == 2, lines
+    assert lines[0].startswith("PASS Address answers:")
+    assert lines[1].startswith("FAIL Health path:")
+    assert "/wrong-health" in lines[1]
+    assert "404" in lines[1]
+    assert "Traceback" not in answer.stdout + answer.stderr
+    assert rows(db_path, "waitlist") == []
 
 
 @pytest.mark.parametrize(
@@ -176,7 +193,7 @@ def test_dry_run_checks_steps_without_posting(live_site):
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     lines = answer.stdout.strip().splitlines()
-    assert len(lines) == 10, lines
+    assert len(lines) == 11, lines
     assert all(line.startswith("PASS ") for line in lines), lines
     assert lines[3].startswith("PASS Test signup:")
     assert "dry run" in lines[3]
@@ -186,5 +203,6 @@ def test_dry_run_checks_steps_without_posting(live_site):
     assert lines[5].startswith("PASS Confirm page:")
     assert lines[8].startswith("PASS Sitemap file:")
     assert lines[9].startswith("PASS Public words:")
+    assert lines[10].startswith("PASS Security headers:")
     assert rows(db_path, "waitlist") == []
     assert rows(db_path, "leave_tokens") == []
