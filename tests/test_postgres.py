@@ -22,6 +22,11 @@ pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
 @pytest.fixture(autouse=True)
 def database(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", URL)
+    monkeypatch.setenv("VACUA_SECRET_KEY", "test-key-0123456789abcdef")
+    monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setattr(main.emailer, "send_confirmation", lambda to, link: "sent")
     store.ensure_table()
     yield
 
@@ -77,7 +82,7 @@ def test_the_form_saves_through_the_route():
     delete_row(email)
 
     assert answer.status_code == 303
-    assert answer.headers["location"] == "/?joined=1&mail=off"
+    assert answer.headers["location"] == "/?joined=1&mail=sent"
     assert rows == [(email, "landing")]
 
 
