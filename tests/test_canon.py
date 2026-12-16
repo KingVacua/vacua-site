@@ -45,8 +45,12 @@ def test_the_panel_shows_when_the_file_is_complete(monkeypatch, tmp_path):
     assert "canon-panel" in answer.text
     assert "Test Name" in answer.text
     assert "walks to the door" in answer.text
-    assert "characters/CHR-001.md" in answer.text
+    assert "From the canon of VacuaInterval." in answer.text
     assert "Image slot" in answer.text
+    assert "characters/CHR-001.md" not in answer.text
+    assert "KingVacua" not in answer.text
+    assert "aaaaaaa" not in answer.text
+    assert "github.com" not in answer.text
 
 
 def test_the_panel_shows_an_image_when_given(monkeypatch, tmp_path):
