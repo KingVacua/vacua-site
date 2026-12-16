@@ -1,6 +1,6 @@
 # Go live
 
-Short and exact. Do these in order. Nothing here costs money until step 6.
+Short and exact. Do these in order. Nothing here costs money until step 7.
 
 ## 1. Apply the blueprint in Render
 
@@ -61,7 +61,39 @@ database is not answering. Check `DATABASE_URL` and the Postgres service.
 
 The check never shows a connection string or a key.
 
-## 4. Sign up once for real
+## 4. Run the live smoke check
+
+From the repo, run:
+
+```sh
+python scripts/smoke_live.py https://vacua-site.onrender.com
+```
+
+It checks the live site in order and prints one line per step:
+
+- `PASS Address answers` — the live address answers.
+- `PASS Health path` — `/healthz` answers 200 with `ok`.
+- `PASS Signup page` — the signup page loads with its form.
+- `PASS Test signup` — a reserved test address is accepted and gives a removal link.
+- `PASS Leave link` — the removal link removes the test row.
+
+The default test address is random, like `smoke+a1b2@example.com`.
+Use `--email smoke+test@example.com` to choose a test address.
+The script refuses any address that is not clearly a test address.
+If you control a test domain later, add it to `RESERVED_DOMAINS` in `scripts/smoke_live.py`.
+Use `--dry-run` to check the first steps without posting a signup.
+
+When every line starts with `PASS`, the live site works.
+
+If a line starts with `FAIL`, it names the step and the reason:
+
+- `FAIL Address answers` — the site did not answer. Check the address and wait until Render says **Live**.
+- `FAIL Health path` — `/healthz` did not answer 200 with `ok`. Check the Render log, `DATABASE_URL`, and the Postgres service.
+- `FAIL Signup page` — the page did not load or has no signup form. Check the Render log and the deploy.
+- `FAIL Test signup` — the test signup was refused or failed. For a refused address, let the script make one or use `--email smoke+...@example.com`. For a failed signup, check `VACUA_EMAIL_SENDER`, `RESEND_API_KEY`, and `VACUA_BASE_URL`.
+- `FAIL Leave link` — the removal link did not work. Check the Render log and that the database is still up.
+
+## 5. Sign up once for real
 
 1. Open the page. Enter your own address. Click **Join the list**.
 2. The page says **Check your email.**
@@ -79,13 +111,13 @@ The check never shows a connection string or a key.
 6. Sign up again with the same address. The page says you are already on the
    list. No second mail arrives.
 
-## 5. Check the canon panel (optional)
+## 6. Check the canon panel (optional)
 
 The panel shows only when `app/data/canon_panel.json` exists. See
 `app/data/README.md`. The Canon repo has no approved character yet, so the
 panel is off today.
 
-## 6. Before you share the link
+## 7. Before you share the link
 
 **The free Render Postgres expires.** Free databases are deleted about 30 days
 after creation. Move `vacua-waitlist` to a paid plan before you share the page
