@@ -26,6 +26,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Test host start and health
+        run: python -m pytest tests/test_host_ready.py -v
       - name: Test without a database
         run: python -m pytest -q
 

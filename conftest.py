@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -5,7 +6,18 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# Let modules that import app.main load during collection. The autouse fixture
+# removes these before each test, so each test still sets what it needs.
+for _name, _value in {
+    "DATABASE_URL": "sqlite:///:memory:",
+    "VACUA_SECRET_KEY": "test-key-0123456789abcdef",
+    "VACUA_EMAIL_SENDER": "hello@example.com",
+    "RESEND_API_KEY": "re_test",
+}.items():
+    os.environ.setdefault(_name, _value)
+
 APP_ENV = (
+    "DATABASE_URL",
     "VACUA_SECRET_KEY",
     "VACUA_EMAIL_SENDER",
     "VACUA_EMAIL_PROVIDER",
