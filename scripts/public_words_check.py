@@ -187,7 +187,7 @@ def render_public_pages(
 
 
 def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
-    """Plain request form response lines, checked like page text."""
+    """Plain form and security text responses, checked like page text."""
     if content is None:
         from app.content import CONTENT as content
     services = content.get("services", {}) if isinstance(content, dict) else {}
@@ -200,6 +200,19 @@ def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
         for key, line in errors.items():
             if isinstance(line, str):
                 states.append(("services response: %s" % key, line))
+    responses = content.get("responses", {}) if isinstance(content, dict) else {}
+    if isinstance(responses, dict):
+        line = responses.get("too_long")
+        if isinstance(line, str):
+            states.append(("signup response: too_long", line))
+    security = content.get("security", {}) if isinstance(content, dict) else {}
+    contact = content.get("contact", {}) if isinstance(content, dict) else {}
+    if isinstance(security, dict) and isinstance(security.get("contact"), str):
+        line = security["contact"]
+        address = contact.get("address") if isinstance(contact, dict) else ""
+        if isinstance(address, str):
+            line = line.replace("{address}", address)
+        states.append(("security contact", line))
     return states
 
 

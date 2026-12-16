@@ -27,6 +27,10 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
   answers, or 503 with `database unavailable` when it does not. It never shows
   a connection string or a secret.
 - `GET /robots.txt` — allows crawlers.
+- `GET /.well-known/security.txt` — gives the security contact from `app/content.py`.
+
+Security protections and where to change each limit are in
+[docs/SECURITY.md](docs/SECURITY.md).
 
 One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at,
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,

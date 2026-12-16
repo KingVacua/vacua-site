@@ -1,4 +1,4 @@
-"""Limits for the public signup form. Change the numbers in one place here."""
+"""Limits for the public forms. Change the numbers in one place here."""
 
 from app.content import CONTENT
 
@@ -16,9 +16,23 @@ REQUEST_WINDOW_SECONDS = 10 * 60
 # One request POST body may be this many bytes.
 MAX_REQUEST_BODY_BYTES = 2048
 
+# One client address may make this many form attempts in this many seconds.
+ADDRESS_LIMIT = 20
+ADDRESS_WINDOW_SECONDS = 10 * 60
+
+# Maximum number of characters in each form field, after stripping spaces.
+EMAIL_MAX_LENGTH = 254
+SIGNUP_SOURCE_MAX_LENGTH = 100
+REQUEST_NAME_MAX_LENGTH = 100
+REQUEST_EMAIL_MAX_LENGTH = 254
+REQUEST_REPOSITORY_MAX_LENGTH = 300
+REQUEST_NOTE_MAX_LENGTH = 500
+
 TOO_MANY_LINE = CONTENT["responses"]["too_many"]
 TOO_BIG_LINE = CONTENT["responses"]["too_big"]
+TOO_LONG_LINE = CONTENT["responses"]["too_long"]
 BAD_FORM_LINE = CONTENT["responses"]["bad_form"]
 REQUEST_TOO_MANY_LINE = CONTENT["services"]["errors"]["too_many"]
 REQUEST_TOO_BIG_LINE = CONTENT["services"]["errors"]["too_big"]
+REQUEST_TOO_LONG_LINE = CONTENT["services"]["errors"]["too_long"]
 REQUEST_BAD_FORM_LINE = CONTENT["services"]["errors"]["bad_form"]
