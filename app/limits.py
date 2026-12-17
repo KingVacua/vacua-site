@@ -15,6 +15,23 @@ MAX_SIGNUP_BODY_BYTES = 4096
 REQUEST_LIMIT = 5
 REQUEST_WINDOW_SECONDS = 10 * 60
 
+# One client address may make this many request attempts in this many seconds.
+REQUEST_ADDRESS_LIMIT = 5
+REQUEST_ADDRESS_WINDOW_SECONDS = 10 * 60
+
+# One client address or email may hold this many unconfirmed waitlist rows.
+MAX_UNCONFIRMED_WAITLIST_PER_ADDRESS = 10
+MAX_UNCONFIRMED_WAITLIST_PER_EMAIL = 1
+
+# Stored service request caps per client address, per email and in total.
+MAX_REQUESTS_PER_ADDRESS = 10
+MAX_REQUESTS_PER_EMAIL = 10
+MAX_STORED_REQUESTS = 100
+
+# One email address may get this many confirmation mails in this many seconds.
+CONFIRM_MAIL_LIMIT = 1
+CONFIRM_MAIL_WINDOW_SECONDS = 10 * 60
+
 # A repeat of the same email and repository in this window sends no new mail.
 REQUEST_MAIL_WINDOW_SECONDS = 10 * 60
 

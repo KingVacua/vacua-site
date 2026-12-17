@@ -23,8 +23,9 @@ form and closed internal path.
   sends one notice to the owner and one receipt to the visitor, and answers
   with one plain line. When `VACUA_INTAKE_TOKEN` is set, it then sends one
   intake dispatch; a failure or timeout is logged and the visitor answer stays
-  the same. Over 5 requests per email in 10 minutes or a body over 2048 bytes
-  is refused with a plain line.
+  the same. Over 5 requests per email or per client address in 10 minutes, a
+  body over 2048 bytes, more than 10 stored requests per address or email, or
+  100 stored requests in total is refused with a plain line.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
@@ -42,7 +43,9 @@ One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at
 token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
 adds missing columns to an older table, and gives older rows an id. It also
 makes small tables for signup attempts, removal tokens, service requests,
-request attempts, address attempts, form refusals and mail sends.
+request attempts, address attempts, form refusals, mail sends and confirmation
+mail sends. Waitlist and service request rows store the client address used for
+stored-count caps.
 
 Each public form keeps its own hourly and daily post count for each client
 address in the database. A simple person question and a signed form-open time
@@ -68,6 +71,8 @@ it stops at start and prints one line that names the missing setting.
 
 One email address may try to sign up 5 times in 10 minutes. Over that, the form answers "Too many tries. Wait a few minutes and try again." with HTTP 429.
 The window is 10 minutes and old attempts are cleared, so the same address can sign up again after the window.
+
+Each address may hold 10 unconfirmed waitlist rows, and each email may hold one waitlist row. One email address may get one confirmation mail in 10 minutes; a resend inside that window gets the same plain wait line and no mail. Waitlist and service request rows store the client address for these caps. A limited signup is refused with HTTP 429 and never shown as a saved signup.
 
 After a normal signup, the page shows a removal link for that address, and only a hash of its token is stored. Email sending for the removal link comes later.
 

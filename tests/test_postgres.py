@@ -296,6 +296,48 @@ def test_export_reads_confirmed_rows_in_order_in_postgres():
             delete_row(email)
 
 
+def test_new_flood_limits_use_postgres():
+    email = new_email()
+    other = new_email()
+    address = "probe-" + uuid.uuid4().hex[:10]
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    try:
+        assert store.waitlist_capacity_allows(email, address, 1, 1) is True
+        assert store.begin(email, "a" * 64, expires) == "new"
+        assert store.set_waitlist_address(email, address) is True
+        assert store.waitlist_capacity_allows(other, address, 1, 1) is False
+        assert store.allow_confirmation_mail(email, 1, 600) is True
+        assert store.allow_confirmation_mail(email, 1, 600) is False
+        assert store.would_send_confirmation(email) is False
+
+        status, request_id = store.add_service_request_with_id(
+            "Reader",
+            other,
+            "https://github.com/acme/widgets",
+            "Check",
+        )
+        assert status == "ok" and request_id is not None
+        assert store.set_service_request_address(request_id, address) is True
+        assert store.request_capacity_allows(other, address, 1, 1, 100) is False
+        assert store.allow_request_address_attempt(address, 1, 600) is True
+        assert store.allow_request_address_attempt(address, 1, 600) is False
+    finally:
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute("delete from confirmation_mails where email = %s", (email,))
+                cur.execute(
+                    "delete from address_attempts"
+                    " where scope = 'request_address' and address = %s",
+                    (address,),
+                )
+                cur.execute("delete from service_requests where email = %s", (other,))
+                cur.execute(
+                    "delete from waitlist where email in (%s, %s)",
+                    (email, other),
+                )
+            conn.commit()
+
+
 def test_old_postgres_table_gets_an_id_column():
     email = new_email()
     with psycopg.connect(URL, autocommit=True) as conn:

@@ -543,6 +543,32 @@ async def join(request: Request):
         )
 
     human_ok = human.is_human("waitlist", form)
+    address = security.client_address(request.scope)
+    if not store.waitlist_capacity_allows(
+        email,
+        address,
+        limits.MAX_UNCONFIRMED_WAITLIST_PER_EMAIL,
+        limits.MAX_UNCONFIRMED_WAITLIST_PER_ADDRESS,
+    ):
+        _record_refusal("waitlist")
+        return PlainTextResponse(limits.TOO_MANY_LINE, status_code=429)
+
+    mail_configured = tokens.configured() and emailer.configured()
+    if (
+        human_ok
+        and mail_configured
+        and store.would_send_confirmation(email)
+        and not store.allow_confirmation_mail(
+            email, limits.CONFIRM_MAIL_LIMIT, limits.CONFIRM_MAIL_WINDOW_SECONDS
+        )
+    ):
+        _record_refusal("waitlist")
+        return PlainTextResponse(
+            limits.TOO_MANY_LINE,
+            status_code=429,
+            headers={"Retry-After": str(limits.CONFIRM_MAIL_WINDOW_SECONDS)},
+        )
+
     token = ""
     expires_at = None
     if tokens.configured() and human_ok:
@@ -557,6 +583,8 @@ async def join(request: Request):
         verified=human_ok,
     )
 
+    if status in ("new", "resent", "unverified"):
+        store.set_waitlist_address(email, address)
     if status == "offline":
         return RedirectResponse("/?error=offline", status_code=303)
     if status == "confirmed":
@@ -702,6 +730,7 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         return PlainTextResponse(errors["repository"], status_code=400)
 
     human_ok = human.is_human("request", form)
+    address = security.client_address(request.scope)
     already_mailed = False
     request_id = None
     try:
@@ -714,6 +743,24 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
                 status_code=429,
                 headers={"Retry-After": str(limits.REQUEST_WINDOW_SECONDS)},
             )
+        if not store.allow_request_address_attempt(
+            address, limits.REQUEST_ADDRESS_LIMIT, limits.REQUEST_ADDRESS_WINDOW_SECONDS
+        ):
+            _record_refusal("request")
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(limits.REQUEST_ADDRESS_WINDOW_SECONDS)},
+            )
+        if not store.request_capacity_allows(
+            email,
+            address,
+            limits.MAX_REQUESTS_PER_EMAIL,
+            limits.MAX_REQUESTS_PER_ADDRESS,
+            limits.MAX_STORED_REQUESTS,
+        ):
+            _record_refusal("request")
+            return PlainTextResponse(limits.REQUEST_TOO_MANY_LINE, status_code=429)
         already_mailed = store.request_recently_mailed(
             email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
         )
@@ -727,6 +774,11 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         )
     except Exception:
         status, request_id = "offline", None
+    if status == "ok" and request_id is not None:
+        try:
+            store.set_service_request_address(request_id, address)
+        except Exception:
+            pass
     if status != "ok":
         return PlainTextResponse(errors["unavailable"], status_code=503)
     if human_ok and not already_mailed:
