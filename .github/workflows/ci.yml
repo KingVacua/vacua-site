@@ -142,6 +142,8 @@ jobs:
               "VACUA_FORM_MIN_SECONDS": "2",
               "VACUA_EMAIL_PROVIDER": "log",
               "VACUA_EMAIL_LOG": "",
+              "VACUA_INTAKE_TOKEN": "",
+              "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []

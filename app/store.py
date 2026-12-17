@@ -775,6 +775,33 @@ def set_service_request_owner_note(request_id: int, note: str) -> bool:
     return bool(changed)
 
 
+def add_service_request_with_id(
+    name: str,
+    email: str,
+    repository: str,
+    note: str = "",
+    verified: bool = True,
+    mail_status: str = "",
+) -> tuple[str, int | None]:
+    """Save one service request and return its status and stored row id."""
+    if not enabled():
+        return "offline", None
+    ensure_table()
+    now = _now()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into service_requests"
+                " (name, email, repository, note, created_at, verified, mail_status)"
+                " values (%s, %s, %s, %s, %s, %s, %s)"
+                " returning id",
+                (name, email, repository, note, now, bool(verified), str(mail_status)),
+            )
+            row = cur.fetchone()
+        conn.commit()
+    return "ok", int(row[0]) if row is not None else None
+
+
 def add_service_request(
     name: str,
     email: str,
@@ -784,20 +811,15 @@ def add_service_request(
     mail_status: str = "",
 ) -> str:
     """Save one service request. Returns "ok" or "offline"."""
-    if not enabled():
-        return "offline"
-    ensure_table()
-    now = _now()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into service_requests"
-                " (name, email, repository, note, created_at, verified, mail_status)"
-                " values (%s, %s, %s, %s, %s, %s, %s)",
-                (name, email, repository, note, now, bool(verified), str(mail_status)),
-            )
-        conn.commit()
-    return "ok"
+    status, _request_id = add_service_request_with_id(
+        name,
+        email,
+        repository,
+        note,
+        verified=verified,
+        mail_status=mail_status,
+    )
+    return status
 
 
 def set_latest_request_mail_status(

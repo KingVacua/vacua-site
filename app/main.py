@@ -19,14 +19,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, customers as customer_feed, emailer, human, limits, owner, security, store, tokens
+from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, security, store, tokens
 from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
 
@@ -630,8 +630,28 @@ def confirm(token: str = ""):
     return RedirectResponse("/?error=link", status_code=303)
 
 
+def _send_intake_request(
+    name: str,
+    email: str,
+    repository: str,
+    note: str,
+    request_id: int | None,
+) -> None:
+    """Send the intake dispatch without letting any error reach the visitor."""
+    try:
+        intake.send_request(
+            name,
+            email,
+            repository,
+            note,
+            site_reference_id=request_id,
+        )
+    except Exception:
+        logger.warning("service request intake failed: status unknown")
+
+
 @app.post("/services/request")
-async def service_request(request: Request):
+async def service_request(request: Request, background_tasks: BackgroundTasks):
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -677,6 +697,7 @@ async def service_request(request: Request):
 
     human_ok = human.is_human("request", form)
     already_mailed = False
+    request_id = None
     try:
         if not store.allow_request_attempt(
             email, limits.REQUEST_LIMIT, limits.REQUEST_WINDOW_SECONDS
@@ -690,7 +711,7 @@ async def service_request(request: Request):
         already_mailed = store.request_recently_mailed(
             email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
         )
-        status = store.add_service_request(
+        status, request_id = store.add_service_request_with_id(
             name,
             email,
             repository,
@@ -699,7 +720,7 @@ async def service_request(request: Request):
             mail_status="" if human_ok else "mail not sent",
         )
     except Exception:
-        status = "offline"
+        status, request_id = "offline", None
     if status != "ok":
         return PlainTextResponse(errors["unavailable"], status_code=503)
     if human_ok and not already_mailed:
@@ -715,6 +736,15 @@ async def service_request(request: Request):
                     pass
         except Exception as error:
             emailer.log_failure("request", error)
+    if human_ok and request_id is not None:
+        background_tasks.add_task(
+            _send_intake_request,
+            name,
+            email,
+            repository,
+            note,
+            request_id,
+        )
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
