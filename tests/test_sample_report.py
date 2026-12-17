@@ -69,40 +69,97 @@ def test_sample_report_page_builds_and_shows_three_findings(client):
     assert answer.status_code == 200
     assert "<title>%s</title>" % CONTENT["sample_report"]["title"] in answer.text
     assert CONTENT["sample_report"]["example_line"] in answer.text
+    for check in SAMPLE_REPORT["checks"]:
+        assert check in answer.text
     assert SAMPLE_REPORT["checked"] in answer.text
     for item in SAMPLE_REPORT["counts"]:
         assert "%s: %s" % (item["level"], item["count"]) in answer.text
     assert len(SAMPLE_REPORT["findings"]) == 3
     for finding in SAMPLE_REPORT["findings"]:
-        assert "File %s, line %s" % (finding["file"], finding["line"]) in answer.text
-        assert finding["title"] in answer.text
-        assert finding["detail"] in answer.text
-        assert finding["fix"] in answer.text
+        assert "File %s, line %s." % (finding["file"], finding["line"]) in answer.text
+        assert "%s: %s" % (finding["level"], finding["title"]) in answer.text
     assert SAMPLE_REPORT["fix_first"] in answer.text
-    assert CONTENT["services"]["price"] in answer.text
-    for line in CONTENT["services"]["what"]:
-        assert line in answer.text
+    assert SAMPLE_REPORT["clean_findings"] in answer.text
+    assert SAMPLE_REPORT["clean_fix"] in answer.text
+    assert SAMPLE_REPORT["monthly_line"] in answer.text
     assert "noindex" not in answer.headers.get("x-robots-tag", "").lower()
+
+
+def test_sample_report_has_every_section_the_real_report_has(client):
+    html = client.get("/sample-report").text
+
+    for heading in (
+        "What was checked",
+        "Counts by severity",
+        "The three worst findings",
+        "What to fix first and why",
+        "When no problems are found",
+        "What you get each month",
+    ):
+        assert heading in html, heading
+    assert {item["level"] for item in SAMPLE_REPORT["counts"]} == {
+        "High",
+        "Medium",
+        "Low",
+        "Total",
+    }
+    total = SAMPLE_REPORT["counts"][-1]["count"]
+    assert total == sum(
+        item["count"] for item in SAMPLE_REPORT["counts"] if item["level"] != "Total"
+    )
+    assert SAMPLE_REPORT["checks"]
+    assert "files read" in SAMPLE_REPORT["checked"].lower()
+    assert "$19.77 per month" in html
+    assert "advice" in html.lower()
+
+
+def test_sample_report_page_shows_no_internal_names(client):
+    html = client.get("/sample-report").text.lower()
+
+    for forbidden in (
+        "workflow",
+        "github.com",
+        "kingvacua",
+        "pre-push-audit",
+        "stocks-financial",
+        "apollyon",
+        "buffy",
+        "freebuff",
+        ".github/",
+        ".yml",
+        "scripts/",
+        "app/",
+        "acme/widgets",
+        "example-owner",
+        "2026-12-16",
+        "commit",
+        "token",
+        "key",
+        "note",
+        "fixed",
+    ):
+        assert forbidden not in html, forbidden
 
 
 def test_sample_report_page_has_no_more_than_stated_facts(client):
     html = client.get("/sample-report").text
-    allowed = set()
+    allowed = {"·"}
     for value in CONTENT["sample_report"].values():
         if isinstance(value, str):
             allowed.add(value)
-    allowed.update({SAMPLE_REPORT["checked"], SAMPLE_REPORT["fix_first"]})
+    for value in SAMPLE_REPORT.values():
+        if isinstance(value, str):
+            allowed.add(value)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                if isinstance(item, str):
+                    allowed.add(item)
+    allowed.update(SAMPLE_REPORT["checks"])
     for item in SAMPLE_REPORT["counts"]:
         allowed.add("%s: %s" % (item["level"], item["count"]))
     for finding in SAMPLE_REPORT["findings"]:
-        allowed.add("File %s, line %s" % (finding["file"], finding["line"]))
+        allowed.add("File %s, line %s." % (finding["file"], finding["line"]))
         allowed.add("%s: %s" % (finding["level"], finding["title"]))
-        allowed.add(finding["detail"])
-        allowed.add(finding["fix"])
-    allowed.add(CONTENT["services"]["price"])
-    allowed.add(CONTENT["services"]["price_note"])
-    allowed.update(CONTENT["services"]["what"])
-    allowed.add("·")
 
     for text in main_text(html):
         assert text in allowed, text
@@ -135,6 +192,9 @@ def test_sample_report_data_is_sanitized():
         "KingVacua",
         "Stocks-Financial",
         "apollyon-core",
+        "Buffy",
+        "Freebuff",
+        "Apollyon",
         "vacua-bridge",
         "pre-push-audit",
         ".github/",
@@ -145,6 +205,8 @@ def test_sample_report_data_is_sanitized():
         "First read",
         "PR #",
         "merge",
+        "acme/widgets",
+        "example-owner",
     ):
         assert forbidden not in text, forbidden
 

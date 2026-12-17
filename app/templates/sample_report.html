@@ -10,7 +10,12 @@
   <div class="sample-report">
     <section>
       <h2>{{ content.sample_report.checked_heading }}</h2>
-      <p>{{ sample_report.checked }}</p>
+      <ul class="plain-list">
+        {% for check in sample_report.checks %}
+        <li>{{ check }}</li>
+        {% endfor %}
+        <li>{{ sample_report.checked }}</li>
+      </ul>
     </section>
 
     <section>
@@ -26,10 +31,8 @@
       <h2>{{ content.sample_report.findings_heading }}</h2>
       {% for finding in sample_report.findings %}
       <article class="finding">
-        <p class="finding-meta">{{ content.sample_report.file_label }} {{ finding.file }}, {{ content.sample_report.line_label|lower }} {{ finding.line }}</p>
         <h3>{{ finding.level }}: {{ finding.title }}</h3>
-        <p>{{ finding.detail }}</p>
-        <p>{{ finding.fix }}</p>
+        <p class="finding-meta">{{ content.sample_report.file_label }} {{ finding.file }}, {{ content.sample_report.line_label|lower }} {{ finding.line }}.</p>
       </article>
       {% endfor %}
     </section>
@@ -40,14 +43,14 @@
     </section>
 
     <section>
+      <h2>{{ content.sample_report.clean_heading }}</h2>
+      <p>{{ sample_report.clean_findings }}</p>
+      <p>{{ sample_report.clean_fix }}</p>
+    </section>
+
+    <section>
       <h2>{{ content.sample_report.monthly_heading }}</h2>
-      <p class="price">{{ content.services.price }}</p>
-      <p>{{ content.services.price_note }}</p>
-      <ul class="plain-list">
-        {% for line in content.services.what %}
-        <li>{{ line }}</li>
-        {% endfor %}
-      </ul>
+      <p>{{ sample_report.monthly_line }}</p>
     </section>
   </div>
 
