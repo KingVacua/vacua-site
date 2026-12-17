@@ -459,7 +459,14 @@ def check_public_words(base: str) -> str:
     from public_words_check import find_banned_words
 
     pages = [(path, 200) for path in PUBLIC_PATHS]
-    pages += [("/no-such-page", 404), ("/leave", 200)]
+    pages += [
+        ("/no-such-page", 404),
+        ("/leave", 200),
+        ("/robots.txt", 200),
+        ("/sitemap.xml", 200),
+        ("/.well-known/security.txt", 200),
+        ("/healthz", 200),
+    ]
     checked = 0
     for path, wanted in pages:
         status, _, body = fetch("GET", base + path)

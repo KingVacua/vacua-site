@@ -28,6 +28,18 @@ def test_health(monkeypatch):
     assert r.text.strip() == "ok"
 
 
+def test_health_down_says_one_plain_line_without_internal_words(monkeypatch):
+    c, _ = client(monkeypatch)
+    monkeypatch.setattr(main.store, "ping", lambda: False)
+
+    r = c.get("/healthz")
+
+    assert r.status_code == 503
+    assert r.text.strip() == CONTENT["responses"]["health_down"]
+    assert "database" not in r.text.lower()
+    assert "postgres" not in r.text.lower()
+
+
 def test_page_shows_the_promise(monkeypatch):
     c, _ = client(monkeypatch)
     r = c.get("/")

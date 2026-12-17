@@ -347,6 +347,242 @@ jobs:
           print("script post: kept=yes, unverified=yes, mail=off (mail not sent)")
           print("Form guard result: real post accepted with mail; script post refused mail and marked unverified")
           PY
+      - name: Check owner page guards
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import re
+          import time
+          from urllib.parse import quote, urlencode
+
+          settings = {}
+          for line in open(".container.env", encoding="utf-8"):
+              key, _, value = line.rstrip("\n").partition("=")
+              if key:
+                  settings[key.strip()] = value.strip()
+          token = settings.get("VACUA_OWNER_TOKEN", "")
+          if not token:
+              raise SystemExit("no owner token in container settings")
+
+          content_text = open("app/content.py", encoding="utf-8").read()
+          wait_match = re.search(r'"owner_wait":\s*"([^"]+)"', content_text)
+          if not wait_match:
+              raise SystemExit("no owner_wait line in app/content.py")
+          wait_line = wait_match.group(1)
+          limits_text = open("app/limits.py", encoding="utf-8").read()
+          limit_match = re.search(
+              r"^OWNER_TRY_LIMIT\s*=\s*(\d+)", limits_text, re.M
+          )
+          if not limit_match:
+              raise SystemExit("no OWNER_TRY_LIMIT in app/limits.py")
+          try_limit = int(limit_match.group(1))
+
+          def request(method, path, body=None, headers=None, cookie=None):
+              headers = dict(headers or {})
+              if cookie:
+                  headers["Cookie"] = cookie
+              if body is not None:
+                  headers["Content-Type"] = "application/x-www-form-urlencoded"
+              conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+              conn.request(method, path, body=body, headers=headers)
+              answer = conn.getresponse()
+              data = answer.read().decode("utf-8", "replace")
+              result = {
+                  "status": answer.status,
+                  "location": answer.getheader("Location", ""),
+                  "set_cookie": answer.getheader("Set-Cookie", ""),
+                  "cache": answer.getheader("Cache-Control", ""),
+                  "robots": answer.getheader("X-Robots-Tag", ""),
+                  "retry": answer.getheader("Retry-After", ""),
+                  "body": data,
+              }
+              conn.close()
+              return result
+
+          def require_owner_headers(answer, label):
+              if answer["cache"].strip().lower() != "no-store":
+                  raise SystemExit(
+                      "%s: Cache-Control is %r, expected no-store"
+                      % (label, answer["cache"])
+                  )
+              expected_robots = "noindex, nofollow"
+              if answer["robots"].strip().lower() != expected_robots:
+                  raise SystemExit(
+                      "%s: X-Robots-Tag is %r, expected %s"
+                      % (label, answer["robots"], expected_robots)
+                  )
+
+          def expect_404(answer, unknown, label):
+              if answer["status"] != 404 or answer["body"] != unknown["body"]:
+                  raise SystemExit(
+                      "%s: HTTP %d did not look like the 404 page"
+                      % (label, answer["status"])
+                  )
+              require_owner_headers(answer, label)
+
+          unknown = request("GET", "/no-such-page")
+          owner_ip = "198.51.100.20"
+          wait_ip = "198.51.100.21"
+          form_ip = "198.51.100.22"
+
+          missing = request(
+              "GET", "/owner", headers={"X-Forwarded-For": owner_ip}
+          )
+          expect_404(missing, unknown, "missing owner token")
+          if token in missing["body"] or "owner_form" in missing["body"]:
+              raise SystemExit("missing owner token response leaked owner data")
+
+          # One service request gives the owner page an action form to guard.
+          services = request(
+              "GET", "/services", headers={"X-Forwarded-For": form_ip}
+          )
+          started = re.search(
+              r'name="form_started" value="([^"]+)"', services["body"]
+          )
+          if services["status"] != 200 or not started:
+              raise SystemExit("GET /services has no form open field")
+          time.sleep(2.2)
+          created = request(
+              "POST",
+              "/services/request",
+              body=urlencode(
+                  {
+                      "name": "Owner Check",
+                      "email": "owner-check@example.com",
+                      "repository": "https://example.org/example-org/owner-check",
+                      "note": "Container owner guard check.",
+                      "form_started": started.group(1),
+                      "person_check": "blue",
+                  }
+              ),
+              headers={"X-Forwarded-For": form_ip},
+          )
+          if created["status"] != 200:
+              raise SystemExit(
+                  "service request for owner check failed: HTTP %d"
+                  % created["status"]
+              )
+
+          login = request(
+              "GET",
+              "/owner?token=" + quote(token),
+              headers={"X-Forwarded-For": owner_ip},
+          )
+          if login["status"] != 200:
+              raise SystemExit("owner login failed: HTTP %d" % login["status"])
+          require_owner_headers(login, "owner login")
+          if token in login["body"]:
+              raise SystemExit("owner page leaked the owner token")
+          if "noindex" not in login["body"].lower():
+              raise SystemExit("owner page has no noindex meta tag")
+          cookie_parts = [part.strip() for part in login["set_cookie"].split(";")]
+          cookie = cookie_parts[0] if cookie_parts else ""
+          if not cookie.startswith("vacua_owner="):
+              raise SystemExit("owner login set no owner cookie")
+          action = re.search(
+              r'action="/owner/requests/(\d+)/handled"', login["body"]
+          )
+          if not action:
+              raise SystemExit("owner page has no handled action form")
+          action_path = "/owner/requests/%s/handled" % action.group(1)
+
+          for label, fields in (
+              ("missing form token", {}),
+              ("wrong form token", {"owner_form": "0" * 64}),
+          ):
+              refused = request(
+                  "POST",
+                  action_path,
+                  body=urlencode(fields),
+                  headers={
+                      "X-Forwarded-For": owner_ip,
+                      "Origin": "http://127.0.0.1:8000",
+                  },
+                  cookie=cookie,
+              )
+              expect_404(refused, unknown, label)
+          after_refusal = request(
+              "GET",
+              "/owner",
+              headers={"X-Forwarded-For": owner_ip},
+              cookie=cookie,
+          )
+          if (
+              after_refusal["status"] != 200
+              or "Status: Open" not in after_refusal["body"]
+          ):
+              raise SystemExit("request changed after refused form token")
+          require_owner_headers(after_refusal, "owner page after refusal")
+
+          form_token = re.search(
+              r'name="owner_form" value="([0-9a-f]{64})"', login["body"]
+          )
+          if not form_token:
+              raise SystemExit("owner page has no form token")
+          accepted = request(
+              "POST",
+              action_path,
+              body=urlencode({"owner_form": form_token.group(1)}),
+              headers={
+                  "X-Forwarded-For": owner_ip,
+                  "Origin": "http://127.0.0.1:8000",
+              },
+              cookie=cookie,
+          )
+          if (
+              accepted["status"] != 303
+              or accepted["location"] != "/owner?done=handled"
+          ):
+              raise SystemExit(
+                  "valid owner form was refused: HTTP %d %s"
+                  % (accepted["status"], accepted["location"])
+              )
+
+          bad_paths = (
+              "/owner",
+              "/owner?token=short",
+              "/owner?token=wrong-token",
+          )
+          for index in range(try_limit):
+              bad = request(
+                  "GET",
+                  bad_paths[index % len(bad_paths)],
+                  headers={"X-Forwarded-For": wait_ip},
+              )
+              expect_404(bad, unknown, "bad owner token try %d" % (index + 1))
+          waited = request(
+              "GET",
+              "/owner?token=" + quote(token),
+              headers={"X-Forwarded-For": wait_ip},
+          )
+          if waited["status"] != 429 or waited["body"] != wait_line:
+              raise SystemExit(
+                  "wait response was HTTP %d %r, expected 429 %r"
+                  % (waited["status"], waited["body"], wait_line)
+              )
+          require_owner_headers(waited, "owner wait line")
+          if not waited["retry"].isdigit():
+              raise SystemExit("wait response has no Retry-After seconds")
+          if token in waited["body"] or "Token" in waited["body"]:
+              raise SystemExit("wait line leaked token detail")
+          waited_missing = request(
+              "GET", "/owner", headers={"X-Forwarded-For": wait_ip}
+          )
+          if (
+              waited_missing["status"] != 429
+              or waited_missing["body"] != wait_line
+          ):
+              raise SystemExit(
+                  "missing token after limit did not get the same wait line"
+              )
+          require_owner_headers(waited_missing, "owner wait line for missing token")
+
+          print(
+              "owner guards result: no-store and noindex set; missing and wrong "
+              "form tokens refused; %d bad token tries then one plain wait line"
+              % try_limit
+          )
+          PY
       - name: Check sample report at phone width
         run: python3 scripts/check_phone_layout.py http://127.0.0.1:8000
       - name: Check missing setting stops the container

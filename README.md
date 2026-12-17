@@ -25,8 +25,8 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
 - `GET /leave?token=…` — removes that address and shows "You are off the list." A bad or used link shows "That link is not valid." and changes nothing.
 - `GET /healthz` — answers 200 with `ok` when the app is up and the database
-  answers, or 503 with `database unavailable` when it does not. It never shows
-  a connection string or a secret.
+  answers, or 503 with `not available` when it does not. It never shows
+  a connection string, database detail or a secret.
 - `GET /robots.txt` — allows crawlers.
 - `GET /.well-known/security.txt` — gives the security contact from `app/content.py`.
 
@@ -156,8 +156,8 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
 The health path is `/healthz`. It answers 200 with `ok` when the app is up and
-the database answers. It answers 503 with `database unavailable` when the
-database does not answer.
+the database answers. It answers 503 with `not available` when the database
+does not answer.
 
 ## Run it here
 
