@@ -23,6 +23,7 @@ create table if not exists waitlist (
   id bigserial primary key,
   email text not null unique,
   source text not null default 'landing',
+  address text not null default '',
   created_at timestamptz not null default now()
 )
 """
@@ -33,6 +34,7 @@ COLUMNS = (
     "alter table waitlist add column if not exists token_expires_at timestamptz",
     "alter table waitlist add column if not exists token_sent_at timestamptz",
     "alter table waitlist add column if not exists id bigserial",
+    "alter table waitlist add column if not exists address text not null default ''",
     "alter table waitlist add column if not exists verified boolean not null default true",
     "alter table waitlist add column if not exists mail_status text not null default ''",
 )
@@ -42,6 +44,7 @@ create table if not exists waitlist (
   id integer primary key autoincrement,
   email text not null unique,
   source text not null default 'landing',
+  address text not null default '',
   created_at text not null default (datetime('now')),
   confirmed_at text,
   token_hash text,
@@ -91,6 +94,7 @@ create table if not exists service_requests (
   repository text not null,
   note text not null default '',
   owner_note text not null default '',
+  address text not null default '',
   handled_at timestamptz,
   created_at timestamptz not null default now()
 )
@@ -101,6 +105,7 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists handled_at timestamptz",
     "alter table service_requests add column if not exists verified boolean not null default true",
     "alter table service_requests add column if not exists mail_status text not null default ''",
+    "alter table service_requests add column if not exists address text not null default ''",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -111,6 +116,7 @@ create table if not exists service_requests (
   repository text not null,
   note text not null default '',
   owner_note text not null default '',
+  address text not null default '',
   handled_at text,
   created_at text not null default (datetime('now')),
   verified integer not null default 1,
@@ -212,6 +218,25 @@ create table if not exists mail_sends (
 MAIL_SENDS_INDEX = """
 create index if not exists mail_sends_sent_at
   on mail_sends (sent_at)
+"""
+
+CONFIRMATION_MAILS_TABLE = """
+create table if not exists confirmation_mails (
+  email text not null,
+  sent_at timestamptz not null
+)
+"""
+
+SQLITE_CONFIRMATION_MAILS_TABLE = """
+create table if not exists confirmation_mails (
+  email text not null,
+  sent_at text not null
+)
+"""
+
+CONFIRMATION_MAILS_INDEX = """
+create index if not exists confirmation_mails_email_time
+  on confirmation_mails (email, sent_at)
 """
 
 
@@ -338,6 +363,11 @@ def _sqlite_ensure_waitlist_columns(conn) -> None:
                 "alter table waitlist add column mail_status"
                 " text not null default ''"
             )
+        if "address" not in columns:
+            cur.execute(
+                "alter table waitlist add column address"
+                " text not null default ''"
+            )
 
 
 def _sqlite_ensure_service_columns(conn) -> None:
@@ -360,6 +390,11 @@ def _sqlite_ensure_service_columns(conn) -> None:
         if "mail_status" not in columns:
             cur.execute(
                 "alter table service_requests add column mail_status"
+                " text not null default ''"
+            )
+        if "address" not in columns:
+            cur.execute(
+                "alter table service_requests add column address"
                 " text not null default ''"
             )
 
@@ -388,6 +423,8 @@ def ensure_table() -> None:
                 cur.execute(SQLITE_FORM_REFUSALS_TABLE)
                 cur.execute(SQLITE_MAIL_SENDS_TABLE)
                 cur.execute(MAIL_SENDS_INDEX)
+                cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
+                cur.execute(CONFIRMATION_MAILS_INDEX)
             _sqlite_ensure_service_columns(conn)
             conn.commit()
         return
@@ -412,6 +449,8 @@ def ensure_table() -> None:
             cur.execute(FORM_REFUSALS_TABLE)
             cur.execute(MAIL_SENDS_TABLE)
             cur.execute(MAIL_SENDS_INDEX)
+            cur.execute(CONFIRMATION_MAILS_TABLE)
+            cur.execute(CONFIRMATION_MAILS_INDEX)
         conn.commit()
 
 
@@ -598,6 +637,108 @@ def leave_list(token_hash: str, email: str = "") -> bool:
             cur.execute("delete from leave_tokens where email = %s", (owner,))
         conn.commit()
     return bool(removed)
+
+
+def set_waitlist_address(email: str, address: str) -> bool:
+    """Store the client address for one waitlist row."""
+    if not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "update waitlist set address = %s where email = %s",
+                (str(address), email),
+            )
+            changed = cur.rowcount
+        conn.commit()
+    return bool(changed)
+
+
+def waitlist_capacity_allows(
+    email: str,
+    address: str,
+    per_email: int,
+    per_address: int,
+) -> bool:
+    """True when a new email keeps unconfirmed rows under both caps."""
+    if not enabled():
+        return True
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("select 1 from waitlist where email = %s", (email,))
+            if cur.fetchone() is not None:
+                return True
+            cur.execute(
+                "select count(*) from waitlist"
+                " where email = %s and confirmed_at is null",
+                (email,),
+            )
+            row = cur.fetchone()
+            by_email = int(row[0]) if row else 0
+            cur.execute(
+                "select count(*) from waitlist"
+                " where address = %s and confirmed_at is null",
+                (address,),
+            )
+            row = cur.fetchone()
+            by_address = int(row[0]) if row else 0
+    return by_email < int(per_email) and by_address < int(per_address)
+
+
+def would_send_confirmation(email: str) -> bool:
+    """True when a valid signup for this email would send a new mail."""
+    if not enabled():
+        return False
+    ensure_table()
+    now = _now()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select confirmed_at, token_expires_at"
+                " from waitlist where email = %s",
+                (email,),
+            )
+            row = cur.fetchone()
+    if row is None:
+        return True
+    if row[0] is not None:
+        return False
+    expires = _timestamp(row[1]) if row[1] is not None else None
+    return expires is None or expires <= now
+
+
+def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool:
+    """Record one confirmation mail send if this email is under the window."""
+    if not enabled():
+        return True
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from confirmation_mails"
+                " where email = %s and sent_at <= %s",
+                (email, cutoff),
+            )
+            cur.execute(
+                "select count(*) from confirmation_mails"
+                " where email = %s and sent_at > %s",
+                (email, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+            if used >= int(limit):
+                conn.commit()
+                return False
+            cur.execute(
+                "insert into confirmation_mails (email, sent_at) values (%s, %s)",
+                (email, now),
+            )
+        conn.commit()
+    return True
 
 
 def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
@@ -822,6 +963,85 @@ def add_service_request(
     return status
 
 
+def set_service_request_address(request_id: int, address: str) -> bool:
+    """Store the client address for one saved service request."""
+    if not enabled():
+        return False
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "update service_requests set address = %s where id = %s",
+                (str(address), int(request_id)),
+            )
+            changed = cur.rowcount
+        conn.commit()
+    return bool(changed)
+
+
+def count_service_requests_for_email(email: str) -> int:
+    if not enabled():
+        return 0
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select count(*) from service_requests where email = %s",
+                (email,),
+            )
+            row = cur.fetchone()
+    return int(row[0]) if row else 0
+
+
+def count_service_requests_for_address(address: str) -> int:
+    if not enabled():
+        return 0
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select count(*) from service_requests where address = %s",
+                (address,),
+            )
+            row = cur.fetchone()
+    return int(row[0]) if row else 0
+
+
+def request_capacity_allows(
+    email: str,
+    address: str,
+    per_email: int,
+    per_address: int,
+    total_limit: int,
+) -> bool:
+    """True when one more request stays under the stored caps."""
+    if not enabled():
+        return True
+    ensure_table()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select count(*) from service_requests where email = %s",
+                (email,),
+            )
+            row = cur.fetchone()
+            by_email = int(row[0]) if row else 0
+            cur.execute(
+                "select count(*) from service_requests where address = %s",
+                (address,),
+            )
+            row = cur.fetchone()
+            by_address = int(row[0]) if row else 0
+            cur.execute("select count(*) from service_requests")
+            row = cur.fetchone()
+            total = int(row[0]) if row else 0
+    return (
+        by_email < int(per_email)
+        and by_address < int(per_address)
+        and total < int(total_limit)
+    )
+
+
 def set_latest_request_mail_status(
     email: str, repository: str, mail_status: str
 ) -> bool:
@@ -885,6 +1105,43 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
             cur.execute(
                 "insert into request_attempts (email, attempted_at) values (%s, %s)",
                 (email, now),
+            )
+        conn.commit()
+    return True
+
+
+def allow_request_address_attempt(
+    address: str, limit: int, window_seconds: int
+) -> bool:
+    """Record one request try if this client address is under its window."""
+    if not enabled():
+        return True
+    ensure_table()
+    now = _now()
+    cutoff = now - timedelta(seconds=window_seconds)
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "delete from address_attempts"
+                " where scope = 'request_address' and address = %s"
+                " and attempted_at <= %s",
+                (address, cutoff),
+            )
+            cur.execute(
+                "select count(*) from address_attempts"
+                " where scope = 'request_address' and address = %s"
+                " and attempted_at > %s",
+                (address, cutoff),
+            )
+            row = cur.fetchone()
+            used = int(row[0]) if row else 0
+            if used >= int(limit):
+                conn.commit()
+                return False
+            cur.execute(
+                "insert into address_attempts (scope, address, attempted_at)"
+                " values ('request_address', %s, %s)",
+                (address, now),
             )
         conn.commit()
     return True
