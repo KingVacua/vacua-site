@@ -100,6 +100,12 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "script post",
         "VACUA_FORM_HOURLY_LIMIT",
         "VACUA_MAIL_HOURLY_LIMIT",
+        "Check owner page guards",
+        "no-store",
+        "noindex",
+        "owner_form",
+        "OWNER_TRY_LIMIT",
+        "owner_wait",
         "Check sample report at phone width",
         "scripts/check_phone_layout.py",
     ):

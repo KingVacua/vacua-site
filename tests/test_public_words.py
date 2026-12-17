@@ -1,10 +1,12 @@
 """Tests for the public words checker."""
+import copy
 import html
 import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
+from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -108,7 +110,28 @@ def test_the_checker_covers_every_request_response_state():
     ):
         assert "services response: %s" % key in names
     assert "signup response: too_long" in names
+    for key in (
+        "too_many",
+        "too_big",
+        "bad_form",
+        "owner_wait",
+        "health_ok",
+        "health_down",
+    ):
+        assert "response: %s" % key in names
     assert "security contact" in names
+
+
+def test_a_banned_word_in_a_plain_response_fails():
+    content = copy.deepcopy(CONTENT)
+    content["responses"]["health_down"] = "database unavailable"
+
+    findings = checker.scan(checker.response_text_states(content))
+
+    assert any(
+        item.startswith("response: health_down:") and "database" in item.lower()
+        for item in findings
+    ), findings
 
 
 def test_a_banned_word_on_a_new_page_names_the_page_and_word():

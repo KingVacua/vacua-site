@@ -97,7 +97,7 @@ or the list is lost, confirmed rows included. Step 14 covers this.
      ```
 
    - **Done:** The answer is HTTP 200 and the body is `ok`.
-   - **If it fails:** HTTP 503 with `database unavailable` means the database
+   - **If it fails:** HTTP 503 with `not available` means the database
      is not answering; check that `DATABASE_URL` comes from `vacua-waitlist`
      and that the database is up. Connection refused or timeout means the
      service is not live yet; wait and run the command again. A missing

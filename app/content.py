@@ -279,7 +279,7 @@ CONTENT = {
         "bad_form": "That signup form is not valid. Send it again with your email.",
         "owner_wait": "Too many tries. Wait a few minutes and try again.",
         "health_ok": "ok",
-        "health_down": "database unavailable",
+        "health_down": "not available",
     },
     "security": {
         "contact": "Contact: mailto:{address}",

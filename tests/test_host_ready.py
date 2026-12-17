@@ -94,7 +94,8 @@ def test_health_answers_503_when_database_is_closed(monkeypatch, tmp_path):
         answer = client.get("/healthz")
 
     assert answer.status_code == 503
-    assert answer.text.strip() == "database unavailable"
+    assert answer.text.strip() == "not available"
+    assert "database" not in answer.text.lower()
     assert str(db_path) not in answer.text
     assert KEY not in answer.text
 

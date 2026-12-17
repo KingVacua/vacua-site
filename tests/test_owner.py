@@ -130,6 +130,8 @@ def test_missing_or_wrong_token_looks_like_unknown_path(owner_site, caplog):
         assert answer.status_code == 404
         assert answer.text == unknown.text
         assert answer.headers["content-type"] == unknown.headers["content-type"]
+        assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+        assert answer.headers.get("x-robots-tag") == security.OWNER_ROBOTS_HEADER
         lines = [record.getMessage() for record in caplog.records]
         assert sum("owner" in line and "refused" in line for line in lines) == 1
         assert OWNER_TOKEN not in caplog.text
@@ -583,6 +585,13 @@ def test_owner_action_forms_need_session_bound_token_and_same_origin(
         follow_redirects=False,
     )
     assert cross_site.status_code == 404
+    cross_referer = client.post(
+        handled_url,
+        data={"owner_form": token},
+        headers={"Referer": "https://evil.example/page"},
+        follow_redirects=False,
+    )
+    assert cross_referer.status_code == 404
     assert row_dict(db_path, "service_requests", request_id) == before
 
     first_client = TestClient(main.app, client=("10.0.0.11", 50000))
@@ -621,6 +630,7 @@ def test_owner_action_forms_need_session_bound_token_and_same_origin(
         saved = one.post(
             note_url,
             data={"note": "Call Sam Monday.", "owner_form": token_one},
+            headers={"Referer": "http://testserver/owner"},
             follow_redirects=False,
         )
         assert saved.status_code == 303
@@ -648,14 +658,53 @@ def test_owner_responses_are_no_store_and_noindex(owner_site):
         follow_redirects=False,
     )
     refused = client.get("/owner", params={"token": "wrong-token"})
+    unknown_owner = client.get("/owner/anything")
     public = client.get("/")
 
-    for answer in (page, redirect, refused):
+    for answer in (page, redirect, refused, unknown_owner):
         assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
         assert answer.headers["x-robots-tag"] == security.OWNER_ROBOTS_HEADER
     assert public.headers["cache-control"] == security.PAGE_CACHE_CONTROL
     for name, value in security.SECURITY_HEADERS.items():
         assert page.headers.get(name) == value
+
+
+def test_owner_action_form_refusals_count_toward_the_try_limit(owner_site):
+    client, db_path, _clock = owner_site
+    request_id = seed_request(
+        db_path,
+        "Sam Reader",
+        "sam@example.com",
+        "https://example.org/acme/widgets",
+        "Visitor note.",
+        START,
+    )
+    before = row_dict(db_path, "service_requests", request_id)
+    page = login(client)
+    token = form_token_from(page.text)
+    handled_url = "/owner/requests/%d/handled" % request_id
+
+    for _ in range(limits.OWNER_TRY_LIMIT):
+        refused = client.post(
+            handled_url,
+            data={"owner_form": "0" * 64},
+            follow_redirects=False,
+        )
+        assert refused.status_code == 404
+
+    waited = client.post(
+        handled_url,
+        data={"owner_form": token},
+        follow_redirects=False,
+    )
+
+    assert waited.status_code == 429
+    assert waited.text == limits.OWNER_WAIT_LINE
+    assert waited.headers["retry-after"] == str(limits.OWNER_TRY_WINDOW_SECONDS)
+    assert waited.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+    assert waited.headers.get("x-robots-tag") == security.OWNER_ROBOTS_HEADER
+    assert row_dict(db_path, "service_requests", request_id) == before
+    assert OWNER_TOKEN not in waited.text
 
 
 def test_owner_flows_log_no_email_addresses_or_tokens(owner_site, caplog):

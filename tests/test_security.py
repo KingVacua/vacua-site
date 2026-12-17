@@ -4,8 +4,10 @@ These cover the response headers, cookie flags, rate limits, field rules,
 security.txt and the 404 path. They use a temporary SQLite file and a fake
 clock. No database service, network, or real secrets are needed.
 """
+import importlib.util
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -15,6 +17,8 @@ from app import limits, main, security, store
 from app.content import CONTENT
 from form_helpers import with_form
 
+ROOT = Path(__file__).resolve().parent.parent
+WORDS_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 KEY = "test-key-0123456789abcdef"
 START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 REQUEST = {
@@ -59,6 +63,13 @@ def query_rows(db_path, query, params=()):
             return []
 
 
+def load_public_words_checker():
+    spec = importlib.util.spec_from_file_location("public_words_check", WORDS_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def assert_security_headers(answer):
     for name, value in security.SECURITY_HEADERS.items():
         assert answer.headers[name.lower()] == value, name
@@ -88,6 +99,38 @@ def test_security_headers_are_on_every_public_page(site):
     for path in paths:
         answer = client.get(path)
         assert_security_headers(answer)
+
+
+def test_public_responses_show_no_internal_words_or_owner_paths(site):
+    client, _, _, _ = site
+    checker = load_public_words_checker()
+    paths = list(main.PUBLIC_PAGES) + [
+        "/leave",
+        "/no-such-page",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/.well-known/security.txt",
+        "/healthz",
+    ]
+
+    for path in paths:
+        answer = client.get(path)
+        assert checker.find_banned_words(answer.text) == [], path
+        assert "/owner" not in answer.text, path
+        assert "owner" not in answer.text.lower(), path
+
+    for query in (
+        "error=bad",
+        "error=offline",
+        "error=link",
+        "error=expired",
+        "joined=1&mail=off",
+        "joined=1&mail=sent",
+        "confirmed=1",
+    ):
+        answer = client.get("/?" + query)
+        assert checker.find_banned_words(answer.text) == [], query
+        assert "owner" not in answer.text.lower(), query
 
 
 def test_404_keeps_the_same_headers(site):

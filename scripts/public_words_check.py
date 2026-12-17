@@ -446,6 +446,17 @@ def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
         line = responses.get("too_long")
         if isinstance(line, str):
             states.append(("signup response: too_long", line))
+        for key in (
+            "too_many",
+            "too_big",
+            "bad_form",
+            "owner_wait",
+            "health_ok",
+            "health_down",
+        ):
+            line = responses.get(key)
+            if isinstance(line, str):
+                states.append(("response: %s" % key, line))
     security = content.get("security", {}) if isinstance(content, dict) else {}
     contact = content.get("contact", {}) if isinstance(content, dict) else {}
     if isinstance(security, dict) and isinstance(security.get("contact"), str):
