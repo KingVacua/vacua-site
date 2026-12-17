@@ -36,6 +36,9 @@ class FakeServer:
     def __init__(self):
         self.mode = "up"
         self.health_calls = 0
+        self.page_requests = []
+        self.page_status = {}
+        self.fail_once = set()
         self.requests = []
         self.issues = []
         self.comments = []
@@ -83,6 +86,15 @@ class FakeServer:
                             self._text(503, "not available")
                             return
                         self._text(200, "ok")
+                        return
+                    if path in watch.PUBLIC_PATHS:
+                        owner.page_requests.append(path)
+                        if path in owner.fail_once:
+                            owner.fail_once.remove(path)
+                            self._text(500, "broken page")
+                            return
+                        status = owner.page_status.get(path, 200)
+                        self._text(status, "ok" if status == 200 else "broken page")
                         return
                     if path == "/repos/KingVacua/vacua-site/issues":
                         open_items = [
@@ -191,6 +203,7 @@ def test_up_site_checks_twice_and_opens_no_issue(fake_server):
 
     assert status == 0, lines
     assert fake_server.health_calls == 2
+    assert fake_server.page_requests == list(watch.PUBLIC_PATHS)
     assert fake_server.issues == []
     assert "No open issue to close." in " ".join(lines)
 
@@ -209,6 +222,7 @@ def test_two_failed_checks_open_one_issue_with_time_address_and_status(fake_serv
 
     assert status == 0, lines
     assert fake_server.health_calls == 2
+    assert fake_server.page_requests == []
     assert len(fake_server.issues) == 1
     issue = fake_server.issues[0]
     assert issue["title"] == watch.ISSUE_TITLE
@@ -346,9 +360,14 @@ def test_launch_md_address_is_the_fallback_when_the_variable_is_empty(fake_serve
 def test_checks_are_thirty_seconds_apart_by_default():
     slept = []
     calls = []
+    page_calls = []
 
     def health(base_url, timeout):
         calls.append((base_url, timeout))
+        return True, "HTTP 200"
+
+    def pages(base_url, path, timeout):
+        page_calls.append((base_url, path, timeout))
         return True, "HTTP 200"
 
     lines = []
@@ -357,6 +376,7 @@ def test_checks_are_thirty_seconds_apart_by_default():
         out=lines.append,
         sleep=slept.append,
         health=health,
+        page_check=pages,
         launch_path=ROOT / "missing-launch.md",
     )
 
@@ -365,7 +385,109 @@ def test_checks_are_thirty_seconds_apart_by_default():
         ("https://example.com", watch.TIMEOUT_SECONDS),
         ("https://example.com", watch.TIMEOUT_SECONDS),
     ]
+    assert page_calls == [
+        ("https://example.com", path, watch.TIMEOUT_SECONDS)
+        for path in watch.PUBLIC_PATHS
+    ]
     assert slept == [30]
+
+
+def test_broken_page_opens_issue_naming_the_page(fake_server):
+    fake_server.page_status["/services"] = 500
+    lines = []
+
+    status = watch.run(
+        env=env_for(fake_server),
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+        now=lambda: "2026-12-17T04:00:00Z",
+    )
+
+    assert status == 0, lines
+    assert len(fake_server.issues) == 1
+    issue = fake_server.issues[0]
+    assert issue["title"] == "Site page did not answer: /services"
+    assert issue["assignees"] == ["KingVacua"]
+    assert "Time: 2026-12-17T04:00:00Z" in issue["body"]
+    assert "Address: %s" % fake_server.base_url in issue["body"]
+    assert "- /services: HTTP 500" in issue["body"]
+    assert fake_server.page_requests.count("/services") == 2
+    for path in watch.PUBLIC_PATHS:
+        expected = 2 if path == "/services" else 1
+        assert fake_server.page_requests.count(path) == expected, path
+
+
+def test_broken_page_does_not_open_a_second_issue(fake_server):
+    fake_server.page_status["/privacy"] = 503
+    env = env_for(fake_server)
+    lines = []
+
+    assert watch.run(
+        env=env,
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+    ) == 0
+    assert watch.run(
+        env=env,
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+    ) == 0
+
+    assert len(fake_server.issues) == 1
+    assert fake_server.issues[0]["title"] == "Site page did not answer: /privacy"
+    assert fake_server.page_requests.count("/privacy") == 4
+    assert any("already open" in line for line in lines), lines
+
+
+def test_broken_page_recovers_and_closes_the_issue(fake_server):
+    fake_server.page_status["/contact"] = 404
+    env = env_for(fake_server)
+    lines = []
+
+    assert watch.run(
+        env=env,
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+    ) == 0
+    assert len(fake_server.issues) == 1
+    assert fake_server.issues[0]["state"] == "open"
+
+    fake_server.page_status.pop("/contact")
+    status = watch.run(
+        env=env,
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+        now=lambda: "2026-12-17T04:15:00Z",
+    )
+
+    assert status == 0, lines
+    assert fake_server.issues[0]["state"] == "closed"
+    assert len(fake_server.comments) == 1
+    comment = fake_server.comments[0]["body"]
+    assert "\n" not in comment
+    assert "2026-12-17T04:15:00Z" in comment
+    assert "public pages again" in comment
+
+
+def test_a_single_page_failure_is_confirmed_before_it_opens_an_issue(fake_server):
+    fake_server.fail_once.add("/workforce")
+    lines = []
+
+    status = watch.run(
+        env=env_for(fake_server),
+        out=lines.append,
+        interval=0,
+        launch_path=ROOT / "missing-launch.md",
+    )
+
+    assert status == 0, lines
+    assert fake_server.page_requests.count("/workforce") == 2
+    assert fake_server.issues == []
 
 
 def test_no_answer_within_the_timeout_is_reported_as_a_failure(fake_server):
@@ -375,6 +497,25 @@ def test_no_answer_within_the_timeout_is_reported_as_a_failure(fake_server):
 
     assert ok is False
     assert status.startswith("no answer within ")
+
+
+def test_watched_paths_are_real_public_routes(monkeypatch):
+    for name, value in {
+        "DATABASE_URL": "sqlite:///:memory:",
+        "VACUA_SECRET_KEY": "test-key-0123456789abcdef",
+        "VACUA_EMAIL_SENDER": "hello@example.com",
+        "RESEND_API_KEY": "re_test",
+    }.items():
+        monkeypatch.setenv(name, value)
+    from fastapi.testclient import TestClient
+    from app import main
+
+    monkeypatch.setattr(main.store, "count_confirmed", lambda: None)
+    monkeypatch.setattr(main.store, "ping", lambda: True)
+    client = TestClient(main.app)
+
+    for path in watch.PUBLIC_PATHS:
+        assert client.get(path).status_code == 200, path
 
 
 def test_real_launch_doc_has_the_fallback_address_and_the_watch_variable():

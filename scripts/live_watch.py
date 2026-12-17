@@ -9,10 +9,11 @@ The site address comes from `VACUA_BASE_URL`. If that is empty, the script
 reads the address named with `VACUA_BASE_URL` in `LAUNCH.md`. With no address,
 the script prints one plain line and stops without an issue.
 
-The script checks `/healthz` twice, 30 seconds apart. If both checks fail, it
-opens one issue assigned to KingVacua. If an issue for this is already open, it
-adds no new one. When the site answers again, it closes the open issue with a
-one-line note.
+The script checks `/healthz` twice, 30 seconds apart. When it answers, the
+script fetches the main public pages once each and checks for a 200 answer. A
+failed page is checked once more before it opens an issue. It opens one issue
+assigned to KingVacua, adds no second one while an issue is open, and closes
+the issue with a one-line note when the site answers again.
 """
 from __future__ import annotations
 
@@ -32,9 +33,24 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 LAUNCH_PATH = ROOT / "LAUNCH.md"
 ISSUE_TITLE = "Site did not answer 2 times in a row"
+PAGE_ISSUE_PREFIX = "Site page did not answer:"
 ASSIGNEE = "KingVacua"
 CHECK_SECONDS = 30
 TIMEOUT_SECONDS = 10
+PUBLIC_PATHS = (
+    "/",
+    "/universe",
+    "/novel",
+    "/game",
+    "/workforce",
+    "/services",
+    "/services/sample",
+    "/sample-report",
+    "/privacy",
+    "/contact",
+    "/robots.txt",
+    "/sitemap.xml",
+)
 URL_RE = re.compile(r"https?://[^\s`'\"<>)]+")
 
 
@@ -91,13 +107,15 @@ def read_base_url(env=None, launch_path: Path | str = LAUNCH_PATH) -> str:
     return base_url_from_launch(text)
 
 
-def check_health(base_url: str, timeout: float = TIMEOUT_SECONDS) -> tuple[bool, str]:
-    """Return (ok, status seen) for one GET /healthz."""
-    url = base_url.rstrip("/") + "/healthz"
+def check_path(
+    base_url: str, path: str, timeout: float = TIMEOUT_SECONDS
+) -> tuple[bool, str]:
+    """Return (ok, status seen) for one GET on the site."""
+    url = base_url.rstrip("/") + path
     request = urllib.request.Request(
         url,
         headers={
-            "Accept": "text/plain",
+            "Accept": "text/html,text/plain,*/*",
             "User-Agent": "vacua-live-watch/1",
         },
     )
@@ -111,6 +129,18 @@ def check_health(base_url: str, timeout: float = TIMEOUT_SECONDS) -> tuple[bool,
         return False, "HTTP %s" % error.code
     except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):
         return False, "no answer within %s seconds" % timeout
+
+
+def check_health(base_url: str, timeout: float = TIMEOUT_SECONDS) -> tuple[bool, str]:
+    """Return (ok, status seen) for one GET /healthz."""
+    return check_path(base_url, "/healthz", timeout=timeout)
+
+
+def check_page(
+    base_url: str, path: str, timeout: float = TIMEOUT_SECONDS
+) -> tuple[bool, str]:
+    """Return (ok, status seen) for one public page GET."""
+    return check_path(base_url, path, timeout=timeout)
 
 
 class GitHub:
@@ -150,27 +180,33 @@ class GitHub:
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):
             raise GitHubError("GitHub issue call did not answer") from None
 
-    def open_issues(self) -> list[dict]:
+    def open_issues(
+        self, title: str | None = None, prefix: str | None = None
+    ) -> list[dict]:
         items = self._request(
             "GET",
             "/repos/%s/issues?state=open&per_page=100" % self.repository,
         )
         if not isinstance(items, list):
             return []
-        return [
-            item
-            for item in items
-            if isinstance(item, dict)
-            and item.get("title") == ISSUE_TITLE
-            and "pull_request" not in item
-        ]
+        found = []
+        for item in items:
+            if not isinstance(item, dict) or "pull_request" in item:
+                continue
+            item_title = str(item.get("title", ""))
+            if title is not None and item_title != title:
+                continue
+            if prefix is not None and not item_title.startswith(prefix):
+                continue
+            found.append(item)
+        return found
 
-    def create_issue(self, body: str) -> dict:
+    def create_issue(self, body: str, title: str = ISSUE_TITLE) -> dict:
         created = self._request(
             "POST",
             "/repos/%s/issues" % self.repository,
             {
-                "title": ISSUE_TITLE,
+                "title": title,
                 "body": body,
                 "assignees": [ASSIGNEE],
             },
@@ -204,6 +240,25 @@ def issue_body(base_url: str, time_text: str, statuses: tuple[str, str]) -> str:
     ) + "\n"
 
 
+def page_issue_title(failures: list[tuple[str, str]]) -> str:
+    return PAGE_ISSUE_PREFIX + " " + ", ".join(path for path, _ in failures)
+
+
+def page_issue_body(
+    base_url: str, time_text: str, failures: list[tuple[str, str]]
+) -> str:
+    lines = [
+        "The live site did not answer for one or more public pages.",
+        "",
+        "Time: %s" % time_text,
+        "Address: %s" % base_url.rstrip("/"),
+        "Status seen:",
+    ]
+    for path, status in failures:
+        lines.append("- %s: %s" % (path, status))
+    return "\n".join(lines) + "\n"
+
+
 def _github_from_env(source) -> GitHub | None:
     repository = (source.get("GITHUB_REPOSITORY", "") or "").strip()
     token = (
@@ -225,6 +280,7 @@ def run(
     out=print,
     sleep=time.sleep,
     health=None,
+    page_check=None,
     github=None,
     interval: float = CHECK_SECONDS,
     timeout: float = TIMEOUT_SECONDS,
@@ -244,60 +300,117 @@ def run(
     first_ok, first_status = checker(base_url, timeout=timeout)
     sleep(interval)
     second_ok, second_status = checker(base_url, timeout=timeout)
-    time_text = (utc_now if now is None else now)()
 
     client = github if github is not None else _github_from_env(source)
     statuses = (first_status, second_status)
+    time_text = (utc_now if now is None else now)()
 
-    if first_ok or second_ok:
-        detail = "Site answered at %s: check 1 %s, check 2 %s." % (
+    if not (first_ok or second_ok):
+        detail = "Site did not answer 2 times in a row at %s: %s; %s." % (
             time_text,
             first_status,
             second_status,
         )
         if client is None:
             out(detail + " No GitHub issue settings were set.")
-            return 0
+            return 1
         try:
-            open_items = client.open_issues()
-            if not open_items:
-                out(detail + " No open issue to close.")
-                return 0
-            for item in open_items:
-                number = item.get("number")
-                if number is None:
-                    continue
-                client.close_issue(
-                    number,
-                    "The site answered again at %s. Closing this issue." % time_text,
+            open_items = client.open_issues(title=ISSUE_TITLE)
+            if open_items:
+                out(
+                    "Site did not answer twice. Issue already open: #%s."
+                    % open_items[0].get("number", "?")
                 )
-                out("Closed issue #%s: the site answered again." % number)
+                return 0
+            created = client.create_issue(
+                issue_body(base_url, time_text, statuses)
+            )
+            out(
+                "Site did not answer twice. Opened issue #%s."
+                % created.get("number", "?")
+            )
             return 0
         except GitHubError as error:
             out("FAIL: %s" % error)
             return 1
 
-    detail = "Site did not answer 2 times in a row at %s: %s; %s." % (
+    detail = "Site answered at %s: check 1 %s, check 2 %s." % (
         time_text,
         first_status,
         second_status,
     )
+    page_checker = check_page if page_check is None else page_check
+    failed: list[tuple[str, str]] = []
+    for path in PUBLIC_PATHS:
+        ok, status = page_checker(base_url, path, timeout=timeout)
+        if not ok:
+            failed.append((path, status))
+    if failed:
+        sleep(interval)
+        confirmed: list[tuple[str, str]] = []
+        for path, _first_status in failed:
+            ok, status = page_checker(base_url, path, timeout=timeout)
+            if not ok:
+                confirmed.append((path, status))
+        failed = confirmed
+    page_time = (utc_now if now is None else now)()
+
     if client is None:
-        out(detail + " No GitHub issue settings were set.")
-        return 1
-    try:
-        open_items = client.open_issues()
-        if open_items:
+        if failed:
             out(
-                "Site did not answer twice. Issue already open: #%s."
-                % open_items[0].get("number", "?")
+                "Public page did not answer: %s. No GitHub issue settings were set."
+                % ", ".join(path for path, _ in failed)
+            )
+            return 1
+        out(detail + " Public pages answered. No GitHub issue settings were set.")
+        return 0
+
+    try:
+        for item in client.open_issues(title=ISSUE_TITLE):
+            number = item.get("number")
+            if number is None:
+                continue
+            client.close_issue(
+                number,
+                "The site answered again at %s. Closing this issue." % time_text,
+            )
+            out("Closed issue #%s: the site answered again." % number)
+
+        if failed:
+            open_pages = client.open_issues(prefix=PAGE_ISSUE_PREFIX)
+            if open_pages:
+                out(
+                    "Public page issue already open: #%s."
+                    % open_pages[0].get("number", "?")
+                )
+                return 0
+            created = client.create_issue(
+                page_issue_body(base_url, page_time, failed),
+                title=page_issue_title(failed),
+            )
+            out(
+                "Public page did not answer: %s. Opened issue #%s."
+                % (
+                    ", ".join(path for path, _ in failed),
+                    created.get("number", "?"),
+                )
             )
             return 0
-        created = client.create_issue(issue_body(base_url, time_text, statuses))
-        out(
-            "Site did not answer twice. Opened issue #%s."
-            % created.get("number", "?")
-        )
+
+        open_pages = client.open_issues(prefix=PAGE_ISSUE_PREFIX)
+        if open_pages:
+            for item in open_pages:
+                number = item.get("number")
+                if number is None:
+                    continue
+                client.close_issue(
+                    number,
+                    "The site answered for all public pages again at %s. Closing this issue."
+                    % page_time,
+                )
+                out("Closed issue #%s: all public pages answered again." % number)
+            return 0
+        out(detail + " Public pages answered. No open issue to close.")
         return 0
     except GitHubError as error:
         out("FAIL: %s" % error)
