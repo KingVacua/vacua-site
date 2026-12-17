@@ -8,6 +8,14 @@ locally with the same settings). It prints one plain line per setting and
 checks the database connection. It never prints a setting value. It exits
 non-zero when a required setting is missing or fails its rule.
 
+The live site watches itself through `.github/workflows/live-watch.yml`. In
+GitHub, open **Settings → Secrets and variables → Actions → Variables** and add
+a repository variable named `VACUA_BASE_URL` with the live site address from
+step 6 below. When that variable is not set, the watch reads the same address
+from step 6. It checks `/healthz` twice, 30 seconds apart, every 15 minutes and
+by hand. After two failed checks in a row, it opens one issue assigned to
+KingVacua; when the site answers again, it closes that issue.
+
 1. **Replace the contact address.** <!-- item: content-contact -->
    - Do: In `app/content.py`, set `contact.address` to your real address.
    - Worked: `python scripts/launch_check.py` shows no OPEN line for
