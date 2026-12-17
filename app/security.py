@@ -5,7 +5,10 @@ Change the response headers here. Change the numeric limits in ``app/limits.py``
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
+
+logger = logging.getLogger(__name__)
 
 TRUSTED_PROXY_DEFAULT = "no"
 TRUSTED_PROXY_ERROR = (
@@ -30,14 +33,30 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
 }
 
-# Static files can stay cached for a year. Pages stay fresh for one minute.
-# The private owner page is never stored, and search engines get noindex.
+# HSTS is added only for a direct https request or an https request trusted
+# through the configured proxy. Plain http answers never carry it.
+STRICT_TRANSPORT_SECURITY = "max-age=31536000"
+
+# Static files can stay cached for a year. Public information pages stay fresh
+# for one minute. Owner, form, token and form-response paths are never stored.
 STATIC_CACHE_CONTROL = "public, max-age=31536000, immutable"
 PAGE_CACHE_CONTROL = "public, max-age=60"
 NO_STORE_CACHE_CONTROL = "no-store"
+NO_CACHE_PRAGMA = "no-cache"
+NO_STORE_PATHS = frozenset(
+    {
+        "/",
+        "/services",
+        "/join",
+        "/services/request",
+        "/leave",
+        "/confirm",
+        "/healthz",
+    }
+)
 OWNER_ROBOTS_HEADER = "noindex, nofollow"
 
 
@@ -103,6 +122,42 @@ def _header(headers, name: str) -> str:
     return ""
 
 
+def _forwarded_proto_https(headers) -> bool:
+    proto = _header(headers, "x-forwarded-proto")
+    if proto:
+        return proto.split(",", 1)[0].strip().lower() == "https"
+    forwarded = _header(headers, "forwarded")
+    for part in forwarded.split(","):
+        for pair in part.split(";"):
+            name, sep, value = pair.strip().partition("=")
+            if sep and name.strip().lower() == "proto":
+                return value.strip().strip('"').lower() == "https"
+    return False
+
+
+def _scope_headers(scope: dict) -> dict[str, str]:
+    return {
+        key.decode("latin1").lower(): value.decode("latin1")
+        for key, value in scope.get("headers", [])
+    }
+
+
+def scope_is_secure(scope: dict) -> bool:
+    """Return True for a direct https scope or trusted forwarded https.
+
+    Forwarded headers are read only when the direct peer is the configured
+    trusted proxy. Plain http from an unnamed peer changes nothing.
+    """
+    scheme = str(scope.get("scheme", "") or "").lower()
+    if scheme == "https":
+        return True
+    client = scope.get("client")
+    peer = str(client[0] or "") if client else ""
+    if not is_trusted_proxy(peer):
+        return False
+    return _forwarded_proto_https(_scope_headers(scope))
+
+
 def request_is_secure(request) -> bool:
     """Return True for a direct https request or trusted forwarded https.
 
@@ -117,17 +172,7 @@ def request_is_secure(request) -> bool:
     peer = str(getattr(client, "host", "") or "") if client is not None else ""
     if not is_trusted_proxy(peer):
         return False
-    headers = getattr(request, "headers", None)
-    proto = _header(headers, "x-forwarded-proto")
-    if proto:
-        return proto.split(",", 1)[0].strip().lower() == "https"
-    forwarded = _header(headers, "forwarded")
-    for part in forwarded.split(","):
-        for pair in part.split(";"):
-            name, sep, value = pair.strip().partition("=")
-            if sep and name.strip().lower() == "proto":
-                return value.strip().strip('"').lower() == "https"
-    return False
+    return _forwarded_proto_https(getattr(request, "headers", None))
 
 
 def client_address(scope: dict) -> str:
@@ -162,23 +207,47 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        path = scope.get("path", "")
+        path = str(scope.get("path", "") or "")
         is_static = path.startswith("/static/")
         is_owner = path == "/owner" or path.startswith("/owner/")
-        cache_control = STATIC_CACHE_CONTROL if is_static else PAGE_CACHE_CONTROL
-        if is_owner:
-            cache_control = NO_STORE_CACHE_CONTROL
+        secure = scope_is_secure(scope)
+        response_started = False
 
         async def send_with_headers(message):
+            nonlocal response_started
             if message["type"] == "http.response.start":
+                response_started = True
                 from starlette.datastructures import MutableHeaders
 
+                raw_headers = list(message.get("headers", []))
+                has_set_cookie = any(
+                    key.lower() == b"set-cookie" for key, _value in raw_headers
+                )
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
-                headers["Cache-Control"] = cache_control
+                if is_owner or has_set_cookie or path in NO_STORE_PATHS:
+                    headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
+                    headers["Pragma"] = NO_CACHE_PRAGMA
+                elif is_static:
+                    headers["Cache-Control"] = STATIC_CACHE_CONTROL
+                else:
+                    headers["Cache-Control"] = PAGE_CACHE_CONTROL
+                if secure:
+                    headers["Strict-Transport-Security"] = STRICT_TRANSPORT_SECURITY
                 if is_owner:
                     headers["X-Robots-Tag"] = OWNER_ROBOTS_HEADER
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        try:
+            await self.app(scope, receive, send_with_headers)
+        except Exception:
+            if response_started:
+                raise
+            logger.error("unexpected server error")
+            from starlette.responses import PlainTextResponse
+
+            response = PlainTextResponse(
+                "Something went wrong. Try again later.", status_code=500
+            )
+            await response(scope, receive, send_with_headers)

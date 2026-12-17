@@ -659,10 +659,11 @@ def test_owner_responses_are_no_store_and_noindex(owner_site):
     )
     refused = client.get("/owner", params={"token": "wrong-token"})
     unknown_owner = client.get("/owner/anything")
-    public = client.get("/")
+    public = client.get("/universe")
 
     for answer in (page, redirect, refused, unknown_owner):
         assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+        assert answer.headers["pragma"] == security.NO_CACHE_PRAGMA
         assert answer.headers["x-robots-tag"] == security.OWNER_ROBOTS_HEADER
     assert public.headers["cache-control"] == security.PAGE_CACHE_CONTROL
     for name, value in security.SECURITY_HEADERS.items():

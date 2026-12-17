@@ -4,17 +4,19 @@ This site is the public front door. These protections are in place now. They do 
 
 ## What is protected
 
-- **Response headers.** Every response carries the same headers. They come from one place: `app/security.py`.
-  - `Content-Security-Policy` allows only files from this site. It blocks inline scripts and inline styles.
+- **Response headers.** Every response carries these headers from one place: `app/security.py`.
+  - `Content-Security-Policy` starts with `default-src 'self'` and allows only same-site styles, images, fonts and connections, same-site forms, no objects, `base-uri 'self'` and `frame-ancestors 'none'`. It blocks inline scripts and inline styles. No page uses inline script, inline style, inline handlers, data images or outside fonts.
   - `X-Content-Type-Options: nosniff` stops browsers from guessing a content type.
   - `X-Frame-Options: DENY` stops another site from framing these pages.
   - `Referrer-Policy: no-referrer` sends no referrer to other sites.
-  - `Permissions-Policy: camera=(), microphone=(), geolocation=()` turns off camera, microphone and location.
+  - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` turns off camera, microphone, location and payment.
+  - `Strict-Transport-Security: max-age=31536000` is sent only when the request arrived over https or a trusted proxy reports https through `VACUA_TRUSTED_PROXY`. Plain http answers never get it.
+  - `Cache-Control: no-store` and `Pragma: no-cache` are sent on every `/owner` answer, on pages with forms or form tokens, on `/leave` and `/confirm`, on waitlist and request responses, and on any answer that sets a cookie. Static files get `public, max-age=31536000, immutable`; other public information pages get `public, max-age=60`.
 - **Cookies.** The signup removal cookie is sent with `HttpOnly` and `SameSite=Lax`. It also gets `Secure` when the base address is `https`. The base address is the `VACUA_BASE_URL` setting. If that setting is empty, the request address decides. Local tests can use an `http` base address, so confirm links and removal links still work there.
 - **Owner cookie.** The `/owner` token cookie is signed, expires after 12 hours, and is limited to `Path=/owner`. It is `HttpOnly` and `SameSite=Lax`. It gets `Secure` on a direct https request, or when a trusted proxy sends `X-Forwarded-Proto: https` or `Forwarded: proto=https`. Forwarded headers are ignored unless the direct peer matches `VACUA_TRUSTED_PROXY` (an address or range), or that setting is `yes`. The default is `no`.
 - **Owner token tries.** One client address may make `OWNER_TRY_LIMIT` bad owner token tries in `OWNER_TRY_WINDOW_SECONDS` (10 tries in 15 minutes). Counts are kept in the database. A missing, short or wrong token gets the same 404 page as an unknown path while under the limit. Over the limit, the response is one plain wait line with HTTP 429 and `Retry-After`. The line is the same for a missing, short or wrong token. No email address or token is written to logs; the server access log also replaces token and email query values with `[redacted]` or `[address]`.
 - **Owner form actions.** The mark-handled and note forms carry a token tied to the owner session cookie. The action routes need a valid owner session cookie, the matching form token and a same-origin `Origin` or `Referer` when the browser sends one. A missing session, another session's token, a wrong token or another site is refused with a 404 page. A posted query token alone does not work.
-- **Owner response headers.** Every response under `/owner` sends `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`. The owner page also has a `noindex` meta tag and is absent from the sitemap and the robots allow list.
+- **Owner response headers.** Every response under `/owner` sends `Cache-Control: no-store`, `Pragma: no-cache` and `X-Robots-Tag: noindex, nofollow`. The owner page also has a `noindex` meta tag and is absent from the sitemap and the robots allow list.
 - **Form body size.** A signup body over 4096 bytes and a request body over 2048 bytes are refused before the form is parsed. Each gets one plain line.
 - **Email limits.** One email address may try the signup 5 times in 10 minutes and the request form 5 times in 10 minutes. The per-email limit stays as before.
 - **Address limits.** Each form has its own limits for one client address: `VACUA_FORM_HOURLY_LIMIT` posts per hour (default 2) and `VACUA_FORM_DAILY_LIMIT` posts per day (default 10). Counts are kept in the database, so a restart keeps them. The check runs before the body is parsed or read. Over a limit, the post gets one plain line and HTTP 429, and the owner page counts it as refused.
@@ -35,7 +37,7 @@ This site is the public front door. These protections are in place now. They do 
 - The app does not stop very large traffic floods by itself beyond the body size and address limits. Use the host proxy or a firewall for that.
 - GET pages, `/healthz`, `/robots.txt`, `/sitemap.xml` and `/.well-known/security.txt` have no rate limit.
 - `X-Forwarded-For` is trusted for the client address only when the direct peer matches `VACUA_TRUSTED_PROXY` (or that setting is `yes`). Leave it as `no` when there is no trusted proxy, and do not expose the app directly to the internet without a proxy that sets this header.
-- The app does not add `Strict-Transport-Security`. The host should force HTTPS and can add that header there.
+- The app adds `Strict-Transport-Security` only on https or trusted-proxy https answers. The host should still redirect http to https.
 - The database is protected by its connection and host settings, not by this app's code. Keep the connection string and keys secret.
 - The request form and waitlist can still receive false or abusive content that passes the field checks.
 
@@ -62,7 +64,7 @@ All numbers are in `app/limits.py`.
 
 Other places to change:
 
-- Response headers: `app/security.py`, in `SECURITY_HEADERS` and `CONTENT_SECURITY_POLICY`.
+- Response headers: `app/security.py`, in `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY`, `STRICT_TRANSPORT_SECURITY` and the cache constants.
 - Refusal lines and the security contact line: `app/content.py`.
 - Body and address checks, form handling and the cookie `Secure` rule: `app/main.py`, in `FormBodyLimitMiddleware`, `_cookie_secure`, `/join`, `/services/request` and `security_txt`. The owner cookie lifetime, path and signing are in `app/owner.py`; the proxy setting is parsed in `app/security.py`.
 - Attempt storage and limits checks: `app/store.py`, in `allow_signup_attempt`, `allow_request_attempt`, `allow_form_post` and `claim_mail_slots`.

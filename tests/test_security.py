@@ -151,7 +151,7 @@ def test_header_values_are_the_required_ones(site):
     assert headers["x-frame-options"] == "DENY"
     assert headers["referrer-policy"] == "no-referrer"
     assert headers["permissions-policy"] == (
-        "camera=(), microphone=(), geolocation=()"
+        "camera=(), microphone=(), geolocation=(), payment=()"
     )
     policy = headers["content-security-policy"]
     directives = csp_directives(policy)
