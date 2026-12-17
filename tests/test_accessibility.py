@@ -297,13 +297,16 @@ def max_age(header):
 
 
 def test_cache_headers_for_pages_and_static_files(client):
-    page = client.get("/")
+    page = client.get("/universe")
     static = client.get("/static/style.css")
     missing = client.get("/no-such-page")
+    form_page = client.get("/")
 
     assert page.headers["cache-control"] == security.PAGE_CACHE_CONTROL
     assert static.headers["cache-control"] == security.STATIC_CACHE_CONTROL
     assert missing.headers["cache-control"] == security.PAGE_CACHE_CONTROL
+    assert form_page.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
+    assert form_page.headers["pragma"] == security.NO_CACHE_PRAGMA
     assert max_age(static.headers["cache-control"]) >= 31536000
     assert 0 < max_age(page.headers["cache-control"]) <= 300
     assert max_age(static.headers["cache-control"]) > max_age(page.headers["cache-control"])

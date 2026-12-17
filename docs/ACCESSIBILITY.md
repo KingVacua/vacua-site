@@ -12,7 +12,7 @@ This site is built to work with a keyboard, a screen reader and a slow phone.
 - All body copy is at least 16 pixels. No text sits inside an image.
 - Links say where they go when read alone.
 - The first screen asks for one stylesheet and no other file. The canon panel image is the only image, has a fixed size, and loads only when it comes into view.
-- Static files get a long cache header. Public pages get a short cache header. The private owner page is never stored. All come from `app/security.py`.
+- Static files get a long cache header. Public information pages get a short cache header. Pages with forms, owner pages, token responses and form responses are never stored. All come from `app/security.py`.
 
 ## What a keyboard user can do
 
@@ -35,7 +35,7 @@ Do not add `outline: none` or `outline: 0`.
 
 ## Where to change the cache and asset rules
 
-- Cache headers: `app/security.py`, in `STATIC_CACHE_CONTROL` and `PAGE_CACHE_CONTROL`.
+- Cache headers: `app/security.py`, in `STATIC_CACHE_CONTROL`, `PAGE_CACHE_CONTROL` and `NO_STORE_PATHS`.
 - Shared page frame and stylesheet link: `app/templates/base.html`.
 - Canon panel image size and lazy load: `app/templates/index.html`, on the canon `<img>` tag.
 - Text size and focus styles: `app/static/style.css`.
