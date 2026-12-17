@@ -528,6 +528,21 @@ def test_real_launch_doc_has_the_fallback_address_and_the_watch_variable():
     assert ".github/workflows/live-watch.yml" in text
 
 
+def test_other_workflows_have_no_write_permissions():
+    paths = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    assert paths
+    for path in paths:
+        if path == WORKFLOW:
+            continue
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        permissions = data.get("permissions") or {}
+        for name, level in permissions.items():
+            assert level == "read", (path.name, name, level)
+        for job in (data.get("jobs") or {}).values():
+            for name, level in (job.get("permissions") or {}).items():
+                assert level == "read", (path.name, name, level)
+
+
 def test_workflow_lint():
     text = WORKFLOW.read_text(encoding="utf-8")
     workflow = yaml.load(text, Loader=yaml.BaseLoader)
@@ -538,19 +553,19 @@ def test_workflow_lint():
     schedule = triggers["schedule"]
     assert schedule == [{"cron": "*/15 * * * *"}]
 
-    assert workflow["permissions"] == {
-        "contents": "read",
-        "issues": "write",
-    }
+    assert workflow["permissions"] == {"contents": "read"}
     assert workflow["concurrency"]["group"].strip()
     assert workflow["concurrency"]["cancel-in-progress"] == "false"
 
     jobs = workflow["jobs"]
-    assert jobs
+    assert list(jobs) == ["watch"]
     for job in jobs.values():
         assert job["runs-on"].strip()
         assert int(job["timeout-minutes"]) > 0
-        assert "permissions" not in job
+        assert job["permissions"] == {
+            "contents": "read",
+            "issues": "write",
+        }
         steps = job["steps"]
         uses = [step["uses"] for step in steps if "uses" in step]
         assert uses
