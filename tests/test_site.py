@@ -15,6 +15,7 @@ PAGE_CONTENT = {
     "/universe": "universe",
     "/novel": "novel",
     "/game": "game",
+    "/workforce": "workforce",
     "/services": "services",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
@@ -130,6 +131,26 @@ def test_signup_and_leave_pages_use_the_shared_layout(client):
         if href.startswith("/"):
             target = urlsplit(href).path or "/"
             assert client.get(target).status_code == 200, href
+
+
+def test_workforce_page_renders_and_is_linked_in_nav(client):
+    answer = client.get("/workforce")
+
+    assert answer.status_code == 200
+    assert CONTENT["workforce"]["heading"] in answer.text
+    assert CONTENT["workforce"]["lead"] in answer.text
+    assert 'href="/workforce"' in answer.text
+    for path in main.PUBLIC_PAGES:
+        assert 'href="/workforce"' in client.get(path).text, path
+    assert "/workforce" in client.get("/sitemap.xml").text
+    assert "Allow: /workforce" in client.get("/robots.txt").text
+
+
+def test_workforce_page_has_no_internal_tool_names(client):
+    html = client.get("/workforce").text.lower()
+
+    for word in ("buffy", "freebuff", "github", "kingvacua", "vacua-site"):
+        assert word not in html, word
 
 
 def test_unknown_path_answers_404_with_the_404_page(client):

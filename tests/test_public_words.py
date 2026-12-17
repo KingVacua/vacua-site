@@ -82,6 +82,7 @@ def test_the_checker_covers_every_public_page_and_state():
         "page: universe",
         "page: novel",
         "page: game",
+        "page: workforce",
         "page: services",
         "page: services sample",
         "page: sample report",
