@@ -184,3 +184,36 @@ def test_launch_check_refuses_unreadable_trusted_proxy(monkeypatch):
         content=clean_content(), source_text=CLEAN_SOURCE, out=lines.append
     ) == 0
     assert lines == ["PASS: content check ok"]
+
+
+def test_allow_marked_still_fails_on_another_problem():
+    content = clean_content()
+    content["game"]["heading"] = "A workflow word."
+    lines = []
+
+    status = launcher.run(
+        content=content,
+        source_text=CONTENT_PATH.read_text(encoding="utf-8"),
+        out=lines.append,
+        allow_marked=True,
+    )
+
+    assert status == 1, lines
+    assert any("banned word: workflow" in line for line in lines), lines
+    assert any(line.startswith("OPEN: ") for line in lines), lines
+
+
+def test_a_banned_word_in_a_plain_response_fails():
+    content = clean_content()
+    content["responses"]["health_down"] = "database unavailable"
+    lines = []
+
+    status = launcher.run(
+        content=content, source_text=CLEAN_SOURCE, out=lines.append
+    )
+
+    assert status == 1, lines
+    assert any(
+        line.startswith("FAIL: services:") and "banned word: database" in line
+        for line in lines
+    ), lines

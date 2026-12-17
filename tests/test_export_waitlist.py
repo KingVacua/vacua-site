@@ -1,5 +1,6 @@
 """Tests for the waitlist CSV export using a temporary SQLite file."""
 import csv
+import importlib.util
 import os
 import sqlite3
 import subprocess
@@ -186,3 +187,60 @@ def test_old_sqlite_table_gets_an_id_and_exports(tmp_path, monkeypatch):
     rows = store.confirmed_rows()
 
     assert rows == [("old@example.com", "2026-01-01T00:00:00+00:00", 1)]
+
+
+def load_export_script():
+    spec = importlib.util.spec_from_file_location("export_waitlist_script", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_output_path_equal_to_folder_is_refused(tmp_path):
+    script = load_export_script()
+    lines = []
+
+    status = script.run(str(tmp_path), ".", False, out=lines.append)
+
+    assert status == 1
+    assert lines == ["Refused: the output path is outside the export folder."]
+
+
+def test_database_read_failure_is_reported(tmp_path, monkeypatch):
+    script = load_export_script()
+    folder = tmp_path / "exports"
+    folder.mkdir()
+
+    def broken():
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(script.store, "confirmed_rows", broken)
+    lines = []
+
+    status = script.run(str(folder), "waitlist.csv", False, out=lines.append)
+
+    assert status == 1
+    assert lines == ["Export failed: could not read the waitlist database."]
+    assert not (folder / "waitlist.csv").exists()
+
+
+def test_write_failure_is_reported(tmp_path, monkeypatch):
+    script = load_export_script()
+    folder = tmp_path / "exports"
+    folder.mkdir()
+    monkeypatch.setattr(
+        script.store,
+        "confirmed_rows",
+        lambda: [("alpha@example.com", "2026-01-01T00:00:01+00:00", 1)],
+    )
+
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(script, "write_csv", broken)
+    lines = []
+
+    status = script.run(str(folder), "waitlist.csv", False, out=lines.append)
+
+    assert status == 1
+    assert lines == ["Export failed: could not write the CSV file."]

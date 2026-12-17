@@ -191,3 +191,24 @@ def test_every_public_template_state_is_clean():
     assert answer.returncode == 0, answer.stdout + answer.stderr
     assert answer.stdout.startswith("PASS:"), answer.stdout
     assert "FAIL" not in answer.stdout
+
+
+def test_banned_token_and_key_header_patterns_fail():
+    for sample in (
+        "ghp_abcdefghijklmnop",
+        "github_pat_abcdefghijklmnop",
+        "re_abcdefghijklmnop",
+        "sk-abcdefghijklmnop",
+        "Bearer abcdefghijklmnop",
+    ):
+        findings = checker.find_banned_words("<p>%s</p>" % html.escape(sample))
+        assert "token" in findings, (sample, findings)
+    key_findings = checker.find_banned_words(
+        "<p>-----BEGIN RSA BLOCK-----</p>"
+    )
+    assert "key" in key_findings, key_findings
+
+
+def test_sample_report_extra_note_word_fails():
+    findings = checker.scan([("page: sample report", "<p>a short note</p>")])
+    assert any(item.endswith(": note") for item in findings), findings

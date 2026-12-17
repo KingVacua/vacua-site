@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -231,3 +233,84 @@ def test_drift_check_catches_an_extra_item_in_doc():
 
     assert failures
     assert any("extra-item" in failure for failure in failures), failures
+
+
+def test_drift_check_catches_a_duplicate_item_in_doc():
+    doc_text = (ROOT / "LAUNCH.md").read_text(encoding="utf-8")
+    doc_text += "\n<!-- item: mail-sender -->\n"
+
+    failures = doc_check.check_launch_doc(doc_text)
+
+    assert any(
+        "mail-sender" in failure and "listed more than once" in failure
+        for failure in failures
+    ), failures
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "18. **A step with no item marker.**\n",
+        "18. **A step with two markers.** <!-- item: mail-sender --> "
+        "<!-- item: domain -->\n",
+    ],
+)
+def test_drift_check_catches_a_numbered_step_without_one_marker(step):
+    doc_text = (ROOT / "LAUNCH.md").read_text(encoding="utf-8") + "\n" + step
+
+    failures = doc_check.check_launch_doc(doc_text)
+
+    assert any(
+        "numbered step must name exactly one launch item" in failure
+        for failure in failures
+    ), failures
+
+
+def test_document_check_command_fails_and_prints_reason():
+    doc_text = (ROOT / "LAUNCH.md").read_text(encoding="utf-8").replace(
+        "<!-- item: mail-sender -->", ""
+    )
+    lines = []
+
+    status = doc_check.run(doc_text=doc_text, out=lines.append)
+
+    assert status == 1
+    assert any(line.startswith("FAIL: mail-sender") for line in lines), lines
+
+
+def test_detection_marks_broken_repo_state_open(tmp_path):
+    app_dir = tmp_path / "app"
+    app_dir.mkdir()
+    (app_dir / "content.py").write_text(
+        'CONTENT = {\n'
+        '    "site": {"domain": "wrong.example"},  # TODO: set domain\n'
+        '    "contact": {"address": "old@example.com"},  # TODO: set address\n'
+        '    "privacy": {"what_happens": "We keep your email address."},\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "render.yaml").write_text(
+        "databases:\n  - name: vacua-waitlist\n    plan: free\n",
+        encoding="utf-8",
+    )
+    env = {
+        "DATABASE_URL": "postgresql://user:pass@host/db",
+        "VACUA_SECRET_KEY": "0123456789abcdef",
+        "VACUA_BASE_URL": "https://vacuainterval.com",
+        "VACUA_TRUSTED_PROXY": "perhaps",
+    }
+
+    statuses = report.detect_statuses(root=tmp_path, env=env)
+
+    for key in (
+        "content-contact",
+        "content-domain",
+        "privacy-page",
+        "domain",
+        "paid-database",
+        "trusted-proxy",
+    ):
+        assert statuses[key] is False, key
+    assert statuses["base-address"] is True
+    assert statuses["database"] is True
+    assert statuses["secret-key"] is True

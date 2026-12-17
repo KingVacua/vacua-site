@@ -543,6 +543,70 @@ def test_other_workflows_have_no_write_permissions():
                 assert level == "read", (path.name, name, level)
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "example.com",
+        "ftp://example.com",
+        "https://example.com/watch?x=1",
+        "https://example.com/#part",
+        "https://user:pass@example.com",
+        "https://example.com:notaport",
+    ],
+)
+def test_invalid_base_url_fails_without_network(bad):
+    calls = []
+    lines = []
+
+    status = watch.run(
+        env={"VACUA_BASE_URL": bad},
+        out=lines.append,
+        sleep=lambda seconds: calls.append(("sleep", seconds)),
+        health=lambda base_url, timeout: calls.append((base_url, timeout)),
+        launch_path=ROOT / "missing-launch.md",
+    )
+
+    assert status == 1, lines
+    assert lines == [
+        "Site address is not valid. No check was made and no issue was opened."
+    ]
+    assert calls == []
+
+
+def test_failure_without_github_settings_returns_one():
+    lines = []
+
+    status = watch.run(
+        env={"VACUA_BASE_URL": "https://example.com"},
+        out=lines.append,
+        sleep=lambda seconds: None,
+        health=lambda base_url, timeout: (False, "HTTP 503"),
+        launch_path=ROOT / "missing-launch.md",
+    )
+
+    assert status == 1, lines
+    assert "No GitHub issue settings were set." in lines[0]
+
+
+def test_github_error_fails_with_plain_fail_line():
+    class BrokenGitHub:
+        def open_issues(self, title=None, prefix=None):
+            raise watch.GitHubError("GitHub issue call answered HTTP 500")
+
+    lines = []
+    status = watch.run(
+        env={"VACUA_BASE_URL": "https://example.com"},
+        out=lines.append,
+        sleep=lambda seconds: None,
+        health=lambda base_url, timeout: (False, "HTTP 503"),
+        github=BrokenGitHub(),
+        launch_path=ROOT / "missing-launch.md",
+    )
+
+    assert status == 1, lines
+    assert lines == ["FAIL: GitHub issue call answered HTTP 500"]
+
+
 def test_workflow_lint():
     text = WORKFLOW.read_text(encoding="utf-8")
     workflow = yaml.load(text, Loader=yaml.BaseLoader)

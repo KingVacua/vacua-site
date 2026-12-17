@@ -166,3 +166,91 @@ def test_phone_layout_checker_catches_fixed_width():
     problems = layout.check_page(html, css)
 
     assert any("width 900px" in item for item in problems), problems
+
+
+PHONE_HTML = (
+    '<html><head><meta name="viewport" content="width=device-width">'
+    "</head><body><p>ok</p></body></html>"
+)
+PHONE_CSS = "body { overflow-wrap: anywhere; box-sizing: border-box; }"
+
+
+def test_phone_layout_checker_catches_missing_viewport_and_safety_rules():
+    missing_viewport = layout.check_page("<html><body><p>ok</p></body></html>", PHONE_CSS)
+    assert any("viewport" in item for item in missing_viewport), missing_viewport
+
+    missing_wrap = layout.check_page(PHONE_HTML, "body { box-sizing: border-box; }")
+    assert any("overflow-wrap" in item for item in missing_wrap), missing_wrap
+
+    missing_box = layout.check_page(PHONE_HTML, "body { overflow-wrap: anywhere; }")
+    assert any("box-sizing" in item for item in missing_box), missing_box
+
+
+@pytest.mark.parametrize(
+    "declaration, expected",
+    [
+        (".x { min-width: 600px; }", "min-width 600px"),
+        (".x { white-space: nowrap; }", "white-space nowrap"),
+        (".x { white-space: pre; }", "white-space pre"),
+        (".x { overflow-x: auto; }", "overflow-x auto"),
+        (".x { overflow-x: scroll; }", "overflow-x scroll"),
+    ],
+)
+def test_phone_layout_checker_catches_bad_css_declarations(declaration, expected):
+    problems = layout.check_page(PHONE_HTML, PHONE_CSS + " " + declaration)
+
+    assert expected in problems, problems
+
+
+def test_phone_layout_checker_catches_width_without_trailing_semicolon():
+    problems = layout.check_page(PHONE_HTML, PHONE_CSS + " .x { width: 900px }")
+
+    assert "width 900px" in problems, problems
+
+
+def test_phone_layout_checker_catches_long_word_table_and_inline_width():
+    long_word = "a" * 60
+    long_html = PHONE_HTML.replace("<p>ok</p>", "<p>%s</p>" % long_word)
+    long_problems = layout.check_page(long_html, PHONE_CSS)
+    assert any("long unbroken word" in item for item in long_problems), long_problems
+
+    for tag in ("table", "pre"):
+        tag_html = PHONE_HTML.replace(
+            "<p>ok</p>", "<%s>ok</%s>" % (tag, tag)
+        )
+        tag_problems = layout.check_page(tag_html, PHONE_CSS)
+        assert "element can overflow: %s" % tag in tag_problems, tag_problems
+
+    inline_html = PHONE_HTML.replace(
+        "<p>ok</p>", '<p style="width: 900px">ok</p>'
+    )
+    inline_problems = layout.check_page(inline_html, PHONE_CSS)
+    assert "inline width 900px" in inline_problems, inline_problems
+
+
+def test_phone_layout_command_fails_when_page_cannot_be_read(monkeypatch):
+    def broken(url):
+        raise OSError("offline")
+
+    monkeypatch.setattr(layout, "fetch", broken)
+    lines = []
+
+    status = layout.main(["http://127.0.0.1:9"], out=lines.append)
+
+    assert status == 1
+    assert lines[0].startswith("FAIL Phone layout: could not read the page"), lines
+
+
+def test_phone_layout_command_fails_on_bad_page(monkeypatch):
+    def fake_fetch(url):
+        if url.endswith("/sample-report"):
+            return "<html><body><p>%s</p></body></html>" % ("a" * 60)
+        return PHONE_CSS
+
+    monkeypatch.setattr(layout, "fetch", fake_fetch)
+    lines = []
+
+    status = layout.main(["http://127.0.0.1:9"], out=lines.append)
+
+    assert status == 1, lines
+    assert any(line.startswith("FAIL Phone layout:") for line in lines), lines

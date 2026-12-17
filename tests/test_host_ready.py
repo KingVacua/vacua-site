@@ -128,6 +128,17 @@ def test_short_signing_key_stops_startup_with_its_name(monkeypatch, tmp_path):
     assert str(stopped.value) == "missing required setting: VACUA_SECRET_KEY"
 
 
+def test_unknown_mail_provider_stops_startup_with_its_name(monkeypatch, tmp_path):
+    set_required(monkeypatch, tmp_path / "waitlist.db")
+    monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "smtp")
+
+    with pytest.raises(RuntimeError) as stopped:
+        with TestClient(main.app):
+            pass
+
+    assert str(stopped.value) == "missing required setting: VACUA_EMAIL_PROVIDER"
+
+
 def test_readme_documents_the_render_start_command():
     command = render_start_command()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

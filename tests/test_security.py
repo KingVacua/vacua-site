@@ -411,6 +411,20 @@ def test_request_fields_are_stripped_before_saving(site):
     ]
 
 
+def test_client_address_uses_forwarded_header_only_from_trusted_proxy(monkeypatch):
+    scope = {
+        "headers": [(b"x-forwarded-for", b"198.51.100.7, 10.0.0.1")],
+        "client": ("10.0.0.2", 1234),
+    }
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "no")
+    assert security.client_address(scope) == "10.0.0.2"
+
+    monkeypatch.setenv("VACUA_TRUSTED_PROXY", "10.0.0.1")
+    assert security.client_address(scope) == "10.0.0.2"
+    scope["client"] = ("10.0.0.1", 1234)
+    assert security.client_address(scope) == "198.51.100.7"
+
+
 def test_security_txt_answers_with_contact_from_content(site):
     client, _, _, _ = site
     expected = CONTENT["security"]["contact"].format(
