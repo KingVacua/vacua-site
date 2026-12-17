@@ -46,3 +46,21 @@ any other address, and no new data is stored.
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app agree.
 The code for service request intake is in `app/intake.py`.
+
+## Public link check
+
+Run `python scripts/link_check.py` after a route, template or static file
+change and before deploy. It renders every public page state through the app
+test client and checks every `href`, `src`, form action and form method. Each
+internal path must answer with a success status, each static file must answer
+200 with the right content type, each anchor must exist, each form must post to
+an existing route, and outside links must use https and stay on the allowed
+set. It also checks that non-public paths such as owner, reports, scripts,
+repository names and token paths answer 404 or a safe redirect without auth,
+and that no public page links to them.
+
+It prints one plain line per finding and exits non-zero on a finding. When
+clean, it prints one plain line with the number of pages and links checked, and
+exits 0. The test suite covers it in `tests/test_link_check.py`. The check runs
+next to `scripts/public_words_check.py` in CI.
+

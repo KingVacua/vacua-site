@@ -10,6 +10,9 @@ No accounts and no payments yet. This is the first slice.
 
 To edit public words, change the text in `app/content.py`, grouped by page.
 Run `python scripts/launch_check.py` to find lines marked TODO before launch.
+Run `python scripts/public_words_check.py` to check public words, and
+`python scripts/link_check.py` to check every public link, static file, anchor,
+form and closed internal path.
 
 ## What it does
 

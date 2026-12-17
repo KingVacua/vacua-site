@@ -38,6 +38,8 @@ jobs:
         run: python -m pytest tests/test_export_waitlist.py -v
       - name: Check public words
         run: python scripts/public_words_check.py
+      - name: Check public links
+        run: python scripts/link_check.py
       - name: Launch check
         run: python scripts/launch_check.py --allow-marked
       - name: Report launch items
@@ -52,6 +54,8 @@ jobs:
         run: python -m pytest tests/test_env_check.py -v
       - name: Test public words check
         run: python -m pytest tests/test_public_words.py -v
+      - name: Test public link check
+        run: python -m pytest tests/test_link_check.py -v
       - name: Test content and launch check
         run: python -m pytest tests/test_content.py -v
       - name: Test look and contrast

@@ -257,7 +257,7 @@ if _missing_at_import:
     # gives one plain line and a non-zero exit, with no half-ready server.
     raise SystemExit(_startup_line(_missing_at_import))
 
-app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, lifespan=lifespan)
+app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
