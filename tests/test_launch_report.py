@@ -1,10 +1,14 @@
 """Tests for the launch report, strict mode and LAUNCH.md drift check."""
+import copy
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
 import pytest
+
+from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -150,10 +154,11 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
         '    "site": {"domain": "vacuainterval.com"},\n'
         '    "contact": {"address": "hello@vacuainterval.com"},\n'
         '    "privacy": {\n'
-        '        "what_happens": "We keep your email address and send one '
-        'confirmation mail.",\n'
-        '        "how_to_remove": "Use the removal link. No accounts and no '
-        'payments.",\n'
+        '        "what_happens": "The site keeps your email address, sends one '
+        'confirmation mail, and keeps only what you send through the waitlist '
+        'or service request form.",\n'
+        '        "how_to_remove": "Use the removal link. No accounts, no sign-in, '
+        'no payments and no card or bank details.",\n'
         '    },\n'
         '}\n',
         encoding="utf-8",
@@ -196,6 +201,42 @@ def test_repo_detection_reads_content_env_and_blueprint(tmp_path):
     assert statuses["real-signup"] is False
     assert statuses["confirm-email"] is False
     assert statuses["removal-link"] is False
+
+
+def test_privacy_text_names_no_accounts_and_no_payments():
+    privacy = CONTENT["privacy"]
+    text = " ".join(
+        value for value in privacy.values() if isinstance(value, str)
+    ).lower()
+
+    assert "no accounts" in text
+    assert "no sign-in" in text
+    assert "no payments" in text
+    assert "card or bank details" in text
+    assert "waitlist" in text
+    assert "service request" in text
+    assert "remove my email" in text
+    assert report._privacy_matches(CONTENT) is True
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    (
+        ("no accounts to create", "some words here"),
+        ("takes no payments", "takes card details later"),
+    ),
+)
+def test_privacy_check_fails_when_no_accounts_or_no_payments_is_deleted(old, new):
+    changed = copy.deepcopy(CONTENT)
+    privacy = changed["privacy"]
+    changed_one = False
+    for key, value in list(privacy.items()):
+        if isinstance(value, str) and old in value.lower():
+            privacy[key] = re.sub(re.escape(old), new, value, flags=re.I)
+            changed_one = True
+
+    assert changed_one, old
+    assert report._privacy_matches(changed) is False
 
 
 def test_trusted_proxy_done_only_for_readable_enabled_values():
