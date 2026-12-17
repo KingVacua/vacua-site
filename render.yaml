@@ -52,6 +52,13 @@ services:
       # Optional. Paste a file path for the local mail log, or leave empty to print log lines.
       - key: VACUA_EMAIL_LOG
         sync: false
+      # Optional and secret. GitHub token for service request intake. Empty keeps intake off.
+      # The token is not set yet. Jermont sets it in Render.
+      - key: VACUA_INTAKE_TOKEN
+        sync: false
+      # Optional. Repository that receives service request dispatches.
+      - key: VACUA_INTAKE_REPO
+        value: KingVacua/pre-push-audit
 
 databases:
   - name: vacua-waitlist

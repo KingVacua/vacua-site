@@ -78,6 +78,13 @@ EFFECTS = {
     "VACUA_FORM_MIN_SECONDS": (
         "The app uses 2 seconds as the minimum time from form open to send."
     ),
+    "VACUA_INTAKE_TOKEN": (
+        "Service request intake is off. A saved request is not sent to the "
+        "checker repository."
+    ),
+    "VACUA_INTAKE_REPO": (
+        "Service request intake sends dispatches to KingVacua/pre-push-audit."
+    ),
 }
 
 SECRET_PARTS = ("SECRET", "KEY", "TOKEN", "PASSWORD", "PASS", "DATABASE_URL", "DSN")

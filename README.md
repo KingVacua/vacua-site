@@ -18,8 +18,10 @@ Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 - `GET /services/sample` — a short sample monthly report for a made-up repository.
 - `POST /services/request` — validates one request, saves it in `service_requests`,
   sends one notice to the owner and one receipt to the visitor, and answers
-  with one plain line. Over 5 requests per email in 10 minutes or a body over
-  2048 bytes is refused with a plain line.
+  with one plain line. When `VACUA_INTAKE_TOKEN` is set, it then sends one
+  intake dispatch; a failure or timeout is logged and the visitor answer stays
+  the same. Over 5 requests per email in 10 minutes or a body over 2048 bytes
+  is refused with a plain line.
 - `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
   with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
@@ -109,6 +111,8 @@ the missing setting.
 | `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
 | `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log mailer lines go to standard output. |
 | `VACUA_OWNER_TOKEN` | no | empty | 32+ characters, opens the private `/owner` page. The blueprint generates it. |
+| `VACUA_INTAKE_TOKEN` | no | empty | GitHub token for service request intake. Empty keeps intake off. The token is not set yet; Jermont sets it in Render. Keep it secret. |
+| `VACUA_INTAKE_REPO` | no | `KingVacua/pre-push-audit` | repository that receives one dispatch for each valid saved service request. |
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app
 agree. `python scripts/env_check.py --list` prints every setting with its
@@ -137,6 +141,26 @@ empty and notices go to `VACUA_EMAIL_SENDER`. The app sends one notice to this
 address and one short receipt to the visitor. To use the local log mailer, set
 `VACUA_EMAIL_PROVIDER=log`. Set `VACUA_EMAIL_LOG` to a file path to append one
 JSON line per mail, or leave it empty to print each line.
+
+### Turn on service request intake
+
+Set `VACUA_INTAKE_TOKEN` to a GitHub token that can dispatch to the checker
+repository. The token is not set yet. Jermont will set it in Render. Until
+then, intake is off: the app makes no network call and logs one plain line
+that intake is off.
+
+When the token is set, after a valid request is stored and the mail path runs,
+the app sends one POST to
+`https://api.github.com/repos/<VACUA_INTAKE_REPO>/dispatches` with event type
+`service-request`. The payload carries only the validated `name`, `email`,
+`repository` and `note` fields, plus the stored request id as
+`site_reference_id`. `VACUA_INTAKE_REPO` defaults to
+`KingVacua/pre-push-audit`.
+
+The token is sent only in the Authorization header. It is never written to a
+log line, an error message or a URL. A failure or timeout from GitHub logs one
+plain warning with the status code only. The request stays saved, the mail path
+still runs, and the visitor sees the same saved answer. The app does not retry.
 
 ### Trust https behind a proxy
 

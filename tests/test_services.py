@@ -302,7 +302,7 @@ def test_request_error_never_shows_a_stack_detail(site, monkeypatch):
     def fail(*args, **kwargs):
         raise RuntimeError("secret failure /tmp/private.py")
 
-    monkeypatch.setattr(main.store, "add_service_request", fail)
+    monkeypatch.setattr(main.store, "add_service_request_with_id", fail)
 
     answer = client.post(
         "/services/request",
