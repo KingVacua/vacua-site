@@ -244,3 +244,15 @@ def test_repeated_script_run_prints_one_answer_each_time(mail_env, monkeypatch, 
         assert out.count("Message id: msg_once") == 1
         assert out.count("Status code: 200") == 1
     assert calls == [OWNER, OWNER]
+
+
+@pytest.mark.parametrize(
+    "args", [[], [""], [OWNER, "second@example.com"]]
+)
+def test_script_refuses_bad_usage(args, capsys):
+    status = script.main(args)
+
+    assert status == 2
+    assert capsys.readouterr().out.splitlines() == [
+        "Usage: python scripts/send_test_mail.py ADDRESS"
+    ]

@@ -3,6 +3,7 @@
 These tests start the local app with a temporary SQLite file and a fake email
 sender. They only talk to 127.0.0.1, so no test touches the outside network.
 """
+import importlib.util
 import os
 import socket
 import sqlite3
@@ -17,6 +18,16 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "smoke_live.py"
 KEY = "test-key-0123456789abcdef"
+
+
+def load_smoke():
+    spec = importlib.util.spec_from_file_location("smoke_live_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+smoke = load_smoke()
 
 LOCAL_SERVER = (
     "import sys, uvicorn\n"
@@ -206,3 +217,208 @@ def test_dry_run_checks_steps_without_posting(live_site):
     assert lines[10].startswith("PASS Security headers:")
     assert rows(db_path, "waitlist") == []
     assert rows(db_path, "leave_tokens") == []
+
+
+@pytest.mark.parametrize(
+    "site",
+    [
+        "example.com",
+        "ftp://example.com",
+        "https://example.com/?x=1",
+        "https://example.com/#part",
+        "https://example.com:notaport",
+    ],
+)
+def test_bad_site_address_fails_before_network(site):
+    lines = []
+
+    status = smoke.run(site, None, True, out=lines.append)
+
+    assert status == 1, lines
+    assert lines[0].startswith("FAIL Address answers:")
+    assert "no signup was posted" in lines[0]
+
+
+def test_non_200_address_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (500, {}, "error"))
+    with pytest.raises(smoke.StepFailed, match="expected 200"):
+        smoke.check_address("https://example.test")
+
+
+def test_health_wrong_body_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, {}, "not ok"))
+    with pytest.raises(smoke.StepFailed, match="not ok"):
+        smoke.check_health("https://example.test")
+
+
+def test_page_without_signup_form_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, {}, "<html>no form</html>"))
+    with pytest.raises(smoke.StepFailed, match="no signup form"):
+        smoke.check_page("https://example.test")
+
+
+def test_signup_breaks_fail_with_reason(monkeypatch):
+    form = '<input name="form_started" value="abc">'
+    monkeypatch.setattr(smoke, "FORM_MIN_WAIT_SECONDS", 0)
+
+    def responses(items):
+        queue = iter(items)
+        return lambda *a, **k: next(queue)
+
+    monkeypatch.setattr(
+        smoke,
+        "fetch",
+        responses([(200, {}, form), (200, {}, "no redirect")]),
+    )
+    with pytest.raises(smoke.StepFailed, match="expected HTTP 303"):
+        smoke.check_signup("https://example.test", "smoke+x@example.com", {})
+
+    monkeypatch.setattr(
+        smoke,
+        "fetch",
+        responses(
+            [
+                (200, {}, form),
+                (
+                    303,
+                    {"location": "/?joined=1&mail=sent"},
+                    '<a href="/leave?token=abc">Remove</a>',
+                ),
+            ]
+        ),
+    )
+    with pytest.raises(smoke.StepFailed, match="Check your email"):
+        smoke.check_signup("https://example.test", "smoke+x@example.com", {})
+
+    monkeypatch.setattr(
+        smoke,
+        "fetch",
+        responses(
+            [
+                (200, {}, form),
+                (303, {"location": "/?joined=1&mail=sent"}, "Check your email."),
+            ]
+        ),
+    )
+    with pytest.raises(smoke.StepFailed, match="no removal link"):
+        smoke.check_signup("https://example.test", "smoke+x@example.com", {})
+
+
+def test_leave_bad_answer_fails(monkeypatch):
+    with pytest.raises(smoke.StepFailed, match="no removal link"):
+        smoke.check_leave({})
+
+    monkeypatch.setattr(
+        smoke, "fetch", lambda *a, **k: (200, {}, "That link is not valid.")
+    )
+    with pytest.raises(smoke.StepFailed, match="not valid"):
+        smoke.check_leave({"leave_url": "https://example.test/leave?token=abc"})
+
+    monkeypatch.setattr(
+        smoke, "fetch", lambda *a, **k: (200, {}, "Something else")
+    )
+    with pytest.raises(smoke.StepFailed, match="You are off the list"):
+        smoke.check_leave({"leave_url": "https://example.test/leave?token=abc"})
+
+
+def test_confirm_page_break_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, {}, ""))
+    with pytest.raises(smoke.StepFailed, match="expected HTTP 303"):
+        smoke.check_confirm_page("https://example.test")
+
+    queue = iter(
+        [
+            (303, {"location": "/?error=link"}, ""),
+            (200, {}, "wrong words"),
+        ]
+    )
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: next(queue))
+    with pytest.raises(smoke.StepFailed, match="did not say That link is not valid"):
+        smoke.check_confirm_page("https://example.test")
+
+
+def test_not_found_page_break_fails(monkeypatch):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, {}, ""))
+    with pytest.raises(smoke.StepFailed, match="expected 404"):
+        smoke.check_not_found("https://example.test")
+
+    monkeypatch.setattr(
+        smoke, "fetch", lambda *a, **k: (404, {}, "<p>No home link</p>")
+    )
+    with pytest.raises(smoke.StepFailed, match="no link home"):
+        smoke.check_not_found("https://example.test")
+
+
+@pytest.mark.parametrize(
+    "body, message",
+    [
+        ("User-agent: *\nAllow: /\n", "did not list"),
+        (
+            "\n".join(
+                ["User-agent: *"]
+                + ["Allow: " + path for path in smoke.PUBLIC_PATHS]
+                + [
+                    "Sitemap: https://example.test/sitemap.xml",
+                    "Disallow: /extra",
+                ]
+            ),
+            "unexpected lines",
+        ),
+        (
+            "\n".join(
+                ["User-agent: *"]
+                + ["Allow: " + path for path in smoke.PUBLIC_PATHS]
+            ),
+            "expected exactly one Sitemap",
+        ),
+    ],
+)
+def test_robots_file_break_fails(monkeypatch, body, message):
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, {}, body))
+    with pytest.raises(smoke.StepFailed, match=message):
+        smoke.check_robots("https://example.test")
+
+
+def test_sitemap_file_break_fails(monkeypatch):
+    monkeypatch.setattr(
+        smoke,
+        "fetch",
+        lambda *a, **k: (200, {"content-type": "application/xml"}, "<broken"),
+    )
+    with pytest.raises(smoke.StepFailed, match="valid XML"):
+        smoke.check_sitemap("https://example.test")
+
+    bad = (
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        "<url><loc>https://example.test/</loc></url></urlset>"
+    )
+    monkeypatch.setattr(
+        smoke,
+        "fetch",
+        lambda *a, **k: (200, {"content-type": "application/xml"}, bad),
+    )
+    with pytest.raises(smoke.StepFailed, match="expected"):
+        smoke.check_sitemap("https://example.test")
+
+
+def test_security_headers_break_fails(monkeypatch):
+    headers = {name: "wrong" for name in smoke.EXPECTED_SECURITY_HEADERS}
+    monkeypatch.setattr(smoke, "fetch", lambda *a, **k: (200, headers, ""))
+    with pytest.raises(smoke.StepFailed, match="content-security-policy"):
+        smoke.check_security_headers("https://example.test")
+
+
+def test_public_words_break_fails(monkeypatch):
+    monkeypatch.setattr(
+        smoke, "fetch", lambda *a, **k: (200, {}, "<p>workflow</p>")
+    )
+    with pytest.raises(smoke.StepFailed, match="internal word"):
+        smoke.check_public_words("https://example.test")
+
+
+def test_too_many_redirects_fails(monkeypatch):
+    monkeypatch.setattr(
+        smoke, "fetch_once", lambda *a, **k: (302, {"location": "/again"}, "")
+    )
+    with pytest.raises(smoke.StepFailed, match="redirected too many times"):
+        smoke.fetch("GET", "https://example.test/")

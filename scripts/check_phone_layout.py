@@ -45,7 +45,7 @@ def check_css(css: str) -> list[str]:
     problems: list[str] = []
     text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     pattern = re.compile(
-        r"(?<![\w-])(width|min-width|white-space|overflow-x)\s*:\s*([^;{}]+);",
+        r"(?<![\w-])(width|min-width|white-space|overflow-x)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))",
         re.I,
     )
     for match in pattern.finditer(text):

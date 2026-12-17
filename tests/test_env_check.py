@@ -172,6 +172,36 @@ def test_blueprint_with_unreadable_trusted_proxy_fails():
     assert status == 1
     assert "FAIL: VACUA_TRUSTED_PROXY: blueprint value cannot be read" in lines
 
+
+def test_duplicate_setting_in_blueprint_fails():
+    text = blueprint_text()
+    extra = "      - key: VACUA_EMAIL_SENDER\n        sync: false\n"
+    text = text.replace("databases:\n", extra + "\ndatabases:\n")
+    lines = []
+
+    status = env_check.run(blueprint_text=text, out=lines.append)
+
+    assert status == 1
+    assert "FAIL: VACUA_EMAIL_SENDER: listed more than once in render.yaml" in lines
+
+
+def test_secret_not_marked_secret_fails():
+    text = blueprint_text()
+    block = "      - key: RESEND_API_KEY\n        sync: false\n"
+    assert block in text
+    lines = []
+
+    status = env_check.run(
+        blueprint_text=text.replace(block, block.replace("sync: false", "sync: true")),
+        out=lines.append,
+    )
+
+    assert status == 1
+    assert (
+        "FAIL: RESEND_API_KEY: secret is not marked as secret in render.yaml"
+        in lines
+    ), lines
+
 def test_list_names_every_setting_with_default_and_required_flag():
     lines = []
 
