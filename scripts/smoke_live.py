@@ -77,6 +77,7 @@ PUBLIC_PATHS = (
     "/universe",
     "/novel",
     "/game",
+    "/workforce",
     "/services",
     "/services/sample",
     "/sample-report",

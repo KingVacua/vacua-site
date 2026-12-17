@@ -386,6 +386,7 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         ("universe.html", "page: universe", "universe"),
         ("novel.html", "page: novel", "novel"),
         ("game.html", "page: game", "game"),
+        ("workforce.html", "page: workforce", "workforce"),
         ("services.html", "page: services", "services"),
         ("services_sample.html", "page: services sample", "services_sample"),
         ("sample_report.html", "page: sample report", "sample_report"),
