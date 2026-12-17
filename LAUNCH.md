@@ -3,6 +3,11 @@
 Do these in order. This is the short list. For the full click path and
 commands, see [DEPLOY.md](DEPLOY.md).
 
+Before the steps below, run `python scripts/preflight.py` on the server (or
+locally with the same settings). It prints one plain line per setting and
+checks the database connection. It never prints a setting value. It exits
+non-zero when a required setting is missing or fails its rule.
+
 1. **Replace the contact address.** <!-- item: content-contact -->
    - Do: In `app/content.py`, set `contact.address` to your real address.
    - Worked: `python scripts/launch_check.py` shows no OPEN line for
