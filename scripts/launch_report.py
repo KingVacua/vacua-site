@@ -61,9 +61,9 @@ ITEMS = (
         "privacy-page",
         "Privacy page matches the app",
         OWNER_REPO,
-        "Done when the privacy page says the email is kept, one confirmation "
-        "mail is sent, the removal link deletes the row, and there are no "
-        "accounts or payments.",
+        "Done when the privacy page says what the site keeps, how to remove "
+        "it, and that there are no accounts, no sign-in, no payments and no "
+        "card or bank details.",
     ),
     Item(
         "secret-key",
@@ -207,6 +207,11 @@ def _privacy_matches(content: dict) -> bool:
         and "remov" in text
         and re.search(r"\bno account", text) is not None
         and re.search(r"\bno payment", text) is not None
+        and re.search(r"\bno sign[-\s]?in\b", text) is not None
+        and "card" in text
+        and "bank" in text
+        and "waitlist" in text
+        and "service request" in text
     )
 
 

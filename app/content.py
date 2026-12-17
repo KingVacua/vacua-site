@@ -242,12 +242,12 @@ CONTENT = {
     },
     "privacy": {
         "title": "Privacy — VacuaInterval",
-        "description": "How the VacuaInterval site uses your email address and how to remove it.",
+        "description": "What the VacuaInterval site keeps, what it does not collect, and how to remove your email.",
         "eyebrow": "Privacy",
         "heading": "Privacy",
-        "lead": "The site uses your email address for one thing: the VacuaInterval list.",
-        "what_happens": "When you sign up, the site keeps your email address and sends one link to confirm it. Until you open that link, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
-        "how_to_remove": "You can remove your email at any time with the Remove my email link on the signup page.",
+        "lead": "The site has no accounts to create and no sign-in. It takes no payments and does not collect card or bank details on the site.",
+        "what_happens": "The site keeps only what you send through the waitlist or service request form. When you join the waitlist, the site keeps your email address and sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
+        "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
     },
     "contact": {
         "title": "Contact — VacuaInterval",

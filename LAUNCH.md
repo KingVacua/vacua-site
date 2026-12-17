@@ -31,10 +31,10 @@ at fault. When the site answers again, it closes that issue.
    - Check if it fails: The domain is plain text and the `TODO` comment is gone.
 
 3. **Match the privacy page to the app.** <!-- item: privacy-page -->
-   - Do: Open `/privacy`. Add a short line if the page does not say: the
-     email is kept, one confirmation mail is sent, the link removes the row,
-     and there are no accounts or payments.
-   - Worked: The page says all four facts and `python scripts/launch_report.py`
+   - Do: Open `/privacy`. Add a short line if the page does not say what the
+     site keeps, how to remove it, and that there are no accounts, no sign-in,
+     no payments and no card or bank details.
+   - Worked: The page says all these facts and `python scripts/launch_report.py`
      drops this item.
    - Check if it fails: Edit `app/content.py` under `privacy`, run
      `python scripts/launch_check.py`, and deploy again.
