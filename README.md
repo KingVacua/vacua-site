@@ -1,7 +1,7 @@
 # VacuaInterval site
 
 The public page for the VacuaInterval universe: the graphic novel and the co-op
-game, Rift Wardens. It has one job: collect emails for the first pages and the
+game, Unacceptable Online. It has one job: collect emails for the first pages and the
 first playtest.
 
 No accounts and no payments yet. This is the first slice.
