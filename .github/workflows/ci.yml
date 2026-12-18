@@ -42,6 +42,8 @@ jobs:
         run: python scripts/link_check.py
       - name: Check public accessibility
         run: python scripts/a11y_check.py
+      - name: Check public pages at phone width
+        run: python scripts/check_phone_layout.py
       - name: Launch check
         run: python scripts/launch_check.py --allow-marked
       - name: Report launch items
@@ -593,8 +595,6 @@ jobs:
               % try_limit
           )
           PY
-      - name: Check sample report at phone width
-        run: python3 scripts/check_phone_layout.py http://127.0.0.1:8000
       - name: Check missing setting stops the container
         run: |
           set -euo pipefail

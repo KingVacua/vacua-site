@@ -106,10 +106,15 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "owner_form",
         "OWNER_TRY_LIMIT",
         "owner_wait",
-        "Check sample report at phone width",
-        "scripts/check_phone_layout.py",
     ):
         assert needle in job, needle
+
+
+def test_ci_unit_job_runs_phone_layout_check():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    unit_job = text[text.index("\n  test:") : text.index("\n  postgres:")]
+    assert "Check public pages at phone width" in unit_job
+    assert "scripts/check_phone_layout.py" in unit_job
 
 
 def test_smoke_expected_headers_match_app_security_headers():
