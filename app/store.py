@@ -1416,6 +1416,146 @@ def _export_time(value) -> str:
     return str(value)
 
 
+def _export_optional_time(value) -> str:
+    if value is None or value == "":
+        return ""
+    return _export_time(value)
+
+
+def _export_sort_time(value) -> tuple[int, str]:
+    if value is None or value == "":
+        return (1, "")
+    try:
+        stamp = _timestamp(value)
+        if isinstance(stamp, datetime):
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            return (0, stamp.astimezone(timezone.utc).isoformat())
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return (1, str(value))
+
+
+def _export_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off")
+    return bool(value)
+
+
+def service_request_export_rows() -> list[tuple[str, str, str, str, str, str, str, str, str]]:
+    """Return saved service requests in created-time order for a CSV export.
+
+    This read never creates the table or the SQLite file. It raises RuntimeError
+    with one plain problem line when the store cannot be read.
+    """
+    if not enabled():
+        raise RuntimeError("no store path is set")
+    if _is_sqlite():
+        target = _sqlite_target()
+        if not target:
+            raise RuntimeError("no store file is set")
+        if target != ":memory:" and not os.path.exists(target):
+            raise RuntimeError("the store file does not exist")
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                if _is_sqlite():
+                    cur.execute(
+                        "select name from sqlite_master"
+                        " where type = 'table' and name = 'service_requests'"
+                    )
+                    if cur.fetchone() is None:
+                        raise RuntimeError("the store has no service request table")
+                    cur.execute(
+                        "select name from pragma_table_info('service_requests')"
+                    )
+                    columns = {str(row[0]) for row in cur.fetchall()}
+                else:
+                    cur.execute(
+                        "select 1 from information_schema.tables"
+                        " where table_schema = current_schema()"
+                        " and table_name = 'service_requests'"
+                    )
+                    if cur.fetchone() is None:
+                        raise RuntimeError("the store has no service request table")
+                    cur.execute(
+                        "select column_name from information_schema.columns"
+                        " where table_schema = current_schema()"
+                        " and table_name = 'service_requests'"
+                    )
+                    columns = {str(row[0]) for row in cur.fetchall()}
+                if not {"name", "email", "repository"}.issubset(columns):
+                    raise RuntimeError("the service request table cannot be read")
+
+                def column(name: str, fallback: str = "null") -> str:
+                    return name if name in columns else fallback
+
+                id_expression = "id" if "id" in columns else "null"
+                cur.execute(
+                    "select %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s"
+                    " from service_requests"
+                    % (
+                        id_expression,
+                        column("created_at"),
+                        column("name"),
+                        column("email"),
+                        column("repository"),
+                        column("note", "''"),
+                        column("handled_at"),
+                        column("verified", "1"),
+                        column("intake_state", "''"),
+                        column("intake_code", "''"),
+                        column("intake_attempted_at"),
+                    )
+                )
+                raw_rows = cur.fetchall()
+    except RuntimeError:
+        raise
+    except Exception:
+        if _is_sqlite():
+            raise RuntimeError("the store is encrypted or could not be read") from None
+        raise RuntimeError("the store could not be read") from None
+
+    rows = []
+    for row in raw_rows:
+        if row[2] is None or row[3] is None or row[4] is None:
+            raise RuntimeError("a service request record could not be read")
+        created_raw = row[1]
+        handled_raw = row[6]
+        verified = _export_bool(row[7])
+        if not verified:
+            status = "Unverified"
+        elif handled_raw is not None and handled_raw != "":
+            status = "Handled"
+        else:
+            status = "Open"
+        try:
+            row_id = int(row[0]) if row[0] is not None else 0
+        except (TypeError, ValueError):
+            row_id = 0
+        rows.append(
+            (
+                _export_optional_time(created_raw),
+                str(row[2]),
+                str(row[3]),
+                str(row[4]),
+                "" if row[5] is None else str(row[5]),
+                status,
+                "" if row[8] is None else str(row[8]),
+                "" if row[9] is None else str(row[9]),
+                _export_optional_time(row[10]),
+                _export_sort_time(created_raw),
+                row_id,
+            )
+        )
+    rows.sort(key=lambda item: (item[9], item[10]))
+    return [item[:9] for item in rows]
+
+
 def confirmed_rows() -> list[tuple[str, str, int]]:
     """Return confirmed rows in row id order: (email, created_at, id)."""
     if not enabled():
