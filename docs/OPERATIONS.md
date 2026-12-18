@@ -119,7 +119,7 @@ restore it into a second empty store and compare every row and field.
 Run one command from the repo:
 
 ```sh
-python scripts/self_check.py
+python scripts/site_check.py
 ```
 
 It runs the existing checks in order: public words, links, accessibility,

@@ -3,7 +3,7 @@
 
 Run with:
 
-    python scripts/self_check.py
+    python scripts/site_check.py
 
 Each check runs as its own script or test command. A failing or crashing check
 does not stop the rest. The script prints one plain line per check and a last
