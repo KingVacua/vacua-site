@@ -64,3 +64,25 @@ clean, it prints one plain line with the number of pages and links checked, and
 exits 0. The test suite covers it in `tests/test_link_check.py`. The check runs
 next to `scripts/public_words_check.py` in CI.
 
+## Public accessibility check
+
+Run `python scripts/a11y_check.py` after a template, form or stylesheet change
+and before deploy. It renders every public page state, form answer and owner
+page state through the app test client. It checks language, one main heading,
+heading order, image alt text, field labels, link and button names, focus order,
+keyboard reach for click handlers, skip links, one main landmark, plain form
+error text, live regions and WCAG AA colour contrast for every stylesheet text,
+link, button and error colour pair. It reports only real findings in rendered
+HTML and CSS, not guesses from style classes.
+
+It prints one plain line per finding and exits non-zero on a finding. When
+clean, it prints one plain line with the number of pages, form answers and
+colour pairs checked, and exits 0. The test suite covers it in
+`tests/test_a11y_check.py`, including one break case for each rule. The check
+runs next to `scripts/public_words_check.py` and `scripts/link_check.py` in CI.
+
+Cause and prevention: a template change can remove a label, heading, error line
+or live setting without breaking links or tests. Keep one break test for each
+a11y rule in `tests/test_a11y_check.py`, and keep the CI step next to the words
+and links checks so the same break fails before merge.
+

@@ -2,6 +2,22 @@
 
 This site is built to work with a keyboard, a screen reader and a slow phone.
 
+## What to expect
+
+Every page has a skip link to the main content, one main heading and one main
+landmark. Every image has alt text. Every field has a label tied to it. Every
+link and button has a name that makes sense when read alone. Errors show in
+plain words at the top of the form or beside the field. Status messages and the
+owner page use live regions, so a screen reader announces them when they change.
+Keyboard focus is always visible. Text, links, buttons and error lines meet the
+WCAG AA colour contrast ratio for their text size.
+
+Run `python scripts/a11y_check.py` to check every public page state, form
+answer, owner page state and stylesheet colour pair. The command prints one
+plain line per problem and exits non-zero on a problem. The check runs next to
+the public words and link checks in CI, and its break cases live in
+`tests/test_a11y_check.py`.
+
 ## What was checked
 
 - Every link, button and field has a visible focus ring. No rule removes an outline.

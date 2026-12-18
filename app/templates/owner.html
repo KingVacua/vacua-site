@@ -15,14 +15,14 @@
 <main id="main" tabindex="-1">
   <p class="eyebrow">Owner</p>
   <h1>Requests and signups</h1>
-  {% if done_line %}<p class="lede" role="status">{{ done_line }}</p>{% endif %}
-  {% if load_error %}<p class="lede">The lists are not available right now.</p>{% endif %}
+  {% if done_line %}<p class="lede" role="status" aria-live="polite">{{ done_line }}</p>{% endif %}
+  {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
   <p>Refused posts: {{ refused_count }}</p>
   <p>Unverified entries: {{ unverified_count }}</p>
 
   <h2>Newest customers</h2>
   {% if customer_error %}
-  <p>The customer list is not available right now.</p>
+  <p role="status" aria-live="polite">The customer list is not available right now.</p>
   {% elif customers %}
   <ul class="plain-list">
     {% for item in customers %}

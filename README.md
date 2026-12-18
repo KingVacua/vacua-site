@@ -10,9 +10,19 @@ No accounts and no payments yet. This is the first slice.
 
 To edit public words, change the text in `app/content.py`, grouped by page.
 Run `python scripts/launch_check.py` to find lines marked TODO before launch.
-Run `python scripts/public_words_check.py` to check public words, and
+Run `python scripts/public_words_check.py` to check public words,
 `python scripts/link_check.py` to check every public link, static file, anchor,
-form and closed internal path.
+form and closed internal path, and `python scripts/a11y_check.py` to check
+keyboard and screen-reader access, labels, headings, live regions, form error
+text and colour contrast.
+
+## Keyboard and screen-reader visitors
+
+Every page has a skip link to the main content, one main heading and one main
+landmark. Every field has a label. Links and buttons have names that make sense
+on their own. Errors and status messages are shown in plain words and announced
+by a live region. Keyboard focus is always visible. `scripts/a11y_check.py`
+checks these rules on every public page state, form answer and the owner page.
 
 ## What it does
 
