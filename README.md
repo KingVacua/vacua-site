@@ -21,7 +21,7 @@ text and colour contrast.
 Run one command from the repo:
 
 ```sh
-python scripts/self_check.py
+python scripts/site_check.py
 ```
 
 It runs the public words check, link check, accessibility check, phone layout

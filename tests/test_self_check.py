@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "self_check.py"
+SCRIPT = ROOT / "scripts" / "site_check.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "site-self-check.yml"
 
 
@@ -127,7 +127,7 @@ def test_default_checks_run_every_site_check_in_order_and_include_tests():
 def test_docs_name_the_one_command_and_weekly_workflow():
     for name in ("README.md", "docs/OPERATIONS.md", "DEPLOY.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
-        assert "scripts/self_check.py" in text, name
+        assert "scripts/site_check.py" in text, name
         assert "site-self-check.yml" in text, name
 
 
@@ -347,7 +347,7 @@ def test_workflow_lint():
     check_runs = " ".join(
         step.get("run", "") for step in jobs["check"]["steps"]
     )
-    assert "python scripts/self_check.py" in check_runs
+    assert "python scripts/site_check.py" in check_runs
     assert "GITHUB_OUTPUT" in check_runs
     report_text = text[text.index("\n  report:") :]
     assert 'ISSUE_TITLE = "Site self check failed"' in report_text

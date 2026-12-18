@@ -39,7 +39,7 @@ jobs:
         run: |
           set -uo pipefail
           set +e
-          python scripts/self_check.py > self-check.log 2>&1
+          python scripts/site_check.py > self-check.log 2>&1
           STATUS=$?
           set -e
           LAST=$(tail -n 1 self-check.log)
@@ -51,7 +51,7 @@ jobs:
                 FAILURES=${FAILURES%.}
                 ;;
               *)
-                FAILURES="self_check"
+                FAILURES="site_check"
                 ;;
             esac
           fi
