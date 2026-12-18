@@ -295,7 +295,8 @@ def test_unreadable_encrypted_store_is_refused_with_no_file(tmp_path):
     assert answer.stderr == ""
     lines = answer.stdout.strip().splitlines()
     assert len(lines) == 1, lines
-    assert str(db_path) in lines[0]
+    assert db_path.name in lines[0]
+    assert str(db_path) not in lines[0]
     assert "Traceback" not in answer.stdout + answer.stderr
     assert not target.exists()
 
@@ -321,7 +322,8 @@ def test_store_without_request_table_is_refused_with_no_file(tmp_path):
     assert answer.stderr == ""
     lines = answer.stdout.strip().splitlines()
     assert len(lines) == 1, lines
-    assert str(db_path) in lines[0]
+    assert db_path.name in lines[0]
+    assert str(db_path) not in lines[0]
     assert "no service request table" in lines[0]
     assert not target.exists()
 
