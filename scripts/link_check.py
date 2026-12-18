@@ -26,9 +26,13 @@ import tempfile
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import guard_files
 
 CHECK_ENV = {
     "VACUA_SECRET_KEY": "public-words-check-key",
@@ -139,9 +143,8 @@ class PageParser(HTMLParser):
         if tag == "a" and values.get("name", "").strip():
             self.anchors.add(values["name"].strip())
         for attr in ("href", "src"):
-            value = values.get(attr, "").strip()
-            if value:
-                self.links.append((tag, attr, value))
+            if attr in values:
+                self.links.append((tag, attr, values.get(attr, "").strip()))
         if tag == "form":
             self.forms.append(
                 {
@@ -203,12 +206,30 @@ def public_paths(app_main) -> frozenset[str]:
     return frozenset(app_main.PUBLIC_PAGES) | PUBLIC_SUPPORT_PATHS
 
 
-def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
+def _public_state_pages(
+    client, app_main, store, tokens, errors: list[str] | None = None
+) -> list[Page]:
     client.cookies.clear()
     pages: list[Page] = []
+    local_errors: list[str] = []
+    if errors is None:
+        errors = local_errors
 
     def add(label: str, url: str) -> None:
-        answer = client.get(url, follow_redirects=False)
+        try:
+            answer = client.get(url, follow_redirects=False)
+        except Exception as error:  # noqa: BLE001 - report instead of crashing
+            errors.append(
+                "FAIL: page=%s url=%s could not be loaded: %s"
+                % (label, url, _error_detail(error))
+            )
+            return
+        if answer.status_code >= 500:
+            errors.append(
+                "FAIL: page=%s url=%s answered HTTP %d"
+                % (label, url, answer.status_code)
+            )
+            return
         pages.append(Page(label, url, answer.text))
 
     add("page: /", "/")
@@ -234,13 +255,18 @@ def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
     leave_token = "sampleLeaveToken0123456789"
     try:
         store.ensure_table()
-        store.add("link-check@example.com")
-        if store.set_leave_token(
+        if store.add("link-check@example.com") != "ok":
+            raise RuntimeError("could not seed the leave row")
+        if not store.set_leave_token(
             "link-check@example.com", tokens.fingerprint(leave_token)
         ):
-            add("leave result: removed", "/leave?token=" + leave_token)
-    except Exception:
-        pass
+            raise RuntimeError("could not seed the leave token")
+        add("leave result: removed", "/leave?token=" + leave_token)
+    except Exception as error:  # noqa: BLE001 - report instead of skipping
+        errors.append(
+            "FAIL: page=leave result: removed could not be loaded: %s"
+            % _error_detail(error)
+        )
     return pages
 
 
@@ -262,6 +288,69 @@ def _is_allowed_external(url: str) -> bool:
         return True
     host = (urlsplit(url).hostname or "").lower()
     return bool(host and host in ALLOWED_EXTERNAL_HOSTS)
+
+
+SENSITIVE_QUERY_NAMES = frozenset(
+    {
+        "token",
+        "key",
+        "api_key",
+        "apikey",
+        "secret",
+        "password",
+        "passwd",
+        "auth",
+        "access_token",
+        "owner_form",
+        "email",
+        "code",
+        "signature",
+        "sig",
+    }
+)
+ALLOWED_LEAVE_QUERY = re.compile(r"^token=[A-Za-z0-9_-]+$")
+TOKEN_VALUE_RE = re.compile(
+    r"(?i)(?:ghp_|github_pat_|re_|sk-|bearer\s+)[A-Za-z0-9._-]{6,}"
+    r"|(?<![A-Za-z0-9])[A-Za-z0-9_-]{32,}(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])[0-9a-f]{32,}(?![A-Za-z0-9])"
+)
+
+
+def _query_secret_problem(path: str, query: str, fragment: str) -> str | None:
+    """Reject query or fragment values that carry a secret or token."""
+    if path == "/leave" and query and ALLOWED_LEAVE_QUERY.match(query) and not fragment:
+        return None
+    for part in (query, fragment):
+        if not part:
+            continue
+        if TOKEN_VALUE_RE.search(part):
+            return "link has a token or secret value"
+        for name, value in parse_qsl(part, keep_blank_values=True):
+            lower = name.strip().lower()
+            if lower in SENSITIVE_QUERY_NAMES or lower.endswith("_token"):
+                return "link has a query token or secret"
+            if value and TOKEN_VALUE_RE.search(value):
+                return "link has a token or secret value"
+    return None
+
+
+def public_file_findings() -> list[str]:
+    """Return one FAIL line for each unsafe public template or static file."""
+    findings = []
+    for problem in guard_files.public_file_problems(
+        ROOT,
+        frozenset(STATIC_TYPES),
+        guard_files.TEMPLATE_SUFFIXES,
+    ):
+        findings.append("FAIL: file=%s" % problem)
+    return sorted(findings)
+
+
+def _error_detail(error: Exception) -> str:
+    name = getattr(error, "name", None) or getattr(error, "filename", None)
+    if name:
+        return "%s (%s)" % (type(error).__name__, name)
+    return type(error).__name__
 
 
 def _fetch(client, path: str):
@@ -292,6 +381,11 @@ def _check_internal(
         return []
 
     if path.startswith("/static/"):
+        static_problem = guard_files.static_file_problem(
+            path, ROOT, frozenset(STATIC_TYPES)
+        )
+        if static_problem:
+            return [static_problem]
         answer, error = _fetch(client, request_path)
         if error:
             return ["static file request failed: %s" % error]
@@ -347,9 +441,16 @@ def check_link(
         }
         if not host:
             return ["link has no host"]
+        if parts.username or parts.password:
+            return ["link has credentials or a secret"]
         if host in own_hosts:
             if scheme != "https":
                 return ["link to this site must use https"]
+            secret_problem = _query_secret_problem(
+                parts.path or "/", parts.query, parts.fragment
+            )
+            if secret_problem:
+                return [secret_problem]
             return _check_internal(
                 page,
                 parts.path or "/",
@@ -367,6 +468,9 @@ def check_link(
         return []
 
     if scheme == "mailto":
+        secret_problem = _query_secret_problem("", parts.query, parts.fragment)
+        if secret_problem:
+            return [secret_problem]
         address = parts.path.strip().lower()
         allowed = {content["contact"]["address"].strip().lower()}
         if address in allowed:
@@ -380,11 +484,19 @@ def check_link(
         return ["external link must use https"]
 
     if value.startswith("#"):
+        secret_problem = _query_secret_problem(current_path, "", parts.fragment)
+        if secret_problem:
+            return [secret_problem]
         return _check_internal(
             page, current_path, "", parts.fragment, value, client, app_main, content
         )
 
     if value.startswith("?"):
+        secret_problem = _query_secret_problem(
+            current_path, parts.query, parts.fragment
+        )
+        if secret_problem:
+            return [secret_problem]
         return _check_internal(
             page,
             current_path,
@@ -403,6 +515,9 @@ def check_link(
         joined = urlsplit(urljoin("http://testserver" + current_path, value))
         path = joined.path or "/"
         query = joined.query
+    secret_problem = _query_secret_problem(path, query, parts.fragment)
+    if secret_problem:
+        return [secret_problem]
     return _check_internal(
         page, path, query, parts.fragment, value, client, app_main, content
     )
@@ -428,6 +543,9 @@ def _check_form(page: Page, form: dict, client, app_main) -> list[str]:
     allowed = public_paths(app_main)
     if path not in allowed:
         reasons.append("form action points to a non-public path")
+    secret_problem = _query_secret_problem(path, parts.query, parts.fragment)
+    if secret_problem:
+        reasons.append("form action has a query token or secret")
 
     request_path = path + (("?" + parts.query) if parts.query else "")
     try:
@@ -599,20 +717,36 @@ def run(
             active_client = TestClient(app_obj.app)
         else:
             active_client = client
+        setup_findings = public_file_findings()
+        if pages is None and not setup_findings:
+            setup_findings.extend(
+                "FAIL: file=%s" % problem
+                for problem in guard_files.template_env_problems(
+                    app_obj.templates.env, ROOT
+                )
+            )
         if pages is None:
             page_list = _public_state_pages(
-                active_client, app_obj, store_obj, tokens_obj
+                active_client,
+                app_obj,
+                store_obj,
+                tokens_obj,
+                errors=setup_findings,
             )
         else:
             page_list = list(pages)
+        if not page_list:
+            setup_findings.append("FAIL: no pages were checked")
         findings, page_count, link_count = check_pages(
             page_list,
             active_client,
             app_main=app_obj,
             content=content_obj,
         )
+        findings = setup_findings + findings
         if pages is None:
             findings.extend(check_non_public(active_client, app_obj))
+        findings = sorted(dict.fromkeys(findings))
         for finding in findings:
             out(finding)
         if findings:
@@ -627,17 +761,22 @@ def run(
         )
         return 0
 
-    if client is not None or pages is not None:
-        return execute()
-    with check_environment():
-        return execute()
+    try:
+        if client is not None or pages is not None:
+            return execute()
+        with check_environment():
+            return execute()
+    except Exception as error:  # noqa: BLE001 - never print a traceback
+        out("FAIL: link check could not run (%s)" % _error_detail(error))
+        return 1
 
 
 def main(argv=None, out=print) -> int:
     if argv:
-        raise SystemExit("link_check takes no arguments")
+        out("Error: link_check takes no arguments")
+        return 1
     return run(out=out)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

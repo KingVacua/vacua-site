@@ -12,7 +12,6 @@ any check fails.
 """
 from __future__ import annotations
 
-import argparse
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -108,6 +107,7 @@ def run_check(check: Check, cwd: Path = ROOT, env=None) -> tuple[bool, str]:
             env=env,
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=check.timeout,
         )
     except subprocess.TimeoutExpired:
@@ -144,10 +144,10 @@ def run(
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
-        description="Run every site check and print one plain result."
-    )
-    parser.parse_args(argv)
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args:
+        out("Error: site_check takes no arguments")
+        return 1
     return run(out=out)
 
 

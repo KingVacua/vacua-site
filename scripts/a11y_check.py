@@ -26,6 +26,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import guard_files
 STYLE = ROOT / "app" / "static" / "style.css"
 
 CHECK_ENV = {
@@ -357,13 +361,69 @@ def _check_skip_and_main(page: Page, root) -> list[str]:
     return findings
 
 
+def _accessible_name(node) -> str:
+    return (
+        _node_text(node, include_alt=True)
+        or node.attrs.get("aria-label", "").strip()
+        or node.attrs.get("title", "").strip()
+    )
+
+
+def _element_ids(root) -> dict[str, list]:
+    ids: dict[str, list] = {}
+    for node in root.find_all():
+        value = node.attrs.get("id", "").strip()
+        if value:
+            ids.setdefault(value, []).append(node)
+    return ids
+
+
+def _check_ids(page: Page, root) -> list[str]:
+    findings = []
+    ids = _element_ids(root)
+    for value in sorted(ids):
+        nodes = ids[value]
+        if len(nodes) > 1:
+            findings.append(
+                _finding(
+                    page,
+                    'duplicate id "%s" appears %d times' % (value, len(nodes)),
+                )
+            )
+    for label in root.find_all("label"):
+        target = label.attrs.get("for", "").strip()
+        if target and target not in ids:
+            findings.append(
+                _finding(
+                    page,
+                    'label for="%s" has no matching id' % target,
+                )
+            )
+    for node in root.find_all():
+        for attr in ("aria-labelledby", "aria-describedby"):
+            raw = node.attrs.get(attr, "").strip()
+            if not raw:
+                continue
+            for ref in raw.split():
+                if ref not in ids:
+                    findings.append(
+                        _finding(
+                            page,
+                            '%s="%s" on <%s> has no matching id'
+                            % (attr, ref, node.tag),
+                        )
+                    )
+    return findings
+
+
 def _check_labels(page: Page, root) -> list[str]:
     findings = []
-    label_targets = {
-        node.attrs.get("for", "").strip()
-        for node in root.find_all("label")
-        if node.attrs.get("for", "").strip()
-    }
+    ids = _element_ids(root)
+    label_targets: dict[str, list] = {}
+    for label in root.find_all("label"):
+        target = label.attrs.get("for", "").strip()
+        if target and not _hidden(label) and _accessible_name(label):
+            label_targets.setdefault(target, []).append(label)
     for node in root.find_all():
         if node.tag == "input":
             kind = node.attrs.get("type", "text").lower()
@@ -375,7 +435,21 @@ def _check_labels(page: Page, root) -> list[str]:
         field_id = node.attrs.get("id", "").strip()
         if aria_label:
             continue
-        if field_id and field_id in label_targets:
+        labelled_by = node.attrs.get("aria-labelledby", "").strip().split()
+        if labelled_by and all(ref in ids for ref in labelled_by):
+            if any(_accessible_name(ids[ref][0]) for ref in labelled_by):
+                continue
+        if field_id and label_targets.get(field_id):
+            continue
+        parent = node.parent
+        wrapped = False
+        while parent is not None:
+            if parent.tag == "label":
+                if not _hidden(parent) and _accessible_name(parent):
+                    wrapped = True
+                break
+            parent = parent.parent
+        if wrapped:
             continue
         findings.append(
             _finding(
@@ -383,7 +457,7 @@ def _check_labels(page: Page, root) -> list[str]:
                 "%s has no label tied by for/id or aria-label%s"
                 % (
                     node.tag,
-                    (" (id=%s)" % field_id) if field_id else "",
+                    (" (id=%s)" % field_id) if field_id else " (missing id)",
                 ),
             )
         )
@@ -544,6 +618,7 @@ def check_page(page: Page) -> list[str]:
     root, _nodes = parse_dom(page.html)
     findings = []
     findings.extend(_check_document(page, root))
+    findings.extend(_check_ids(page, root))
     findings.extend(_check_skip_and_main(page, root))
     findings.extend(_check_labels(page, root))
     findings.extend(_check_controls(page, root))
@@ -753,9 +828,21 @@ def _contrast_pairs(css: str):
 
 
 def check_css(css: str | None = None) -> list[str]:
-    text = STYLE.read_text(encoding="utf-8") if css is None else css
+    if css is None:
+        text, problem = guard_files.read_text_file(
+            STYLE, ROOT, tree_root=STYLE.parent
+        )
+        if problem:
+            return ["FAIL: file=%s" % problem]
+        css = text or ""
+    text = css
+    if not text.strip():
+        return ["FAIL: stylesheet is empty"]
+    pairs = _contrast_pairs(text)
+    if not pairs:
+        return ["FAIL: stylesheet has no colour pairs to check"]
     findings = []
-    for selector, foreground, background, size, weight in _contrast_pairs(text):
+    for selector, foreground, background, size, weight in pairs:
         ratio = contrast_ratio(foreground, background)
         required = _required_ratio(size, weight)
         if ratio + 1e-9 < required:
@@ -801,12 +888,24 @@ def check_environment():
                     os.environ[key] = value
 
 
-def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
+def _public_state_pages(
+    client, app_main, store, tokens, errors: list[str] | None = None
+) -> list[Page]:
     client.cookies.clear()
     pages: list[Page] = []
+    local_errors: list[str] = []
+    if errors is None:
+        errors = local_errors
 
     def add(label: str, url: str, kind: str = "page") -> None:
-        answer = client.get(url, follow_redirects=False)
+        try:
+            answer = client.get(url, follow_redirects=False)
+        except Exception as error:  # noqa: BLE001 - report instead of skipping
+            errors.append(
+                "FAIL: page=%s url=%s could not be loaded: %s"
+                % (label, url, type(error).__name__)
+            )
+            return
         pages.append(Page(label, url, answer.text, kind))
 
     add("page: /", "/")
@@ -835,11 +934,18 @@ def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
     leave_token = "sampleLeaveToken0123456789"
     try:
         store.ensure_table()
-        store.add("a11y-check@example.com")
-        if store.set_leave_token("a11y-check@example.com", tokens.fingerprint(leave_token)):
-            add("leave result: removed", "/leave?token=" + leave_token, "status")
-    except Exception:
-        pass
+        if store.add("a11y-check@example.com") != "ok":
+            raise RuntimeError("could not seed the leave row")
+        if not store.set_leave_token(
+            "a11y-check@example.com", tokens.fingerprint(leave_token)
+        ):
+            raise RuntimeError("could not seed the leave token")
+        add("leave result: removed", "/leave?token=" + leave_token, "status")
+    except Exception as error:  # noqa: BLE001 - report instead of skipping
+        errors.append(
+            "FAIL: page=leave result: removed could not be loaded: %s"
+            % type(error).__name__
+        )
     return pages
 
 
@@ -1103,9 +1209,16 @@ def run(
                 from fastapi.testclient import TestClient
 
                 active_client = TestClient(app_obj.app)
+        setup_findings: list[str] = []
+        for problem in guard_files.public_file_problems(ROOT):
+            setup_findings.append("FAIL: file=%s" % problem)
         if pages is None:
             page_list = _public_state_pages(
-                active_client, app_obj, store_obj, tokens_obj
+                active_client,
+                app_obj,
+                store_obj,
+                tokens_obj,
+                errors=setup_findings,
             )
             page_list.extend(
                 _owner_pages(active_client, app_obj, CHECK_ENV["VACUA_OWNER_TOKEN"])
@@ -1118,11 +1231,27 @@ def run(
             )
         else:
             answer_list = list(answers)
-        css_text = STYLE.read_text(encoding="utf-8") if css is None else css
-        findings = check_pages(page_list)
+        style_findings: list[str] = []
+        if css is None:
+            css_text, style_problem = guard_files.read_text_file(
+                STYLE, ROOT, tree_root=STYLE.parent
+            )
+            if style_problem:
+                setup_findings.append("FAIL: file=%s" % style_problem)
+                css_text = ""
+            else:
+                css_text = css_text or ""
+                style_findings = check_css(css_text)
+        else:
+            css_text = css
+            style_findings = check_css(css_text)
+        findings = setup_findings + check_pages(page_list)
         findings.extend(check_answers(answer_list))
-        findings.extend(check_css(css_text))
-        pair_count = len(_contrast_pairs(css_text))
+        findings.extend(style_findings)
+        if not page_list:
+            findings.append("FAIL: no pages were checked")
+        findings = sorted(dict.fromkeys(findings))
+        pair_count = len(_contrast_pairs(css_text)) if css_text else 0
         for finding in findings:
             out(finding)
         if findings:
@@ -1147,9 +1276,14 @@ def run(
 
 def main(argv=None, out=print) -> int:
     if argv:
-        raise SystemExit("a11y_check takes no arguments")
-    return run(out=out)
+        out("Error: a11y_check takes no arguments")
+        return 1
+    try:
+        return run(out=out)
+    except Exception as error:  # noqa: BLE001 - one plain line, no traceback
+        out("FAIL: accessibility check could not run (%s)" % type(error).__name__)
+        return 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

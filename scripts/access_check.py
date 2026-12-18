@@ -29,6 +29,10 @@ from pathlib import Path
 from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import guard_files
 
 OWNER_TOKEN_CANARY = "access-owner-token-0123456789abcdef"
 SECRET_KEY_CANARY = "access-secret-key-0123456789abcdef"
@@ -164,6 +168,15 @@ def route_inventory(app_main) -> list[RouteSpec]:
         RouteSpec(method, path, classify_route(method, path))
         for method, path in real_route_keys(app_main)
     ]
+
+
+def public_file_findings() -> list[str]:
+    """Return one FAIL line for each unsafe public template or static file."""
+    findings = [
+        "FAIL Access check: file=%s" % problem
+        for problem in guard_files.public_file_problems(ROOT)
+    ]
+    return sorted(findings)
 
 
 def _load_app():
@@ -648,14 +661,27 @@ def check_site(app_main, store, tokens, content) -> tuple[list[str], int, int]:
                     }
                 else:
                     data = {}
-            response = _call(
-                client,
-                index,
-                spec.method,
-                request_path,
-                headers=headers,
-                data=data,
-            )
+            try:
+                response = _call(
+                    client,
+                    index,
+                    spec.method,
+                    request_path,
+                    headers=headers,
+                    data=data,
+                )
+            except Exception as error:  # noqa: BLE001 - report plainly
+                findings.append(
+                    "FAIL Access check: %s %s [%s] (%s) request failed: %s"
+                    % (
+                        spec.method,
+                        spec.path,
+                        spec.access,
+                        mode,
+                        type(error).__name__,
+                    )
+                )
+                continue
             findings.extend(
                 _validate_route_case(spec, mode, response, markers, content)
             )
@@ -679,22 +705,50 @@ def check_site(app_main, store, tokens, content) -> tuple[list[str], int, int]:
     )
     findings.extend(token_findings)
     cases += token_cases
+    if not inventory:
+        findings.append("FAIL Access check: no routes were checked")
     return findings, len(inventory), cases
 
 
 def run(out=print) -> int:
     with check_environment() as _folder:
+        try:
+            file_findings = public_file_findings()
+        except Exception as error:  # noqa: BLE001
+            out(
+                "FAIL Access check: could not check public files (%s)"
+                % type(error).__name__
+            )
+            return 1
+        if file_findings:
+            for finding in file_findings:
+                out(finding)
+            return 1
         app_main, store, tokens, content = _load_app()
+        template_findings = [
+            "FAIL Access check: file=%s" % problem
+            for problem in guard_files.template_env_problems(
+                app_main.templates.env, ROOT
+            )
+        ]
+        if template_findings:
+            for finding in sorted(template_findings):
+                out(finding)
+            return 1
         original_customers = app_main._owner_customers
         try:
             findings, route_count, case_count = check_site(
                 app_main, store, tokens, content
             )
         except Exception as error:
-            out("FAIL Access check: could not run the check: %s" % error)
+            out(
+                "FAIL Access check: could not run the check (%s)"
+                % type(error).__name__
+            )
             return 1
         finally:
             app_main._owner_customers = original_customers
+        findings = sorted(dict.fromkeys(findings))
         for finding in findings:
             out(finding)
         if findings:
@@ -713,8 +767,8 @@ def run(out=print) -> int:
 def list_routes(out=print) -> int:
     with check_environment() as _folder:
         app_main, _store, _tokens, _content = _load_app()
-        for spec in route_inventory(app_main):
-            out(spec.line())
+        for line in sorted(spec.line() for spec in route_inventory(app_main)):
+            out(line)
     return 0
 
 
@@ -723,11 +777,15 @@ def main(argv: list[str] | None = None, out=print) -> int:
     if args == ["--list"]:
         return list_routes(out=out)
     if args:
-        raise SystemExit("usage: python scripts/access_check.py [--list]")
+        out("Error: usage: python scripts/access_check.py [--list]")
+        return 1
     try:
         return run(out=out)
     except Exception as error:
-        out("FAIL Access check: could not start the check: %s" % error)
+        out(
+            "FAIL Access check: could not start the check (%s)"
+            % type(error).__name__
+        )
         return 1
 
 
