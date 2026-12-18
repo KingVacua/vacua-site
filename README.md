@@ -16,6 +16,26 @@ form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error
 text and colour contrast.
 
+## Run every check
+
+Run one command from the repo:
+
+```sh
+python scripts/self_check.py
+```
+
+It runs the public words check, link check, accessibility check, phone layout
+check, private route access check, settings check, launch checks and the full
+test suite. It prints one plain line per check. A failed or crashed check does
+not stop the rest. The last line is `All checks passed.` or `Failed: names.`.
+It exits non-zero on any failure.
+
+The workflow [.github/workflows/site-self-check.yml](.github/workflows/site-self-check.yml)
+runs the same command every Monday at 09:26 UTC and by hand. On a failure it
+opens one issue titled `Site self check failed`, assigned to KingVacua, with
+the failing check names and the plain output tail. Later failures add a comment
+to that issue. When a later run passes, it closes the issue.
+
 ## Keyboard and screen-reader visitors
 
 Every page has a skip link to the main content, one main heading and one main

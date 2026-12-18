@@ -1,0 +1,217 @@
+# Purpose: Run every site check weekly and keep one GitHub issue in step.
+# State: live
+name: site self check
+
+on:
+  schedule:
+    - cron: "26 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-self-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.self_check.outputs.status }}
+      failures: ${{ steps.self_check.outputs.failures }}
+      tail: ${{ steps.self_check.outputs.tail }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Run site self check
+        id: self_check
+        shell: bash
+        run: |
+          set -uo pipefail
+          set +e
+          python scripts/self_check.py > self-check.log 2>&1
+          STATUS=$?
+          set -e
+          LAST=$(tail -n 1 self-check.log)
+          FAILURES=""
+          if [ "$STATUS" -ne 0 ]; then
+            case "$LAST" in
+              Failed:*)
+                FAILURES=${LAST#Failed: }
+                FAILURES=${FAILURES%.}
+                ;;
+              *)
+                FAILURES="self_check"
+                ;;
+            esac
+          fi
+          {
+            printf 'status=%s\n' "$STATUS"
+            printf 'failures=%s\n' "$FAILURES"
+            printf 'tail<<SELF_CHECK_EOF\n'
+            tail -n 40 self-check.log
+            printf 'SELF_CHECK_EOF\n'
+          } >> "$GITHUB_OUTPUT"
+          if [ "$STATUS" -eq 0 ]; then
+            echo "Site self check passed."
+          else
+            cat self-check.log
+            exit "$STATUS"
+          fi
+
+  report:
+    needs: check
+    if: ${{ always() && needs.check.outputs.status != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open, comment on or close the self check issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          SELF_CHECK_STATUS: ${{ needs.check.outputs.status }}
+          SELF_CHECK_FAILURES: ${{ needs.check.outputs.failures }}
+          SELF_CHECK_TAIL: ${{ needs.check.outputs.tail }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.request
+
+          ISSUE_TITLE = "Site self check failed"
+          MARKER = "site-self-check"
+          ASSIGNEE = "KingVacua"
+          TIMEOUT = 20
+
+
+          def api(method, path, payload=None):
+              base = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+              repo = os.environ.get("GITHUB_REPOSITORY", "")
+              token = os.environ.get("GH_TOKEN", "")
+              url = base + "/repos/%s%s" % (repo, path)
+              data = None
+              headers = {
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + token,
+                  "User-Agent": "vacua-site-self-check/1",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              }
+              if payload is not None:
+                  data = json.dumps(payload).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              request = urllib.request.Request(
+                  url, data=data, headers=headers, method=method
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
+                      raw = answer.read().decode("utf-8")
+                      return json.loads(raw) if raw else None
+              except urllib.error.HTTPError as error:
+                  raise SystemExit("FAIL: GitHub issue call answered HTTP %s" % error.code)
+              except (urllib.error.URLError, TimeoutError, OSError):
+                  raise SystemExit("FAIL: GitHub issue call did not answer")
+
+
+          def open_issues():
+              items = api("GET", "/issues?state=open&per_page=100")
+              if not isinstance(items, list):
+                  return []
+              found = []
+              for item in items:
+                  if not isinstance(item, dict) or "pull_request" in item:
+                      continue
+                  body = str(item.get("body") or "")
+                  if MARKER in body and item.get("title") == ISSUE_TITLE:
+                      found.append(item)
+              return found
+
+
+          def failure_body(failures, tail):
+              text = tail.rstrip()
+              return "\n".join(
+                  (
+                      "<!-- %s -->" % MARKER,
+                      "Site self check failed.",
+                      "",
+                      "Failing checks: %s." % (failures or "unknown"),
+                      "",
+                      "Plain output tail:",
+                      "",
+                      "```text",
+                      text,
+                      "```",
+                      "",
+                  )
+              )
+
+
+          raw_status = os.environ.get("SELF_CHECK_STATUS", "").strip()
+          if not raw_status:
+              print("No self check result to report.")
+              sys.exit(0)
+          try:
+              status = int(raw_status)
+          except ValueError:
+              print("No self check result to report.")
+              sys.exit(0)
+
+          failures = os.environ.get("SELF_CHECK_FAILURES", "").strip()
+          tail = os.environ.get("SELF_CHECK_TAIL", "")
+          try:
+              issues = open_issues()
+              if status == 0:
+                  for item in issues:
+                      number = item.get("number")
+                      if number is None:
+                          continue
+                      api(
+                          "POST",
+                          "/issues/%s/comments" % number,
+                          {"body": "Site self check passed. Closing this issue."},
+                      )
+                      api("PATCH", "/issues/%s" % number, {"state": "closed"})
+                      print("Site self check passed. Closed issue #%s." % number)
+                  sys.exit(0)
+
+              body = failure_body(failures, tail)
+              if issues:
+                  number = issues[0].get("number")
+                  api("POST", "/issues/%s/comments" % number, {"body": body})
+                  print(
+                      "Site self check failed: %s. Commented on issue #%s."
+                      % (failures or "unknown", number)
+                  )
+                  sys.exit(0)
+              created = api(
+                  "POST",
+                  "/issues",
+                  {"title": ISSUE_TITLE, "body": body, "assignees": [ASSIGNEE]},
+              )
+              number = created.get("number") if isinstance(created, dict) else "?"
+              print(
+                  "Site self check failed: %s. Opened issue #%s."
+                  % (failures or "unknown", number)
+              )
+          except SystemExit:
+              raise
+          except Exception:
+              print("FAIL: GitHub issue call did not work")
+              sys.exit(1)
+          PY
