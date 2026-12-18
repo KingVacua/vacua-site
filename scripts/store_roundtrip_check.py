@@ -67,6 +67,9 @@ SAMPLE_ROWS = {
             "created_at": _stamp(2, 6),
             "verified": False,
             "mail_status": "mail not sent",
+            "intake_state": "failed",
+            "intake_code": "500",
+            "intake_attempted_at": _stamp(2, 5),
         }
     ],
     "confirmation_mails": [
@@ -130,6 +133,9 @@ COMPARE_COLUMNS = {
         "created_at",
         "verified",
         "mail_status",
+        "intake_state",
+        "intake_code",
+        "intake_attempted_at",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),

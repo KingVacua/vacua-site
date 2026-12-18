@@ -17,6 +17,7 @@ from form_helpers import with_form
 KEY = "test-key-0123456789abcdef"
 SENDER = "hello@example.com"
 OWNER = "owner@example.com"
+OWNER_TOKEN = "owner-token-0123456789abcdefghijklmn"
 TOKEN = "github_pat_intake_secret_token_123456"
 START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 REQUEST = {
@@ -50,6 +51,7 @@ def site(monkeypatch, tmp_path):
     monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "log")
     monkeypatch.setenv("VACUA_EMAIL_LOG", str(log_path))
     monkeypatch.setenv("VACUA_REQUEST_EMAIL", OWNER)
+    monkeypatch.setenv("VACUA_OWNER_TOKEN", OWNER_TOKEN)
     monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
     monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
     monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
@@ -284,3 +286,185 @@ def test_repo_setting_defaults_and_can_be_changed(monkeypatch):
     assert intake.dispatch_url() == (
         "https://api.github.com/repos/owner/other-repo/dispatches"
     )
+
+
+def intake_row(db_path, request_id=None):
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        query = (
+            "select id, intake_state, intake_code, intake_attempted_at"
+            " from service_requests"
+        )
+        params = ()
+        if request_id is not None:
+            query += " where id = ?"
+            params = (request_id,)
+        query += " order by id desc limit 1"
+        row = conn.execute(query, params).fetchone()
+    return dict(row) if row is not None else None
+
+
+def owner_page(client):
+    answer = client.get("/owner", params={"token": OWNER_TOKEN})
+    assert answer.status_code == 200
+    return answer
+
+
+def test_dispatch_on_records_sent_and_owner_page_shows_it(site, monkeypatch):
+    client, db_path, _log_path = site
+
+    def fake_urlopen(request, timeout=0):
+        return FakeResponse(204)
+
+    monkeypatch.setattr(intake.urllib.request, "urlopen", fake_urlopen)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 200
+    rows = request_rows(db_path)
+    assert len(rows) == 1
+    row = intake_row(db_path, rows[0][0])
+    assert row["intake_state"] == "sent"
+    assert row["intake_code"] == ""
+    assert row["intake_attempted_at"]
+    page = owner_page(client)
+    assert "Service request intake is on." in page.text
+    assert "Intake: sent at 2026-01-01 12:00 UTC." in page.text
+    assert TOKEN not in page.text
+    assert TOKEN.encode("utf-8") not in db_path.read_bytes()
+
+
+def test_dispatch_off_records_off_and_owner_page_shows_off(
+    site, monkeypatch
+):
+    client, db_path, _log_path = site
+    monkeypatch.delenv("VACUA_INTAKE_TOKEN", raising=False)
+    calls = []
+
+    def fake_urlopen(request, timeout=0):
+        calls.append(request)
+        return FakeResponse(204)
+
+    monkeypatch.setattr(intake.urllib.request, "urlopen", fake_urlopen)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 200
+    assert calls == []
+    rows = request_rows(db_path)
+    row = intake_row(db_path, rows[0][0])
+    assert row["intake_state"] == "off"
+    assert row["intake_code"] == ""
+    assert row["intake_attempted_at"]
+    page = owner_page(client)
+    assert "Service request intake is off." in page.text
+    assert "Intake: off (token is not set)" in page.text
+
+
+@pytest.mark.parametrize("status", [500, 403])
+def test_failed_http_records_failed_with_code_only_and_no_secret(
+    site, monkeypatch, status
+):
+    marker = "failure body canary 9f3a"
+    client, db_path, _log_path = site
+
+    def fake_urlopen(request, timeout=0):
+        body = ("failure " + TOKEN + " " + marker).encode("utf-8")
+        raise urllib.error.HTTPError(
+            request.full_url, status, "Error", {}, io.BytesIO(body)
+        )
+
+    monkeypatch.setattr(intake.urllib.request, "urlopen", fake_urlopen)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 200
+    rows = request_rows(db_path)
+    row = intake_row(db_path, rows[0][0])
+    assert row["intake_state"] == "failed"
+    assert row["intake_code"] == str(status)
+    assert row["intake_attempted_at"]
+    raw_store = db_path.read_bytes()
+    assert TOKEN.encode("utf-8") not in raw_store
+    assert marker.encode("utf-8") not in raw_store
+    page = owner_page(client)
+    assert "Service request intake is on." in page.text
+    assert "Intake: failed (HTTP %d)" % status in page.text
+    assert TOKEN not in page.text
+    assert marker not in page.text
+    assert "failure " not in page.text
+
+
+def test_old_service_request_without_intake_fields_still_renders(site):
+    client, db_path, _log_path = site
+    created = "2026-01-01T12:00:00+00:00"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("drop table if exists service_requests")
+        conn.execute(
+            "create table service_requests ("
+            " id integer primary key autoincrement,"
+            " name text not null,"
+            " email text not null,"
+            " repository text not null,"
+            " note text not null default '',"
+            " owner_note text not null default '',"
+            " address text not null default '',"
+            " handled_at text,"
+            " created_at text not null default (datetime('now')),"
+            " verified integer not null default 1,"
+            " mail_status text not null default ''"
+            ")"
+        )
+        conn.execute(
+            "insert into service_requests"
+            " (name, email, repository, note, created_at)"
+            " values (?, ?, ?, ?, ?)",
+            (
+                "Old Reader",
+                "old@example.com",
+                "https://example.org/acme/old-app",
+                "Old note.",
+                created,
+            ),
+        )
+
+    page = owner_page(client)
+
+    assert "Old Reader" in page.text
+    assert "old@example.com" in page.text
+    assert "Old note." in page.text
+    assert "Intake: not recorded." in page.text
+    assert "Service request intake is on." in page.text
+
+
+def test_public_pages_show_no_intake_detail(site, monkeypatch):
+    client, _db_path, _log_path = site
+
+    def fake_urlopen(request, timeout=0):
+        return FakeResponse(204)
+
+    monkeypatch.setattr(intake.urllib.request, "urlopen", fake_urlopen)
+    answer = client.post(
+        "/services/request",
+        data=with_form(REQUEST, "request"),
+        follow_redirects=False,
+    )
+    assert answer.status_code == 200
+
+    for path in ("/", "/services", "/services/sample", "/sample-report", "/contact"):
+        page = client.get(path)
+        assert page.status_code == 200, path
+        lowered = page.text.lower()
+        assert "intake" not in lowered, path
+        assert "pre-push-audit" not in lowered, path
+        assert "kingvacua" not in lowered, path
+        assert TOKEN.lower() not in lowered, path

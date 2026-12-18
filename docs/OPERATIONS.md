@@ -21,7 +21,14 @@ The token is sent only in the Authorization header. It is never written to a
 log line, an error message or a URL. A GitHub failure or timeout logs one plain
 warning with the status code only. The request stays saved, the mail path still
 runs, and the visitor sees the same saved answer. No request content goes to
-any other address, and no new data is stored.
+any other address. The store keeps only the plain intake outcome, the HTTP
+status code for a failure, and the time of the last try.
+
+The private `/owner` page shows one plain line at the top that says whether
+intake is on or off, based on the intake settings, with no values. Each service
+request shows its last intake outcome: sent, failed with the HTTP status code
+only, or off because the token is not set. It also shows the time of the last
+try. Older rows without an outcome show "not recorded".
 
 ## Environment values
 
