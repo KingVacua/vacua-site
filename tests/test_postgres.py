@@ -4,9 +4,12 @@ CI sets TEST_DATABASE_URL to a service container. Locally, start a Postgres and
 set the same variable, or these tests skip. Nothing here is mocked: every test
 talks to a real server with the real table.
 """
+import importlib.util
 import os
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -16,6 +19,7 @@ from app import limits, main, store, tokens
 from form_helpers import with_form
 
 URL = os.environ.get("TEST_DATABASE_URL", "").strip()
+ROOT = Path(__file__).resolve().parent.parent
 
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
 
@@ -336,6 +340,84 @@ def test_new_flood_limits_use_postgres():
                     (email, other),
                 )
             conn.commit()
+
+
+def load_script(name: str):
+    if name in sys.modules:
+        return sys.modules[name]
+    path = ROOT / "scripts" / (name + ".py")
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def pg_rows(url: str, schema: str, table: str, columns) -> list[tuple]:
+    with psycopg.connect(
+        url, options="-c search_path=" + schema, connect_timeout=10
+    ) as conn:
+        with conn.cursor() as cur:
+            cur.execute("select %s from %s" % (", ".join(columns), table))
+            return sorted(cur.fetchall(), key=repr)
+
+
+def test_store_backup_restore_roundtrip_in_postgres(tmp_path, monkeypatch):
+    checker = load_script("store_roundtrip_check")
+    backup_script = load_script("backup_store")
+    restore_script = load_script("restore_store")
+    source_schema = "backup_source_" + uuid.uuid4().hex[:10]
+    target_schema = "backup_target_" + uuid.uuid4().hex[:10]
+    with psycopg.connect(URL, autocommit=True) as admin:
+        with admin.cursor() as cur:
+            cur.execute("create schema " + source_schema)
+            cur.execute("create schema " + target_schema)
+
+    current = {"schema": source_schema}
+
+    def connect_current():
+        return psycopg.connect(
+            URL,
+            options="-c search_path=" + current["schema"],
+            connect_timeout=10,
+        )
+
+    monkeypatch.setattr(store, "_connect", connect_current)
+    try:
+        monkeypatch.setenv("DATABASE_URL", URL)
+        checker.fill_sample_store()
+        backup_path = tmp_path / "postgres-backup.json"
+        backup_lines: list[str] = []
+        assert backup_script.run(str(backup_path), out=backup_lines.append) == 0, (
+            backup_lines
+        )
+
+        current["schema"] = target_schema
+        restore_lines: list[str] = []
+        assert restore_script.run(str(backup_path), out=restore_lines.append) == 0, (
+            restore_lines
+        )
+        for table, columns in checker.COMPARE_COLUMNS.items():
+            assert pg_rows(
+                URL, source_schema, table, columns
+            ) == pg_rows(URL, target_schema, table, columns), table
+
+        assert store.add("post-restore-probe@example.com", "probe") == "ok"
+        with psycopg.connect(
+            URL, options="-c search_path=" + target_schema, connect_timeout=10
+        ) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id from waitlist where email = %s",
+                    ("post-restore-probe@example.com",),
+                )
+                row = cur.fetchone()
+        assert row is not None and int(row[0]) > 7
+    finally:
+        with psycopg.connect(URL, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute("drop schema if exists " + source_schema + " cascade")
+                cur.execute("drop schema if exists " + target_schema + " cascade")
 
 
 def test_old_postgres_table_gets_an_id_column():

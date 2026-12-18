@@ -108,6 +108,7 @@ def test_default_checks_run_every_site_check_in_order_and_include_tests():
         "a11y_check",
         "check_phone_layout",
         "access_check",
+        "store_roundtrip_check",
         "env_check",
         "launch_check",
         "launch_report",
