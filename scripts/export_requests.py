@@ -3,11 +3,13 @@
 
 Usage:
   python scripts/export_requests.py OUTPUT_PATH [--force] [--store STORE_PATH]
+  python scripts/export_requests.py --out OUTPUT_PATH [--force] [--store STORE_PATH]
 
 The store path comes from STORE_PATH or the DATABASE_URL setting, like
 scripts/export_waitlist.py. The output must stay outside app/ and its public
 static folder. It is never replaced unless --force is passed. Only the row
-count and the file path are printed.
+count and the file path are printed. Cells are made spreadsheet-safe with the
+shared helper in scripts/csv_safe.py.
 """
 from __future__ import annotations
 
@@ -17,15 +19,15 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_DIR = ROOT / "app"
-STATIC_DIR = APP_DIR / "static"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+SCRIPTS = Path(__file__).resolve().parent
+for _path in (str(SCRIPTS), str(ROOT)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 from app import store
+from csv_safe import public_path_refusal, safe_cell
 
 HEADER = (
     "created_at",
@@ -45,7 +47,7 @@ def write_csv(target: Path, rows: list[tuple[str, ...]], force: bool) -> None:
         writer = csv.writer(handle)
         writer.writerow(HEADER)
         for row in rows:
-            writer.writerow(row)
+            writer.writerow(tuple(safe_cell(cell) for cell in row))
 
     if force:
         descriptor, temp_name = tempfile.mkstemp(
@@ -85,41 +87,31 @@ def _store_label() -> str:
     if not dsn:
         return "no store path is set"
     if dsn.startswith("sqlite://"):
-        return store._sqlite_target() or "the SQLite store"
-    try:
-        parts = urlsplit(dsn)
-    except ValueError:
-        return "the store database"
-    host = parts.hostname or ""
-    name = parts.path.lstrip("/")
-    if host and name:
-        return "%s/%s" % (host, name)
-    if host:
-        return host
-    if name:
-        return name
+        target = store._sqlite_target()
+        if target and target != ":memory:":
+            name = Path(target).name
+            if name:
+                return name
+        return "the SQLite store"
     return "the store database"
-
-
-def _refused_public_path(target: Path) -> str:
-    if target == STATIC_DIR or target.is_relative_to(STATIC_DIR):
-        return "Refused: the output path is inside the public static folder."
-    if target == APP_DIR or target.is_relative_to(APP_DIR):
-        return "Refused: the output path is inside app/."
-    return ""
 
 
 def run(path: str, force: bool = False, out=print) -> int:
     raw_target = Path(path).expanduser()
     try:
+        plain_target = Path(os.path.abspath(raw_target))
         target = raw_target.resolve()
     except OSError:
         out("Export failed: could not use the output path.")
         return 1
 
-    refusal = _refused_public_path(target)
+    refusal = public_path_refusal(plain_target) or public_path_refusal(target)
     if refusal:
         out(refusal)
+        return 1
+
+    if target.is_dir():
+        out("Refused: the output path is a directory.")
         return 1
 
     if target.exists() and not force:
@@ -170,7 +162,12 @@ def main(argv: list[str] | None = None, out=print) -> int:
     parser = argparse.ArgumentParser(
         description="Export saved service requests to a UTF-8 CSV."
     )
-    parser.add_argument("path", help="output CSV path, outside app/")
+    parser.add_argument("path", nargs="?", help="output CSV path, outside app/")
+    parser.add_argument(
+        "--out",
+        dest="out_path",
+        help="output CSV path, outside app/",
+    )
     parser.add_argument(
         "--force",
         action="store_true",
@@ -181,17 +178,22 @@ def main(argv: list[str] | None = None, out=print) -> int:
         help="store path or database address; defaults to DATABASE_URL",
     )
     args = parser.parse_args(argv)
+    if args.path and args.out_path:
+        parser.error("give the output path once, as PATH or --out")
+    output_path = args.out_path or args.path
+    if not output_path:
+        parser.error("an output path is required")
     if args.store:
         previous = os.environ.get("DATABASE_URL")
         os.environ["DATABASE_URL"] = _store_url(args.store)
         try:
-            return run(args.path, args.force, out=out)
+            return run(output_path, args.force, out=out)
         finally:
             if previous is None:
                 os.environ.pop("DATABASE_URL", None)
             else:
                 os.environ["DATABASE_URL"] = previous
-    return run(args.path, args.force, out=out)
+    return run(output_path, args.force, out=out)
 
 
 if __name__ == "__main__":

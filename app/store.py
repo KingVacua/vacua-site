@@ -1416,9 +1416,23 @@ def _export_time(value) -> str:
     return str(value)
 
 
-def _export_optional_time(value) -> str:
+def _checked_export_time(value, column: str, required: bool) -> str:
     if value is None or value == "":
+        if required:
+            raise RuntimeError(
+                "a service request record has an invalid %s time" % column
+            )
         return ""
+    try:
+        stamp = _timestamp(value)
+    except (TypeError, ValueError, OverflowError):
+        raise RuntimeError(
+            "a service request record has an invalid %s time" % column
+        ) from None
+    if not isinstance(stamp, datetime):
+        raise RuntimeError(
+            "a service request record has an invalid %s time" % column
+        )
     return _export_time(value)
 
 
@@ -1488,8 +1502,20 @@ def service_request_export_rows() -> list[tuple[str, str, str, str, str, str, st
                         " and table_name = 'service_requests'"
                     )
                     columns = {str(row[0]) for row in cur.fetchall()}
-                if not {"name", "email", "repository"}.issubset(columns):
-                    raise RuntimeError("the service request table cannot be read")
+                required_columns = {
+                    "name",
+                    "email",
+                    "repository",
+                    "note",
+                    "created_at",
+                }
+                missing = sorted(required_columns - columns)
+                if missing:
+                    word = "column" if len(missing) == 1 else "columns"
+                    raise RuntimeError(
+                        "the service request table is missing required %s: %s"
+                        % (word, ", ".join(missing))
+                    )
 
                 def column(name: str, fallback: str = "null") -> str:
                     return name if name in columns else fallback
@@ -1537,9 +1563,13 @@ def service_request_export_rows() -> list[tuple[str, str, str, str, str, str, st
             row_id = int(row[0]) if row[0] is not None else 0
         except (TypeError, ValueError):
             row_id = 0
+        created_text = _checked_export_time(created_raw, "created_at", True)
+        attempted_text = _checked_export_time(
+            row[10], "intake_attempted_at", False
+        )
         rows.append(
             (
-                _export_optional_time(created_raw),
+                created_text,
                 str(row[2]),
                 str(row[3]),
                 str(row[4]),
@@ -1547,7 +1577,7 @@ def service_request_export_rows() -> list[tuple[str, str, str, str, str, str, st
                 status,
                 "" if row[8] is None else str(row[8]),
                 "" if row[9] is None else str(row[9]),
-                _export_optional_time(row[10]),
+                attempted_text,
                 _export_sort_time(created_raw),
                 row_id,
             )

@@ -38,19 +38,41 @@ Set `DATABASE_URL` to the same value the app uses, then run:
 
 ```sh
 python scripts/export_requests.py requests-2026-12-18.csv
+python scripts/export_requests.py --out requests-2026-12-18.csv
 ```
 
 The CSV has a header row and these columns in order: `created_at`, `name`,
 `email`, `repository`, `note`, `status`, `intake_state`, `intake_code`,
 `intake_attempted_at`. It uses UTF-8 CSV quoting, so commas and newlines in a
-note stay in one field. Rows are sorted by created time.
+note stay in one field. Rows are sorted by created time. Long fields are
+written intact, never cut in silence.
 
-The script refuses an output path inside `app/` or `app/static/`, and refuses
-to replace an existing file unless `--force` is passed. If the store cannot be
-read or has no service request table, it prints one plain line and writes no
-file. It prints only the row count and the output path, never a token or
-password. The file holds private request details, so keep it private and off
-the public repo.
+Both CSV exports pass every cell through `scripts/csv_safe.py`. A cell that
+starts with `=`, `+`, `-`, `@`, tab or carriage return gets one leading single
+quote, so a spreadsheet does not run it as a formula. Other control characters
+are removed, except newlines; the CR in a CRLF newline stays with it.
+
+`scripts/export_requests.py` refuses an output path inside `app/` or
+`app/static/`, including through a symlink, and refuses a directory or an
+existing file unless `--force` is passed. If the store cannot be read, has no
+service request table, is missing a required column, or has an invalid time
+value, it prints one plain line naming the file and problem and writes no file.
+It prints only the row count and the output path, never a token, password or
+database address. The file holds private request details, so keep it private
+and off the public repo.
+
+## Export waitlist
+
+`scripts/export_waitlist.py EXPORT_FOLDER OUTPUT_PATH` writes confirmed
+waitlist rows. It accepts `--out OUTPUT_PATH` in place of the positional path,
+and `--overwrite` to replace an existing file. The output must stay inside the
+export folder and outside `app/` and `app/static/`. A directory is refused, and
+a failed write leaves no partial file or temporary file. It uses the same
+safe-cell helper as the request export. A missing or unreadable waitlist table
+gives one plain line and writes no file. An unparseable waitlist time value is
+written as safe plain text.
+
+See `docs/audits/export-hardening.md` for the export safety audit.
 
 ## Environment values
 
