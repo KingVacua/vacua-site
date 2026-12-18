@@ -43,6 +43,10 @@ def default_checks(python: str = sys.executable) -> list[Check]:
         Check("a11y_check", (python, script("a11y_check.py"))),
         Check("check_phone_layout", (python, script("check_phone_layout.py"))),
         Check("access_check", (python, script("access_check.py"))),
+        Check(
+            "store_roundtrip_check",
+            (python, script("store_roundtrip_check.py")),
+        ),
         Check("env_check", (python, script("env_check.py"))),
         Check("launch_check", (python, script("launch_check.py"), "--allow-marked")),
         Check("launch_report", (python, script("launch_report.py"))),

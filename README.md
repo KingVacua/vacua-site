@@ -25,8 +25,8 @@ python scripts/self_check.py
 ```
 
 It runs the public words check, link check, accessibility check, phone layout
-check, private route access check, settings check, launch checks and the full
-test suite. It prints one plain line per check. A failed or crashed check does
+check, private route access check, store roundtrip check, settings check, launch
+checks and the full test suite. It prints one plain line per check. A failed or crashed check does
 not stop the rest. The last line is `All checks passed.` or `Failed: names.`.
 It exits non-zero on any failure.
 

@@ -86,6 +86,34 @@ or live setting without breaking links or tests. Keep one break test for each
 a11y rule in `tests/test_a11y_check.py`, and keep the CI step next to the words
 and links checks so the same break fails before merge.
 
+## Back up and restore the store
+
+`scripts/backup_store.py` writes all stored rows to one JSON file. The file
+has `schema_version` 1, a UTC `created_at` timestamp, and one list of rows for
+each stored table. It leaves out token fields and the token-only `leave_tokens`
+table, so the file has no secrets, tokens or cookies. It refuses plainly when
+the store cannot be read.
+
+```sh
+python scripts/backup_store.py store-backup.json
+```
+
+`scripts/restore_store.py` loads the file into a fresh or empty store. It
+refuses if the store already has rows, unless `--replace` is given. It also
+refuses a missing file, malformed JSON, a wrong schema version, unknown tables,
+unknown or missing fields, and a store that cannot be read. It checks the whole
+file before it changes the store.
+
+```sh
+python scripts/restore_store.py store-backup.json
+python scripts/restore_store.py store-backup.json --replace
+```
+
+The backup file holds email addresses and request details, so keep it private
+and delete copies you no longer need. Run
+`python scripts/store_roundtrip_check.py` to fill a temporary store, back it up,
+restore it into a second empty store and compare every row and field.
+
 ## Run every check
 
 Run one command from the repo:
@@ -95,8 +123,8 @@ python scripts/self_check.py
 ```
 
 It runs the existing checks in order: public words, links, accessibility,
-phone layout, private route access, settings, launch check, launch report,
-launch document check and the full test suite. It calls the existing scripts
+phone layout, private route access, store roundtrip, settings, launch check,
+launch report, launch document check and the full test suite. It calls the existing scripts
 and does not copy their rules. It prints one plain line per check and a last
 line of `All checks passed.` or `Failed: names.`. It exits non-zero on any
 failure. One failed or crashed check does not stop the rest, so one run shows

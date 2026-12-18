@@ -171,7 +171,7 @@ or the list is lost, confirmed rows included. Step 14 covers this.
 The workflow `.github/workflows/site-self-check.yml` runs every site check each
 Monday at 09:26 UTC and by hand. It runs `python scripts/self_check.py`, then
 checks the public words, links, accessibility, phone layout, private route
-access, settings and launch files, and the full test suite. One failed or
+access, store roundtrip, settings and launch files, and the full test suite. One failed or
 crashed check does not stop the rest.
 
 On success it prints one quiet line and opens nothing. On failure it opens one
