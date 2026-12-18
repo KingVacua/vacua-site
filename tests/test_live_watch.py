@@ -531,16 +531,18 @@ def test_real_launch_doc_has_the_fallback_address_and_the_watch_variable():
 def test_other_workflows_have_no_write_permissions():
     paths = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
     assert paths
+    issue_writers = {"live-watch.yml", "site-self-check.yml"}
     for path in paths:
-        if path == WORKFLOW:
-            continue
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         permissions = data.get("permissions") or {}
         for name, level in permissions.items():
             assert level == "read", (path.name, name, level)
         for job in (data.get("jobs") or {}).values():
             for name, level in (job.get("permissions") or {}).items():
-                assert level == "read", (path.name, name, level)
+                if name == "issues" and path.name in issue_writers:
+                    assert level == "write", (path.name, name, level)
+                else:
+                    assert level == "read", (path.name, name, level)
 
 
 @pytest.mark.parametrize(

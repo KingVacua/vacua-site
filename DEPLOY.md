@@ -166,6 +166,25 @@ or the list is lost, confirmed rows included. Step 14 covers this.
       or the empty key. Fix it and run the check again. Never share a free
       database; Render deletes it after about 30 days.
 
+## Weekly self check
+
+The workflow `.github/workflows/site-self-check.yml` runs every site check each
+Monday at 09:26 UTC and by hand. It runs `python scripts/self_check.py`, then
+checks the public words, links, accessibility, phone layout, private route
+access, settings and launch files, and the full test suite. One failed or
+crashed check does not stop the rest.
+
+On success it prints one quiet line and opens nothing. On failure it opens one
+issue titled `Site self check failed`, with marker `site-self-check`, assigned
+to KingVacua. The issue names the failing checks and shows the plain output
+tail. Later failures add a comment to the same open issue. When a later run
+passes, it closes the issue.
+
+To fix a failed self check, run `python scripts/self_check.py` from the repo.
+Read the `FAIL` line for each named check, fix it, and run the command again
+until the last line says `All checks passed.`. Then push the fix. The next green
+run closes the issue.
+
 ## Keep a copy of the list
 
 The waitlist lives in one database. Export a copy by hand after a signup burst

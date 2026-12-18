@@ -86,3 +86,27 @@ or live setting without breaking links or tests. Keep one break test for each
 a11y rule in `tests/test_a11y_check.py`, and keep the CI step next to the words
 and links checks so the same break fails before merge.
 
+## Run every check
+
+Run one command from the repo:
+
+```sh
+python scripts/self_check.py
+```
+
+It runs the existing checks in order: public words, links, accessibility,
+phone layout, private route access, settings, launch check, launch report,
+launch document check and the full test suite. It calls the existing scripts
+and does not copy their rules. It prints one plain line per check and a last
+line of `All checks passed.` or `Failed: names.`. It exits non-zero on any
+failure. One failed or crashed check does not stop the rest, so one run shows
+every problem. A crash counts as a fail with the check name and no traceback.
+
+The workflow `.github/workflows/site-self-check.yml` runs the same command
+every Monday at 09:26 UTC and by hand. On success it prints one quiet line and
+opens no issue. On failure it opens one issue titled `Site self check failed`,
+with marker `site-self-check`, assigned to KingVacua, with the failing check
+names and the plain output tail. Later failures add a comment to the same open
+issue. When a later run passes, it closes the issue. Run the command locally,
+read the named check, fix it, and push the fix.
+
