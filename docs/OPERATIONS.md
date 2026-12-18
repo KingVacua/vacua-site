@@ -30,6 +30,28 @@ request shows its last intake outcome: sent, failed with the HTTP status code
 only, or off because the token is not set. It also shows the time of the last
 try. Older rows without an outcome show "not recorded".
 
+## Export service requests
+
+`scripts/export_requests.py` writes saved service requests to one private CSV
+file. It reads `DATABASE_URL` the same way `scripts/export_waitlist.py` does.
+Set `DATABASE_URL` to the same value the app uses, then run:
+
+```sh
+python scripts/export_requests.py requests-2026-12-18.csv
+```
+
+The CSV has a header row and these columns in order: `created_at`, `name`,
+`email`, `repository`, `note`, `status`, `intake_state`, `intake_code`,
+`intake_attempted_at`. It uses UTF-8 CSV quoting, so commas and newlines in a
+note stay in one field. Rows are sorted by created time.
+
+The script refuses an output path inside `app/` or `app/static/`, and refuses
+to replace an existing file unless `--force` is passed. If the store cannot be
+read or has no service request table, it prints one plain line and writes no
+file. It prints only the row count and the output path, never a token or
+password. The file holds private request details, so keep it private and off
+the public repo.
+
 ## Environment values
 
 | Key | Required | Default | What it does |
