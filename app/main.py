@@ -671,9 +671,10 @@ def _send_intake_request(
     note: str,
     request_id: int | None,
 ) -> None:
-    """Send the intake dispatch without letting any error reach the visitor."""
+    """Send one intake dispatch and record its plain outcome for the owner."""
+    state, code = "failed", ""
     try:
-        intake.send_request(
+        state, code = intake.send_request_outcome(
             name,
             email,
             repository,
@@ -682,6 +683,11 @@ def _send_intake_request(
         )
     except Exception:
         logger.warning("service request intake failed: status unknown")
+    if request_id is not None:
+        try:
+            store.set_service_request_intake(request_id, state, code)
+        except Exception:
+            logger.warning("service request intake record failed")
 
 
 @app.post("/services/request")
@@ -836,6 +842,7 @@ def owner_page(request: Request, done: str = ""):
             "unverified_count": unverified_count,
             "done_line": owner.DONE_LINES.get(done, ""),
             "load_error": load_error,
+            "intake_on": intake.configured(),
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
             "form_token": owner.form_token(session_value),
         },

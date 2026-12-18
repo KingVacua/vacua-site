@@ -106,6 +106,9 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists verified boolean not null default true",
     "alter table service_requests add column if not exists mail_status text not null default ''",
     "alter table service_requests add column if not exists address text not null default ''",
+    "alter table service_requests add column if not exists intake_state text not null default ''",
+    "alter table service_requests add column if not exists intake_code text not null default ''",
+    "alter table service_requests add column if not exists intake_attempted_at timestamptz",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -396,6 +399,20 @@ def _sqlite_ensure_service_columns(conn) -> None:
             cur.execute(
                 "alter table service_requests add column address"
                 " text not null default ''"
+            )
+        if "intake_state" not in columns:
+            cur.execute(
+                "alter table service_requests add column intake_state"
+                " text not null default ''"
+            )
+        if "intake_code" not in columns:
+            cur.execute(
+                "alter table service_requests add column intake_code"
+                " text not null default ''"
+            )
+        if "intake_attempted_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column intake_attempted_at text"
             )
 
 
@@ -816,6 +833,16 @@ def _date_only(value) -> str:
         return str(value)[:10]
 
 
+def _date_time_text(value) -> str:
+    if value is None or value == "":
+        return ""
+    try:
+        stamp = _timestamp(value)
+        return stamp.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    except Exception:
+        return str(value)[:16]
+
+
 def owner_waitlist(limit: int = 100) -> list[dict]:
     """Newest waitlist signups first, for the owner page."""
     if not enabled():
@@ -861,7 +888,8 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 "select id, name, email, repository, note, owner_note,"
-                " handled_at, created_at, verified, mail_status"
+                " handled_at, created_at, verified, mail_status,"
+                " intake_state, intake_code, intake_attempted_at"
                 " from service_requests"
                 " order by created_at desc, id desc limit %s",
                 (int(limit),),
@@ -879,6 +907,9 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
             "date": _date_only(row[7]),
             "verified": bool(row[8]),
             "mail_status": str(row[9] or ""),
+            "intake_state": str(row[10] or ""),
+            "intake_code": str(row[11] or ""),
+            "intake_attempted_at": _date_time_text(row[12]),
         }
         for row in rows
     ]
@@ -894,6 +925,32 @@ def mark_service_request_handled(request_id: int) -> bool:
             cur.execute(
                 "update service_requests set handled_at = %s where id = %s",
                 (_now(), int(request_id)),
+            )
+            changed = cur.rowcount
+        conn.commit()
+    return bool(changed)
+
+
+def set_service_request_intake(
+    request_id: int, state: str, code: str = ""
+) -> bool:
+    """Store the intake outcome, status code only and attempt time."""
+    if not enabled():
+        return False
+    ensure_table()
+    clean_state = str(state or "").strip().lower()
+    if clean_state not in ("sent", "off", "failed"):
+        clean_state = "failed"
+    clean_code = str(code or "").strip()
+    if clean_state != "failed" or not clean_code.isdigit():
+        clean_code = ""
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "update service_requests set intake_state = %s,"
+                " intake_code = %s, intake_attempted_at = %s"
+                " where id = %s",
+                (clean_state, clean_code, _now(), int(request_id)),
             )
             changed = cur.rowcount
         conn.commit()

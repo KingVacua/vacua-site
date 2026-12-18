@@ -15,6 +15,7 @@
 <main id="main" tabindex="-1">
   <p class="eyebrow">Owner</p>
   <h1>Requests and signups</h1>
+  <p>Service request intake is {% if intake_on %}on{% else %}off{% endif %}.</p>
   {% if done_line %}<p class="lede" role="status" aria-live="polite">{{ done_line }}</p>{% endif %}
   {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
   <p>Refused posts: {{ refused_count }}</p>
@@ -54,6 +55,10 @@
       <div>{{ req.date }} — {{ req.name }} — {{ req.email }} — {{ req.repository }}{% if req.note %} — {{ req.note }}{% endif %}</div>
       <p>Status: {% if not req.verified %}Unverified{% elif req.handled %}Handled{% else %}Open{% endif %}</p>
       {% if req.mail_status %}<p>Mail: {{ req.mail_status }}</p>{% endif %}
+      {% if req.intake_state == 'sent' %}<p>Intake: sent{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+      {% elif req.intake_state == 'failed' %}<p>Intake: failed{% if req.intake_code %} (HTTP {{ req.intake_code }}){% else %} (no HTTP status){% endif %}{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+      {% elif req.intake_state == 'off' %}<p>Intake: off (token is not set){% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+      {% else %}<p>Intake: not recorded.</p>{% endif %}
       {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
       {% if not req.handled %}
       <form method="post" action="/owner/requests/{{ req.id }}/handled">
