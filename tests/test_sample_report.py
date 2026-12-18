@@ -1,7 +1,11 @@
 """Tests for the public sample report page and its phone-width check."""
 import importlib.util
+import re
+import subprocess
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import pytest
@@ -218,6 +222,35 @@ def test_phone_layout_checker_accepts_sample_report(client):
     assert layout.check_page(html, css) == []
 
 
+def test_phone_layout_checker_fails_when_one_rendered_element_is_widened(client):
+    html = client.get("/services").text.replace(
+        "</main>", '<div style="width: 900px">Too wide</div></main>'
+    )
+    lines = []
+
+    status = layout.run(
+        out=lines.append,
+        pages=[layout.Page("page: /services widened", "/services", html)],
+        answers=[],
+        css=STYLE.read_text(encoding="utf-8"),
+    )
+
+    assert status == 1, lines
+    assert any(
+        "page=page: /services widened" in line
+        and "inline width 900px" in line
+        for line in lines
+    ), lines
+
+
+def test_phone_layout_checker_catches_long_word_in_plain_answer():
+    problems = layout.check_answer(
+        layout.FormAnswer("answer: test", "a" * 60)
+    )
+
+    assert any("long unbroken word" in item for item in problems), problems
+
+
 def test_phone_layout_checker_catches_fixed_width():
     html = (
         '<html><head><meta name="viewport" content="width=device-width">'
@@ -290,29 +323,84 @@ def test_phone_layout_checker_catches_long_word_table_and_inline_width():
     assert "inline width 900px" in inline_problems, inline_problems
 
 
-def test_phone_layout_command_fails_when_page_cannot_be_read(monkeypatch):
-    def broken(url):
-        raise OSError("offline")
+def test_phone_layout_command_fails_when_pages_cannot_render(monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("offline")
 
-    monkeypatch.setattr(layout, "fetch", broken)
+    monkeypatch.setattr(layout, "render_site", broken)
     lines = []
 
-    status = layout.main(["http://127.0.0.1:9"], out=lines.append)
-
-    assert status == 1
-    assert lines[0].startswith("FAIL Phone layout: could not read the page"), lines
-
-
-def test_phone_layout_command_fails_on_bad_page(monkeypatch):
-    def fake_fetch(url):
-        if url.endswith("/sample-report"):
-            return "<html><body><p>%s</p></body></html>" % ("a" * 60)
-        return PHONE_CSS
-
-    monkeypatch.setattr(layout, "fetch", fake_fetch)
-    lines = []
-
-    status = layout.main(["http://127.0.0.1:9"], out=lines.append)
+    status = layout.main([], out=lines.append)
 
     assert status == 1, lines
-    assert any(line.startswith("FAIL Phone layout:") for line in lines), lines
+    assert lines[0].startswith("FAIL Phone layout: could not render the pages"), lines
+
+
+def test_real_site_passes_phone_layout_check_with_all_public_states():
+    answer = subprocess.run(
+        [sys.executable, str(LAYOUT_SCRIPT)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+
+    assert answer.returncode == 0, answer.stdout + answer.stderr
+    assert answer.stdout.startswith("PASS Phone layout:"), answer.stdout
+    assert "FAIL" not in answer.stdout
+    match = re.search(
+        r"PASS Phone layout: (\d+) pages and (\d+) form answers checked",
+        answer.stdout,
+    )
+    assert match, answer.stdout
+    assert int(match.group(1)) >= 25
+    assert int(match.group(2)) >= 13
+
+
+def test_phone_layout_page_list_matches_real_public_routes():
+    with layout.check_environment():
+        client = TestClient(main.app)
+        pages, answers = layout.render_site(
+            client, main, main.store, main.tokens
+        )
+
+    rendered_paths = {urlsplit(page.url).path for page in pages}
+    real_routes = {
+        route.path
+        for route in main.app.routes
+        if "GET" in (getattr(route, "methods", None) or set())
+        and getattr(route, "path", "") in main.PUBLIC_PAGES
+    }
+    assert real_routes == set(main.PUBLIC_PAGES)
+    assert real_routes <= rendered_paths
+    assert set(layout.public_page_paths(main)) == real_routes
+
+    urls = {page.url for page in pages}
+    for url in (
+        "/?joined=1&mail=sent",
+        "/?error=expired",
+        "/?error=link",
+        "/?already=1",
+        "/leave",
+        "/no-such-page",
+    ):
+        assert url in urls, url
+    assert any(url.startswith("/leave?token=") for url in urls)
+
+    labels = {answer.label for answer in answers}
+    for label in (
+        "waitlist answer: bad_form",
+        "waitlist answer: too_big",
+        "waitlist answer: too_long",
+        "waitlist answer: too_many",
+        "services answer: bad_form",
+        "services answer: too_big",
+        "services answer: too_long",
+        "services answer: name",
+        "services answer: email",
+        "services answer: repository",
+        "services answer: sent",
+        "services answer: too_many",
+        "services answer: unavailable",
+    ):
+        assert label in labels, label
