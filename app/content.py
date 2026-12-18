@@ -31,18 +31,18 @@ CONTENT = {
     },
     "home": {
         "title": "VacuaInterval — one universe, a novel and a game",
-        "description": "VacuaInterval is one universe. A graphic novel and a co-op game, Rift Wardens, grow from one shared canon.",
+        "description": "VacuaInterval is one universe. A graphic novel and a co-op game, Unacceptable Online, grow from one shared canon.",
         "eyebrow": "VacuaInterval",
         "headline_line_one": "One universe.",
         "headline_line_two": "A novel and a game.",
-        "lead": "A graphic novel, and a co-op game called Rift Wardens. Both grow from one shared canon, so the world keeps one shape in both.",
+        "lead": "A graphic novel, and a co-op game called Unacceptable Online. Both grow from one shared canon, so the world keeps one shape in both.",
         "cards": (
             {
                 "heading": "The graphic novel",
                 "body": "Script, panels and lettering. In production now.",
             },
             {
-                "heading": "Rift Wardens",
+                "heading": "Unacceptable Online",
                 "body": "A co-op game in the same world. Same rules, its own play.",
             },
             {
@@ -101,7 +101,7 @@ CONTENT = {
         "description": "What VacuaInterval is: one universe, with a graphic novel and a co-op game sharing one canon.",
         "eyebrow": "The universe",
         "heading": "One universe, one canon.",
-        "lead": "VacuaInterval is one universe. A graphic novel and a co-op game called Rift Wardens grow from one shared canon.",
+        "lead": "VacuaInterval is one universe. A graphic novel and a co-op game called Unacceptable Online grow from one shared canon.",
         "body": "Characters, factions, timeline and style sit in one place. Neither product makes its own version.",
     },
     "novel": {
@@ -114,11 +114,11 @@ CONTENT = {
         "link": "Join the list for the first pages",
     },
     "game": {
-        "title": "Rift Wardens — VacuaInterval",
-        "description": "Rift Wardens is a co-op game in the VacuaInterval universe, in development. Join the list for the first playtest.",
-        "eyebrow": "Rift Wardens",
-        "heading": "Rift Wardens",
-        "lead": "Rift Wardens is a co-op game in the VacuaInterval universe.",
+        "title": "Unacceptable Online — VacuaInterval",
+        "description": "Unacceptable Online is a co-op game in the VacuaInterval universe, in development. Join the list for the first playtest.",
+        "eyebrow": "Unacceptable Online",
+        "heading": "Unacceptable Online",
+        "lead": "Unacceptable Online is a co-op game in the VacuaInterval universe.",
         "body": "It is in development. Same rules, its own play.",
         "link": "Join the list for the first playtest",
     },
@@ -128,7 +128,7 @@ CONTENT = {
         "eyebrow": "The AI workforce",
         "heading": "More work. People still lead.",
         "lead": "AI workers will do more of the work. People keep the choices and the pay, and what people build stays theirs.",
-        "body": "VacuaInterval is one universe: a graphic novel and a co-op game called Rift Wardens. It is a place to show what people and AI workers can make together when people stay in charge.",
+        "body": "VacuaInterval is one universe: a graphic novel and a co-op game called Unacceptable Online. It is a place to show what people and AI workers can make together when people stay in charge.",
         "points_heading": "What stays with people",
         "points": (
             "The final say on what gets made.",
