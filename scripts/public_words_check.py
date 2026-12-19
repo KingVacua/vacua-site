@@ -120,6 +120,15 @@ BANNED_WORDS = (
     "private",
     "do not publish",
     "note to owner",
+    "Jermont",
+    "Buffy",
+    "Freebuff",
+    "Apollyon",
+    "staff",
+    "employee",
+    "ticket",
+    "acme/widgets",
+    "example-owner",
 )
 
 BANNED_PATTERNS = (
@@ -155,10 +164,24 @@ BANNED_PATTERNS = (
         ),
     ),
     (
+        "repo URL",
+        re.compile(
+            r"(?i)git@[\w.-]+:\S+|"
+            r"https?://(?:www\.)?(?:github|gitlab|bitbucket|codeberg)\.[\w.-]+/\S+"
+        ),
+    ),
+    (
         "commit id",
         re.compile(
-            r"(?i)(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])|"
+            r"(?i)(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])|"
             r"/(?:commit|commits|tree|blob)/[0-9a-f]{7,40}\b"
+        ),
+    ),
+    (
+        "internal id",
+        re.compile(
+            r"(?i:\b(?:chr|req|pr|issue|task|ticket|job|run|audit|int|id)[-_# ]?\d{1,10}\b)|"
+            r"\b(?!UTF-(?:8|16|32)\b)[A-Z]{2,8}-\d{1,10}\b"
         ),
     ),
     (
@@ -181,6 +204,10 @@ BANNED_PATTERNS = (
 SAMPLE_REPORT_BANNED_WORDS = ("key", "note")
 SAMPLE_REPORT_BANNED_PATTERNS = (
     ("note to owner", re.compile(r"\bFixed\b")),
+    (
+        "date",
+        re.compile(r"\b(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}\b"),
+    ),
 )
 
 ALLOWED_LEAVE_HREF = re.compile(r'href=(["\'])/leave\?token=[A-Za-z0-9_-]+\1')
@@ -462,7 +489,8 @@ def scan(pages: list[tuple[str, str]]) -> list[str]:
             continue
         for word in find_banned_words(html):
             findings.append("%s: %s" % (page_name, word))
-        if "sample report" in page_name.lower():
+        label = re.sub(r"[-_]+", " ", page_name.lower())
+        if "sample report" in label:
             for word in find_sample_report_leaks(html):
                 findings.append("%s: %s" % (page_name, word))
     findings.extend(direction_findings(pages))
@@ -535,6 +563,22 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         },
     }
     specs.append(("page: canon panel", "home", "index.html", {**page, "panel": panel}))
+    try:
+        from app import canon as canon_module
+
+        if Path(canon_module.PANEL).is_file():
+            real_panel = canon_module.panel()
+            if real_panel is not None:
+                specs.append(
+                    (
+                        "page: canon panel (real)",
+                        "home",
+                        "index.html",
+                        {**page, "panel": real_panel},
+                    )
+                )
+    except Exception:
+        pass
 
     for template_name, label, page_name in (
         ("universe.html", "page: universe", "universe"),
@@ -771,6 +815,29 @@ def main(
                 )
                 assets = []
             render_errors: list[str] = []
+            if str(ROOT) not in sys.path:
+                sys.path.insert(0, str(ROOT))
+            try:
+                from app import canon as canon_module
+                from app import sample_report as sample_module
+
+                try:
+                    sample_module.validate()
+                except Exception:  # noqa: BLE001
+                    render_errors.append(
+                        "page: sample report: sample report data is not valid"
+                    )
+                panel_path = Path(canon_module.PANEL)
+                if panel_path.exists() or panel_path.is_symlink():
+                    if canon_module.panel() is None:
+                        render_errors.append(
+                            "page: canon panel: canon data is not valid"
+                        )
+            except Exception as error:  # noqa: BLE001
+                render_errors.append(
+                    "page: canon panel: canon data could not be checked (%s)"
+                    % type(error).__name__
+                )
             try:
                 rendered = render_public_pages(errors=render_errors)
             except Exception as error:  # noqa: BLE001
