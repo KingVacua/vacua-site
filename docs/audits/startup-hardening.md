@@ -20,9 +20,11 @@ Render settings did not change.
 ## CI coverage
 
 The existing `Container start` job now checks that the built image stops with
-one plain `Error:` line, no traceback and no echoed value for a missing
-database URL, a bad base URL, a short owner token and a malformed Postgres URL.
-No workflow was added and the job names and pinned actions are unchanged.
+the stable `STARTUP SETTING ERROR` marker, non-zero exit code, no traceback and
+no echoed value for a missing database URL, a bad base URL, a short owner token
+and a malformed Postgres URL. The human `Error:` sentence is unchanged and is
+checked by the startup tests, not by the workflow. No workflow was added and the
+job names and pinned actions are unchanged.
 
 ## Residual notes
 

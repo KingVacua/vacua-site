@@ -93,10 +93,7 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "parse_blueprint",
         "/healthz",
         "scripts/smoke_live.py",
-        "missing required setting: DATABASE_URL",
-        "Error: invalid setting: VACUA_BASE_URL",
-        "Error: invalid setting: VACUA_OWNER_TOKEN",
-        "Error: invalid setting: DATABASE_URL",
+        "STARTUP SETTING ERROR",
         "check_bad",
         "GITHUB_STEP_SUMMARY",
         "Image size:",
@@ -127,6 +124,14 @@ def test_ci_container_job_checks_bad_startup_settings_plainly():
     assert "Traceback" in job
     assert "ci-bad-secret" in job
     assert job.count("check_bad \"") >= 3
+
+
+def test_ci_container_job_matches_marker_not_startup_sentences():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    job = text[text.index("\n  container:") :]
+    assert job.count('grep -F "STARTUP SETTING ERROR"') >= 2
+    assert "missing required setting:" not in job
+    assert "invalid setting:" not in job
 
 
 def test_ci_unit_job_runs_phone_layout_check():

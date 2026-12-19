@@ -611,16 +611,15 @@ jobs:
             echo "Container started without DATABASE_URL."
             exit 1
           fi
-          echo "$OUTPUT" | grep -F "Error: missing required setting: DATABASE_URL" >/dev/null
+          echo "$OUTPUT" | grep -F "STARTUP SETTING ERROR" >/dev/null
           if echo "$OUTPUT" | grep -q "Traceback"; then
             echo "Missing setting printed a traceback."
             exit 1
           fi
           check_bad() {
             NAME="$1"
-            EXPECT="$2"
-            LEAK="$3"
-            shift 3
+            LEAK="$2"
+            shift 2
             set +e
             OUTPUT=$(docker run --rm --network host --env-file .container.env -e PORT=8001 "$@" vacua-site:ci 2>&1)
             STATUS=$?
@@ -630,7 +629,7 @@ jobs:
               echo "$NAME did not stop the container."
               exit 1
             fi
-            echo "$OUTPUT" | grep -F "$EXPECT" >/dev/null
+            echo "$OUTPUT" | grep -F "STARTUP SETTING ERROR" >/dev/null
             if echo "$OUTPUT" | grep -F "$LEAK" >/dev/null; then
               echo "$NAME echoed its value."
               exit 1
@@ -640,9 +639,9 @@ jobs:
               exit 1
             fi
           }
-          check_bad "Bad base URL" "Error: invalid setting: VACUA_BASE_URL" "vacua-site.onrender.com" -e "VACUA_BASE_URL=vacua-site.onrender.com"
-          check_bad "Short owner token" "Error: invalid setting: VACUA_OWNER_TOKEN" "short-owner-ci-token" -e "VACUA_OWNER_TOKEN=short-owner-ci-token"
-          check_bad "Bad database URL" "Error: invalid setting: DATABASE_URL" "ci-bad-secret" -e "DATABASE_URL=postgresql://ci-user:ci-bad-secret@[bad/db"
+          check_bad "Bad base URL" "vacua-site.onrender.com" -e "VACUA_BASE_URL=vacua-site.onrender.com"
+          check_bad "Short owner token" "short-owner-ci-token" -e "VACUA_OWNER_TOKEN=short-owner-ci-token"
+          check_bad "Bad database URL" "ci-bad-secret" -e "DATABASE_URL=postgresql://ci-user:ci-bad-secret@[bad/db"
       - name: Stop container
         if: always()
         run: docker rm --force vacua-site-ci >/dev/null 2>&1 || true

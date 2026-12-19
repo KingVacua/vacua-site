@@ -21,7 +21,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, store
+from app import main, startup, store
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -130,11 +130,12 @@ def assert_one_error_line(result: subprocess.CompletedProcess, setting: str) -> 
     assert result.returncode != 0
     output = output_text(result)
     lines = [line for line in output.splitlines() if line.strip()]
-    assert len(lines) == 1, lines
-    assert lines[0].startswith("Error: "), lines[0]
-    assert setting in lines[0], lines[0]
+    assert len(lines) == 2, lines
+    assert lines[0] == startup.SETTING_ERROR_MARKER, lines[0]
+    assert lines[1].startswith("Error: "), lines[1]
+    assert setting in lines[1], lines[1]
     assert "Traceback" not in output
-    return lines[0]
+    return lines[1]
 
 
 def assert_no_secrets(text: str, secrets: dict[str, str]) -> None:
@@ -250,11 +251,34 @@ def test_no_environment_stops_with_one_error_line_naming_all_required():
     assert result.returncode != 0
     output = output_text(result)
     lines = [line for line in output.splitlines() if line.strip()]
-    assert len(lines) == 1, lines
-    assert lines[0].startswith("Error: "), lines[0]
+    assert len(lines) == 2, lines
+    assert lines[0] == startup.SETTING_ERROR_MARKER, lines[0]
+    assert lines[1].startswith("Error: "), lines[1]
     for name in REQUIRED:
-        assert name in lines[0], (name, lines[0])
+        assert name in lines[1], (name, lines[1])
     assert "Traceback" not in output
+
+
+def test_startup_error_prints_stable_marker_with_unchanged_human_sentence(tmp_path):
+    assert startup.SETTING_ERROR_MARKER == "STARTUP SETTING ERROR"
+    port = free_port()
+    env = clean_env(port, tmp_path / "missing.db")
+    env.pop("DATABASE_URL", None)
+    result = run_failure(env)
+    lines = [line for line in output_text(result).splitlines() if line.strip()]
+    assert lines == [
+        startup.SETTING_ERROR_MARKER,
+        "Error: missing required setting: DATABASE_URL",
+    ]
+
+    env = clean_env(port, tmp_path / "bad.db")
+    env["VACUA_BASE_URL"] = "not-a-url"
+    result = run_failure(env)
+    lines = [line for line in output_text(result).splitlines() if line.strip()]
+    assert lines == [
+        startup.SETTING_ERROR_MARKER,
+        "Error: invalid setting: VACUA_BASE_URL",
+    ]
 
 
 def test_missing_base_url_and_owner_token_serve_reduced_public_site(tmp_path):

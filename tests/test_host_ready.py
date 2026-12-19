@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, store
+from app import main, startup, store
 
 ROOT = Path(__file__).resolve().parent.parent
 KEY = "test-key-0123456789abcdef"
@@ -207,5 +207,8 @@ def test_render_start_command_stops_with_named_missing_setting(tmp_path):
     )
 
     assert result.returncode != 0
-    assert result.stderr.strip() == "Error: missing required setting: DATABASE_URL"
+    assert result.stderr.strip().splitlines() == [
+        startup.SETTING_ERROR_MARKER,
+        "Error: missing required setting: DATABASE_URL",
+    ]
     assert result.stdout == ""

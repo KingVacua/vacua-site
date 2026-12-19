@@ -392,7 +392,9 @@ async def lifespan(app: FastAPI):
 _startup_error = startup.settings_error(required=REQUIRED_SETTINGS)
 if _startup_error:
     # A host imports app.main before uvicorn does anything else. Stopping here
-    # gives one plain line and a non-zero exit, with no half-ready server.
+    # gives one fixed CI marker line, one plain human Error line and a non-zero
+    # exit, with no half-ready server.
+    print(startup.SETTING_ERROR_MARKER, file=sys.stderr, flush=True)
     raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
