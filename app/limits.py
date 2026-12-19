@@ -52,12 +52,27 @@ FORM_DAY_SECONDS = 24 * 60 * 60
 MAIL_HOUR_SECONDS = 60 * 60
 
 
-def _positive(raw: str, default: int) -> int:
-    try:
-        value = int(str(raw).strip())
-    except (TypeError, ValueError):
+# Settings accept only whole positive ASCII numbers up to these limits.
+# A bad or very large setting falls back to the safe default.
+MAX_LIMIT_SETTING = 100_000
+MAX_FORM_MIN_SECONDS = 86_400
+
+
+def _positive(raw: str, default: int, maximum: int = MAX_LIMIT_SETTING) -> int:
+    if not isinstance(raw, str):
         return default
-    return value if value > 0 else default
+    text = raw.strip()
+    if not text or not text.isascii() or not text.isdigit():
+        return default
+    if len(text) > 6:
+        return default
+    try:
+        value = int(text)
+    except ValueError:
+        return default
+    if value <= 0 or value > maximum:
+        return default
+    return value
 
 
 def form_hourly_limit() -> int:
@@ -77,7 +92,7 @@ def mail_hourly_limit() -> int:
 
 def form_min_seconds() -> int:
     raw = os.environ.get("VACUA_FORM_MIN_SECONDS", "2")
-    return _positive(raw, DEFAULT_FORM_MIN_SECONDS)
+    return _positive(raw, DEFAULT_FORM_MIN_SECONDS, MAX_FORM_MIN_SECONDS)
 
 
 # Maximum number of characters in each form field, after stripping spaces.

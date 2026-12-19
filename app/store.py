@@ -14,6 +14,7 @@ from __future__ import annotations
 import hmac
 import os
 import sqlite3
+import stat
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -331,6 +332,112 @@ def _connect():
     if _is_sqlite():
         return _SqliteConnection(_sqlite_target())
     return psycopg.connect(dsn(), connect_timeout=10)
+
+
+# The limit store uses the same database. For SQLite files it refuses missing
+# parents, symlinks, wrong types, empty, corrupt or very large files, and it
+# fails closed on bad rows instead of letting a bad value pass.
+MAX_LIMIT_STORE_BYTES = 10 * 1024 * 1024
+SQLITE_HEADER = b"SQLite format 3\x00"
+MAX_MAIL_SLOTS_PER_CALL = 10
+MAX_LIMIT_VALUE = 1_000_000
+MAX_LIMIT_WINDOW_SECONDS = 10 * 365 * 24 * 60 * 60
+
+
+def _positive_limit_value(value, maximum: int = MAX_LIMIT_VALUE) -> bool:
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 < value <= maximum
+    )
+
+
+def _valid_window(value) -> bool:
+    return _positive_limit_value(value, MAX_LIMIT_WINDOW_SECONDS)
+
+
+def _valid_key_text(value) -> bool:
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and len(value) <= 512
+        and "\x00" not in value
+    )
+
+
+def _limit_store_ok() -> bool:
+    """True when the SQLite limit store file is safe to use."""
+    if not _is_sqlite():
+        return True
+    target = _sqlite_target()
+    if target == ":memory:":
+        return True
+    if not isinstance(target, str) or not target or "\x00" in target:
+        return False
+    raw = target.replace("\\", "/")
+    if any(part == ".." for part in raw.split("/")):
+        return False
+    try:
+        absolute = os.path.abspath(target)
+    except Exception:
+        return False
+    current = absolute
+    while True:
+        try:
+            if os.path.islink(current):
+                return False
+        except OSError:
+            return False
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    try:
+        info = os.lstat(absolute)
+    except FileNotFoundError:
+        parent = os.path.dirname(absolute)
+        try:
+            return bool(parent) and os.path.isdir(parent)
+        except OSError:
+            return False
+    except OSError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        return False
+    if info.st_size <= 0 or info.st_size > MAX_LIMIT_STORE_BYTES:
+        return False
+    try:
+        with open(absolute, "rb") as handle:
+            header = handle.read(len(SQLITE_HEADER))
+    except OSError:
+        return False
+    return header == SQLITE_HEADER
+
+
+def _parsed_limit_times(rows):
+    """Parse stored limit timestamps. Return None on any bad row."""
+    if not isinstance(rows, (list, tuple)):
+        return None
+    times = []
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) != 1:
+            return None
+        value = row[0]
+        if value is None or isinstance(value, bool):
+            return None
+        if isinstance(value, str):
+            if not value or len(value) > 64:
+                return None
+        elif not isinstance(value, datetime):
+            return None
+        try:
+            parsed = _timestamp(value)
+        except Exception:
+            return None
+        if not isinstance(parsed, datetime):
+            return None
+        times.append(parsed)
+    return times
 
 
 def _sqlite_ensure_id(conn) -> None:
@@ -683,112 +790,155 @@ def waitlist_capacity_allows(
     """True when a new email keeps unconfirmed rows under both caps."""
     if not enabled():
         return True
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("select 1 from waitlist where email = %s", (email,))
-            if cur.fetchone() is not None:
-                return True
-            cur.execute(
-                "select count(*) from waitlist"
-                " where email = %s and confirmed_at is null",
-                (email,),
-            )
-            row = cur.fetchone()
-            by_email = int(row[0]) if row else 0
-            cur.execute(
-                "select count(*) from waitlist"
-                " where address = %s and confirmed_at is null",
-                (address,),
-            )
-            row = cur.fetchone()
-            by_address = int(row[0]) if row else 0
-    return by_email < int(per_email) and by_address < int(per_address)
+    if (
+        not _valid_key_text(email)
+        or not _valid_key_text(address)
+        or not _positive_limit_value(per_email)
+        or not _positive_limit_value(per_address)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select 1 from waitlist where email = %s", (email,))
+                if cur.fetchone() is not None:
+                    return True
+                cur.execute(
+                    "select count(*) from waitlist"
+                    " where email = %s and confirmed_at is null",
+                    (email,),
+                )
+                row = cur.fetchone()
+                by_email = int(row[0]) if row else 0
+                cur.execute(
+                    "select count(*) from waitlist"
+                    " where address = %s and confirmed_at is null",
+                    (address,),
+                )
+                row = cur.fetchone()
+                by_address = int(row[0]) if row else 0
+        return by_email < per_email and by_address < per_address
+    except Exception:
+        return False
 
 
 def would_send_confirmation(email: str) -> bool:
     """True when a valid signup for this email would send a new mail."""
     if not enabled():
         return False
-    ensure_table()
-    now = _now()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select confirmed_at, token_expires_at"
-                " from waitlist where email = %s",
-                (email,),
-            )
-            row = cur.fetchone()
-    if row is None:
-        return True
-    if row[0] is not None:
+    if not _valid_key_text(email) or not _limit_store_ok():
         return False
-    expires = _timestamp(row[1]) if row[1] is not None else None
-    return expires is None or expires <= now
+    try:
+        ensure_table()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select confirmed_at, token_expires_at"
+                    " from waitlist where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+        if row is None:
+            return True
+        if row[0] is not None:
+            return False
+        expires = _timestamp(row[1]) if row[1] is not None else None
+        return expires is None or expires <= now
+    except Exception:
+        return False
 
 
 def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool:
     """Record one confirmation mail send if this email is under the window."""
     if not enabled():
         return True
-    ensure_table()
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from confirmation_mails"
-                " where email = %s and sent_at <= %s",
-                (email, cutoff),
-            )
-            cur.execute(
-                "select count(*) from confirmation_mails"
-                " where email = %s and sent_at > %s",
-                (email, cutoff),
-            )
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-            if used >= int(limit):
-                conn.commit()
-                return False
-            cur.execute(
-                "insert into confirmation_mails (email, sent_at) values (%s, %s)",
-                (email, now),
-            )
-        conn.commit()
-    return True
+    if (
+        not _valid_key_text(email)
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select sent_at from confirmation_mails where email = %s",
+                    (email,),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return False
+                used = sum(1 for sent in times if sent > cutoff)
+                cur.execute(
+                    "delete from confirmation_mails"
+                    " where email = %s and sent_at <= %s",
+                    (email, cutoff),
+                )
+                if used >= limit:
+                    conn.commit()
+                    return False
+                cur.execute(
+                    "insert into confirmation_mails (email, sent_at)"
+                    " values (%s, %s)",
+                    (email, now),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
     """Record one signup try if this address is under the limit in the window."""
     if not enabled():
         return True
-    ensure_table()
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from signup_attempts where email = %s and attempted_at <= %s",
-                (email, cutoff),
-            )
-            cur.execute(
-                "select count(*) from signup_attempts"
-                " where email = %s and attempted_at > %s",
-                (email, cutoff),
-            )
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-            if used >= limit:
-                conn.commit()
-                return False
-            cur.execute(
-                "insert into signup_attempts (email, attempted_at) values (%s, %s)",
-                (email, now),
-            )
-        conn.commit()
-    return True
+    if (
+        not _valid_key_text(email)
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select attempted_at from signup_attempts where email = %s",
+                    (email,),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return False
+                used = sum(1 for tried in times if tried > cutoff)
+                cur.execute(
+                    "delete from signup_attempts"
+                    " where email = %s and attempted_at <= %s",
+                    (email, cutoff),
+                )
+                if used >= limit:
+                    conn.commit()
+                    return False
+                cur.execute(
+                    "insert into signup_attempts (email, attempted_at)"
+                    " values (%s, %s)",
+                    (email, now),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def request_recently_mailed(
@@ -797,32 +947,54 @@ def request_recently_mailed(
     """True when the same email and repository got mail in the window."""
     if not enabled():
         return False
-    ensure_table()
-    cutoff = _now() - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select 1 from request_mails"
-                " where email = %s and repository = %s and sent_at > %s limit 1",
-                (email, repository, cutoff),
-            )
-            return cur.fetchone() is not None
+    if (
+        not _valid_key_text(email)
+        or not _valid_key_text(repository)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return True
+    try:
+        ensure_table()
+        cutoff = _now() - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select sent_at from request_mails"
+                    " where email = %s and repository = %s",
+                    (email, repository),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    return True
+                return any(sent > cutoff for sent in times)
+    except Exception:
+        return True
 
 
 def mark_request_mailed(email: str, repository: str) -> None:
     """Record that a mail pair was sent for this email and repository."""
     if not enabled():
         return
-    ensure_table()
-    now = _now()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into request_mails (email, repository, sent_at)"
-                " values (%s, %s, %s)",
-                (email, repository, now),
-            )
-        conn.commit()
+    if (
+        not _valid_key_text(email)
+        or not _valid_key_text(repository)
+        or not _limit_store_ok()
+    ):
+        return
+    try:
+        ensure_table()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into request_mails (email, repository, sent_at)"
+                    " values (%s, %s, %s)",
+                    (email, repository, now),
+                )
+            conn.commit()
+    except Exception:
+        return
 
 
 def _stored_text(value, max_length: int, required: bool = False) -> str:
@@ -1127,29 +1299,41 @@ def request_capacity_allows(
     """True when one more request stays under the stored caps."""
     if not enabled():
         return True
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select count(*) from service_requests where email = %s",
-                (email,),
-            )
-            row = cur.fetchone()
-            by_email = int(row[0]) if row else 0
-            cur.execute(
-                "select count(*) from service_requests where address = %s",
-                (address,),
-            )
-            row = cur.fetchone()
-            by_address = int(row[0]) if row else 0
-            cur.execute("select count(*) from service_requests")
-            row = cur.fetchone()
-            total = int(row[0]) if row else 0
-    return (
-        by_email < int(per_email)
-        and by_address < int(per_address)
-        and total < int(total_limit)
-    )
+    if (
+        not _valid_key_text(email)
+        or not _valid_key_text(address)
+        or not _positive_limit_value(per_email)
+        or not _positive_limit_value(per_address)
+        or not _positive_limit_value(total_limit)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select count(*) from service_requests where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+                by_email = int(row[0]) if row else 0
+                cur.execute(
+                    "select count(*) from service_requests where address = %s",
+                    (address,),
+                )
+                row = cur.fetchone()
+                by_address = int(row[0]) if row else 0
+                cur.execute("select count(*) from service_requests")
+                row = cur.fetchone()
+                total = int(row[0]) if row else 0
+        return (
+            by_email < per_email
+            and by_address < per_address
+            and total < total_limit
+        )
+    except Exception:
+        return False
 
 
 def set_latest_request_mail_status(
@@ -1193,31 +1377,45 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
     """Record one request try if this address is under the limit in the window."""
     if not enabled():
         return True
-    ensure_table()
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from request_attempts where email = %s and attempted_at <= %s",
-                (email, cutoff),
-            )
-            cur.execute(
-                "select count(*) from request_attempts"
-                " where email = %s and attempted_at > %s",
-                (email, cutoff),
-            )
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-            if used >= limit:
-                conn.commit()
-                return False
-            cur.execute(
-                "insert into request_attempts (email, attempted_at) values (%s, %s)",
-                (email, now),
-            )
-        conn.commit()
-    return True
+    if (
+        not _valid_key_text(email)
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select attempted_at from request_attempts where email = %s",
+                    (email,),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return False
+                used = sum(1 for tried in times if tried > cutoff)
+                cur.execute(
+                    "delete from request_attempts"
+                    " where email = %s and attempted_at <= %s",
+                    (email, cutoff),
+                )
+                if used >= limit:
+                    conn.commit()
+                    return False
+                cur.execute(
+                    "insert into request_attempts (email, attempted_at)"
+                    " values (%s, %s)",
+                    (email, now),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def allow_request_address_attempt(
@@ -1226,35 +1424,47 @@ def allow_request_address_attempt(
     """Record one request try if this client address is under its window."""
     if not enabled():
         return True
-    ensure_table()
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from address_attempts"
-                " where scope = 'request_address' and address = %s"
-                " and attempted_at <= %s",
-                (address, cutoff),
-            )
-            cur.execute(
-                "select count(*) from address_attempts"
-                " where scope = 'request_address' and address = %s"
-                " and attempted_at > %s",
-                (address, cutoff),
-            )
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-            if used >= int(limit):
-                conn.commit()
-                return False
-            cur.execute(
-                "insert into address_attempts (scope, address, attempted_at)"
-                " values ('request_address', %s, %s)",
-                (address, now),
-            )
-        conn.commit()
-    return True
+    if (
+        not _valid_key_text(address)
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select attempted_at from address_attempts"
+                    " where scope = 'request_address' and address = %s",
+                    (address,),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return False
+                used = sum(1 for tried in times if tried > cutoff)
+                cur.execute(
+                    "delete from address_attempts"
+                    " where scope = 'request_address' and address = %s"
+                    " and attempted_at <= %s",
+                    (address, cutoff),
+                )
+                if used >= limit:
+                    conn.commit()
+                    return False
+                cur.execute(
+                    "insert into address_attempts (scope, address, attempted_at)"
+                    " values ('request_address', %s, %s)",
+                    (address, now),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def allow_form_post(
@@ -1266,102 +1476,136 @@ def allow_form_post(
     """Record one form post if this address is under both limits.
 
     Return "ok", "hourly", or "daily". Counts stay in the database, so a
-    restart keeps them.
+    restart keeps them. A bad store or bad row fails closed as "hourly".
     """
     if not enabled():
         return "ok"
-    ensure_table()
-    now = _now()
-    hour_cutoff = now - timedelta(hours=1)
-    day_cutoff = now - timedelta(hours=24)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from address_attempts"
-                " where scope = %s and address = %s and attempted_at <= %s",
-                (scope_name, address, day_cutoff),
-            )
-            cur.execute(
-                "select count(*) from address_attempts"
-                " where scope = %s and address = %s and attempted_at > %s",
-                (scope_name, address, day_cutoff),
-            )
-            row = cur.fetchone()
-            used_day = int(row[0]) if row else 0
-            cur.execute(
-                "select count(*) from address_attempts"
-                " where scope = %s and address = %s and attempted_at > %s",
-                (scope_name, address, hour_cutoff),
-            )
-            row = cur.fetchone()
-            used_hour = int(row[0]) if row else 0
-            if used_hour >= hourly_limit:
-                conn.commit()
-                return "hourly"
-            if used_day >= daily_limit:
-                conn.commit()
-                return "daily"
-            cur.execute(
-                "insert into address_attempts (scope, address, attempted_at)"
-                " values (%s, %s, %s)",
-                (scope_name, address, now),
-            )
-        conn.commit()
-    return "ok"
+    if (
+        not _valid_key_text(scope_name)
+        or not _valid_key_text(address)
+        or not _positive_limit_value(hourly_limit)
+        or not _positive_limit_value(daily_limit)
+        or not _limit_store_ok()
+    ):
+        return "hourly"
+    try:
+        ensure_table()
+        now = _now()
+        hour_cutoff = now - timedelta(hours=1)
+        day_cutoff = now - timedelta(hours=24)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select attempted_at from address_attempts"
+                    " where scope = %s and address = %s",
+                    (scope_name, address),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return "hourly"
+                used_day = sum(1 for tried in times if tried > day_cutoff)
+                used_hour = sum(1 for tried in times if tried > hour_cutoff)
+                cur.execute(
+                    "delete from address_attempts"
+                    " where scope = %s and address = %s and attempted_at <= %s",
+                    (scope_name, address, day_cutoff),
+                )
+                if used_hour >= hourly_limit:
+                    conn.commit()
+                    return "hourly"
+                if used_day >= daily_limit:
+                    conn.commit()
+                    return "daily"
+                cur.execute(
+                    "insert into address_attempts (scope, address, attempted_at)"
+                    " values (%s, %s, %s)",
+                    (scope_name, address, now),
+                )
+            conn.commit()
+        return "ok"
+    except Exception:
+        return "hourly"
 
 
 def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
     """True when this address used its recent owner token tries."""
     if not enabled():
         return False
-    ensure_table()
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "delete from address_attempts"
-                " where scope = 'owner' and address = %s and attempted_at <= %s",
-                (address, cutoff),
-            )
-            cur.execute(
-                "select count(*) from address_attempts"
-                " where scope = 'owner' and address = %s and attempted_at > %s",
-                (address, cutoff),
-            )
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-        conn.commit()
-    return used >= limit
+    if (
+        not _valid_key_text(address)
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+    ):
+        return True
+    if not _limit_store_ok():
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select attempted_at from address_attempts"
+                    " where scope = 'owner' and address = %s",
+                    (address,),
+                )
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return True
+                used = sum(1 for tried in times if tried > cutoff)
+                cur.execute(
+                    "delete from address_attempts"
+                    " where scope = 'owner' and address = %s"
+                    " and attempted_at <= %s",
+                    (address, cutoff),
+                )
+            conn.commit()
+        return used >= limit
+    except Exception:
+        return False
 
 
 def record_owner_try(address: str) -> None:
     """Store one failed owner token try for this address. No token text."""
     if not enabled():
         return
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into address_attempts (scope, address, attempted_at)"
-                " values ('owner', %s, %s)",
-                (address, _now()),
-            )
-        conn.commit()
+    if not _valid_key_text(address) or not _limit_store_ok():
+        return
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into address_attempts (scope, address, attempted_at)"
+                    " values ('owner', %s, %s)",
+                    (address, _now()),
+                )
+            conn.commit()
+    except Exception:
+        return
 
 
 def record_form_refusal(form: str) -> None:
     """Add one refused form post to the owner count. No address or detail."""
     if not enabled():
         return
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into form_refusals (form, refused_at) values (%s, %s)",
-                (str(form), _now()),
-            )
-        conn.commit()
+    if not _valid_key_text(form) or not _limit_store_ok():
+        return
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into form_refusals (form, refused_at)"
+                    " values (%s, %s)",
+                    (str(form), _now()),
+                )
+            conn.commit()
+    except Exception:
+        return
 
 
 def count_form_refusals() -> int:
@@ -1394,23 +1638,42 @@ def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
     """Reserve mail sends under the hourly cap. True when reserved."""
     if not enabled():
         return True
-    ensure_table()
-    needed = max(0, int(count))
-    now = _now()
-    cutoff = now - timedelta(seconds=window_seconds)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("delete from mail_sends where sent_at <= %s", (cutoff,))
-            cur.execute("select count(*) from mail_sends where sent_at > %s", (cutoff,))
-            row = cur.fetchone()
-            used = int(row[0]) if row else 0
-            if used + needed > limit:
-                conn.commit()
-                return False
-            for _ in range(needed):
-                cur.execute("insert into mail_sends (sent_at) values (%s)", (now,))
-        conn.commit()
-    return True
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 0
+        or count > MAX_MAIL_SLOTS_PER_CALL
+        or not _positive_limit_value(limit)
+        or not _valid_window(window_seconds)
+        or not _limit_store_ok()
+    ):
+        return False
+    try:
+        ensure_table()
+        now = _now()
+        cutoff = now - timedelta(seconds=window_seconds)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select sent_at from mail_sends")
+                times = _parsed_limit_times(cur.fetchall())
+                if times is None:
+                    conn.commit()
+                    return False
+                used = sum(1 for sent in times if sent > cutoff)
+                cur.execute(
+                    "delete from mail_sends where sent_at <= %s", (cutoff,)
+                )
+                if used + count > limit:
+                    conn.commit()
+                    return False
+                for _ in range(count):
+                    cur.execute(
+                        "insert into mail_sends (sent_at) values (%s)", (now,)
+                    )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def ping() -> bool:
