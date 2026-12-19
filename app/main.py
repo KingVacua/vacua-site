@@ -13,11 +13,12 @@ from __future__ import annotations
 import logging
 import os
 import re
+import stat
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, unquote_to_bytes, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -35,7 +36,31 @@ logger = logging.getLogger(__name__)
 ACCESS_TOKEN_RE = re.compile(r"(?i)([?&](?:token|email|owner_form)=)[^&\s\"]*")
 ACCESS_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 ACCESS_QUERY_PAIR_RE = re.compile(r"([?&])([^=\s&\"']+)=([^&\s\"']*)")
-SECRET_QUERY_NAMES = frozenset({"token", "email", "owner_form"})
+ACCESS_DB_URL_RE = re.compile(r"(?i)\b(?:postgres(?:ql)?|sqlite)://[^\s\"']+")
+ACCESS_REPO_RE = re.compile(
+    r"(?i)\b(?:KingVacua(?:/[A-Za-z0-9_.-]+)?|vacua-site)\b"
+)
+SECRET_QUERY_NAMES = frozenset(
+    {
+        "token",
+        "email",
+        "owner_form",
+        "key",
+        "api_key",
+        "apikey",
+        "secret",
+        "password",
+        "passwd",
+        "access_token",
+        "refresh_token",
+        "authorization",
+        "auth",
+    }
+)
+MAX_REQUEST_TARGET_BYTES = 16384
+MAX_QUERY_PARAMETERS = 64
+LONG_REQUEST_LINE = "Request is too long."
+MANY_REQUEST_PARAMS_LINE = "Bad request."
 
 
 def _scrub_query_pair(match) -> str:
@@ -50,8 +75,10 @@ def _scrub_query_pair(match) -> str:
 
 
 def scrub_access_line(text: str) -> str:
-    """Remove query secrets and email addresses from one access log line."""
+    """Remove query secrets, database URLs, repo names and emails from a log line."""
     cleaned = ACCESS_QUERY_PAIR_RE.sub(_scrub_query_pair, str(text))
+    cleaned = ACCESS_DB_URL_RE.sub("[database]", cleaned)
+    cleaned = ACCESS_REPO_RE.sub("[repo]", cleaned)
     return ACCESS_EMAIL_RE.sub("[address]", cleaned)
 
 
@@ -115,8 +142,72 @@ def _record_refusal(scope_name: str) -> None:
         pass
 
 
+class SafeStaticFiles(StaticFiles):
+    """Serve only regular files whose real path stays under the static root."""
+
+    def __init__(self, *, directory, **kwargs):
+        super().__init__(directory=directory, **kwargs)
+        self._safe_root = Path(directory).resolve()
+
+    def lookup_path(self, path: str):
+        try:
+            if not isinstance(path, str) or not path:
+                return "", None
+            if path.startswith(("/", "\\")) or "\\" in path:
+                return "", None
+            if any(ord(char) < 32 or ord(char) == 127 for char in path):
+                return "", None
+            parts = path.split("/")
+            if any(part in ("", ".", "..") for part in parts):
+                return "", None
+            resolved = self._safe_root.joinpath(*parts).resolve(strict=True)
+            resolved.relative_to(self._safe_root)
+            info = resolved.stat()
+        except (OSError, RuntimeError, ValueError):
+            return "", None
+        if not stat.S_ISREG(info.st_mode):
+            return "", None
+        return str(resolved), info
+
+
+class RequestGuardMiddleware:
+    """Refuse very long request targets and too many query keys before routing."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def _plain(self, scope, receive, send, line: str, status_code: int):
+        response = PlainTextResponse(
+            line, status_code=status_code, headers={"connection": "close"}
+        )
+        await response(scope, receive, send)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        raw_path = scope.get("raw_path")
+        if isinstance(raw_path, (bytes, bytearray)):
+            path_length = len(raw_path)
+        else:
+            path_length = len(str(scope.get("path", "") or "").encode("utf-8"))
+        query = scope.get("query_string", b"") or b""
+        if not isinstance(query, (bytes, bytearray)):
+            query = b""
+        target_length = path_length + (1 if query else 0) + len(query)
+        if target_length > MAX_REQUEST_TARGET_BYTES:
+            await self._plain(scope, receive, send, LONG_REQUEST_LINE, 414)
+            return
+        if query and (
+            query.count(b"&") + query.count(b";") + 1 > MAX_QUERY_PARAMETERS
+        ):
+            await self._plain(scope, receive, send, MANY_REQUEST_PARAMS_LINE, 400)
+            return
+        await self.app(scope, receive, send)
+
+
 class FormBodyLimitMiddleware:
-    """Refuse form POSTs early: address limits, then body size, before parsing."""
+    """Refuse form POSTs early: origin, address limits, then body size."""
 
     def __init__(self, app, rules: dict | None = None):
         self.app = app
@@ -154,6 +245,14 @@ class FormBodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
         max_bytes, too_big_line, scope_name, too_many_line = rule
+        if not _scope_same_origin(scope):
+            line = (
+                limits.BAD_FORM_LINE
+                if scope_name == "waitlist"
+                else limits.REQUEST_BAD_FORM_LINE
+            )
+            await self._plain(scope, receive, send, line, 403)
+            return
         address = security.client_address(scope)
         try:
             outcome = store.allow_form_post(
@@ -210,6 +309,16 @@ class FormBodyLimitMiddleware:
             if not message.get("more_body", False):
                 break
         body = b"".join(chunks)
+        content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if not _form_body_is_utf8(body, content_type):
+            _record_refusal(scope_name)
+            line = (
+                limits.BAD_FORM_LINE
+                if scope_name == "waitlist"
+                else limits.REQUEST_BAD_FORM_LINE
+            )
+            await self._plain(scope, receive, send, line, 400)
+            return
         replayed = False
 
         async def replay_receive():
@@ -269,8 +378,9 @@ if _missing_at_import:
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(FormBodyLimitMiddleware)
+app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
-app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
+app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
 def _page_view(template_name: str, form_scope: str = ""):
@@ -322,7 +432,7 @@ def _base_url(request: Request) -> str:
 
 
 def _cookie_secure(request: Request) -> bool:
-    return _base_url(request).lower().startswith("https://")
+    return _base_url(request).lower().startswith("https://") or security.request_is_secure(request)
 
 
 def _owner_supplied(request: Request) -> str:
@@ -389,30 +499,161 @@ def _owner_guard(request: Request) -> str:
     return ""
 
 
-def _origin_host(value: str) -> str:
+def _source_host(value: str, origin: bool) -> str:
     try:
-        return urlsplit(value).netloc.lower()
+        parsed = urlsplit(value.strip())
     except ValueError:
         return ""
+    if parsed.scheme.lower() not in ("http", "https"):
+        return ""
+    if parsed.username is not None or parsed.password is not None:
+        return ""
+    if not parsed.netloc:
+        return ""
+    if origin and (
+        parsed.path not in ("", "/") or parsed.query or parsed.fragment
+    ):
+        return ""
+    return parsed.netloc.lower()
+
+
+def _origin_host(value: str) -> str:
+    return _source_host(value, origin=False)
+
+
+def _raw_header_values(scope: dict, name: str) -> list[str]:
+    wanted = name.encode("latin1")
+    values = []
+    for key, value in scope.get("headers", []):
+        if key.lower() == wanted:
+            try:
+                values.append(value.decode("latin1"))
+            except Exception:
+                return ["", ""]
+    return values
+
+
+def _header_values(request: Request, name: str) -> list[str]:
+    return _raw_header_values(request.scope, name)
+
+
+def _same_origin_values(
+    origin_values: list[str], referer_values: list[str], allowed: list[str]
+) -> bool:
+    if len(origin_values) > 1 or len(referer_values) > 1:
+        return False
+    if origin_values:
+        source = origin_values[0].strip()
+        if not source:
+            return False
+        is_origin = True
+    elif referer_values:
+        source = referer_values[0].strip()
+        if not source:
+            return False
+        is_origin = False
+    else:
+        return True
+    source_host = _source_host(source, is_origin)
+    if not source_host:
+        return False
+    return source_host in allowed
+
+
+def _allowed_origin_hosts(request: Request) -> list[str]:
+    allowed = []
+    for value in _header_values(request, "host"):
+        host = value.strip().lower()
+        if host:
+            allowed.append(host)
+            break
+    base_host = _origin_host(_base_url(request))
+    if base_host and base_host not in allowed:
+        allowed.append(base_host)
+    return allowed
 
 
 def _same_origin(request: Request) -> bool:
-    source = request.headers.get("origin", "").strip()
-    if not source:
-        source = request.headers.get("referer", "").strip()
-    if not source:
-        return True
-    source_host = _origin_host(source)
-    if not source_host:
-        return False
+    return _same_origin_values(
+        _header_values(request, "origin"),
+        _header_values(request, "referer"),
+        _allowed_origin_hosts(request),
+    )
+
+
+def _scope_allowed_origin_hosts(scope: dict) -> list[str]:
     allowed = []
-    host = request.headers.get("host", "").strip().lower()
-    if host:
-        allowed.append(host)
-    base_host = _origin_host(_base_url(request))
-    if base_host:
-        allowed.append(base_host)
-    return source_host in allowed
+    for value in _raw_header_values(scope, "host"):
+        host = value.strip().lower()
+        if host:
+            allowed.append(host)
+            break
+    fixed = os.environ.get("VACUA_BASE_URL", "").strip().rstrip("/")
+    if fixed:
+        base_host = _origin_host(fixed)
+        if base_host and base_host not in allowed:
+            allowed.append(base_host)
+    elif not allowed:
+        server = scope.get("server")
+        if server:
+            server_host = str(server[0] or "").strip().lower()
+            if server_host:
+                try:
+                    port = int(server[1]) if len(server) > 1 else 0
+                except (TypeError, ValueError):
+                    port = 0
+                default_port = 443 if scope.get("scheme") == "https" else 80
+                if port and port != default_port:
+                    server_host = "%s:%d" % (server_host, port)
+                allowed.append(server_host)
+    return allowed
+
+
+def _scope_same_origin(scope: dict) -> bool:
+    return _same_origin_values(
+        _raw_header_values(scope, "origin"),
+        _raw_header_values(scope, "referer"),
+        _scope_allowed_origin_hosts(scope),
+    )
+
+
+def _form_body_is_utf8(body: bytes, content_type: str) -> bool:
+    if content_type == "application/x-www-form-urlencoded":
+        try:
+            text = body.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        for part in text.split("&"):
+            key, sep, value = part.partition("=")
+            pieces = (key, value) if sep else (key,)
+            for piece in pieces:
+                try:
+                    unquote_to_bytes(piece).decode("utf-8")
+                except (UnicodeDecodeError, ValueError):
+                    return False
+        return True
+    if content_type == "multipart/form-data":
+        try:
+            body.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+    return True
+
+
+def _form_is_ambiguous(form) -> bool:
+    try:
+        seen = set()
+        for key, value in form.multi_items():
+            if not isinstance(key, str) or key in seen:
+                return True
+            seen.add(key)
+            if "\ufffd" in key:
+                return True
+            if isinstance(value, str) and "\ufffd" in value:
+                return True
+    except Exception:
+        return True
+    return False
 
 
 async def _owner_action_guard(request: Request):
@@ -430,8 +671,19 @@ async def _owner_action_guard(request: Request):
     if not owner.valid_cookie(cookie_value) or not _same_origin(request):
         _owner_refuse(request)
     try:
+        raw_body = await request.body()
+    except Exception:
+        _owner_refuse(request)
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if not _form_body_is_utf8(raw_body, content_type):
+        _owner_refuse(request)
+    try:
         form = await request.form()
     except Exception:
+        _owner_refuse(request)
+    if _form_is_ambiguous(form):
         _owner_refuse(request)
     supplied = form.get(owner.FORM_FIELD, "")
     if not isinstance(supplied, str) or not owner.valid_form_token(cookie_value, supplied):
@@ -445,7 +697,7 @@ def _set_owner_cookie(response, request: Request, value: str):
             owner.COOKIE_NAME,
             value,
             httponly=True,
-            secure=security.request_is_secure(request),
+            secure=_cookie_secure(request),
             samesite="lax",
             path=owner.COOKIE_PATH,
             max_age=owner.COOKIE_MAX_AGE,
@@ -527,6 +779,8 @@ def index(
 
 @app.post("/join")
 async def join(request: Request):
+    if not _same_origin(request):
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=403)
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -536,6 +790,9 @@ async def join(request: Request):
     try:
         form = await request.form()
     except Exception:
+        _record_refusal("waitlist")
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+    if _form_is_ambiguous(form):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
 
@@ -660,7 +917,9 @@ async def join(request: Request):
 def leave(request: Request, token: str = "", email: str = ""):
     removed = False
     if token:
-        removed = store.leave_list(tokens.fingerprint(token), email)
+        token_hash = tokens.fingerprint(token)
+        if token_hash:
+            removed = store.leave_list(token_hash, email)
     return templates.TemplateResponse(
         request, "leave_result.html", {"removed": removed}
     )
@@ -717,6 +976,8 @@ def _send_intake_request(
 
 @app.post("/services/request")
 async def service_request(request: Request, background_tasks: BackgroundTasks):
+    if not _same_origin(request):
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=403)
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -726,6 +987,9 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     try:
         form = await request.form()
     except Exception:
+        _record_refusal("request")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if _form_is_ambiguous(form):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
 

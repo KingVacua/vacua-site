@@ -132,6 +132,8 @@ def panel(path: Path | None = None) -> dict | None:
             except (TypeError, ValueError, OSError):
                 return _hidden("path is not valid")
     try:
+        if target.is_symlink():
+            return _hidden("file is a symlink")
         with target.open("rb") as handle:
             raw = handle.read(MAX_PANEL_BYTES + 1)
     except FileNotFoundError:

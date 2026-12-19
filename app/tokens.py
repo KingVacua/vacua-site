@@ -94,4 +94,10 @@ def make_leave_token() -> str:
 
 def fingerprint(token: str) -> str:
     """What the database stores: a hash, not the token itself."""
-    return hashlib.sha256(token.encode()).hexdigest()
+    if not isinstance(token, str) or not token or len(token) > MAX_TOKEN_LENGTH:
+        return ""
+    try:
+        raw = token.encode("utf-8")
+    except Exception:
+        return ""
+    return hashlib.sha256(raw).hexdigest()
