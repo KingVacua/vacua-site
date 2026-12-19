@@ -541,6 +541,39 @@ class _ScopedSqliteConnection:
         return None
 
 
+class _ScopedPgConnection:
+    """One Postgres connection shared by all store calls in one request.
+
+    Each store call still commits or rolls back on exit, so behaviour matches
+    a fresh connection per call while connection setup happens only once.
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        except Exception:
+            pass
+        return False
+
+    def cursor(self):
+        return self._conn.cursor()
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+
 CONNECT_TIMEOUT_SECONDS = 5
 CONNECT_OPEN_ATTEMPTS = 2
 CONNECT_RETRY_DELAY_SECONDS = 0.2
@@ -571,8 +604,11 @@ def _connect_new():
 
 
 def _connect():
-    active = getattr(_REQUEST_CONN, "sqlite", None)
-    if active is not None and _is_sqlite():
+    if _is_sqlite():
+        active = getattr(_REQUEST_CONN, "sqlite", None)
+    else:
+        active = getattr(_REQUEST_CONN, "postgres", None)
+    if active is not None:
         return active
     return _connect_new()
 
@@ -803,23 +839,52 @@ def _lock_limit_key(conn, name: str, key: str) -> None:
 
 @contextmanager
 def serialized_request_db():
-    """Keep SQLite request work in one queue and one transaction."""
-    if not _is_sqlite():
+    """Keep SQLite request work in one queue and one transaction.
+
+    Postgres keeps concurrent requests separate but shares one connection per
+    request, so a 200-request burst does not open hundreds of connections.
+    """
+    if _is_sqlite():
+        with _LIMIT_LOCK:
+            real = None
+            try:
+                real = _connect_new()
+            except Exception:
+                pass
+            if real is None:
+                yield
+                return
+            scoped = _ScopedSqliteConnection(real)
+            previous = getattr(_REQUEST_CONN, "sqlite", None)
+            _REQUEST_CONN.sqlite = scoped
+            try:
+                yield
+            finally:
+                _REQUEST_CONN.sqlite = previous
+                try:
+                    real.commit()
+                finally:
+                    real.close()
+        return
+    real = None
+    try:
+        real = _connect_new()
+    except Exception:
+        pass
+    if real is None:
         yield
         return
-    with _LIMIT_LOCK:
-        real = _connect_new()
-        scoped = _ScopedSqliteConnection(real)
-        previous = getattr(_REQUEST_CONN, "sqlite", None)
-        _REQUEST_CONN.sqlite = scoped
+    scoped = _ScopedPgConnection(real)
+    previous = getattr(_REQUEST_CONN, "postgres", None)
+    _REQUEST_CONN.postgres = scoped
+    try:
+        yield
+    finally:
+        _REQUEST_CONN.postgres = previous
         try:
-            yield
-        finally:
-            _REQUEST_CONN.sqlite = previous
-            try:
-                real.commit()
-            finally:
-                real.close()
+            real.close()
+        except Exception:
+            pass
 
 
 def _schema_cache_key() -> tuple | None:
