@@ -169,6 +169,24 @@ or live setting without breaking links or tests. Keep one break test for each
 a11y rule in `tests/test_a11y_check.py`, and keep the CI step next to the words
 and links checks so the same break fails before merge.
 
+## HTTP layer causes and prevention
+
+The HTTP layer audit is in
+[docs/audits/http-layer-hardening.md](audits/http-layer-hardening.md).
+
+Cause and prevention: cross-site form posts were accepted because the
+same-origin check guarded only owner actions and trusted the first header
+value; public forms now check every raw `Origin` and `Referer` value before
+rate-limit work or parsing. Duplicate form keys and invalid UTF-8 bytes were
+parsed into stored values; both public forms and owner actions now refuse them
+before saving. Very long request targets and many query keys had no app cap;
+a guard before routing now refuses them before route work. The canon panel
+followed symlinks and the leave cookie missed trusted-proxy https; both are
+fixed. Access log scrubbing missed secret query names, database URLs and repo
+names; it now redacts all of them. Keep one break test for each rule in
+`tests/test_http_layer_hardening.py` and keep that file in the full pytest
+step in CI, so the same break fails before merge.
+
 ## Back up and restore the store
 
 `scripts/backup_store.py` writes all stored rows to one JSON file. The file
