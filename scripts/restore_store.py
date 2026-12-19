@@ -25,7 +25,7 @@ import store_backup_lib as backup_lib
 from store_backup_lib import BackupFormatError, BadArguments, StoreRefusal
 
 
-def _parse_document(raw: str, verify_checksum: bool = True) -> dict:
+def parse_document(raw: str, verify_checksum: bool = True) -> dict:
     if not isinstance(raw, str) or not raw.strip():
         raise BackupFormatError("the backup file is empty.")
     try:
@@ -61,7 +61,7 @@ def _parse_document(raw: str, verify_checksum: bool = True) -> dict:
 
 
 def parse_backup(raw: str, verify_checksum: bool = True) -> dict:
-    return _parse_document(raw, verify_checksum=verify_checksum)["tables"]
+    return parse_document(raw, verify_checksum=verify_checksum)["tables"]
 
 
 def run(path: str, replace: bool = False, out=print) -> int:
@@ -105,7 +105,7 @@ def run(path: str, replace: bool = False, out=print) -> int:
         out("Refused: the backup file is malformed.")
         return 1
     try:
-        document = _parse_document(raw, verify_checksum=False)
+        document = parse_document(raw, verify_checksum=False)
         tables = document["tables"]
     except BackupFormatError as error:
         out("Refused: %s" % error)

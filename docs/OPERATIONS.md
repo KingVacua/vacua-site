@@ -279,6 +279,39 @@ and delete copies you no longer need. Run
 `python scripts/store_roundtrip_check.py` to fill a temporary store, back it up,
 restore it into a second empty store and compare every row and field.
 
+## Scheduled live backup
+
+`.github/workflows/store-backup.yml` runs daily at `10:17 UTC` and by hand.
+It reads the private `/owner` page and `/owner/export` from the site over HTTPS
+only, checks the page counts and backup checksum with the existing library,
+writes one dated JSON file in the runner temp folder and uploads it as a
+workflow artifact kept for 14 days. No data goes into the repository. Set the
+repository variable `VACUA_BASE_URL` and repository secret
+`VACUA_OWNER_TOKEN` before the first real run. On a failed backup it opens or
+updates one issue titled `Scheduled store backup failed`; the next good run
+closes it. The repository's existing issue pattern already uses `issues: write`,
+so no new permission kind is needed.
+
+Restore rehearsal: download the newest `store-backup-...` artifact from the
+GitHub Actions run, unzip it, then run
+`python scripts/restore_store.py vacua-store-backup-YYYY-MM-DD.json` against an
+empty store. Add `--replace` only when you mean to replace rows in an existing
+store, and check the restored row count.
+
+Cause and prevention: the backup and restore scripts were audited, but nothing
+ran them on a schedule against the deployed site, so a lost live store or a bad
+write had no recent copy. The live site also had no complete owner export
+route, and owner access only used a URL token or cookie; the owner page shows
+only the newest 100 rows. Added the private `/owner/export` route using the
+existing backup format and a bearer token header path, plus the daily
+workflow and script. The script uses the documented one-time `/owner?token=`
+login only for the page counts; the existing access filter scrubs that token
+from logs, and the export path carries no token. Keep the export layout equal to the backup library tables,
+keep the token out of URLs and logs, check the checksum and page counts before
+writing, and keep the fake HTTPS tests in `tests/test_scheduled_backup.py` in
+the full pytest step. Do not add a scheduled backup that writes into the repo
+or prints stored rows.
+
 ## Run every check
 
 Run one command from the repo:

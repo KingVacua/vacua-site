@@ -246,6 +246,17 @@ def utc_now() -> str:
     )
 
 
+def build_document(tables, created_at: str | None = None) -> dict:
+    """Return one complete backup document for the given tables."""
+    stamp = utc_now() if created_at is None else created_at
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "created_at": stamp,
+        "tables": tables,
+        "checksum": document_checksum(SCHEMA_VERSION, stamp, tables),
+    }
+
+
 def read_tables() -> dict[str, list[dict]]:
     """Return every non-token stored row, grouped by table."""
     _require_store()

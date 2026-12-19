@@ -536,7 +536,7 @@ def test_real_launch_doc_has_the_fallback_address_and_the_watch_variable():
 def test_other_workflows_have_no_write_permissions():
     paths = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
     assert paths
-    issue_writers = {"live-watch.yml", "site-self-check.yml"}
+    issue_writers = {"live-watch.yml", "site-self-check.yml", "store-backup.yml"}
     for path in paths:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         permissions = data.get("permissions") or {}

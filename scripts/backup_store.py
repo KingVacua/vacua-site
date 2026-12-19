@@ -95,14 +95,7 @@ def run(path: str, overwrite: bool = False, out=print) -> int:
         out("Refused: could not read the store.")
         return 1
     created_at = backup_lib.utc_now()
-    document = {
-        "schema_version": backup_lib.SCHEMA_VERSION,
-        "created_at": created_at,
-        "tables": tables,
-        "checksum": backup_lib.document_checksum(
-            backup_lib.SCHEMA_VERSION, created_at, tables
-        ),
-    }
+    document = backup_lib.build_document(tables, created_at)
     try:
         _write_json(target, document, overwrite)
     except FileExistsError:
