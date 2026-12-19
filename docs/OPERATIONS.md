@@ -110,27 +110,37 @@ set. It also checks that non-public paths such as owner, reports, scripts,
 repository names and token paths answer 404 or a safe redirect without auth,
 and that no public page links to them.
 
-It prints one plain line per finding and exits non-zero on a finding. When
-clean, it prints one plain line with the number of pages and links checked, and
-exits 0. The test suite covers it in `tests/test_link_check.py`. The check runs
-next to `scripts/public_words_check.py` in CI.
+It also refuses empty links, links to owner or admin paths, links with
+credentials, and links with query tokens or secret values other than the
+visitor removal link. Before the HTTP checks it validates every public template
+and static file. Missing, empty, unreadable, wrong-type, too-large or
+symlink-outside files and templates give one plain line naming the file.
+
+It prints one plain line per finding, sorted, and exits non-zero on a finding.
+When clean, it prints one plain line with the number of pages and links checked,
+and exits 0. The test suite covers it in `tests/test_link_check.py` and
+`tests/test_guard_hardening.py`. The check runs next to
+`scripts/public_words_check.py` in CI.
 
 ## Public accessibility check
 
 Run `python scripts/a11y_check.py` after a template, form or stylesheet change
 and before deploy. It renders every public page state, form answer and owner
 page state through the app test client. It checks language, one main heading,
-heading order, image alt text, field labels, link and button names, focus order,
-keyboard reach for click handlers, skip links, one main landmark, plain form
-error text, live regions and WCAG AA colour contrast for every stylesheet text,
-link, button and error colour pair. It reports only real findings in rendered
-HTML and CSS, not guesses from style classes.
+heading order, duplicate and missing ids, image alt text, field labels and
+label targets, link and button names, focus order, keyboard reach for click
+handlers, skip links, one main landmark, plain form error text, live regions
+and WCAG AA colour contrast for every stylesheet text, link, button and error
+colour pair. An empty or unsafe stylesheet fails with one plain line naming the
+file. It reports only real findings in rendered HTML and CSS, not guesses from
+style classes.
 
-It prints one plain line per finding and exits non-zero on a finding. When
-clean, it prints one plain line with the number of pages, form answers and
+It prints one plain line per finding, sorted, and exits non-zero on a finding.
+When clean, it prints one plain line with the number of pages, form answers and
 colour pairs checked, and exits 0. The test suite covers it in
-`tests/test_a11y_check.py`, including one break case for each rule. The check
-runs next to `scripts/public_words_check.py` and `scripts/link_check.py` in CI.
+`tests/test_a11y_check.py` and `tests/test_guard_hardening.py`, including one
+break case for each rule. The check runs next to
+`scripts/public_words_check.py` and `scripts/link_check.py` in CI.
 
 Cause and prevention: a template change can remove a label, heading, error line
 or live setting without breaking links or tests. Keep one break test for each
@@ -180,6 +190,9 @@ and does not copy their rules. It prints one plain line per check and a last
 line of `All checks passed.` or `Failed: names.`. It exits non-zero on any
 failure. One failed or crashed check does not stop the rest, so one run shows
 every problem. A crash counts as a fail with the check name and no traceback.
+Each guard prints sorted findings and exits 1 with one plain `Error:` line on a
+bad flag. See `docs/audits/public-guard-hardening.md` for the public guard
+audit.
 
 The workflow `.github/workflows/site-self-check.yml` runs the same command
 every Monday at 09:26 UTC and by hand. On success it prints one quiet line and

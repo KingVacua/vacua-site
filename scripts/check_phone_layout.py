@@ -23,6 +23,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import guard_files
 STYLE = ROOT / "app" / "static" / "style.css"
 
 PHONE_WIDTH = 320
@@ -71,43 +75,120 @@ class PageParser(HTMLParser):
         self.viewport = ""
         self.text: list[str] = []
         self.tags: list[tuple[str, dict[str, str]]] = []
+        self.style_chunks: list[str] = []
         self._skip = 0
+        self._in_style = 0
+        self._style_parts: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         values = {key.lower(): (value or "") for key, value in attrs}
         self.tags.append((tag, values))
         if tag == "meta" and values.get("name", "").lower() == "viewport":
             self.viewport = values.get("content", "")
+        if tag == "style":
+            self._in_style += 1
+            self._style_parts = []
         if tag in ("head", "script", "style"):
             self._skip += 1
 
     def handle_endtag(self, tag):
+        if tag == "style" and self._in_style:
+            self._in_style -= 1
+            self.style_chunks.append("".join(self._style_parts))
         if tag in ("head", "script", "style") and self._skip:
             self._skip -= 1
 
     def handle_data(self, data):
+        if self._in_style:
+            self._style_parts.append(data)
+            return
         if not self._skip and data.strip():
             self.text.append(" ".join(data.split()))
 
 
-def check_css(css: str) -> list[str]:
+def _strip_css_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def _value_problems(prop: str, value: str) -> list[str]:
     problems: list[str] = []
-    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    pattern = re.compile(
-        r"(?<![\w-])(width|min-width|white-space|overflow-x)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))",
-        re.I,
-    )
-    for match in pattern.finditer(text):
-        prop = match.group(1).lower()
-        value = match.group(2).strip().lower()
-        if prop in ("width", "min-width"):
-            for px in re.findall(r"(\d+(?:\.\d+)?)px", value):
-                if float(px) > PHONE_WIDTH:
-                    problems.append("%s %spx" % (prop, px))
-        elif prop == "white-space" and value in ("nowrap", "pre"):
-            problems.append("white-space %s" % value)
-        elif prop == "overflow-x" and value in ("auto", "scroll"):
-            problems.append("overflow-x %s" % value)
+    clean = value.replace("!important", "").strip().lower()
+    if prop in ("width", "min-width"):
+        for px in re.findall(r"(\d+(?:\.\d+)?)px", clean):
+            if float(px) > PHONE_WIDTH:
+                problems.append("%s %spx" % (prop, px))
+        for amount, unit in re.findall(
+            r"(\d+(?:\.\d+)?)(rem|em)\b", clean
+        ):
+            if float(amount) * 16 > PHONE_WIDTH:
+                problems.append("%s %s%s" % (prop, amount, unit))
+        for amount in re.findall(r"(\d+(?:\.\d+)?)vw\b", clean):
+            if float(amount) >= 100:
+                problems.append("%s %svw" % (prop, amount))
+        for amount in re.findall(r"(\d+(?:\.\d+)?)%", clean):
+            if float(amount) > 100:
+                problems.append("%s %s%%" % (prop, amount))
+    elif prop == "white-space" and clean in ("nowrap", "pre"):
+        problems.append("white-space %s" % clean)
+    elif prop == "overflow-x" and clean in ("auto", "scroll", "hidden"):
+        problems.append("overflow-x %s" % clean)
+    elif prop in ("font", "font-size"):
+        for px in re.findall(r"(\d+(?:\.\d+)?)px", clean):
+            if float(px) < 16:
+                problems.append(
+                    "small font-size %spx (below 16px)" % px
+                )
+        for amount, unit in re.findall(
+            r"(\d+(?:\.\d+)?)(rem|em)\b", clean
+        ):
+            if float(amount) < 1:
+                problems.append(
+                    "small font-size %s%s (below 1%s)" % (amount, unit, unit)
+                )
+        if re.search(r"\bsmaller\b", clean):
+            problems.append("small font-size smaller")
+    return problems
+
+
+DECL_RE = re.compile(
+    r"(?<![\w-])(width|min-width|white-space|overflow-x)\s*:\s*"
+    r"([^;{}]+?)\s*(?:;|(?=\}))",
+    re.I,
+)
+FONT_RE = re.compile(
+    r"(?<![\w-])(font-size|font)\s*:\s*([^;{}]+?)\s*(?:;|(?=\}))",
+    re.I,
+)
+
+
+def _declaration_problems(css: str) -> list[str]:
+    text = _strip_css_comments(css)
+    problems: list[str] = []
+    for pattern in (DECL_RE, FONT_RE):
+        for match in pattern.finditer(text):
+            problems.extend(
+                _value_problems(match.group(1).lower(), match.group(2))
+            )
+    return problems
+
+
+def check_css(css: str) -> list[str]:
+    text = _strip_css_comments(css)
+    if not text.strip():
+        return ["stylesheet is empty"]
+    problems = _declaration_problems(text)
+    return list(dict.fromkeys(problems))
+
+
+def _inline_style_problems(style: str) -> list[str]:
+    problems: list[str] = []
+    for part in style.split(";"):
+        if ":" not in part:
+            continue
+        prop, value = part.split(":", 1)
+        prop = prop.strip().lower()
+        for problem in _value_problems(prop, value):
+            problems.append("inline %s" % problem)
     return problems
 
 
@@ -123,23 +204,32 @@ def _word_problems(text: str) -> list[str]:
 def check_page(html: str, css: str) -> list[str]:
     parser = PageParser()
     parser.feed(html)
+    clean_css = _strip_css_comments(css)
     problems: list[str] = []
-    if "width=device-width" not in parser.viewport:
+    viewport_ok = bool(
+        re.search(
+            r"(?:^|[,;\s])width\s*=\s*device-width(?:\s*[,;]|$)",
+            parser.viewport.strip(),
+            re.I,
+        )
+    )
+    if not viewport_ok:
         problems.append("viewport does not set width=device-width")
-    if not re.search(r"overflow-wrap\s*:\s*anywhere", css, re.I):
+    if not re.search(r"overflow-wrap\s*:\s*anywhere", clean_css, re.I):
         problems.append("no overflow-wrap: anywhere rule")
-    if not re.search(r"box-sizing\s*:\s*border-box", css, re.I):
+    if not re.search(r"box-sizing\s*:\s*border-box", clean_css, re.I):
         problems.append("no box-sizing: border-box rule")
     problems.extend(check_css(css))
+    for chunk in parser.style_chunks:
+        problems.extend(_declaration_problems(chunk))
     problems.extend(_word_problems(parser.text))
     for tag, attrs in parser.tags:
         if tag in ("table", "pre"):
             problems.append("element can overflow: %s" % tag)
         style = attrs.get("style", "")
-        for px in re.findall(r"width\s*:\s*(\d+(?:\.\d+)?)px", style, re.I):
-            if float(px) > PHONE_WIDTH:
-                problems.append("inline width %spx" % px)
-    return problems
+        if style.strip():
+            problems.extend(_inline_style_problems(style))
+    return list(dict.fromkeys(problems))
 
 
 def check_answer(answer: FormAnswer) -> list[str]:
@@ -230,15 +320,14 @@ def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
 
     add("leave result: invalid", "/leave")
     leave_token = "sampleLeaveToken0123456789"
-    try:
-        store.ensure_table()
-        store.add("phone-check@example.com")
-        if store.set_leave_token(
-            "phone-check@example.com", tokens.fingerprint(leave_token)
-        ):
-            add("leave result: removed", "/leave?token=" + leave_token)
-    except Exception:
-        pass
+    store.ensure_table()
+    if store.add("phone-check@example.com") != "ok":
+        raise RuntimeError("could not seed the leave row")
+    if not store.set_leave_token(
+        "phone-check@example.com", tokens.fingerprint(leave_token)
+    ):
+        raise RuntimeError("could not seed the leave token")
+    add("leave result: removed", "/leave?token=" + leave_token)
     return pages
 
 
@@ -408,16 +497,26 @@ def render_site(client, app_main, store, tokens):
 
 def _report(pages, answers, css_text: str, out) -> int:
     findings: list[str] = []
+    seen_problems: set[str] = set()
     for page in pages:
         for problem in check_page(page.html, css_text):
+            if problem in seen_problems:
+                continue
+            seen_problems.add(problem)
             findings.append(
                 "FAIL Phone layout: page=%s: %s" % (page.label, problem)
             )
     for answer in answers:
         for problem in check_answer(answer):
+            if problem in seen_problems:
+                continue
+            seen_problems.add(problem)
             findings.append(
                 "FAIL Phone layout: answer=%s: %s" % (answer.label, problem)
             )
+    if not pages:
+        findings.append("FAIL Phone layout: no pages were checked")
+    findings = sorted(dict.fromkeys(findings))
     for finding in findings:
         out(finding)
     if findings:
@@ -445,6 +544,10 @@ def run(
 ) -> int:
     if pages is not None and answers is not None and css is not None:
         return _report(list(pages), list(answers), css, out)
+    if css is None:
+        for problem in guard_files.public_file_problems(ROOT):
+            out("FAIL Phone layout: file=%s" % problem)
+            return 1
     with check_environment():
         loaded_main, loaded_store, loaded_tokens = _load_app()
         app_obj = app_main or loaded_main
@@ -470,13 +573,23 @@ def run(
                 answer_list = _collect_form_answers(active_client, app_obj)
         else:
             answer_list = list(answers)
-        css_text = STYLE.read_text(encoding="utf-8") if css is None else css
+        if css is None:
+            css_text, style_problem = guard_files.read_text_file(
+                STYLE, ROOT, tree_root=STYLE.parent
+            )
+            if style_problem:
+                out("FAIL Phone layout: file=%s" % style_problem)
+                return 1
+            css_text = css_text or ""
+        else:
+            css_text = css
         return _report(page_list, answer_list, css_text, out)
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
     if argv:
-        raise SystemExit("check_phone_layout takes no arguments")
+        out("Error: check_phone_layout takes no arguments")
+        return 1
     try:
         return run(out=out)
     except Exception as error:
@@ -485,4 +598,4 @@ def main(argv: list[str] | None = None, out=print) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

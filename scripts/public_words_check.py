@@ -8,14 +8,23 @@ allowed.
 """
 from __future__ import annotations
 
+import html as html_lib
+import json
+import logging
 import os
 import re
 import sys
+import tempfile
 from collections.abc import Callable
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import guard_files
 
 BANNED_WORDS = (
     "github.com",
@@ -49,6 +58,22 @@ BANNED_WORDS = (
     "vacua-prompt-library",
     "db-hygiene-audit",
     "my-device",
+    "DATABASE_URL",
+    "SECRET_KEY",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "ACCESS_TOKEN",
+    "admin",
+    "branch",
+    "FIXME",
+    "TBD",
+    ".html",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".lock",
+    "secret=",
+    "password=",
     "Helios",
     "Orca",
     "StepOne",
@@ -107,6 +132,50 @@ BANNED_PATTERNS = (
         ),
     ),
     ("key", re.compile(r"-----BEGIN [A-Z ]+-----")),
+    (
+        "api",
+        re.compile(
+            r"(?i)(?<![a-z0-9])api(?![a-z0-9])|/api(?:/|$)|"
+            r"\bopenapi\b|\bswagger\b|\bredoc\b|/docs(?:/|$)"
+        ),
+    ),
+    (
+        "issue link",
+        re.compile(
+            r"(?i)(?<![a-z0-9])issues?/\d+|(?<![a-z0-9])pull/\d+|"
+            r"github\.com/[^/\s]+/[^/\s]+/(?:issues|pull)/\d+"
+        ),
+    ),
+    (
+        "branch",
+        re.compile(
+            r"(?i)\b(?:refs/heads|refs/tags|origin)/[A-Za-z0-9._/-]+|"
+            r"\b(?:feat|fix|chore|audit|release|hotfix|feature)/"
+            r"[A-Za-z0-9._-]+"
+        ),
+    ),
+    (
+        "commit id",
+        re.compile(
+            r"(?i)(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])|"
+            r"/(?:commit|commits|tree|blob)/[0-9a-f]{7,40}\b"
+        ),
+    ),
+    (
+        "file path",
+        re.compile(
+            r"(?<![A-Za-z0-9])(?:[A-Za-z]:\\|"
+            r"~?/(?:home|root|workspace|Users|tmp|var|etc|opt|usr|srv)/)\S+|"
+            r"(?:^|[\s\"'(])\.\./"
+        ),
+    ),
+    (
+        "environment variable",
+        re.compile(
+            r"\b(?:VACUA|RESEND|DATABASE|GITHUB|GH|RENDER|AWS|SMTP|STRIPE|"
+            r"SENDGRID|MAILGUN|OPENAI|ANTHROPIC|HEROKU)_[A-Z0-9_]+\b"
+        ),
+    ),
 )
 
 SAMPLE_REPORT_BANNED_WORDS = ("key", "note")
@@ -125,23 +194,85 @@ CHECK_ENV = {
 }
 
 
+JSONLD_RE = re.compile(
+    r'<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>'
+    r'(.*?)</script>',
+    re.I | re.S,
+)
+TAG_RE = re.compile(r"<[^>]*>", re.S)
+
+
 def _without_allowed_leave_href(html: str) -> str:
     return ALLOWED_LEAVE_HREF.sub('href="/leave"', html)
+
+
+def _jsonld_texts(raw: str) -> list[str]:
+    found: list[str] = []
+    for match in JSONLD_RE.finditer(raw):
+        body = html_lib.unescape(match.group(1)).strip()
+        try:
+            parsed = json.loads(body)
+        except (TypeError, ValueError):
+            continue
+
+        def collect(value) -> None:
+            if isinstance(value, str):
+                found.append(value)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    collect(item)
+            elif isinstance(value, list):
+                for item in value:
+                    collect(item)
+
+        collect(parsed)
+    return found
+
+
+def _strip_markup(raw: str) -> str:
+    def replace(match: re.Match) -> str:
+        tag = match.group(0)
+        if tag.startswith("<!--"):
+            return ""
+        name_match = re.match(r"</?\s*([A-Za-z0-9-]+)", tag)
+        name = name_match.group(1).lower() if name_match else ""
+        if name in BLOCK_HTML_TAGS or name in {
+            "br", "hr", "meta", "title", "head", "body", "html",
+        }:
+            return " "
+        return ""
+
+    return TAG_RE.sub(replace, raw)
+
+
+def _scan_variants(raw: str) -> list[str]:
+    unescaped = html_lib.unescape(raw)
+    variants = [raw, unescaped, _strip_markup(unescaped)]
+    variants.extend(_jsonld_texts(raw))
+    return variants
+
+
+def _contains_word(word: str, variants: list[str]) -> bool:
+    lower = word.lower()
+    for variant in variants:
+        if word == "CI":
+            if CI_WORD.search(variant.lower()):
+                return True
+        elif lower in variant.lower():
+            return True
+    return False
 
 
 def find_banned_words(html: str) -> list[str]:
     """Return each banned word found in the page HTML, in list order."""
     raw = _without_allowed_leave_href(html)
-    text = raw.lower()
+    variants = _scan_variants(raw)
     found = []
     for word in BANNED_WORDS:
-        if word == "CI":
-            if CI_WORD.search(text):
-                found.append(word)
-        elif word.lower() in text:
+        if _contains_word(word, variants):
             found.append(word)
     for label, pattern in BANNED_PATTERNS:
-        if pattern.search(raw):
+        if any(pattern.search(variant) for variant in variants):
             found.append(label)
     return found
 
@@ -149,15 +280,35 @@ def find_banned_words(html: str) -> list[str]:
 def find_sample_report_leaks(html: str) -> list[str]:
     """Return extra words banned only on the public sample report page."""
     raw = _without_allowed_leave_href(html)
-    text = raw.lower()
+    variants = _scan_variants(raw)
     found = []
     for word in SAMPLE_REPORT_BANNED_WORDS:
-        if word.lower() in text:
+        if _contains_word(word, variants):
             found.append(word)
     for label, pattern in SAMPLE_REPORT_BANNED_PATTERNS:
-        if pattern.search(raw):
+        if any(pattern.search(variant) for variant in variants):
             found.append(label)
     return found
+
+
+def _header_text(headers) -> str:
+    if headers is None:
+        return ""
+    if hasattr(headers, "multi_items"):
+        items = list(headers.multi_items())
+    elif hasattr(headers, "items"):
+        items = list(headers.items())
+    else:
+        items = list(headers)
+    lines = []
+    for name, value in items:
+        lines.append("%s: %s" % (name, value))
+    return "\n".join(lines)
+
+
+def find_header_leaks(headers) -> list[str]:
+    """Return banned words in HTTP response header names or values."""
+    return find_banned_words(_header_text(headers))
 
 
 DIRECTION_RE = re.compile(r"\b(below|above)\b", re.I)
@@ -306,6 +457,9 @@ def scan(pages: list[tuple[str, str]]) -> list[str]:
     """Check named pages for banned words and lost below/above pointers."""
     findings = []
     for page_name, html in pages:
+        if not isinstance(html, str) or not html.strip():
+            findings.append("%s: page is empty or unreadable" % page_name)
+            continue
         for word in find_banned_words(html):
             findings.append("%s: %s" % (page_name, word))
         if "sample report" in page_name.lower():
@@ -414,7 +568,9 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
 
 
 def render_public_pages(
-    content: dict | None = None, strict: bool = False
+    content: dict | None = None,
+    strict: bool = False,
+    errors: list[str] | None = None,
 ) -> list[tuple[str, str]]:
     """Render every public template state with the app's own Jinja templates."""
     env = template_env(strict=strict)
@@ -423,7 +579,16 @@ def render_public_pages(
         render_context = dict(context)
         if content is not None:
             render_context["content"] = content
-        html = env.get_template(template_name).render(**render_context)
+        try:
+            html = env.get_template(template_name).render(**render_context)
+        except Exception as error:  # noqa: BLE001 - report instead of skipping
+            if errors is None:
+                raise
+            errors.append(
+                "page %s: could not read template %s (%s)"
+                % (label, template_name, type(error).__name__)
+            )
+            continue
         pages.append((label, html))
     return pages
 
@@ -481,15 +646,161 @@ def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
     return states
 
 
+@contextmanager
+def check_environment():
+    """Use a temporary SQLite file and fake settings for HTTP header checks."""
+    with tempfile.TemporaryDirectory(prefix="vacua-words-check-") as folder:
+        overrides = dict(CHECK_ENV)
+        overrides["DATABASE_URL"] = "sqlite:///" + os.path.join(folder, "words.db")
+        overrides["VACUA_EMAIL_LOG"] = os.path.join(folder, "mail.log")
+        overrides["VACUA_EMAIL_PROVIDER"] = "log"
+        overrides["VACUA_OWNER_TOKEN"] = ""
+        overrides["VACUA_INTAKE_TOKEN"] = ""
+        overrides["VACUA_BASE_URL"] = ""
+        overrides["VACUA_TRUSTED_PROXY"] = "no"
+        previous = {key: os.environ.get(key) for key in overrides}
+        os.environ.update(overrides)
+        logger = logging.getLogger("app.main")
+        old_level = logger.level
+        logger.setLevel(logging.ERROR)
+        try:
+            yield
+        finally:
+            logger.setLevel(old_level)
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+
+def _response_states(label: str, response) -> list[tuple[str, str]]:
+    states = [
+        ("%s body" % label, response.text or ""),
+        ("%s headers" % label, _header_text(response.headers)),
+    ]
+    return states
+
+
+def http_response_states() -> list[tuple[str, str]]:
+    """Fetch real public responses and scan both bodies and headers."""
+    states: list[tuple[str, str]] = []
+    with check_environment():
+        from fastapi.testclient import TestClient
+        from app import main as app_main
+
+        client = TestClient(app_main.app)
+
+        def add(label: str, response) -> None:
+            states.extend(_response_states(label, response))
+
+        add("http: /", client.get("/"))
+        for error in ("bad", "offline", "link", "expired"):
+            add(
+                "http: /?error=%s" % error,
+                client.get("/?error=" + error),
+            )
+        for query in (
+            "confirmed=1",
+            "already=1",
+            "joined=1&mail=sent",
+            "joined=1&mail=pending",
+            "joined=1&mail=off",
+            "joined=1&mail=failed",
+        ):
+            add("http: /?%s" % query, client.get("/?" + query))
+        for path in app_main.PUBLIC_PAGES:
+            if path != "/":
+                add("http: %s" % path, client.get(path))
+        add("http: /no-such-page", client.get("/no-such-page"))
+        for path in ("/robots.txt", "/sitemap.xml", "/.well-known/security.txt"):
+            add("http: %s" % path, client.get(path))
+        add(
+            "http: join refusal",
+            client.post(
+                "/join",
+                content=b"not a form",
+                headers={"content-type": "application/json"},
+                follow_redirects=False,
+            ),
+        )
+        add(
+            "http: request refusal",
+            client.post(
+                "/services/request",
+                content=b"not a form",
+                headers={"content-type": "application/json"},
+                follow_redirects=False,
+            ),
+        )
+    return states
+
+
+def _is_argv_list(value) -> bool:
+    return (
+        isinstance(value, (list, tuple))
+        and len(value) > 0
+        and all(isinstance(item, str) for item in value)
+    )
+
+
 def main(
     pages: list[tuple[str, str]] | None = None,
     out: Callable[[str], None] = print,
+    argv: list[str] | None = None,
 ) -> int:
-    if pages is None:
-        checked = render_public_pages() + response_text_states()
-    else:
-        checked = pages
-    findings = scan(checked)
+    if argv is None and _is_argv_list(pages):
+        argv = list(pages)
+        pages = None
+    if argv:
+        out("Error: public_words_check takes no arguments")
+        return 1
+    try:
+        file_findings: list[str] = []
+        if pages is None:
+            try:
+                for problem in guard_files.public_file_problems(ROOT):
+                    file_findings.append("file %s" % problem)
+                assets, asset_problems = guard_files.public_text_assets(ROOT)
+                for problem in asset_problems:
+                    file_findings.append("file %s" % problem)
+            except Exception as error:  # noqa: BLE001
+                file_findings.append(
+                    "public files could not be checked (%s)"
+                    % type(error).__name__
+                )
+                assets = []
+            render_errors: list[str] = []
+            try:
+                rendered = render_public_pages(errors=render_errors)
+            except Exception as error:  # noqa: BLE001
+                rendered = []
+                render_errors.append(
+                    "public templates could not be loaded (%s)"
+                    % type(error).__name__
+                )
+            try:
+                http_states = http_response_states()
+            except Exception as error:  # noqa: BLE001
+                http_states = []
+                render_errors.append(
+                    "public responses could not be checked (%s)"
+                    % type(error).__name__
+                )
+            checked = rendered + response_text_states() + http_states + assets
+            findings = file_findings + render_errors + scan(checked)
+        else:
+            checked = list(pages)
+            findings = scan(checked)
+        if not checked:
+            findings.append("no public pages were checked")
+        findings = sorted(dict.fromkeys(findings))
+    except Exception as error:  # noqa: BLE001 - report plainly instead of a traceback
+        out(
+            "FAIL: public words check could not run (%s)"
+            % type(error).__name__
+        )
+        return 1
     if findings:
         for finding in findings:
             out("FAIL: " + finding)
@@ -499,4 +810,4 @@ def main(
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(argv=sys.argv[1:]))
