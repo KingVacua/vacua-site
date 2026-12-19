@@ -10,10 +10,12 @@ that, and never says a mail went out when it did not.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import stat
+import sys
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -30,6 +32,12 @@ from xml.sax.saxutils import escape as xml_escape
 
 from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, store, tokens
 from app.content import CONTENT
+
+BASE = Path(__file__).resolve().parent
+_SCRIPTS_DIR = BASE.parent / "scripts"
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+import store_backup_lib as backup_lib
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +131,6 @@ def _install_access_log_filter() -> None:
 
 _install_access_log_filter()
 
-BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
@@ -497,10 +504,26 @@ def _owner_query_values(request: Request) -> list[str]:
         return [""]
 
 
-def _owner_guard(request: Request) -> str:
+def _owner_bearer_token(value: str) -> str:
+    scheme, sep, supplied = value.strip().partition(" ")
+    if not sep or scheme.lower() != "bearer":
+        return ""
+    return supplied.strip()
+
+
+def _owner_guard(request: Request, allow_bearer: bool = False) -> str:
     if _owner_try_limited(request):
         logger.warning("owner visit refused")
         raise OwnerWait(limits.OWNER_TRY_WINDOW_SECONDS)
+    if allow_bearer:
+        authorization = _header_values(request, "authorization")
+        if authorization:
+            if len(authorization) != 1:
+                _owner_refuse(request)
+            supplied = _owner_bearer_token(authorization[0])
+            if not supplied or not owner.authorized(supplied):
+                _owner_refuse(request)
+            return ""
     values = _owner_query_values(request)
     if values:
         if len(values) != 1 or not values[0] or not owner.authorized(values[0]):
@@ -1160,6 +1183,30 @@ def owner_page(request: Request, done: str = ""):
     if query_token:
         _set_owner_cookie(response, request, session_value)
     return response
+
+
+@app.get("/owner/export")
+def owner_export(request: Request):
+    _owner_guard(request, allow_bearer=True)
+    try:
+        tables = backup_lib.read_tables()
+        document = backup_lib.build_document(tables)
+    except Exception:
+        logger.warning("owner export unavailable")
+        return PlainTextResponse(
+            "Export is not available.\n",
+            status_code=503,
+            headers={"X-Robots-Tag": "noindex, nofollow"},
+        )
+    body = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    return Response(
+        content=body,
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="vacua-store-backup.json"',
+            "X-Robots-Tag": "noindex, nofollow",
+        },
+    )
 
 
 @app.api_route("/owner/requests/{request_id}/handled", methods=["GET", "HEAD", "POST"])
