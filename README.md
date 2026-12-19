@@ -154,7 +154,8 @@ the missing setting.
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app
 agree. `python scripts/env_check.py --list` prints every setting with its
-default, whether it is required, and what breaks without it.
+default, whether it is required, and what breaks without it. It hides
+non-empty secret defaults.
 
 The mail provider sits behind `app/emailer.py`. To swap Resend for another
 provider, write one function there and set `VACUA_EMAIL_PROVIDER`.

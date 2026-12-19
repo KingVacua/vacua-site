@@ -25,6 +25,7 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
 
 from jinja2 import UndefinedError
 
+import launch_files
 import public_words_check
 from app import content as content_module
 from app.security import parse_trusted_proxy, trusted_proxy_value
@@ -303,7 +304,37 @@ def run(
     if content is None:
         content = content_module.CONTENT
     if source_text is None:
-        source_text = CONTENT_PATH.read_text(encoding="utf-8")
+        try:
+            source_text = launch_files.read_config(CONTENT_PATH, "app/content.py")
+        except launch_files.ConfigFileError as error:
+            out("Error: %s" % error)
+            return 1
+    else:
+        if not isinstance(source_text, str) or not source_text.strip():
+            out("Error: app/content.py: file is empty")
+            return 1
+    try:
+        tree = ast.parse(source_text)
+    except SyntaxError:
+        out("Error: app/content.py: could not be parsed")
+        return 1
+    has_content = False
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            if any(
+                isinstance(target, ast.Name) and target.id == "CONTENT"
+                for target in node.targets
+            ):
+                has_content = True
+        elif (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "CONTENT"
+        ):
+            has_content = True
+    if not has_content:
+        out("Error: app/content.py: no CONTENT found")
+        return 1
     failures, marked, _rendered = collect_problems(content, source_text)
     proxy_failure = trusted_proxy_failure(trusted_proxy)
     if proxy_failure:
@@ -321,7 +352,7 @@ def run(
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = launch_files.PlainArgumentParser(
         description="Check every public word and page before launch."
     )
     parser.add_argument(
@@ -329,7 +360,12 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="report marked lines as OPEN but do not fail on them",
     )
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    try:
+        args = parser.parse_args(arguments)
+    except launch_files.BadArguments as error:
+        out("Error: %s" % error)
+        return 1
     return run(out=out, allow_marked=args.allow_marked)
 
 

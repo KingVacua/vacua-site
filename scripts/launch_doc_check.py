@@ -21,6 +21,8 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
 
 from launch_report import ITEMS
 
+import launch_files
+
 LAUNCH_PATH = ROOT / "LAUNCH.md"
 MARKER_RE = re.compile(r"<!--\s*item:\s*([A-Za-z0-9_-]+)\s*-->")
 STEP_RE = re.compile(r"^\d+\.\s")
@@ -61,11 +63,17 @@ def check_launch_doc(doc_text: str, items=ITEMS) -> list[str]:
 
 
 def run(doc_text: str | None = None, out=print, items=ITEMS) -> int:
-    text = (
-        LAUNCH_PATH.read_text(encoding="utf-8")
-        if doc_text is None
-        else doc_text
-    )
+    if doc_text is None:
+        try:
+            text = launch_files.read_config(LAUNCH_PATH, "LAUNCH.md")
+        except launch_files.ConfigFileError as error:
+            out("Error: %s" % error)
+            return 1
+    else:
+        if not isinstance(doc_text, str) or not doc_text.strip():
+            out("Error: LAUNCH.md: file is empty")
+            return 1
+        text = doc_text
     failures = check_launch_doc(text, items=items)
     for failure in failures:
         out(failure)
@@ -76,10 +84,10 @@ def run(doc_text: str | None = None, out=print, items=ITEMS) -> int:
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
-        description="Check that LAUNCH.md lists every launch report item."
-    )
-    parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments:
+        out("Error: launch_doc_check takes no arguments")
+        return 1
     return run(out=out)
 
 

@@ -28,6 +28,8 @@ if str(ROOT) not in sys.path:
 
 from app.security import parse_trusted_proxy
 
+import launch_files
+
 EFFECTS = {
     "DATABASE_URL": (
         "The app stops at start with 'missing required setting: DATABASE_URL'. "
@@ -134,12 +136,34 @@ def discover_settings(app_dir: Path | None = None, root: Path | None = None) -> 
     required: list[str] = []
     required_source = ""
 
-    for path in sorted(base_dir.glob("*.py")):
+    try:
+        app_info = base_dir.lstat()
+    except FileNotFoundError:
+        raise launch_files.ConfigFileError("app: folder is missing") from None
+    except OSError:
+        raise launch_files.ConfigFileError("app: could not be read") from None
+    if base_dir.is_symlink():
+        raise launch_files.ConfigFileError("app: path is a symlink")
+    if not base_dir.is_dir():
+        raise launch_files.ConfigFileError("app: not a folder")
+    source_files = sorted(base_dir.glob("*.py"))
+    if not source_files:
+        raise launch_files.ConfigFileError("app: no Python files found")
+
+    for path in source_files:
+        label = "app/%s" % path.name
+        text = launch_files.read_config(
+            path,
+            label,
+            allow_empty=path.name == "__init__.py",
+        )
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (OSError, SyntaxError):
-            continue
-        rel_path = _rel(path, base_root)
+            tree = ast.parse(text)
+        except SyntaxError:
+            raise launch_files.ConfigFileError(
+                "%s: could not be parsed" % label
+            ) from None
+        rel_path = label
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
                 targets = node.targets
@@ -157,12 +181,20 @@ def discover_settings(app_dir: Path | None = None, root: Path | None = None) -> 
                         required = [str(item) for item in value]
                         required_source = "%s:%d" % (rel_path, node.lineno)
 
-    for path in sorted(base_dir.glob("*.py")):
+    for path in source_files:
+        label = "app/%s" % path.name
+        text = launch_files.read_config(
+            path,
+            label,
+            allow_empty=path.name == "__init__.py",
+        )
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (OSError, SyntaxError):
-            continue
-        rel_path = _rel(path, base_root)
+            tree = ast.parse(text)
+        except SyntaxError:
+            raise launch_files.ConfigFileError(
+                "%s: could not be parsed" % label
+            ) from None
+        rel_path = label
         for node in ast.walk(tree):
             key_node = None
             default_node = None
@@ -376,12 +408,16 @@ def check_environment(
     blueprint_text: str | None = None, app_dir: Path | None = None
 ) -> list[str]:
     """Return one plain failure line per mismatch between app and blueprint."""
-    text = (
-        BLUEPRINT_PATH.read_text(encoding="utf-8")
-        if blueprint_text is None
-        else blueprint_text
-    )
-    settings = discover_settings(app_dir=app_dir)
+    try:
+        if blueprint_text is None:
+            text = launch_files.read_config(BLUEPRINT_PATH, "render.yaml")
+        else:
+            if not isinstance(blueprint_text, str) or not blueprint_text.strip():
+                raise launch_files.ConfigFileError("render.yaml: file is empty")
+            text = blueprint_text
+        settings = discover_settings(app_dir=app_dir)
+    except launch_files.ConfigFileError as error:
+        return ["Error: %s" % error]
     app_by_key = {setting.key: setting for setting in settings}
     blueprint = parse_blueprint(text)
     entries: list[dict] = []
@@ -450,6 +486,8 @@ def format_setting(setting: Setting) -> str:
         default = "(none)"
     else:
         default = repr(setting.default)
+    if is_secret_name(setting.key) and default not in ("(none)", "''"):
+        default = "(hidden)"
     return "%s: %s; default: %s; read at %s; if missing: %s" % (
         setting.key,
         "required" if setting.required else "optional",
@@ -477,7 +515,7 @@ def run(
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = launch_files.PlainArgumentParser(
         description="Check that app settings and render.yaml agree."
     )
     parser.add_argument(
@@ -485,9 +523,19 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="print every app setting with default, required flag and missing effect",
     )
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    try:
+        args = parser.parse_args(arguments)
+    except launch_files.BadArguments as error:
+        out("Error: %s" % error)
+        return 1
     if args.list:
-        for setting in discover_settings():
+        try:
+            settings = discover_settings()
+        except launch_files.ConfigFileError as error:
+            out("Error: %s" % error)
+            return 1
+        for setting in settings:
             out(format_setting(setting))
         return 0
     return run(out=out)
