@@ -63,7 +63,7 @@ def human_lines(caplog):
 
 def test_missing_canon_file_hides_panel_with_one_plain_line(tmp_path, caplog):
     with caplog.at_level(logging.WARNING, logger="app.canon"):
-        result = canon.panel(tmp_path / "missing.json")
+        result = canon.panel(tmp_path / "missing.json", root=tmp_path)
 
     assert result is None
     lines = canon_lines(caplog)
@@ -91,7 +91,7 @@ def test_bad_canon_files_hide_panel_with_one_plain_line(tmp_path, caplog, raw):
     path.write_bytes(raw)
 
     with caplog.at_level(logging.WARNING, logger="app.canon"):
-        result = canon.panel(path)
+        result = canon.panel(path, root=tmp_path)
 
     assert result is None
     lines = canon_lines(caplog)
@@ -104,7 +104,7 @@ def test_canon_bad_path_arguments_are_refused_plainly(tmp_path, caplog):
     for bad in (123, [], {}, b"bytes", True, directory):
         caplog.clear()
         with caplog.at_level(logging.WARNING, logger="app.canon"):
-            assert canon.panel(bad) is None
+            assert canon.panel(bad, root=tmp_path) is None
         assert len(canon_lines(caplog)) == 1
 
 
@@ -165,7 +165,7 @@ def test_bad_canon_values_hide_panel_with_one_plain_line(
     path = write_panel(tmp_path, **overrides)
 
     with caplog.at_level(logging.WARNING, logger="app.canon"):
-        result = canon.panel(path)
+        result = canon.panel(path, root=tmp_path)
 
     assert result is None
     lines = canon_lines(caplog)
@@ -183,7 +183,7 @@ def test_canon_keeps_story_text_unchanged_and_returns_clean_order(tmp_path):
         caption="First look",
     )
 
-    result = canon.panel(path)
+    result = canon.panel(path, root=tmp_path)
 
     assert result is not None
     assert result["character"] == "Test Name"
@@ -211,6 +211,7 @@ def test_canon_free_text_is_html_escaped_on_the_public_page(
         image_alt='quote " onerror="alert(3)',
         caption="<b>caption</b>",
     )
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", path)
     monkeypatch.setattr(main.store, "count_confirmed", lambda: None)
     monkeypatch.setattr(main.store, "ping", lambda: True)
@@ -232,6 +233,7 @@ def test_canon_page_with_bad_file_still_loads_with_plain_log(
 ):
     bad = tmp_path / "canon_panel.json"
     bad.write_bytes(b"\xff\xfe bad")
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", bad)
     monkeypatch.setattr(main.store, "count_confirmed", lambda: None)
     monkeypatch.setattr(main.store, "ping", lambda: True)
@@ -711,6 +713,7 @@ def test_public_words_render_includes_real_canon_panel_when_present(
         tmp_path,
         character="Leak github.com/KingVacua/private",
     )
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", path)
 
     pages = dict(checker.render_public_pages(strict=True))
@@ -733,6 +736,7 @@ def test_corrupt_canon_file_fails_public_words_check_and_names_page(
 ):
     bad = tmp_path / "canon_panel.json"
     bad.write_bytes(b"\xff\xfe bad")
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", bad)
     lines = []
 

@@ -33,6 +33,7 @@ def page(monkeypatch):
 
 
 def test_the_panel_is_hidden_without_a_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", tmp_path / "missing.json")
     answer = page(monkeypatch)
     assert answer.status_code == 200
@@ -41,6 +42,7 @@ def test_the_panel_is_hidden_without_a_file(monkeypatch, tmp_path):
 
 
 def test_the_panel_shows_when_the_file_is_complete(monkeypatch, tmp_path):
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", write_panel(tmp_path))
     answer = page(monkeypatch)
     assert "canon-panel" in answer.text
@@ -56,6 +58,7 @@ def test_the_panel_shows_when_the_file_is_complete(monkeypatch, tmp_path):
 
 def test_the_panel_shows_an_image_when_given(monkeypatch, tmp_path):
     path = write_panel(tmp_path, image="/static/canon/name.png", image_alt="A doorway")
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", path)
     answer = page(monkeypatch)
     assert 'src="/static/canon/name.png"' in answer.text
@@ -65,6 +68,7 @@ def test_the_panel_shows_an_image_when_given(monkeypatch, tmp_path):
 
 def test_an_incomplete_file_is_hidden(monkeypatch, tmp_path):
     path = write_panel(tmp_path, source={"repo": "KingVacua/VacuaInterval-Canon", "file": "x.md"})
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", path)
     assert "canon-panel" not in page(monkeypatch).text
 
@@ -72,15 +76,16 @@ def test_an_incomplete_file_is_hidden(monkeypatch, tmp_path):
 def test_bad_json_is_hidden(monkeypatch, tmp_path):
     path = tmp_path / "canon_panel.json"
     path.write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", path)
     assert "canon-panel" not in page(monkeypatch).text
 
 
 def test_a_panel_needs_a_character_and_an_action(tmp_path):
-    assert canon.panel(write_panel(tmp_path, character="   ")) is None
-    assert canon.panel(write_panel(tmp_path, action="")) is None
+    assert canon.panel(write_panel(tmp_path, character="   "), root=tmp_path) is None
+    assert canon.panel(write_panel(tmp_path, action=""), root=tmp_path) is None
 
 
 def test_a_panel_needs_the_source_commit(tmp_path):
     source = {"repo": "KingVacua/VacuaInterval-Canon", "file": "characters/CHR-001.md"}
-    assert canon.panel(write_panel(tmp_path, source=source)) is None
+    assert canon.panel(write_panel(tmp_path, source=source), root=tmp_path) is None

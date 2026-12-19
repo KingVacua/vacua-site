@@ -8,6 +8,12 @@ The panel on the page shows only when this file exists and is complete. When
 the file is missing or a field is empty, the panel does not show and the page
 still loads.
 
+`app/canon.py` also reads the Canon shared-source shape (JSON or Markdown with
+the `VACUA-CANON-SOURCE` marker) from this canon folder. Only a `LOCKED`
+section with an `owner_note` is settled canon for the panel; `OPEN` notes and
+patches are never shown. Reads are strict and bounded; see
+`docs/audits/canon-reader.md`.
+
 ## Shape
 
 ```json

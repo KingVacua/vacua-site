@@ -276,6 +276,8 @@ def test_missing_static_file_gives_the_plain_404_page_and_headers(site):
 
 
 def test_canon_panel_symlink_to_outside_file_is_hidden(tmp_path, caplog):
+    canon_dir = tmp_path / "canon"
+    canon_dir.mkdir()
     outside = tmp_path / "outside-canon.json"
     data = {
         "source": {
@@ -290,14 +292,17 @@ def test_canon_panel_symlink_to_outside_file_is_hidden(tmp_path, caplog):
         "caption": "",
     }
     outside.write_text(json.dumps(data), encoding="utf-8")
-    link = tmp_path / "canon_link.json"
+    link = canon_dir / "canon_link.json"
     link.symlink_to(outside)
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="app.canon"):
-        assert canon.panel(link) is None
+        assert canon.panel(link, root=canon_dir) is None
     lines = [record.getMessage() for record in caplog.records]
-    assert lines == ["canon panel hidden: file is a symlink"]
+    assert lines == [
+        "canon panel hidden: canon_link.json: symlink points outside the canon folder"
+    ]
     assert str(outside) not in caplog.text
+    assert str(tmp_path) not in caplog.text
     assert "Outside Name" not in caplog.text
 
 
