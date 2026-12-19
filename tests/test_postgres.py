@@ -497,7 +497,8 @@ def test_join_200_concurrent_on_postgres(tmp_path):
             for email, address in zip(emails, addresses)
         ]
         answers = test_load.run_parallel(port, calls)
-        test_load.summarize("postgres_join_200", calls, answers)
+        line = test_load.summarize("postgres_join_200", calls, answers)
+        print("::notice title=postgres_join_200::" + line, flush=True)
         assert all(
             answer.status == 303 and answer.location.startswith("/?joined=1")
             for answer in answers
