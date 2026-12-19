@@ -24,6 +24,13 @@ runs, and the visitor sees the same saved answer. No request content goes to
 any other address. The store keeps only the plain intake outcome, the HTTP
 status code for a failure, and the time of the last try.
 
+Before a dispatch, the intake code checks and caps the name, email,
+repository, note and site reference with the same limits as the public form.
+Bad fields, bad token settings and bad repository settings log one plain line
+and make no network call. Response bodies are never read, logged or stored.
+The audit is in
+[docs/audits/intake-customers-hardening.md](audits/intake-customers-hardening.md).
+
 The private `/owner` page shows one plain line at the top that says whether
 intake is on or off, based on the intake settings, with no values. Each service
 request shows its last intake outcome: sent, failed with the HTTP status code

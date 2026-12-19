@@ -18,6 +18,8 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
+from app import limits
+
 TABLE = """
 create table if not exists waitlist (
   id bigserial primary key,
@@ -823,6 +825,29 @@ def mark_request_mailed(email: str, repository: str) -> None:
         conn.commit()
 
 
+def _stored_text(value, max_length: int, required: bool = False) -> str:
+    """Read one stored text field, or fail with one plain store error."""
+    if value is None:
+        if required:
+            raise RuntimeError("a stored record could not be read")
+        return ""
+    if not isinstance(value, str):
+        raise RuntimeError("a stored record could not be read")
+    if len(value) > max_length or "\x00" in value:
+        raise RuntimeError("a stored record could not be read")
+    return value
+
+
+def _stored_flag(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return bool(value)
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off")
+    raise RuntimeError("a stored record could not be read")
+
+
 def _date_only(value) -> str:
     if value is None:
         return ""
@@ -856,16 +881,22 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
                 (int(limit),),
             )
             rows = cur.fetchall()
-    return [
-        {
-            "email": str(row[0]),
-            "date": _date_only(row[1]),
-            "confirmed": bool(row[2]),
-            "verified": bool(row[3]),
-            "mail_status": str(row[4] or ""),
-        }
-        for row in rows
-    ]
+    items = []
+    for row in rows:
+        if row is None or len(row) < 5:
+            raise RuntimeError("a stored record could not be read")
+        items.append(
+            {
+                "email": _stored_text(
+                    row[0], limits.EMAIL_MAX_LENGTH, required=True
+                ),
+                "date": _date_only(row[1]),
+                "confirmed": bool(row[2]),
+                "verified": _stored_flag(row[3]),
+                "mail_status": _stored_text(row[4], 100),
+            }
+        )
+    return items
 
 
 def count_service_requests() -> int:
@@ -895,24 +926,46 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
                 (int(limit),),
             )
             rows = cur.fetchall()
-    return [
-        {
-            "id": int(row[0]),
-            "name": str(row[1]),
-            "email": str(row[2]),
-            "repository": str(row[3]),
-            "note": str(row[4] or ""),
-            "owner_note": str(row[5] or ""),
-            "handled": row[6] is not None,
-            "date": _date_only(row[7]),
-            "verified": bool(row[8]),
-            "mail_status": str(row[9] or ""),
-            "intake_state": str(row[10] or ""),
-            "intake_code": str(row[11] or ""),
-            "intake_attempted_at": _date_time_text(row[12]),
-        }
-        for row in rows
-    ]
+    items = []
+    for row in rows:
+        if row is None or len(row) < 13:
+            raise RuntimeError("a stored record could not be read")
+        try:
+            row_id = int(row[0])
+        except (TypeError, ValueError, OverflowError):
+            raise RuntimeError("a stored record could not be read") from None
+        name = _stored_text(row[1], limits.REQUEST_NAME_MAX_LENGTH, required=True)
+        email = _stored_text(row[2], limits.REQUEST_EMAIL_MAX_LENGTH, required=True)
+        repository = _stored_text(
+            row[3], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+        )
+        note = _stored_text(row[4], limits.REQUEST_NOTE_MAX_LENGTH)
+        owner_note = _stored_text(row[5], limits.REQUEST_NOTE_MAX_LENGTH)
+        mail_status = _stored_text(row[9], 100)
+        intake_state = _stored_text(row[10], 16)
+        if intake_state not in ("", "sent", "off", "failed"):
+            raise RuntimeError("a stored record could not be read")
+        intake_code = _stored_text(row[11], 3)
+        if intake_code and (not intake_code.isdigit() or len(intake_code) != 3):
+            raise RuntimeError("a stored record could not be read")
+        items.append(
+            {
+                "id": row_id,
+                "name": name,
+                "email": email,
+                "repository": repository,
+                "note": note,
+                "owner_note": owner_note,
+                "handled": row[6] is not None,
+                "date": _date_only(row[7]),
+                "verified": _stored_flag(row[8]),
+                "mail_status": mail_status,
+                "intake_state": intake_state,
+                "intake_code": intake_code,
+                "intake_attempted_at": _date_time_text(row[12]),
+            }
+        )
+    return items
 
 
 def mark_service_request_handled(request_id: int) -> bool:
