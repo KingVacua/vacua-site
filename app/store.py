@@ -15,6 +15,7 @@ import hmac
 import os
 import sqlite3
 import stat
+import time
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -510,10 +511,33 @@ class _SqliteConnection:
         self._conn.commit()
 
 
-def _connect():
+CONNECT_TIMEOUT_SECONDS = 5
+CONNECT_OPEN_ATTEMPTS = 2
+CONNECT_RETRY_DELAY_SECONDS = 0.2
+
+
+def _open_connection():
     if _is_sqlite():
         return _SqliteConnection(_sqlite_target())
-    return psycopg.connect(dsn(), connect_timeout=10)
+    return psycopg.connect(dsn(), connect_timeout=CONNECT_TIMEOUT_SECONDS)
+
+
+def _connect():
+    """Open one connection with a small bounded retry on open only."""
+    last_error = None
+    for attempt in range(CONNECT_OPEN_ATTEMPTS):
+        try:
+            return _open_connection()
+        except (psycopg.OperationalError, sqlite3.OperationalError, OSError) as error:
+            last_error = error
+            if attempt + 1 >= CONNECT_OPEN_ATTEMPTS:
+                raise
+            try:
+                time.sleep(CONNECT_RETRY_DELAY_SECONDS)
+            except Exception:
+                pass
+    if last_error is not None:
+        raise last_error
 
 
 # The limit store uses the same database. For SQLite files it refuses missing
@@ -2106,6 +2130,17 @@ def ping() -> bool:
                 return cur.fetchone() is not None
     except (psycopg.Error, sqlite3.Error, OSError):
         return False
+
+
+def startup_database_ready() -> bool:
+    """Check the store once at start, without creating a new SQLite file."""
+    if not enabled():
+        return False
+    if _is_sqlite():
+        target = _sqlite_target()
+        if target != ":memory:" and not os.path.exists(target):
+            return True
+    return ping()
 
 
 def count() -> int | None:

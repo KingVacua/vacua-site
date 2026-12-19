@@ -88,6 +88,10 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "/healthz",
         "scripts/smoke_live.py",
         "missing required setting: DATABASE_URL",
+        "Error: invalid setting: VACUA_BASE_URL",
+        "Error: invalid setting: VACUA_OWNER_TOKEN",
+        "Error: invalid setting: DATABASE_URL",
+        "check_bad",
         "GITHUB_STEP_SUMMARY",
         "Image size:",
         "Start time:",
@@ -108,6 +112,15 @@ def test_ci_container_job_builds_starts_checks_smoke_and_reports_metrics():
         "owner_wait",
     ):
         assert needle in job, needle
+
+
+def test_ci_container_job_checks_bad_startup_settings_plainly():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    job = text[text.index("\n  container:") :]
+    assert "check_bad" in job
+    assert "Traceback" in job
+    assert "ci-bad-secret" in job
+    assert job.count("check_bad \"") >= 3
 
 
 def test_ci_unit_job_runs_phone_layout_check():
