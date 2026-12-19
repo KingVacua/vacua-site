@@ -279,6 +279,178 @@ def _timestamp(value):
     return value
 
 
+def _bad_text(value, max_length, required=False, allow_newlines=False):
+    if not isinstance(value, str):
+        return True
+    if len(value) > max_length:
+        return True
+    if required and not value.strip():
+        return True
+    for char in value:
+        code = ord(char)
+        if code == 0 or 0xD800 <= code <= 0xDFFF:
+            return True
+        if code < 32 or code == 127:
+            if allow_newlines and char in "\r\n\t":
+                continue
+            return True
+    return False
+
+
+def _valid_text(value, max_length, required=False, allow_newlines=False):
+    return not _bad_text(value, max_length, required, allow_newlines)
+
+
+def _valid_key_text(value) -> bool:
+    return (
+        _valid_text(value, 512, required=True)
+        and bool(value.strip())
+    )
+
+
+MAX_OWNER_ROWS = 100
+STORE_READ_ERROR = "the store could not be read"
+STORE_SCHEMA_ERROR = "the store schema does not match"
+
+
+def _owner_page_limit(limit) -> int:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        return 0
+    return min(limit, MAX_OWNER_ROWS)
+
+
+SQLITE_SCHEMA = {
+    "waitlist": {
+        "id": "integer",
+        "email": "text",
+        "source": "text",
+        "address": "text",
+        "created_at": "text",
+        "confirmed_at": "text",
+        "token_hash": "text",
+        "token_expires_at": "text",
+        "token_sent_at": "text",
+        "verified": "integer",
+        "mail_status": "text",
+    },
+    "service_requests": {
+        "id": "integer",
+        "name": "text",
+        "email": "text",
+        "repository": "text",
+        "note": "text",
+        "owner_note": "text",
+        "address": "text",
+        "handled_at": "text",
+        "created_at": "text",
+        "verified": "integer",
+        "mail_status": "text",
+        "intake_state": "text",
+        "intake_code": "text",
+        "intake_attempted_at": "text",
+    },
+}
+
+POSTGRES_SCHEMA = {
+    "waitlist": {
+        "id": "integer",
+        "email": "text",
+        "source": "text",
+        "address": "text",
+        "created_at": "time",
+        "confirmed_at": "time",
+        "token_hash": "text",
+        "token_expires_at": "time",
+        "token_sent_at": "time",
+        "verified": "bool",
+        "mail_status": "text",
+    },
+    "service_requests": {
+        "id": "integer",
+        "name": "text",
+        "email": "text",
+        "repository": "text",
+        "note": "text",
+        "owner_note": "text",
+        "address": "text",
+        "handled_at": "time",
+        "created_at": "time",
+        "verified": "bool",
+        "mail_status": "text",
+        "intake_state": "text",
+        "intake_code": "text",
+        "intake_attempted_at": "time",
+    },
+}
+
+POSTGRES_TYPES = {
+    "text": {"text"},
+    "time": {"timestamp with time zone", "timestamp without time zone"},
+    "bool": {"boolean"},
+    "integer": {"bigint", "integer"},
+}
+
+
+def _sqlite_affinity(declared):
+    text = (declared or "").upper()
+    if "INT" in text:
+        return "integer"
+    if "CHAR" in text or "CLOB" in text or "TEXT" in text:
+        return "text"
+    if "BLOB" in text or not text:
+        return "blob"
+    if "REAL" in text or "FLOA" in text or "DOUB" in text:
+        return "real"
+    return "numeric"
+
+
+def _validate_sqlite_schema(conn) -> None:
+    with conn.cursor() as cur:
+        for table, expected in SQLITE_SCHEMA.items():
+            cur.execute(
+                "select name from sqlite_master"
+                " where type = 'table' and name = %s",
+                (table,),
+            )
+            if cur.fetchone() is None:
+                raise RuntimeError(STORE_SCHEMA_ERROR)
+            cur.execute("select * from pragma_table_info('%s')" % table)
+            found = {}
+            for row in cur.fetchall():
+                if row is None or len(row) < 3:
+                    raise RuntimeError(STORE_SCHEMA_ERROR)
+                found[str(row[1])] = _sqlite_affinity(row[2])
+            if set(found) != set(expected):
+                raise RuntimeError(STORE_SCHEMA_ERROR)
+            for column, kind in expected.items():
+                if found[column] != kind:
+                    raise RuntimeError(STORE_SCHEMA_ERROR)
+
+
+def _validate_postgres_schema(conn) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "select table_name, column_name, data_type"
+            " from information_schema.columns"
+            " where table_schema = current_schema()"
+            " and table_name in ('waitlist', 'service_requests')"
+        )
+        found = {table: {} for table in POSTGRES_SCHEMA}
+        for row in cur.fetchall():
+            if row is None or len(row) < 3:
+                raise RuntimeError(STORE_SCHEMA_ERROR)
+            table, column, data_type = row[0], row[1], row[2]
+            if table in found:
+                found[table][str(column)] = str(data_type)
+    for table, expected in POSTGRES_SCHEMA.items():
+        columns = found.get(table, {})
+        if set(columns) != set(expected):
+            raise RuntimeError(STORE_SCHEMA_ERROR)
+        for column, kind in expected.items():
+            if columns[column] not in POSTGRES_TYPES[kind]:
+                raise RuntimeError(STORE_SCHEMA_ERROR)
+
+
 class _SqliteCursor:
     def __init__(self, cursor):
         self._cursor = cursor
@@ -293,6 +465,13 @@ class _SqliteCursor:
         args = tuple(p.isoformat() if isinstance(p, datetime) else p for p in params)
         return self._cursor.execute(query.replace("%s", "?"), args)
 
+    def executemany(self, query, params):
+        rows = [
+            tuple(p.isoformat() if isinstance(p, datetime) else p for p in row)
+            for row in params
+        ]
+        return self._cursor.executemany(query.replace("%s", "?"), rows)
+
     def fetchone(self):
         return self._cursor.fetchone()
 
@@ -306,7 +485,8 @@ class _SqliteCursor:
 
 class _SqliteConnection:
     def __init__(self, target):
-        self._conn = sqlite3.connect(target)
+        self._conn = sqlite3.connect(target, timeout=30)
+        self._conn.execute("pragma busy_timeout = 30000")
         self._conn.create_function(
             "now", 0, lambda: datetime.now(timezone.utc).isoformat()
         )
@@ -315,11 +495,13 @@ class _SqliteConnection:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        if exc_type is None:
-            self._conn.commit()
-        else:
-            self._conn.rollback()
-        self._conn.close()
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        finally:
+            self._conn.close()
 
     def cursor(self):
         return _SqliteCursor(self._conn.cursor())
@@ -354,15 +536,6 @@ def _positive_limit_value(value, maximum: int = MAX_LIMIT_VALUE) -> bool:
 
 def _valid_window(value) -> bool:
     return _positive_limit_value(value, MAX_LIMIT_WINDOW_SECONDS)
-
-
-def _valid_key_text(value) -> bool:
-    return (
-        isinstance(value, str)
-        and bool(value.strip())
-        and len(value) <= 512
-        and "\x00" not in value
-    )
 
 
 def _limit_store_ok() -> bool:
@@ -525,76 +698,105 @@ def _sqlite_ensure_service_columns(conn) -> None:
             )
 
 
+WAITLIST_ORDER_INDEX = (
+    "create index if not exists waitlist_created_at_id"
+    " on waitlist (created_at desc, id desc)"
+)
+SERVICE_REQUESTS_ORDER_INDEX = (
+    "create index if not exists service_requests_created_at_id"
+    " on service_requests (created_at desc, id desc)"
+)
+
+
 def ensure_table() -> None:
     if not enabled():
         return
-    if _is_sqlite():
+    try:
+        if _is_sqlite():
+            with _connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(SQLITE_TABLE)
+                _sqlite_ensure_id(conn)
+                _sqlite_ensure_waitlist_columns(conn)
+                with conn.cursor() as cur:
+                    cur.execute(WAITLIST_ORDER_INDEX)
+                    cur.execute(SQLITE_ATTEMPTS_TABLE)
+                    cur.execute(ATTEMPTS_INDEX)
+                    cur.execute(LEAVE_TABLE)
+                    cur.execute(LEAVE_INDEX)
+                    cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
+                    cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
+                    cur.execute(REQUEST_ATTEMPTS_INDEX)
+                    cur.execute(SQLITE_REQUEST_MAILS_TABLE)
+                    cur.execute(REQUEST_MAILS_INDEX)
+                    cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
+                    cur.execute(ADDRESS_ATTEMPTS_INDEX)
+                    cur.execute(SQLITE_FORM_REFUSALS_TABLE)
+                    cur.execute(SQLITE_MAIL_SENDS_TABLE)
+                    cur.execute(MAIL_SENDS_INDEX)
+                    cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
+                    cur.execute(CONFIRMATION_MAILS_INDEX)
+                _sqlite_ensure_service_columns(conn)
+                with conn.cursor() as cur:
+                    cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
+                _validate_sqlite_schema(conn)
+                conn.commit()
+            return
         with _connect() as conn:
             with conn.cursor() as cur:
-                cur.execute(SQLITE_TABLE)
-            _sqlite_ensure_id(conn)
-            _sqlite_ensure_waitlist_columns(conn)
-            with conn.cursor() as cur:
-                cur.execute(SQLITE_ATTEMPTS_TABLE)
+                cur.execute(TABLE)
+                for column in COLUMNS:
+                    cur.execute(column)
+                cur.execute(WAITLIST_ORDER_INDEX)
+                cur.execute(ATTEMPTS_TABLE)
                 cur.execute(ATTEMPTS_INDEX)
                 cur.execute(LEAVE_TABLE)
                 cur.execute(LEAVE_INDEX)
-                cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
-                cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
+                cur.execute(SERVICE_REQUESTS_TABLE)
+                for column in SERVICE_REQUEST_COLUMNS:
+                    cur.execute(column)
+                cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
+                cur.execute(REQUEST_ATTEMPTS_TABLE)
                 cur.execute(REQUEST_ATTEMPTS_INDEX)
-                cur.execute(SQLITE_REQUEST_MAILS_TABLE)
+                cur.execute(REQUEST_MAILS_TABLE)
                 cur.execute(REQUEST_MAILS_INDEX)
-                cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
+                cur.execute(ADDRESS_ATTEMPTS_TABLE)
                 cur.execute(ADDRESS_ATTEMPTS_INDEX)
-                cur.execute(SQLITE_FORM_REFUSALS_TABLE)
-                cur.execute(SQLITE_MAIL_SENDS_TABLE)
+                cur.execute(FORM_REFUSALS_TABLE)
+                cur.execute(MAIL_SENDS_TABLE)
                 cur.execute(MAIL_SENDS_INDEX)
-                cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
+                cur.execute(CONFIRMATION_MAILS_TABLE)
                 cur.execute(CONFIRMATION_MAILS_INDEX)
-            _sqlite_ensure_service_columns(conn)
+            _validate_postgres_schema(conn)
             conn.commit()
-        return
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(TABLE)
-            for column in COLUMNS:
-                cur.execute(column)
-            cur.execute(ATTEMPTS_TABLE)
-            cur.execute(ATTEMPTS_INDEX)
-            cur.execute(LEAVE_TABLE)
-            cur.execute(LEAVE_INDEX)
-            cur.execute(SERVICE_REQUESTS_TABLE)
-            for column in SERVICE_REQUEST_COLUMNS:
-                cur.execute(column)
-            cur.execute(REQUEST_ATTEMPTS_TABLE)
-            cur.execute(REQUEST_ATTEMPTS_INDEX)
-            cur.execute(REQUEST_MAILS_TABLE)
-            cur.execute(REQUEST_MAILS_INDEX)
-            cur.execute(ADDRESS_ATTEMPTS_TABLE)
-            cur.execute(ADDRESS_ATTEMPTS_INDEX)
-            cur.execute(FORM_REFUSALS_TABLE)
-            cur.execute(MAIL_SENDS_TABLE)
-            cur.execute(MAIL_SENDS_INDEX)
-            cur.execute(CONFIRMATION_MAILS_TABLE)
-            cur.execute(CONFIRMATION_MAILS_INDEX)
-        conn.commit()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError("the store could not be prepared") from None
 
 
 def add(email: str, source: str = "landing") -> str:
-    """Save one email. Returns "ok", "exists" or "offline". Unconfirmed."""
+    """Save one email. Returns "ok", "exists", "bad" or "offline"."""
     if not enabled():
         return "offline"
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into waitlist (email, source) values (%s, %s)"
-                " on conflict (email) do nothing",
-                (email, source),
-            )
-            inserted = cur.rowcount
-        conn.commit()
-    return "ok" if inserted else "exists"
+    if not _valid_text(
+        email, limits.EMAIL_MAX_LENGTH, required=True
+    ) or not _valid_text(source, limits.SIGNUP_SOURCE_MAX_LENGTH):
+        return "bad"
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into waitlist (email, source) values (%s, %s)"
+                    " on conflict (email) do nothing",
+                    (email, source),
+                )
+                inserted = cur.rowcount
+            conn.commit()
+        return "ok" if inserted else "exists"
+    except Exception:
+        return "offline"
 
 
 def begin(
@@ -607,7 +809,8 @@ def begin(
     """Save the address as unconfirmed and store the new token.
 
     Returns one of:
-      "offline"     no database
+      "offline"     no database, or the store could not be updated
+      "bad"         invalid field text, nothing saved
       "new"         first signup, saved, the token is stored
       "confirmed"   the address is already on the list, nothing changes
       "pending"     unconfirmed and the earlier link is still in date, so no
@@ -618,167 +821,279 @@ def begin(
     """
     if not enabled():
         return "offline"
-    ensure_table()
-    now = datetime.now(timezone.utc)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select confirmed_at, token_expires_at, verified"
-                " from waitlist where email = %s",
-                (email,),
-            )
-            row = cur.fetchone()
-            expires = _timestamp(row[1]) if row is not None else None
-            if row is None:
-                if verified:
+    if (
+        not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True)
+        or not _valid_text(source, limits.SIGNUP_SOURCE_MAX_LENGTH)
+        or not _valid_text(token_hash, 512)
+        or (expires_at is not None and not isinstance(expires_at, (datetime, str)))
+    ):
+        return "bad"
+    try:
+        ensure_table()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                status = "offline"
+                for _attempt in range(2):
                     cur.execute(
-                        "insert into waitlist"
-                        " (email, source, token_hash, token_expires_at, token_sent_at,"
-                        " verified, mail_status)"
-                        " values (%s, %s, %s, %s, now(), true, '')",
-                        (email, source, token_hash, expires_at),
+                        "select confirmed_at, token_expires_at, verified"
+                        " from waitlist where email = %s",
+                        (email,),
                     )
-                    status = "new"
+                    row = cur.fetchone()
+                    if row is None:
+                        if verified:
+                            cur.execute(
+                                "insert into waitlist"
+                                " (email, source, token_hash, token_expires_at,"
+                                " token_sent_at, verified, mail_status)"
+                                " values (%s, %s, %s, %s, now(), true, '')"
+                                " on conflict (email) do nothing",
+                                (email, source, token_hash, expires_at),
+                            )
+                            if cur.rowcount:
+                                status = "new"
+                                break
+                        else:
+                            cur.execute(
+                                "insert into waitlist"
+                                " (email, source, token_hash, token_expires_at,"
+                                " token_sent_at, verified, mail_status)"
+                                " values (%s, %s, '', null, null, false,"
+                                " 'mail not sent')"
+                                " on conflict (email) do nothing",
+                                (email, source),
+                            )
+                            if cur.rowcount:
+                                status = "unverified"
+                                break
+                        continue
+                    if row[0] is not None:
+                        status = "confirmed"
+                        break
+                    expires = (
+                        _timestamp(row[1]) if row[1] is not None else None
+                    )
+                    if expires is not None and expires > now:
+                        status = "pending"
+                        break
+                    if verified:
+                        cur.execute(
+                            "update waitlist set token_hash = %s,"
+                            " token_expires_at = %s, token_sent_at = now(),"
+                            " verified = true, mail_status = ''"
+                            " where email = %s and confirmed_at is null"
+                            " and (token_expires_at is null"
+                            " or token_expires_at <= %s)",
+                            (token_hash, expires_at, email, now),
+                        )
+                        if cur.rowcount:
+                            status = "resent"
+                            break
+                    else:
+                        cur.execute(
+                            "update waitlist set token_hash = '',"
+                            " token_expires_at = null, token_sent_at = null,"
+                            " verified = false, mail_status = 'mail not sent'"
+                            " where email = %s and confirmed_at is null"
+                            " and (token_expires_at is null"
+                            " or token_expires_at <= %s)",
+                            (email, now),
+                        )
+                        if cur.rowcount:
+                            status = "unverified"
+                            break
                 else:
                     cur.execute(
-                        "insert into waitlist"
-                        " (email, source, token_hash, token_expires_at, token_sent_at,"
-                        " verified, mail_status)"
-                        " values (%s, %s, '', null, null, false, 'mail not sent')",
-                        (email, source),
+                        "select confirmed_at, token_expires_at, verified"
+                        " from waitlist where email = %s",
+                        (email,),
                     )
-                    status = "unverified"
-            elif row[0] is not None:
-                status = "confirmed"
-            elif expires is not None and expires > now:
-                status = "pending"
-            elif verified:
-                cur.execute(
-                    "update waitlist set token_hash = %s, token_expires_at = %s,"
-                    " token_sent_at = now(), verified = true, mail_status = ''"
-                    " where email = %s",
-                    (token_hash, expires_at, email),
-                )
-                status = "resent"
-            else:
-                cur.execute(
-                    "update waitlist set token_hash = '', token_expires_at = null,"
-                    " token_sent_at = null, verified = false,"
-                    " mail_status = 'mail not sent' where email = %s",
-                    (email,),
-                )
-                status = "unverified"
-        conn.commit()
-    return status
+                    row = cur.fetchone()
+                    if row is None:
+                        status = "offline"
+                    elif row[0] is not None:
+                        status = "confirmed"
+                    elif row[1] is not None and _timestamp(row[1]) > now:
+                        status = "pending"
+                    else:
+                        status = "pending" if verified else "unverified"
+            conn.commit()
+        return status
+    except Exception:
+        return "offline"
 
 
 def confirm(email: str, token_hash: str) -> str:
     """Mark the address confirmed. Returns "ok", "already", "expired", "bad" or "offline"."""
     if not enabled():
         return "offline"
-    ensure_table()
-    now = datetime.now(timezone.utc)
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select confirmed_at, token_hash, token_expires_at"
-                " from waitlist where email = %s",
-                (email,),
-            )
-            row = cur.fetchone()
-            if row is None:
-                return "bad"
-            if row[0] is not None:
-                return "already"
-            stored, expires = row[1], _timestamp(row[2])
-            if not stored or not token_hash or not hmac.compare_digest(stored, token_hash):
-                return "bad"
-            if expires is None or expires <= now:
-                return "expired"
-            cur.execute(
-                "update waitlist set confirmed_at = now(), token_hash = null,"
-                " token_expires_at = null where email = %s",
-                (email,),
-            )
-        conn.commit()
-    return "ok"
+    if not _valid_text(
+        email, limits.EMAIL_MAX_LENGTH, required=True
+    ) or not _valid_text(token_hash, 512):
+        return "bad"
+    try:
+        ensure_table()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select confirmed_at, token_hash, token_expires_at"
+                    " from waitlist where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    status = "bad"
+                elif row[0] is not None:
+                    status = "already"
+                else:
+                    stored = row[1]
+                    expires = _timestamp(row[2])
+                    if (
+                        not isinstance(stored, str)
+                        or not stored
+                        or not token_hash
+                        or not hmac.compare_digest(stored, token_hash)
+                    ):
+                        status = "bad"
+                    elif expires is None or expires <= now:
+                        status = "expired"
+                    else:
+                        cur.execute(
+                            "update waitlist set confirmed_at = now(),"
+                            " token_hash = null, token_expires_at = null"
+                            " where email = %s and confirmed_at is null"
+                            " and token_hash = %s",
+                            (email, token_hash),
+                        )
+                        if cur.rowcount:
+                            status = "ok"
+                        else:
+                            cur.execute(
+                                "select confirmed_at, token_hash,"
+                                " token_expires_at from waitlist"
+                                " where email = %s",
+                                (email,),
+                            )
+                            again = cur.fetchone()
+                            if again is None:
+                                status = "bad"
+                            elif again[0] is not None:
+                                status = "already"
+                            else:
+                                status = "bad"
+            conn.commit()
+        return status
+    except Exception:
+        return "offline"
 
 
 def forget_token(email: str) -> None:
     """Drop the stored token, so a later signup can send a fresh link."""
     if not enabled():
         return
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update waitlist set token_hash = null, token_expires_at = null"
-                " where email = %s",
-                (email,),
-            )
-        conn.commit()
+    if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
+        return
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update waitlist set token_hash = null, token_expires_at = null"
+                    " where email = %s",
+                    (email,),
+                )
+            conn.commit()
+    except Exception:
+        return
 
 
 def set_leave_token(email: str, token_hash: str) -> bool:
     """Store only the removal-token hash for one existing row."""
-    if not token_hash or not enabled():
+    if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("select 1 from waitlist where email = %s", (email,))
-            if cur.fetchone() is None:
-                conn.commit()
-                return False
-            cur.execute("delete from leave_tokens where email = %s", (email,))
-            cur.execute(
-                "insert into leave_tokens (token_hash, email) values (%s, %s)",
-                (token_hash, email),
-            )
-        conn.commit()
-    return True
+    if not _valid_text(
+        email, limits.EMAIL_MAX_LENGTH, required=True
+    ) or not _valid_text(token_hash, 512, required=True):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                lock = "" if _is_sqlite() else " for update"
+                cur.execute(
+                    "select 1 from waitlist where email = %s" + lock,
+                    (email,),
+                )
+                if cur.fetchone() is None:
+                    conn.commit()
+                    return False
+                cur.execute("delete from leave_tokens where email = %s", (email,))
+                cur.execute(
+                    "insert into leave_tokens (token_hash, email) values (%s, %s)",
+                    (token_hash, email),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
 
 
 def leave_list(token_hash: str, email: str = "") -> bool:
     """Remove the row that owns this token hash. False means nothing changed."""
-    if not token_hash or not enabled():
+    if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select email from leave_tokens where token_hash = %s",
-                (token_hash,),
-            )
-            row = cur.fetchone()
-            if row is None:
-                conn.commit()
-                return False
-            owner = row[0]
-            if email and email.strip().lower() != owner:
-                conn.commit()
-                return False
-            cur.execute("delete from waitlist where email = %s", (owner,))
-            removed = cur.rowcount
-            cur.execute("delete from leave_tokens where email = %s", (owner,))
-        conn.commit()
-    return bool(removed)
+    if not _valid_text(token_hash, 512, required=True):
+        return False
+    if email and not _valid_text(email, limits.EMAIL_MAX_LENGTH):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select email from leave_tokens where token_hash = %s",
+                    (token_hash,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    conn.commit()
+                    return False
+                owner = row[0]
+                if email and email.strip().lower() != owner:
+                    conn.commit()
+                    return False
+                cur.execute("delete from waitlist where email = %s", (owner,))
+                removed = cur.rowcount
+                cur.execute("delete from leave_tokens where email = %s", (owner,))
+            conn.commit()
+        return bool(removed)
+    except Exception:
+        return False
 
 
 def set_waitlist_address(email: str, address: str) -> bool:
     """Store the client address for one waitlist row."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update waitlist set address = %s where email = %s",
-                (str(address), email),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    if not _valid_text(
+        email, limits.EMAIL_MAX_LENGTH, required=True
+    ) or not _valid_text(address, 128, required=True):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update waitlist set address = %s where email = %s",
+                    (address, email),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def waitlist_capacity_allows(
@@ -869,8 +1184,9 @@ def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select sent_at from confirmation_mails where email = %s",
-                    (email,),
+                    "select sent_at from confirmation_mails"
+                    " where email = %s and sent_at > %s limit %s",
+                    (email, cutoff, limit + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -914,8 +1230,9 @@ def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select attempted_at from signup_attempts where email = %s",
-                    (email,),
+                    "select attempted_at from signup_attempts"
+                    " where email = %s and attempted_at > %s limit %s",
+                    (email, cutoff, limit + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -961,8 +1278,8 @@ def request_recently_mailed(
             with conn.cursor() as cur:
                 cur.execute(
                     "select sent_at from request_mails"
-                    " where email = %s and repository = %s",
-                    (email, repository),
+                    " where email = %s and repository = %s and sent_at > %s",
+                    (email, repository, cutoff),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -1044,15 +1361,21 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
     """Newest waitlist signups first, for the owner page."""
     if not enabled():
         return []
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select email, created_at, confirmed_at, verified, mail_status"
-                " from waitlist order by created_at desc, id desc limit %s",
-                (int(limit),),
-            )
-            rows = cur.fetchall()
+    page_limit = _owner_page_limit(limit)
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select email, created_at, confirmed_at, verified, mail_status"
+                    " from waitlist order by created_at desc, id desc limit %s",
+                    (page_limit,),
+                )
+                rows = cur.fetchall()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
     items = []
     for row in rows:
         if row is None or len(row) < 5:
@@ -1074,30 +1397,41 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
 def count_service_requests() -> int:
     if not enabled():
         return 0
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("select count(*) from service_requests")
-            row = cur.fetchone()
-    return int(row[0]) if row else 0
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select count(*) from service_requests")
+                row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
 
 
 def owner_service_requests(limit: int = 100) -> list[dict]:
     """Newest service requests first, for the owner page."""
     if not enabled():
         return []
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select id, name, email, repository, note, owner_note,"
-                " handled_at, created_at, verified, mail_status,"
-                " intake_state, intake_code, intake_attempted_at"
-                " from service_requests"
-                " order by created_at desc, id desc limit %s",
-                (int(limit),),
-            )
-            rows = cur.fetchall()
+    page_limit = _owner_page_limit(limit)
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, email, repository, note, owner_note,"
+                    " handled_at, created_at, verified, mail_status,"
+                    " intake_state, intake_code, intake_attempted_at"
+                    " from service_requests"
+                    " order by created_at desc, id desc limit %s",
+                    (page_limit,),
+                )
+                rows = cur.fetchall()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
     items = []
     for row in rows:
         if row is None or len(row) < 13:
@@ -1141,19 +1475,23 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
 
 
 def mark_service_request_handled(request_id: int) -> bool:
-    """Set handled_at only. Return False when the request does not exist."""
+    """Set handled_at once. Return False when missing, already handled or failed."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update service_requests set handled_at = %s where id = %s",
-                (_now(), int(request_id)),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set handled_at = %s"
+                    " where id = %s and handled_at is null",
+                    (_now(), int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def set_service_request_intake(
@@ -1162,40 +1500,59 @@ def set_service_request_intake(
     """Store the intake outcome, status code only and attempt time."""
     if not enabled():
         return False
-    ensure_table()
-    clean_state = str(state or "").strip().lower()
-    if clean_state not in ("sent", "off", "failed"):
-        clean_state = "failed"
-    clean_code = str(code or "").strip()
-    if clean_state != "failed" or not clean_code.isdigit():
-        clean_code = ""
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update service_requests set intake_state = %s,"
-                " intake_code = %s, intake_attempted_at = %s"
-                " where id = %s",
-                (clean_state, clean_code, _now(), int(request_id)),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    try:
+        ensure_table()
+        clean_state = str(state or "").strip().lower()
+        if clean_state not in ("sent", "off", "failed"):
+            clean_state = "failed"
+        clean_code = str(code or "").strip()
+        if (
+            clean_state != "failed"
+            or not clean_code.isascii()
+            or not clean_code.isdigit()
+            or len(clean_code) != 3
+        ):
+            clean_code = ""
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set intake_state = %s,"
+                    " intake_code = %s, intake_attempted_at = %s"
+                    " where id = %s",
+                    (clean_state, clean_code, _now(), int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError("the store could not be updated") from None
 
 
 def set_service_request_owner_note(request_id: int, note: str) -> bool:
-    """Set owner_note only. Return False when the request does not exist."""
+    """Set owner_note only. Return False when missing, bad text or failed."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update service_requests set owner_note = %s where id = %s",
-                (str(note), int(request_id)),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    if not _valid_text(
+        note,
+        limits.REQUEST_NOTE_MAX_LENGTH,
+        allow_newlines=True,
+    ):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set owner_note = %s where id = %s",
+                    (note, int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def add_service_request_with_id(
@@ -1209,20 +1566,38 @@ def add_service_request_with_id(
     """Save one service request and return its status and stored row id."""
     if not enabled():
         return "offline", None
-    ensure_table()
-    now = _now()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "insert into service_requests"
-                " (name, email, repository, note, created_at, verified, mail_status)"
-                " values (%s, %s, %s, %s, %s, %s, %s)"
-                " returning id",
-                (name, email, repository, note, now, bool(verified), str(mail_status)),
-            )
-            row = cur.fetchone()
-        conn.commit()
-    return "ok", int(row[0]) if row is not None else None
+    if (
+        not _valid_text(name, limits.REQUEST_NAME_MAX_LENGTH, required=True)
+        or not _valid_text(email, limits.REQUEST_EMAIL_MAX_LENGTH, required=True)
+        or not _valid_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+        )
+        or not _valid_text(
+            note, limits.REQUEST_NOTE_MAX_LENGTH, allow_newlines=True
+        )
+        or not _valid_text(mail_status, 100)
+    ):
+        return "bad", None
+    try:
+        ensure_table()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into service_requests"
+                    " (name, email, repository, note, created_at, verified,"
+                    " mail_status)"
+                    " values (%s, %s, %s, %s, %s, %s, %s)"
+                    " returning id",
+                    (name, email, repository, note, now, bool(verified), mail_status),
+                )
+                row = cur.fetchone()
+            conn.commit()
+        if row is None:
+            return "offline", None
+        return "ok", int(row[0])
+    except Exception:
+        return "offline", None
 
 
 def add_service_request(
@@ -1249,44 +1624,55 @@ def set_service_request_address(request_id: int, address: str) -> bool:
     """Store the client address for one saved service request."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update service_requests set address = %s where id = %s",
-                (str(address), int(request_id)),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    if not _valid_text(address, 128, required=True):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set address = %s where id = %s",
+                    (address, int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def count_service_requests_for_email(email: str) -> int:
     if not enabled():
         return 0
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select count(*) from service_requests where email = %s",
-                (email,),
-            )
-            row = cur.fetchone()
-    return int(row[0]) if row else 0
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select count(*) from service_requests where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except Exception:
+        return 0
 
 
 def count_service_requests_for_address(address: str) -> int:
     if not enabled():
         return 0
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select count(*) from service_requests where address = %s",
-                (address,),
-            )
-            row = cur.fetchone()
-    return int(row[0]) if row else 0
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select count(*) from service_requests where address = %s",
+                    (address,),
+                )
+                row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except Exception:
+        return 0
 
 
 def request_capacity_allows(
@@ -1342,35 +1728,53 @@ def set_latest_request_mail_status(
     """Set the mail status on the newest row for this email and repository."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update service_requests set mail_status = %s where id = ("
-                " select id from service_requests"
-                " where email = %s and repository = %s"
-                " order by id desc limit 1)",
-                (str(mail_status), email, repository),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    if (
+        not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True)
+        or not _valid_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+        )
+        or not _valid_text(mail_status, 100)
+    ):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set mail_status = %s where id = ("
+                    " select id from service_requests"
+                    " where email = %s and repository = %s"
+                    " order by id desc limit 1)",
+                    (mail_status, email, repository),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def set_waitlist_mail_status(email: str, mail_status: str) -> bool:
     """Set the mail status on one waitlist row."""
     if not enabled():
         return False
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "update waitlist set mail_status = %s where email = %s",
-                (str(mail_status), email),
-            )
-            changed = cur.rowcount
-        conn.commit()
-    return bool(changed)
+    if not _valid_text(
+        email, limits.EMAIL_MAX_LENGTH, required=True
+    ) or not _valid_text(mail_status, 100):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update waitlist set mail_status = %s where email = %s",
+                    (mail_status, email),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
@@ -1391,8 +1795,9 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select attempted_at from request_attempts where email = %s",
-                    (email,),
+                    "select attempted_at from request_attempts"
+                    " where email = %s and attempted_at > %s limit %s",
+                    (email, cutoff, limit + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -1439,8 +1844,9 @@ def allow_request_address_attempt(
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
-                    " where scope = 'request_address' and address = %s",
-                    (address,),
+                    " where scope = 'request_address' and address = %s"
+                    " and attempted_at > %s limit %s",
+                    (address, cutoff, limit + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -1497,8 +1903,10 @@ def allow_form_post(
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
-                    " where scope = %s and address = %s",
-                    (scope_name, address),
+                    " where scope = %s and address = %s"
+                    " and attempted_at > %s"
+                    " order by attempted_at desc limit %s",
+                    (scope_name, address, day_cutoff, max(hourly_limit, daily_limit) + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -1548,8 +1956,9 @@ def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
-                    " where scope = 'owner' and address = %s",
-                    (address,),
+                    " where scope = 'owner' and address = %s"
+                    " and attempted_at > %s limit %s",
+                    (address, cutoff, limit + 1),
                 )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
@@ -1611,27 +2020,33 @@ def record_form_refusal(form: str) -> None:
 def count_form_refusals() -> int:
     if not enabled():
         return 0
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("select count(*) from form_refusals")
-            row = cur.fetchone()
-    return int(row[0]) if row else 0
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select count(*) from form_refusals")
+                row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except Exception:
+        return 0
 
 
 def count_unverified_entries() -> int:
     """Count unverified rows across waitlist and service requests."""
     if not enabled():
         return 0
-    ensure_table()
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "select (select count(*) from waitlist where not verified)"
-                " + (select count(*) from service_requests where not verified)"
-            )
-            row = cur.fetchone()
-    return int(row[0]) if row else 0
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select (select count(*) from waitlist where not verified)"
+                    " + (select count(*) from service_requests where not verified)"
+                )
+                row = cur.fetchone()
+        return int(row[0]) if row else 0
+    except Exception:
+        return 0
 
 
 def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
@@ -1654,7 +2069,11 @@ def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("select sent_at from mail_sends")
+                cur.execute(
+                    "select sent_at from mail_sends"
+                    " where sent_at > %s order by sent_at desc limit %s",
+                    (cutoff, limit + 1),
+                )
                 times = _parsed_limit_times(cur.fetchall())
                 if times is None:
                     conn.commit()
@@ -1700,7 +2119,7 @@ def count() -> int | None:
                 cur.execute("select count(*) from waitlist")
                 row = cur.fetchone()
         return int(row[0]) if row else 0
-    except (psycopg.Error, sqlite3.Error):
+    except Exception:
         return None
 
 
@@ -1715,7 +2134,7 @@ def count_confirmed() -> int | None:
                 cur.execute("select count(*) from waitlist where confirmed_at is not null")
                 row = cur.fetchone()
         return int(row[0]) if row else 0
-    except (psycopg.Error, sqlite3.Error):
+    except Exception:
         return None
 
 
@@ -1906,8 +2325,8 @@ def confirmed_rows() -> list[tuple[str, str, int]]:
     """Return confirmed rows in row id order: (email, created_at, id)."""
     if not enabled():
         raise RuntimeError("DATABASE_URL is not set")
-    ensure_table()
     try:
+        ensure_table()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1915,6 +2334,13 @@ def confirmed_rows() -> list[tuple[str, str, int]]:
                     " where confirmed_at is not null order by id"
                 )
                 rows = cur.fetchall()
-    except (psycopg.Error, sqlite3.Error, OSError):
+    except RuntimeError:
+        raise
+    except Exception:
         raise RuntimeError("could not read the waitlist") from None
-    return [(str(row[0]), _export_time(row[1]), int(row[2])) for row in rows]
+    try:
+        return [
+            (str(row[0]), _export_time(row[1]), int(row[2])) for row in rows
+        ]
+    except Exception:
+        raise RuntimeError("could not read the waitlist") from None

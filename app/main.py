@@ -867,7 +867,7 @@ async def join(request: Request):
 
     if status in ("new", "resent", "unverified"):
         store.set_waitlist_address(email, address)
-    if status == "offline":
+    if status in ("offline", "bad"):
         return RedirectResponse("/?error=offline", status_code=303)
     if status == "confirmed":
         return RedirectResponse("/?already=1", status_code=303)
