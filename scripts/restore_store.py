@@ -10,8 +10,8 @@ or missing fields, and a store that already has rows without --replace.
 """
 from __future__ import annotations
 
-import argparse
 import json
+import stat
 import sys
 from pathlib import Path
 
@@ -22,16 +22,21 @@ for _path in (str(SCRIPTS), str(ROOT)):
         sys.path.insert(0, _path)
 
 import store_backup_lib as backup_lib
-from store_backup_lib import BackupFormatError, StoreRefusal
+from store_backup_lib import BackupFormatError, BadArguments, StoreRefusal
 
 
-def parse_backup(raw: str) -> dict:
+def _parse_document(raw: str, verify_checksum: bool = True) -> dict:
+    if not isinstance(raw, str) or not raw.strip():
+        raise BackupFormatError("the backup file is empty.")
     try:
         data = json.loads(raw)
     except (json.JSONDecodeError, TypeError, ValueError):
         raise BackupFormatError("the backup file is malformed.") from None
     if not isinstance(data, dict):
         raise BackupFormatError("the backup file is malformed.")
+    allowed_keys = {"schema_version", "created_at", "tables", "checksum"}
+    if any(key not in allowed_keys for key in data):
+        raise BackupFormatError("the backup file has unknown top-level fields.")
     if "schema_version" not in data:
         raise BackupFormatError("the backup file is malformed.")
     version = data.get("schema_version")
@@ -44,35 +49,73 @@ def parse_backup(raw: str) -> dict:
         raise BackupFormatError("the backup file is malformed.")
     tables = data.get("tables")
     backup_lib.validate_tables_document(tables)
-    return tables
+    missing = sorted(name for name in backup_lib.BACKUP_TABLES if name not in tables)
+    if missing:
+        raise BackupFormatError(
+            "the backup file is missing tables: %s." % ", ".join(missing)
+        )
+    backup_lib.validate_checksum_format(data)
+    if verify_checksum:
+        backup_lib.verify_checksum(data)
+    return data
+
+
+def parse_backup(raw: str, verify_checksum: bool = True) -> dict:
+    return _parse_document(raw, verify_checksum=verify_checksum)["tables"]
 
 
 def run(path: str, replace: bool = False, out=print) -> int:
+    refusal = backup_lib.unsafe_path_reason(str(path), "backup")
+    if refusal:
+        out(refusal)
+        return 1
     source = Path(path).expanduser()
-    if not source.exists():
-        out("Refused: the backup file is missing.")
-        return 1
-    if not source.is_file():
-        out("Refused: the backup path is not a file.")
-        return 1
     try:
-        raw = source.read_text(encoding="utf-8")
+        info = source.lstat()
     except FileNotFoundError:
         out("Refused: the backup file is missing.")
-        return 1
-    except UnicodeDecodeError:
-        out("Refused: the backup file is malformed.")
         return 1
     except OSError:
         out("Refused: could not read the backup file.")
         return 1
+    if not stat.S_ISREG(info.st_mode):
+        out("Refused: the backup path is not a file.")
+        return 1
+    if info.st_size == 0:
+        out("Refused: the backup file is empty.")
+        return 1
+    if info.st_size > backup_lib.MAX_BACKUP_BYTES:
+        out("Refused: the backup file is too large.")
+        return 1
     try:
-        tables = parse_backup(raw)
+        with open(source, "rb") as handle:
+            payload = handle.read(backup_lib.MAX_BACKUP_BYTES + 1)
+    except FileNotFoundError:
+        out("Refused: the backup file is missing.")
+        return 1
+    except OSError:
+        out("Refused: could not read the backup file.")
+        return 1
+    if len(payload) > backup_lib.MAX_BACKUP_BYTES:
+        out("Refused: the backup file is too large.")
+        return 1
+    try:
+        raw = payload.decode("utf-8")
+    except UnicodeDecodeError:
+        out("Refused: the backup file is malformed.")
+        return 1
+    try:
+        document = _parse_document(raw, verify_checksum=False)
+        tables = document["tables"]
     except BackupFormatError as error:
         out("Refused: %s" % error)
         return 1
     try:
-        inserted, table_count = backup_lib.restore_tables(tables, replace=replace)
+        inserted, table_count = backup_lib.restore_tables(
+            tables,
+            replace=replace,
+            checksum_check=lambda: backup_lib.verify_checksum(document),
+        )
     except BackupFormatError as error:
         out("Refused: %s" % error)
         return 1
@@ -92,7 +135,7 @@ def run(path: str, replace: bool = False, out=print) -> int:
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = backup_lib.PlainArgumentParser(
         description="Load one JSON backup file into a fresh or empty store."
     )
     parser.add_argument("path", help="input JSON backup path")
@@ -101,7 +144,12 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="clear the store first if it already has rows",
     )
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    try:
+        args = parser.parse_args(arguments)
+    except BadArguments as error:
+        out("Error: %s" % error)
+        return 1
     return run(args.path, args.replace, out=out)
 
 

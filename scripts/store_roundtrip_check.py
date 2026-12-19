@@ -12,7 +12,6 @@ data is absent from the backup and is not put back into the store.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sqlite3
@@ -243,6 +242,10 @@ def _check_backup_document(backup_path: Path) -> None:
         for row in rows:
             if not isinstance(row, dict) or tuple(row) != tuple(columns):
                 raise CheckFailed("the backup file has a bad field list for %s" % table)
+    try:
+        backup_lib.verify_checksum(document)
+    except backup_lib.BackupFormatError as error:
+        raise CheckFailed(str(error)) from None
 
 
 def _check_restored_tokens(target: Path) -> None:
@@ -318,10 +321,10 @@ def run(out=print, temp_parent: str | None = None) -> int:
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
-        description="Check that store backup and restore keeps every row and field."
-    )
-    parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments:
+        out("Error: store_roundtrip_check takes no arguments")
+        return 1
     return run(out=out)
 
 
