@@ -107,6 +107,7 @@ jobs:
         run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
       - name: Save and read a real row
         run: |
+          set -o pipefail
           python -m pytest tests/test_postgres.py -v | tee postgres.log
           grep -Eq "[1-9][0-9]* passed" postgres.log
           if grep -q " skipped" postgres.log; then

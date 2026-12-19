@@ -311,16 +311,15 @@ def summarize(
     status_text = ",".join(
         "%s:%d" % (key, statuses[key]) for key in sorted(statuses, key=str)
     )
-    line = (
+    print(
         "LOAD %-24s requests=%d failures=%d slowest=%.3fs p95=%.3fs statuses=%s%s"
-        % (name, len(answers), failures, slowest, p95, status_text, note)
+        % (name, len(answers), failures, slowest, p95, status_text, note),
+        flush=True,
     )
-    print(line, flush=True)
     assert slowest <= MAX_SLOWEST_SECONDS, (name, slowest)
     assert failures / len(answers) < MAX_FAILURE_RATE, (name, failures, len(answers))
     assert not any(answer.status == 500 for answer in answers), (name, statuses)
     assert not any("Traceback" in answer.body for answer in answers), name
-    return line
 
 
 def join_body(email: str, token: str) -> str:

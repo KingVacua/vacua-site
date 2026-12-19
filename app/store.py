@@ -741,12 +741,29 @@ _LIMIT_LOCK = threading.RLock()
 
 
 def _serialized_limit_call(func):
-    """Keep each limit check and its insert in one process-wide step."""
+    """Keep each limit check and its insert in one step.
+
+    SQLite is one file, so all limit checks share one process lock. Postgres
+    uses a transaction advisory lock per key inside each check instead.
+    """
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
-        with _LIMIT_LOCK:
-            return func(*args, **kwargs)
+        if _is_sqlite():
+            with _LIMIT_LOCK:
+                return func(*args, **kwargs)
+        return func(*args, **kwargs)
     return wrapper
+
+
+def _lock_limit_key(conn, name: str, key: str) -> None:
+    """Serialize one Postgres limit check across threads and processes."""
+    if _is_sqlite():
+        return
+    with conn.cursor() as cur:
+        cur.execute(
+            "select pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+            (name, key),
+        )
 
 
 @contextmanager
@@ -1344,6 +1361,7 @@ def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "confirmation_mail", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select sent_at from confirmation_mails"
@@ -1391,6 +1409,7 @@ def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "signup_attempt", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from signup_attempts"
@@ -1957,6 +1976,7 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "request_attempt", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from request_attempts"
@@ -2006,6 +2026,7 @@ def allow_request_address_attempt(
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "request_address_attempt", address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -2066,6 +2087,7 @@ def allow_form_post(
         hour_cutoff = now - timedelta(hours=1)
         day_cutoff = now - timedelta(hours=24)
         with _connect() as conn:
+            _lock_limit_key(conn, "form_post", scope_name + "\x1f" + address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -2120,6 +2142,7 @@ def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "owner_try", address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -2236,6 +2259,7 @@ def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "mail_slots", "global")
             with conn.cursor() as cur:
                 cur.execute(
                     "select sent_at from mail_sends"

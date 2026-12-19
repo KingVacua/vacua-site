@@ -498,8 +498,7 @@ def test_join_200_concurrent_on_postgres(tmp_path, capfd):
         ]
         answers = test_load.run_parallel(port, calls)
         with capfd.disabled():
-            line = test_load.summarize("postgres_join_200", calls, answers)
-            print("::notice title=postgres_join_200::" + line, flush=True)
+            test_load.summarize("postgres_join_200", calls, answers)
         assert all(
             answer.status == 303 and answer.location.startswith("/?joined=1")
             for answer in answers
