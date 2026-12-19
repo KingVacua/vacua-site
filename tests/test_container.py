@@ -141,6 +141,14 @@ def test_ci_unit_job_runs_phone_layout_check():
     assert "scripts/check_phone_layout.py" in unit_job
 
 
+def test_ci_unit_job_runs_load_test():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    unit_job = text[text.index("\n  test:") : text.index("\n  postgres:")]
+    assert "Load test" in unit_job
+    assert "tests/test_load.py" in unit_job
+    assert re.search(r"pytest[^\n]*tests/test_load\.py", unit_job)
+
+
 def test_smoke_expected_headers_match_app_security_headers():
     from app.security import SECURITY_HEADERS
 
