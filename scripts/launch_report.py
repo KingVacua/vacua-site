@@ -26,6 +26,7 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
 
 import env_check
 import launch_check
+import launch_files
 from app.security import parse_trusted_proxy
 
 OWNER_JERMONT = "Jermont"
@@ -215,8 +216,13 @@ def _privacy_matches(content: dict) -> bool:
     )
 
 
-def _database_plan(root: Path) -> str:
-    blueprint = env_check.parse_blueprint(_read_text(root / "render.yaml"))
+def _database_plan(root: Path, blueprint_text: str | None = None) -> str:
+    text = (
+        launch_files.read_config(root / "render.yaml", "render.yaml")
+        if blueprint_text is None
+        else blueprint_text
+    )
+    blueprint = env_check.parse_blueprint(text)
     databases = blueprint.get("databases", [])
     if not databases:
         return ""
@@ -260,10 +266,26 @@ def detect_statuses(root: Path | None = None, env: dict | None = None) -> dict[s
     """Read repo files and environment variables and return done flags."""
     base_root = ROOT if root is None else Path(root)
     values = os.environ if env is None else env
-    source = _read_text(base_root / "app" / "content.py")
-    marked = set(launch_check.marked_keys(source)) if source else set()
+    source = launch_files.read_config(
+        base_root / "app" / "content.py", "app/content.py"
+    )
+    blueprint_text = launch_files.read_config(
+        base_root / "render.yaml", "render.yaml"
+    )
+    try:
+        ast.parse(source)
+    except SyntaxError:
+        raise launch_files.ConfigFileError(
+            "app/content.py: could not be parsed"
+        ) from None
     content = _content_from_source(source)
-    plan = _database_plan(base_root)
+    if not content:
+        raise launch_files.ConfigFileError("app/content.py: no CONTENT found")
+    blueprint = env_check.parse_blueprint(blueprint_text)
+    if not blueprint.get("services") and not blueprint.get("databases"):
+        raise launch_files.ConfigFileError("render.yaml: could not be read")
+    marked = set(launch_check.marked_keys(source))
+    plan = _database_plan(base_root, blueprint_text)
     return {
         "content-contact": ("contact", "address") not in marked,
         "content-domain": ("site", "domain") not in marked,
@@ -330,7 +352,14 @@ def run(
     env: dict | None = None,
     statuses: dict[str, bool] | None = None,
 ) -> int:
-    report = build_report(root=root, env=env, statuses=statuses)
+    try:
+        report = build_report(root=root, env=env, statuses=statuses)
+    except launch_files.ConfigFileError as error:
+        out("Error: %s" % error)
+        return 1
+    except Exception:
+        out("Error: could not read the launch config files.")
+        return 1
     open_entries = [entry for entry in report["items"] if entry["open"]]
     if json_mode:
         out(json.dumps(report, indent=2))
@@ -350,7 +379,7 @@ def run(
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = launch_files.PlainArgumentParser(
         description="Report what is still left before the site can be shared."
     )
     parser.add_argument(
@@ -363,7 +392,12 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="exit 1 when any item owned by Jermont is still open",
     )
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    try:
+        args = parser.parse_args(arguments)
+    except launch_files.BadArguments as error:
+        out("Error: %s" % error)
+        return 1
     return run(json_mode=args.json, strict=args.strict, out=out)
 
 

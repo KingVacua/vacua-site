@@ -98,6 +98,15 @@ See `docs/audits/export-hardening.md` for the export safety audit.
 Run `python scripts/env_check.py` to check that `render.yaml` and the app agree.
 The code for service request intake is in `app/intake.py`.
 
+`env_check.py`, `launch_check.py`, `launch_doc_check.py` and
+`launch_report.py` read their config files safely. A missing, empty,
+unreadable, wrong-type, symlink or too-large config file prints one `Error:`
+line and exits 1. `env_check.py --list` hides non-empty secret defaults.
+`preflight.py` names missing or placeholder settings without printing values,
+and its database ping does not create a SQLite file. Bad arguments on these
+launch scripts print one `Error:` line and exit 1. See
+`docs/audits/launch-checks-hardening.md` for the launch check audit.
+
 ## Public link check
 
 Run `python scripts/link_check.py` after a route, template or static file

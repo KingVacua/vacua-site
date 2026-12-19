@@ -12,9 +12,9 @@ the database does not answer.
 """
 from __future__ import annotations
 
-import argparse
 import os
 import re
+import sqlite3
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,10 +22,14 @@ from typing import Callable
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+SCRIPTS_DIR = Path(__file__).resolve().parent
+for _path in (str(ROOT), str(SCRIPTS_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 from app import emailer, security, store
+
+import launch_files
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 DATABASE_PREFIXES = ("postgresql://", "postgres://", "sqlite://")
@@ -85,6 +89,82 @@ def _is_positive_whole_number(value: str) -> bool:
 
 def _is_text(value: str) -> bool:
     return bool(value)
+
+
+def _is_placeholder(value: str) -> bool:
+    lower = value.strip().lower()
+    if not lower:
+        return False
+    if lower in {
+        "changeme",
+        "change-me",
+        "change_me",
+        "placeholder",
+        "replace-me",
+        "replace_me",
+        "replaceme",
+        "todo",
+        "fixme",
+        "not-set",
+        "not_set",
+        "unset",
+        "none",
+        "null",
+        "n/a",
+        "...",
+        "xxx",
+    }:
+        return True
+    if lower.startswith("<") and lower.endswith(">"):
+        return True
+    if lower.startswith("[") and lower.endswith("]"):
+        return True
+    for marker in (
+        "changeme",
+        "change-me",
+        "change_me",
+        "placeholder",
+        "replace-me",
+        "replace_me",
+        "replaceme",
+        "replace-with",
+        "replace_with",
+        "fill-me",
+        "fill_me",
+        "set-me",
+        "set_me",
+        "your-secret",
+        "your-key",
+        "your-token",
+        "your-password",
+        "your-domain",
+    ):
+        if marker in lower:
+            return True
+    if set(lower) <= {"x", "*", ".", "_", "-"}:
+        return True
+    if lower in {
+        "you@example.com",
+        "your@example.com",
+        "name@example.com",
+        "email@example.com",
+        "user@example.com",
+    }:
+        return True
+    return False
+
+
+def _is_placeholder_database(value: str) -> bool:
+    lower = value.strip().lower()
+    return any(
+        marker in lower
+        for marker in (
+            "://user:password@",
+            "://username:password@",
+            "://user:pass@",
+            "://username:pass@",
+        )
+    )
 
 
 SETTINGS = (
@@ -194,6 +274,14 @@ def check_settings(env=None) -> tuple[list[str], list[str]]:
             if setting.required:
                 failed.append(setting.key)
             continue
+        if _is_placeholder(value) or (
+            setting.key == "DATABASE_URL" and _is_placeholder_database(value)
+        ):
+            lines.append(
+                "%s: set, placeholder value, %s" % (setting.key, setting.rule)
+            )
+            failed.append(setting.key)
+            continue
         if setting.accepts(value):
             lines.append("%s: set, %s" % (setting.key, setting.rule))
         else:
@@ -208,6 +296,26 @@ def _ping_database(url: str) -> bool:
     previous = os.environ.get("DATABASE_URL")
     os.environ["DATABASE_URL"] = url
     try:
+        if store._is_sqlite():
+            target = store._sqlite_target()
+            if target == ":memory:":
+                return bool(store.ping())
+            path = Path(target)
+            try:
+                if path.is_symlink():
+                    return False
+                if not path.exists():
+                    return path.parent.is_dir()
+                if not path.is_file() or path.stat().st_size <= 0:
+                    return False
+                conn = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+                try:
+                    row = conn.execute("select 1").fetchone()
+                finally:
+                    conn.close()
+                return row is not None
+            except (OSError, sqlite3.Error):
+                return False
         return bool(store.ping())
     except Exception:
         return False
@@ -225,6 +333,11 @@ def check_database(env=None, ping=None) -> tuple[str, bool]:
     if not url:
         return (
             "Database connection: not checked, DATABASE_URL is missing",
+            False,
+        )
+    if _is_placeholder(url) or _is_placeholder_database(url):
+        return (
+            "Database connection: not checked, DATABASE_URL is a placeholder",
             False,
         )
     if not _is_database_url(url):
@@ -250,10 +363,10 @@ def run(env=None, out=print, ping=None) -> int:
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
-        description="Check the server settings before launch."
-    )
-    parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments:
+        out("Error: preflight takes no arguments")
+        return 1
     return run(out=out)
 
 
