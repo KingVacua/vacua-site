@@ -11,8 +11,10 @@ row as unconfirmed, with a hash of the token and the time the token expires.
 """
 from __future__ import annotations
 
+import functools
 import hmac
 import os
+from contextlib import contextmanager
 import sqlite3
 import stat
 import threading
@@ -511,6 +513,66 @@ class _SqliteConnection:
     def commit(self):
         self._conn.commit()
 
+    def close(self):
+        self._conn.close()
+
+
+class _ScopedSqliteConnection:
+    """One SQLite connection shared by all store calls in one request.
+
+    Store calls keep their own commit points in the source, but inside a
+    request they share one transaction. The request commits once at the end in
+    the same order and with the same durability as before.
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def cursor(self):
+        return self._conn.cursor()
+
+    def commit(self):
+        return None
+
+
+class _ScopedPgConnection:
+    """One Postgres connection shared by all store calls in one request.
+
+    Each store call still commits or rolls back on exit, so behaviour matches
+    a fresh connection per call while connection setup happens only once.
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        except Exception:
+            pass
+        return False
+
+    def cursor(self):
+        return self._conn.cursor()
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
 
 CONNECT_TIMEOUT_SECONDS = 5
 CONNECT_OPEN_ATTEMPTS = 2
@@ -523,7 +585,7 @@ def _open_connection():
     return psycopg.connect(dsn(), connect_timeout=CONNECT_TIMEOUT_SECONDS)
 
 
-def _connect():
+def _connect_new():
     """Open one connection with a small bounded retry on open only."""
     last_error = None
     for attempt in range(CONNECT_OPEN_ATTEMPTS):
@@ -539,6 +601,16 @@ def _connect():
                 pass
     if last_error is not None:
         raise last_error
+
+
+def _connect():
+    if _is_sqlite():
+        active = getattr(_REQUEST_CONN, "sqlite", None)
+    else:
+        active = getattr(_REQUEST_CONN, "postgres", None)
+    if active is not None:
+        return active
+    return _connect_new()
 
 
 # The limit store uses the same database. For SQLite files it refuses missing
@@ -733,106 +805,236 @@ SERVICE_REQUESTS_ORDER_INDEX = (
 )
 
 
-_SQLITE_SCHEMA_READY: dict[str, int] = {}
-_SQLITE_SCHEMA_LOCK = threading.Lock()
+_SCHEMA_READY: set[tuple] = set()
+_SCHEMA_LOCK = threading.RLock()
+_LIMIT_LOCK = threading.RLock()
+_REQUEST_CONN = threading.local()
 
 
-def _sqlite_schema_version() -> int | None:
-    with _connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute("pragma schema_version")
-            row = cur.fetchone()
-    if not row:
-        return None
-    return int(row[0])
+def _serialized_limit_call(func):
+    """Keep each limit check and its insert in one step.
+
+    SQLite is one file, so all limit checks share one process lock. Postgres
+    uses a transaction advisory lock per key inside each check instead.
+    """
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        if _is_sqlite():
+            with _LIMIT_LOCK:
+                return func(*args, **kwargs)
+        return func(*args, **kwargs)
+    return wrapper
 
 
-def _sqlite_schema_is_ready(dsn_value: str, target: str) -> bool:
-    if target == ":memory:":
-        return False
-    ready = _SQLITE_SCHEMA_READY.get(dsn_value)
-    if ready is None:
-        return False
+def _lock_limit_key(conn, name: str, key: str) -> None:
+    """Serialize one Postgres limit check across threads and processes."""
+    if _is_sqlite():
+        return
+    with conn.cursor() as cur:
+        cur.execute(
+            "select pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+            (name, key),
+        )
+
+
+@contextmanager
+def serialized_request_db():
+    """Keep SQLite request work in one queue and one transaction.
+
+    Postgres keeps concurrent requests separate but shares one connection per
+    request, so a 200-request burst does not open hundreds of connections.
+    """
+    if _is_sqlite():
+        with _LIMIT_LOCK:
+            real = None
+            try:
+                real = _connect_new()
+            except Exception:
+                pass
+            if real is None:
+                yield
+                return
+            scoped = _ScopedSqliteConnection(real)
+            previous = getattr(_REQUEST_CONN, "sqlite", None)
+            _REQUEST_CONN.sqlite = scoped
+            try:
+                yield
+            finally:
+                _REQUEST_CONN.sqlite = previous
+                try:
+                    real.commit()
+                finally:
+                    real.close()
+        return
+    real = None
     try:
-        return _sqlite_schema_version() == ready
+        real = _connect_new()
     except Exception:
-        return False
+        pass
+    if real is None:
+        yield
+        return
+    scoped = _ScopedPgConnection(real)
+    previous = getattr(_REQUEST_CONN, "postgres", None)
+    _REQUEST_CONN.postgres = scoped
+    try:
+        yield
+    finally:
+        _REQUEST_CONN.postgres = previous
+        try:
+            real.close()
+        except Exception:
+            pass
+
+
+def _schema_cache_key() -> tuple | None:
+    """Identify one database target and its current schema version."""
+    if not enabled():
+        return None
+    dsn_value = dsn()
+    if not _is_sqlite():
+        return (dsn_value, "postgres")
+    target = _sqlite_target()
+    if target == ":memory:":
+        return None
+    try:
+        with open(target, "rb") as handle:
+            header = handle.read(44)
+    except OSError:
+        return (dsn_value, "missing")
+    if len(header) < 44 or not header.startswith(SQLITE_HEADER):
+        return (dsn_value, "unreadable")
+    cookie = int.from_bytes(header[40:44], "big")
+    return (dsn_value, "sqlite", cookie)
+
+
+def _schema_cache_ready() -> bool:
+    key = _schema_cache_key()
+    return key is not None and key in _SCHEMA_READY
+
+
+def _forget_schema_cache() -> bool:
+    dsn_value = dsn()
+    removed = [key for key in _SCHEMA_READY if key[0] == dsn_value]
+    for key in removed:
+        _SCHEMA_READY.discard(key)
+    return bool(removed)
+
+
+def _schema_error(error) -> bool:
+    text = str(error).lower()
+    kind = type(error).__name__.lower()
+    return (
+        "no such table" in text
+        or "no such column" in text
+        or "does not exist" in text
+        or "undefinedtable" in kind
+        or "undefinedcolumn" in kind
+    )
+
+
+def _prepare_schema_locked() -> None:
+    try:
+        if _is_sqlite():
+            with _connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(SQLITE_TABLE)
+                _sqlite_ensure_id(conn)
+                _sqlite_ensure_waitlist_columns(conn)
+                with conn.cursor() as cur:
+                    cur.execute(WAITLIST_ORDER_INDEX)
+                    cur.execute(SQLITE_ATTEMPTS_TABLE)
+                    cur.execute(ATTEMPTS_INDEX)
+                    cur.execute(LEAVE_TABLE)
+                    cur.execute(LEAVE_INDEX)
+                    cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
+                    cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
+                    cur.execute(REQUEST_ATTEMPTS_INDEX)
+                    cur.execute(SQLITE_REQUEST_MAILS_TABLE)
+                    cur.execute(REQUEST_MAILS_INDEX)
+                    cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
+                    cur.execute(ADDRESS_ATTEMPTS_INDEX)
+                    cur.execute(SQLITE_FORM_REFUSALS_TABLE)
+                    cur.execute(SQLITE_MAIL_SENDS_TABLE)
+                    cur.execute(MAIL_SENDS_INDEX)
+                    cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
+                    cur.execute(CONFIRMATION_MAILS_INDEX)
+                _sqlite_ensure_service_columns(conn)
+                with conn.cursor() as cur:
+                    cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
+                _validate_sqlite_schema(conn)
+                conn.commit()
+        else:
+            with _connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(TABLE)
+                    for column in COLUMNS:
+                        cur.execute(column)
+                    cur.execute(WAITLIST_ORDER_INDEX)
+                    cur.execute(ATTEMPTS_TABLE)
+                    cur.execute(ATTEMPTS_INDEX)
+                    cur.execute(LEAVE_TABLE)
+                    cur.execute(LEAVE_INDEX)
+                    cur.execute(SERVICE_REQUESTS_TABLE)
+                    for column in SERVICE_REQUEST_COLUMNS:
+                        cur.execute(column)
+                    cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
+                    cur.execute(REQUEST_ATTEMPTS_TABLE)
+                    cur.execute(REQUEST_ATTEMPTS_INDEX)
+                    cur.execute(REQUEST_MAILS_TABLE)
+                    cur.execute(REQUEST_MAILS_INDEX)
+                    cur.execute(ADDRESS_ATTEMPTS_TABLE)
+                    cur.execute(ADDRESS_ATTEMPTS_INDEX)
+                    cur.execute(FORM_REFUSALS_TABLE)
+                    cur.execute(MAIL_SENDS_TABLE)
+                    cur.execute(MAIL_SENDS_INDEX)
+                    cur.execute(CONFIRMATION_MAILS_TABLE)
+                    cur.execute(CONFIRMATION_MAILS_INDEX)
+                _validate_postgres_schema(conn)
+                conn.commit()
+        key = _schema_cache_key()
+        if key is not None:
+            _SCHEMA_READY.add(key)
+    except RuntimeError:
+        _forget_schema_cache()
+        raise
+    except Exception:
+        _forget_schema_cache()
+        raise RuntimeError("the store could not be prepared") from None
 
 
 def ensure_table() -> None:
+    """Create or repair the schema and prove it matches. Safe to call directly."""
     if not enabled():
         return
-    try:
-        if _is_sqlite():
-            dsn_value = dsn()
-            target = _sqlite_target()
-            with _SQLITE_SCHEMA_LOCK:
-                if _sqlite_schema_is_ready(dsn_value, target):
-                    return
-                with _connect() as conn:
-                    with conn.cursor() as cur:
-                        cur.execute(SQLITE_TABLE)
-                    _sqlite_ensure_id(conn)
-                    _sqlite_ensure_waitlist_columns(conn)
-                    with conn.cursor() as cur:
-                        cur.execute(WAITLIST_ORDER_INDEX)
-                        cur.execute(SQLITE_ATTEMPTS_TABLE)
-                        cur.execute(ATTEMPTS_INDEX)
-                        cur.execute(LEAVE_TABLE)
-                        cur.execute(LEAVE_INDEX)
-                        cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
-                        cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
-                        cur.execute(REQUEST_ATTEMPTS_INDEX)
-                        cur.execute(SQLITE_REQUEST_MAILS_TABLE)
-                        cur.execute(REQUEST_MAILS_INDEX)
-                        cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
-                        cur.execute(ADDRESS_ATTEMPTS_INDEX)
-                        cur.execute(SQLITE_FORM_REFUSALS_TABLE)
-                        cur.execute(SQLITE_MAIL_SENDS_TABLE)
-                        cur.execute(MAIL_SENDS_INDEX)
-                        cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
-                        cur.execute(CONFIRMATION_MAILS_INDEX)
-                    _sqlite_ensure_service_columns(conn)
-                    with conn.cursor() as cur:
-                        cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
-                    _validate_sqlite_schema(conn)
-                    conn.commit()
-                if target != ":memory:":
-                    version = _sqlite_schema_version()
-                    if version is not None:
-                        _SQLITE_SCHEMA_READY[dsn_value] = version
+    with _SCHEMA_LOCK:
+        _prepare_schema_locked()
+
+
+def _ensure_schema_ready() -> None:
+    """Check the schema once per process and target, not on every store call."""
+    if not enabled():
+        return
+    if _schema_cache_ready():
+        return
+    with _SCHEMA_LOCK:
+        if _schema_cache_ready():
             return
-        with _connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(TABLE)
-                for column in COLUMNS:
-                    cur.execute(column)
-                cur.execute(WAITLIST_ORDER_INDEX)
-                cur.execute(ATTEMPTS_TABLE)
-                cur.execute(ATTEMPTS_INDEX)
-                cur.execute(LEAVE_TABLE)
-                cur.execute(LEAVE_INDEX)
-                cur.execute(SERVICE_REQUESTS_TABLE)
-                for column in SERVICE_REQUEST_COLUMNS:
-                    cur.execute(column)
-                cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
-                cur.execute(REQUEST_ATTEMPTS_TABLE)
-                cur.execute(REQUEST_ATTEMPTS_INDEX)
-                cur.execute(REQUEST_MAILS_TABLE)
-                cur.execute(REQUEST_MAILS_INDEX)
-                cur.execute(ADDRESS_ATTEMPTS_TABLE)
-                cur.execute(ADDRESS_ATTEMPTS_INDEX)
-                cur.execute(FORM_REFUSALS_TABLE)
-                cur.execute(MAIL_SENDS_TABLE)
-                cur.execute(MAIL_SENDS_INDEX)
-                cur.execute(CONFIRMATION_MAILS_TABLE)
-                cur.execute(CONFIRMATION_MAILS_INDEX)
-            _validate_postgres_schema(conn)
-            conn.commit()
-    except RuntimeError:
-        raise
-    except Exception:
-        raise RuntimeError("the store could not be prepared") from None
+        ensure_table()
+
+
+def _add_once(email: str, source: str) -> str:
+    _ensure_schema_ready()
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into waitlist (email, source) values (%s, %s)"
+                " on conflict (email) do nothing",
+                (email, source),
+            )
+            inserted = cur.rowcount
+        conn.commit()
+    return "ok" if inserted else "exists"
 
 
 def add(email: str, source: str = "landing") -> str:
@@ -844,18 +1046,16 @@ def add(email: str, source: str = "landing") -> str:
     ) or not _valid_text(source, limits.SIGNUP_SOURCE_MAX_LENGTH):
         return "bad"
     try:
-        ensure_table()
-        with _connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "insert into waitlist (email, source) values (%s, %s)"
-                    " on conflict (email) do nothing",
-                    (email, source),
-                )
-                inserted = cur.rowcount
-            conn.commit()
-        return "ok" if inserted else "exists"
-    except Exception:
+        return _add_once(email, source)
+    except Exception as error:
+        if _schema_error(error):
+            with _SCHEMA_LOCK:
+                had_cache = _forget_schema_cache()
+            if had_cache:
+                try:
+                    return _add_once(email, source)
+                except Exception:
+                    return "offline"
         return "offline"
 
 
@@ -891,7 +1091,7 @@ def begin(
         return "bad"
     address_value = address if _valid_text(address, 128) else ""
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -999,7 +1199,7 @@ def confirm(email: str, token_hash: str) -> str:
     ) or not _valid_text(token_hash, 512):
         return "bad"
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -1062,7 +1262,7 @@ def forget_token(email: str) -> None:
     if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
         return
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1082,7 +1282,7 @@ def mark_waitlist_mail_not_sent(email: str) -> bool:
     if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1107,7 +1307,7 @@ def set_leave_token(email: str, token_hash: str) -> bool:
     ) or not _valid_text(token_hash, 512, required=True):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 lock = "" if _is_sqlite() else " for update"
@@ -1138,7 +1338,7 @@ def leave_list(token_hash: str, email: str = "") -> bool:
     if email and not _valid_text(email, limits.EMAIL_MAX_LENGTH):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1171,7 +1371,7 @@ def set_waitlist_address(email: str, address: str) -> bool:
     ) or not _valid_text(address, 128, required=True):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1203,7 +1403,7 @@ def waitlist_capacity_allows(
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("select 1 from waitlist where email = %s", (email,))
@@ -1235,7 +1435,7 @@ def would_send_confirmation(email: str) -> bool:
     if not _valid_key_text(email) or not _limit_store_ok():
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -1255,6 +1455,7 @@ def would_send_confirmation(email: str) -> bool:
         return False
 
 
+@_serialized_limit_call
 def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool:
     """Record one confirmation mail send if this email is under the window."""
     if not enabled():
@@ -1267,10 +1468,11 @@ def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "confirmation_mail", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select sent_at from confirmation_mails"
@@ -1301,6 +1503,7 @@ def allow_confirmation_mail(email: str, limit: int, window_seconds: int) -> bool
         return False
 
 
+@_serialized_limit_call
 def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
     """Record one signup try if this address is under the limit in the window."""
     if not enabled():
@@ -1313,10 +1516,11 @@ def allow_signup_attempt(email: str, limit: int, window_seconds: int) -> bool:
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "signup_attempt", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from signup_attempts"
@@ -1361,7 +1565,7 @@ def request_recently_mailed(
     ):
         return True
     try:
-        ensure_table()
+        _ensure_schema_ready()
         cutoff = _now() - timedelta(seconds=window_seconds)
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -1389,7 +1593,7 @@ def mark_request_mailed(email: str, repository: str) -> None:
     ):
         return
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -1452,7 +1656,7 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
         return []
     page_limit = _owner_page_limit(limit)
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1487,7 +1691,7 @@ def count_service_requests() -> int:
     if not enabled():
         return 0
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("select count(*) from service_requests")
@@ -1505,7 +1709,7 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         return []
     page_limit = _owner_page_limit(limit)
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1568,7 +1772,7 @@ def mark_service_request_handled(request_id: int) -> bool:
     if not enabled():
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1590,7 +1794,7 @@ def set_service_request_intake(
     if not enabled():
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         clean_state = str(state or "").strip().lower()
         if clean_state not in ("sent", "off", "failed"):
             clean_state = "failed"
@@ -1630,7 +1834,7 @@ def set_service_request_owner_note(request_id: int, note: str) -> bool:
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1668,7 +1872,7 @@ def add_service_request_with_id(
     ):
         return "bad", None
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -1716,7 +1920,7 @@ def set_service_request_address(request_id: int, address: str) -> bool:
     if not _valid_text(address, 128, required=True):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1734,7 +1938,7 @@ def count_service_requests_for_email(email: str) -> int:
     if not enabled():
         return 0
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1751,7 +1955,7 @@ def count_service_requests_for_address(address: str) -> int:
     if not enabled():
         return 0
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1784,7 +1988,7 @@ def request_capacity_allows(
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1826,7 +2030,7 @@ def set_latest_request_mail_status(
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1852,7 +2056,7 @@ def set_waitlist_mail_status(email: str, mail_status: str) -> bool:
     ) or not _valid_text(mail_status, 100):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -1866,6 +2070,7 @@ def set_waitlist_mail_status(email: str, mail_status: str) -> bool:
         return False
 
 
+@_serialized_limit_call
 def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
     """Record one request try if this address is under the limit in the window."""
     if not enabled():
@@ -1878,10 +2083,11 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "request_attempt", email)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from request_attempts"
@@ -1912,6 +2118,7 @@ def allow_request_attempt(email: str, limit: int, window_seconds: int) -> bool:
         return False
 
 
+@_serialized_limit_call
 def allow_request_address_attempt(
     address: str, limit: int, window_seconds: int
 ) -> bool:
@@ -1926,10 +2133,11 @@ def allow_request_address_attempt(
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "request_address_attempt", address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -1962,6 +2170,7 @@ def allow_request_address_attempt(
         return False
 
 
+@_serialized_limit_call
 def allow_form_post(
     scope_name: str,
     address: str,
@@ -1984,11 +2193,12 @@ def allow_form_post(
     ):
         return "hourly"
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         hour_cutoff = now - timedelta(hours=1)
         day_cutoff = now - timedelta(hours=24)
         with _connect() as conn:
+            _lock_limit_key(conn, "form_post", scope_name + "\x1f" + address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -2025,6 +2235,7 @@ def allow_form_post(
         return "hourly"
 
 
+@_serialized_limit_call
 def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
     """True when this address used its recent owner token tries."""
     if not enabled():
@@ -2038,10 +2249,11 @@ def owner_try_limited(address: str, limit: int, window_seconds: int) -> bool:
     if not _limit_store_ok():
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "owner_try", address)
             with conn.cursor() as cur:
                 cur.execute(
                     "select attempted_at from address_attempts"
@@ -2073,7 +2285,7 @@ def record_owner_try(address: str) -> None:
     if not _valid_key_text(address) or not _limit_store_ok():
         return
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -2093,7 +2305,7 @@ def record_form_refusal(form: str) -> None:
     if not _valid_key_text(form) or not _limit_store_ok():
         return
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -2110,7 +2322,7 @@ def count_form_refusals() -> int:
     if not enabled():
         return 0
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("select count(*) from form_refusals")
@@ -2125,7 +2337,7 @@ def count_unverified_entries() -> int:
     if not enabled():
         return 0
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
@@ -2138,6 +2350,7 @@ def count_unverified_entries() -> int:
         return 0
 
 
+@_serialized_limit_call
 def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
     """Reserve mail sends under the hourly cap. True when reserved."""
     if not enabled():
@@ -2153,10 +2366,11 @@ def claim_mail_slots(count: int, limit: int, window_seconds: int) -> bool:
     ):
         return False
     try:
-        ensure_table()
+        _ensure_schema_ready()
         now = _now()
         cutoff = now - timedelta(seconds=window_seconds)
         with _connect() as conn:
+            _lock_limit_key(conn, "mail_slots", "global")
             with conn.cursor() as cur:
                 cur.execute(
                     "select sent_at from mail_sends"
@@ -2213,7 +2427,7 @@ def count() -> int | None:
     if not enabled():
         return None
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("select count(*) from waitlist")
@@ -2228,7 +2442,7 @@ def count_confirmed() -> int | None:
     if not enabled():
         return None
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("select count(*) from waitlist where confirmed_at is not null")
@@ -2426,7 +2640,7 @@ def confirmed_rows() -> list[tuple[str, str, int]]:
     if not enabled():
         raise RuntimeError("DATABASE_URL is not set")
     try:
-        ensure_table()
+        _ensure_schema_ready()
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(

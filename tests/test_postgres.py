@@ -7,6 +7,7 @@ talks to a real server with the real table.
 import importlib.util
 import os
 import sys
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -466,3 +467,66 @@ def test_old_postgres_table_gets_an_id_column():
         assert row is not None and isinstance(row[0], int) and row[0] > 0
     finally:
         delete_row(email)
+
+
+def test_join_200_concurrent_on_postgres(tmp_path, capfd):
+    import test_load
+
+    emails = ["postgres-load-%03d@example.com" % index for index in range(200)]
+    addresses = ["198.18.90.%d" % (index + 1) for index in range(200)]
+    port = test_load.free_port()
+    base_url = "http://127.0.0.1:%d" % port
+    env = test_load.load_env(
+        port,
+        tmp_path / "unused.db",
+        tmp_path / "mail.log",
+        database_url=URL,
+    )
+    server_log = tmp_path / "postgres-load-server.log"
+    proc, port = test_load.start_server(env, server_log)
+    try:
+        home = test_load.send_request(port, test_load.Call("GET", "/"))
+        assert home.status == 200, (home.status, home.error)
+        match = test_load.FORM_TOKEN_RE.search(home.body)
+        assert match, "home page has no form_started token"
+        form_token = match.group(1)
+        assert test_load.send_request(port, test_load.Call("GET", "/healthz")).status == 200
+        time.sleep(test_load.FORM_MIN_SECONDS + 0.25)
+        calls = [
+            test_load.join_call(base_url, form_token, email, address)
+            for email, address in zip(emails, addresses)
+        ]
+        answers = test_load.run_parallel(port, calls)
+        with capfd.disabled():
+            test_load.summarize("postgres_join_200", calls, answers)
+        assert all(
+            answer.status == 303 and answer.location.startswith("/?joined=1")
+            for answer in answers
+        )
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select count(*) from waitlist where email like 'postgres-load-%'"
+                )
+                assert cur.fetchone()[0] == len(emails)
+    finally:
+        test_load.stop_server(proc)
+        with psycopg.connect(URL) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from leave_tokens where email like 'postgres-load-%'"
+                )
+                cur.execute(
+                    "delete from confirmation_mails where email like 'postgres-load-%'"
+                )
+                cur.execute(
+                    "delete from signup_attempts where email like 'postgres-load-%'"
+                )
+                cur.execute(
+                    "delete from address_attempts"
+                    " where scope = 'waitlist' and address like '198.18.90.%'"
+                )
+                cur.execute(
+                    "delete from waitlist where email like 'postgres-load-%'"
+                )
+            conn.commit()
