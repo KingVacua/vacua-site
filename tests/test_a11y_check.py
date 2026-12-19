@@ -24,34 +24,42 @@ CLEAN_PAGE = """<!doctype html>
 <head><title>Test page</title></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav aria-label="Main"><a href="/">Home</a></nav>
+</header>
 <main id="main" tabindex="-1">
   <h1>Page title</h1>
   <h2>Section</h2>
   <img src="/static/preview.png" alt="A doorway">
   <form method="post" action="/join">
-    <p class="error" role="alert" aria-live="assertive">That email looks wrong. Check it and try again.</p>
+    <p class="error" id="signup-error" role="alert" aria-live="assertive">That email looks wrong. Check it and try again.</p>
     <label for="email">Your email</label>
-    <input id="email" name="email" type="email">
-    <textarea id="note" aria-label="Note"></textarea>
-    <select id="pick" aria-label="Pick one"><option>One</option></select>
+    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>
+    <input id="email" name="email" type="email" aria-describedby="email-hint signup-error">
     <label for="person-check">What color is the sky?</label>
-    <input id="person-check" name="person_check" type="text">
+    <p class="hint" id="person-check-hint">Type your answer.</p>
+    <input id="person-check" name="person_check" type="text" aria-describedby="person-check-hint">
+    <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
     <button type="submit">Join the list</button>
     <a href="/">Home</a>
   </form>
+  <textarea id="note" aria-label="Note"></textarea>
+  <select id="pick" aria-label="Pick one"><option>One</option></select>
   <section class="join done" role="status" aria-live="polite">
     <h2>Done</h2>
     <p>Saved.</p>
   </section>
 </main>
+<footer><p>Site</p></footer>
 </body>
 </html>
 """
 
-ERROR_LINE = (
-    '    <p class="error" role="alert" aria-live="assertive">'
-    "That email looks wrong. Check it and try again.</p>\n"
+ERROR_TAG = (
+    '    <p class="error" id="signup-error" role="alert" aria-live="assertive">'
+    "That email looks wrong. Check it and try again.</p>"
 )
+ERROR_LINE = ERROR_TAG + "\n"
 
 
 def findings(html, kind="page"):
@@ -108,8 +116,8 @@ def test_image_without_alt_fails_and_empty_alt_needs_decoration():
 
 def test_missing_label_on_any_field_type_fails():
     no_input_label = CLEAN_PAGE.replace(
-        '<label for="email">Your email</label>\n    <input id="email" name="email" type="email">',
-        "<label>Your email</label>\n    <input id=\"email\" name=\"email\" type=\"email\">",
+        '<label for="email">Your email</label>',
+        "<label>Your email</label>",
     )
     no_textarea_label = CLEAN_PAGE.replace(
         '<textarea id="note" aria-label="Note"></textarea>',
@@ -187,13 +195,12 @@ def test_missing_skip_link_and_extra_main_landmark_fail():
 def test_refusal_state_with_no_plain_error_text_fails():
     missing = CLEAN_PAGE.replace(ERROR_LINE, "")
     empty = CLEAN_PAGE.replace(
-        '<p class="error" role="alert" aria-live="assertive">'
-        "That email looks wrong. Check it and try again.</p>",
-        '<p class="error" role="alert" aria-live="assertive">ERR_400</p>',
+        ERROR_TAG,
+        '<p class="error" id="signup-error" role="alert" aria-live="assertive">ERR_400</p>',
     )
     moved = CLEAN_PAGE.replace(ERROR_LINE, "").replace(
         "</form>",
-        '  <p class="error" role="alert" aria-live="assertive">'
+        '  <p class="error" id="signup-error" role="alert" aria-live="assertive">'
         "That email looks wrong. Check it and try again.</p>\n  </form>",
     )
 
@@ -256,6 +263,96 @@ def test_plain_refusal_answer_needs_plain_error_text():
     assert any("answer: code" in item and "no plain error text" in item for item in found), found
     assert any("answer: markup" in item and "markup" in item for item in found), found
     assert a11y_check.check_answer(good) == []
+
+
+def test_missing_landmarks_fail():
+    for start, end, tag in (
+        ("<header>", "</header>", "header"),
+        ('<nav aria-label="Main">', "</nav>", "nav"),
+        ("<footer>", "</footer>", "footer"),
+    ):
+        broken = CLEAN_PAGE.replace(start, "").replace(end, "")
+        found = findings(broken)
+        assert any("%s landmarks" % tag in item for item in found), (tag, found)
+
+
+def test_missing_empty_or_weak_title_fails():
+    assert any("no title" in item for item in findings(
+        CLEAN_PAGE.replace("<title>Test page</title>", "")
+    ))
+    assert any("title is empty" in item for item in findings(
+        CLEAN_PAGE.replace("<title>Test page</title>", "<title></title>")
+    ))
+    assert any("not descriptive" in item for item in findings(
+        CLEAN_PAGE.replace("<title>Test page</title>", "<title>Site</title>")
+    ))
+
+
+def test_invalid_lang_tag_fails():
+    broken = CLEAN_PAGE.replace('lang="en"', 'lang="not a tag"')
+    assert any("not a valid language tag" in item for item in findings(broken))
+
+
+def test_signup_form_needs_hint_linked_error_live_area_and_visible_label():
+    no_hint = CLEAN_PAGE.replace(
+        '    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>\n',
+        "",
+    )
+    assert any("has no visible hint" in item for item in findings(no_hint))
+    no_error_id = CLEAN_PAGE.replace('id="signup-error" ', "")
+    assert any("error message has no id" in item for item in findings(no_error_id))
+    not_tied = CLEAN_PAGE.replace(
+        'aria-describedby="email-hint signup-error"',
+        'aria-describedby="email-hint"',
+    )
+    assert any("not tied to field" in item for item in findings(not_tied))
+    no_live = CLEAN_PAGE.replace(
+        '    <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>\n',
+        "",
+    )
+    assert any("no live message area" in item for item in findings(no_live))
+    placeholder_only = CLEAN_PAGE.replace(
+        '<label for="email">Your email</label>',
+        "",
+    ).replace(
+        'type="email"',
+        'type="email" placeholder="Your email"',
+    )
+    assert any("uses a placeholder instead of a visible label" in item for item in findings(placeholder_only))
+
+
+def test_ambiguous_link_text_fails():
+    broken = CLEAN_PAGE.replace('<a href="/">Home</a>', '<a href="/">click here</a>')
+    assert any("not meaningful out of context" in item for item in findings(broken))
+
+
+def test_negative_tabindex_on_control_fails():
+    broken = CLEAN_PAGE.replace(
+        '<button type="submit">Join the list</button>',
+        '<button type="submit" tabindex="-1">Join the list</button>',
+    )
+    assert any("negative tabindex -1" in item for item in findings(broken))
+
+
+def test_light_theme_reduced_motion_and_skip_focus_rules_fail():
+    css = STYLE.read_text(encoding="utf-8")
+    no_light = css.replace("prefers-color-scheme: light", "prefers-color-scheme: dark")
+    assert any("no light colour theme" in item for item in a11y_check.check_css(no_light))
+    low_light = css.replace("--muted: #4a4f5c;", "--muted: #d0d0d0;")
+    assert any(
+        "light:" in item and "contrast" in item for item in a11y_check.check_css(low_light)
+    )
+    no_motion = css.replace("prefers-reduced-motion: reduce", "prefers-reduced-motion: no-preference")
+    assert any("reduced-motion rule" in item for item in a11y_check.check_css(no_motion))
+    no_skip_focus = css.replace(".skip:focus", ".skip:not-focus")
+    assert any(".skip:focus" in item for item in a11y_check.check_css(no_skip_focus))
+
+
+def test_large_text_needs_three_to_one():
+    assert a11y_check._required_ratio(24, 400) == 3.0
+    assert a11y_check._required_ratio(18.66, 700) == 3.0
+    assert a11y_check._required_ratio(22, 650) == 4.5
+    assert a11y_check._required_ratio(17, 400) == 4.5
 
 
 def test_real_site_passes_with_broad_coverage():

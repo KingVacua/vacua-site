@@ -64,11 +64,12 @@ FOCUSABLE_NATIVE = {"button", "select", "textarea", "summary"}
 
 
 class Page:
-    def __init__(self, label: str, url: str, html: str, kind: str = "page"):
+    def __init__(self, label: str, url: str, html: str, kind: str = "page", public: bool = True):
         self.label = label
         self.url = url
         self.html = html
         self.kind = kind  # page, refusal, status
+        self.public = public
 
 
 class FormAnswer:
@@ -268,6 +269,11 @@ def _check_document(page: Page, root) -> list[str]:
         findings.append(_finding(page, "page has %d html elements" % len(html_nodes)))
     elif not html_nodes[0].attrs.get("lang", "").strip():
         findings.append(_finding(page, "html has no lang attribute"))
+    elif not re.fullmatch(
+        r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*",
+        html_nodes[0].attrs.get("lang", "").strip(),
+    ):
+        findings.append(_finding(page, "html lang attribute is not a valid language tag"))
 
     headings = [
         node for node in root.find_all() if re.fullmatch(r"h[1-6]", node.tag)
@@ -316,6 +322,33 @@ def _check_document(page: Page, root) -> list[str]:
                     "image has empty alt but is not marked as decoration (src=%s)"
                     % image.attrs.get("src", ""),
                 )
+            )
+    return findings
+
+
+def _check_title(page: Page, root) -> list[str]:
+    titles = root.find_all("title")
+    if not titles:
+        return [_finding(page, "page has no title")]
+    if len(titles) != 1:
+        return [_finding(page, "page has %d title elements, expected 1" % len(titles))]
+    text = _node_text(titles[0]).strip()
+    if not text:
+        return [_finding(page, "page title is empty")]
+    if len(re.findall(r"[A-Za-z0-9]+", text)) < 2:
+        return [_finding(page, "page title is not descriptive")]
+    return []
+
+
+def _check_landmarks(page: Page, root) -> list[str]:
+    if not getattr(page, "public", True):
+        return []
+    findings = []
+    for tag in ("header", "nav", "main", "footer"):
+        count = len(root.find_all(tag))
+        if count != 1:
+            findings.append(
+                _finding(page, "page has %d %s landmarks, expected 1" % (count, tag))
             )
     return findings
 
@@ -464,6 +497,18 @@ def _check_labels(page: Page, root) -> list[str]:
     return findings
 
 
+GENERIC_LINK_TEXT = {
+    "click here",
+    "here",
+    "read more",
+    "more",
+    "learn more",
+    "link",
+    "this link",
+    "back to the page",
+}
+
+
 def _check_controls(page: Page, root) -> list[str]:
     findings = []
     for node in root.find_all():
@@ -489,6 +534,132 @@ def _check_controls(page: Page, root) -> list[str]:
                     "%s has no accessible name (text, aria-label or title)" % label,
                 )
             )
+        elif is_link and name.strip().lower() in GENERIC_LINK_TEXT:
+            findings.append(
+                _finding(
+                    page,
+                    "link text '%s' is not meaningful out of context" % name.strip(),
+                )
+            )
+    return findings
+
+
+def _check_signup_form(page: Page, root) -> list[str]:
+    findings = []
+    ids = _element_ids(root)
+    for form in root.find_all("form"):
+        action = form.attrs.get("action", "").strip()
+        if action != "/join":
+            continue
+        fields = [
+            field
+            for field in form.find_all()
+            if _is_form_field(field) and not _hidden(field)
+        ]
+        if not fields:
+            findings.append(_finding(page, "signup form has no visible fields"))
+            continue
+        errors = [
+            node
+            for node in form.find_all()
+            if "error" in node.classes
+            or node.attrs.get("role", "").strip().lower() == "alert"
+        ]
+        error_ids = {node.attrs.get("id", "").strip() for node in errors}
+        error_ids.discard("")
+        if errors and not error_ids:
+            findings.append(
+                _finding(page, "signup error message has no id to tie it to a field")
+            )
+        for field in fields:
+            fid = field.attrs.get("id", "").strip()
+            visible_label = False
+            if fid:
+                visible_label = any(
+                    label.attrs.get("for", "").strip() == fid
+                    and not _hidden(label)
+                    and bool(_node_text(label))
+                    for label in form.find_all("label")
+                )
+            if not visible_label:
+                parent = field.parent
+                while parent is not None:
+                    if parent.tag == "label":
+                        if not _hidden(parent) and _node_text(parent):
+                            visible_label = True
+                        break
+                    parent = parent.parent
+            if not visible_label:
+                labelled_by = field.attrs.get("aria-labelledby", "").strip().split()
+                if labelled_by:
+                    visible_label = all(
+                        any(
+                            not _hidden(target) and _node_text(target)
+                            for target in ids.get(ref, [])
+                        )
+                        for ref in labelled_by
+                    )
+            if not visible_label:
+                if field.attrs.get("placeholder", "").strip():
+                    findings.append(
+                        _finding(
+                            page,
+                            "signup field %s uses a placeholder instead of a visible label"
+                            % (fid or "(no id)"),
+                        )
+                    )
+                else:
+                    findings.append(
+                        _finding(
+                            page,
+                            "signup field %s has no visible label"
+                            % (fid or "(no id)"),
+                        )
+                    )
+            described = field.attrs.get("aria-describedby", "").strip().split()
+            has_hint = False
+            for ref in described:
+                for target in ids.get(ref, []):
+                    if _hidden(target):
+                        continue
+                    if (
+                        "error" in target.classes
+                        or target.attrs.get("role", "").strip().lower() == "alert"
+                    ):
+                        continue
+                    if _node_text(target):
+                        has_hint = True
+            if not has_hint:
+                findings.append(
+                    _finding(
+                        page,
+                        "signup field %s has no visible hint tied by aria-describedby"
+                        % (fid or "(no id)"),
+                    )
+                )
+        if error_ids:
+            linked_error_ids = {
+                ref
+                for field in fields
+                for ref in field.attrs.get("aria-describedby", "").strip().split()
+            }
+            if not error_ids <= linked_error_ids:
+                findings.append(
+                    _finding(
+                        page,
+                        "signup error message is not tied to field by aria-describedby",
+                    )
+                )
+        live = any(
+            not _hidden(node)
+            and _is_live(node)
+            and node.attrs.get("role", "").strip().lower() in ("status", "log")
+            for node in form.find_all()
+        )
+        if not live:
+            findings.append(
+                _finding(page, "signup form has no live message area for result changes")
+            )
     return findings
 
 
@@ -504,6 +675,21 @@ def _check_tabindex_and_clicks(page: Page, root) -> list[str]:
             if value is not None and value > 0:
                 findings.append(
                     _finding(page, "positive tabindex %d on <%s>" % (value, node.tag))
+                )
+            if value is not None and value < 0 and (
+                node.tag in FOCUSABLE_NATIVE
+                or (node.tag == "a" and "href" in node.attrs)
+                or (
+                    node.tag == "input"
+                    and node.attrs.get("type", "text").lower() != "hidden"
+                )
+            ):
+                findings.append(
+                    _finding(
+                        page,
+                        "negative tabindex %d on keyboard control <%s>"
+                        % (value, node.tag),
+                    )
                 )
 
         click_attrs = [name for name in CLICK_ATTRS if node.attrs.get(name, "").strip()]
@@ -618,9 +804,12 @@ def check_page(page: Page) -> list[str]:
     root, _nodes = parse_dom(page.html)
     findings = []
     findings.extend(_check_document(page, root))
+    findings.extend(_check_title(page, root))
     findings.extend(_check_ids(page, root))
+    findings.extend(_check_landmarks(page, root))
     findings.extend(_check_skip_and_main(page, root))
     findings.extend(_check_labels(page, root))
+    findings.extend(_check_signup_form(page, root))
     findings.extend(_check_controls(page, root))
     findings.extend(_check_tabindex_and_clicks(page, root))
     findings.extend(_check_live_regions(page, root))
@@ -659,24 +848,77 @@ def _strip_css_comments(css: str) -> str:
     return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
 
 
-def read_style_variables(css: str | None = None) -> dict[str, str]:
-    text = _strip_css_comments(STYLE.read_text(encoding="utf-8") if css is None else css)
-    root = re.search(r":root\s*\{(.*?)\}", text, re.S)
-    if not root:
-        return {}
+def _css_blocks(text: str):
+    blocks: list[tuple[str, str]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        while index < length and text[index] in " \t\r\n":
+            index += 1
+        if index >= length:
+            break
+        start = index
+        while index < length and text[index] not in "{;":
+            index += 1
+        if index >= length:
+            break
+        if text[index] == ";":
+            index += 1
+            continue
+        prelude = " ".join(text[start:index].split())
+        depth = 1
+        body_start = index + 1
+        index += 1
+        while index < length and depth:
+            if text[index] == "{":
+                depth += 1
+            elif text[index] == "}":
+                depth -= 1
+            index += 1
+        body = text[body_start:index - 1] if depth == 0 else text[body_start:]
+        blocks.append((prelude, body))
+    return blocks
+
+
+def _parse_css_variables(body: str) -> dict[str, str]:
     return {
         name.strip(): value.strip().rstrip(";")
-        for name, value in re.findall(r"--([\w-]+)\s*:\s*([^;]+);?", root.group(1))
+        for name, value in re.findall(r"--([\w-]+)\s*:\s*([^;]+);?", body)
     }
+
+
+def read_style_themes(css: str | None = None) -> dict[str, dict[str, str]]:
+    text = _strip_css_comments(STYLE.read_text(encoding="utf-8") if css is None else css)
+    themes: dict[str, dict[str, str]] = {"dark": {}, "light": {}}
+    light_seen = False
+    for prelude, body in _css_blocks(text):
+        if prelude == ":root":
+            themes["dark"].update(_parse_css_variables(body))
+        elif prelude.startswith("@media") and re.search(
+            r"prefers-color-scheme\s*:\s*light", prelude, re.I
+        ):
+            for inner, inner_body in _css_blocks(body):
+                if inner == ":root":
+                    themes["light"].update(_parse_css_variables(inner_body))
+                    light_seen = True
+    if light_seen:
+        merged = dict(themes["dark"])
+        merged.update(themes["light"])
+        themes["light"] = merged
+    else:
+        themes["light"] = {}
+    return themes
+
+
+def read_style_variables(css: str | None = None) -> dict[str, str]:
+    return read_style_themes(css).get("dark", {})
 
 
 def _css_rules(css: str):
     text = _strip_css_comments(css)
-    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", text):
-        selector = " ".join(match.group(1).split())
-        if not selector or selector.startswith("@"):
+    for prelude, body in _css_blocks(text):
+        if not prelude or prelude.startswith("@") or prelude == ":root":
             continue
-        body = match.group(2)
         decls = {}
         for part in body.split(";"):
             if ":" not in part:
@@ -685,7 +927,7 @@ def _css_rules(css: str):
             prop = prop.strip().lower()
             if prop:
                 decls[prop] = value.strip().replace("!important", "").strip()
-        yield selector, decls
+        yield prelude, decls
 
 
 def _hex_to_rgb(value: str):
@@ -780,51 +1022,113 @@ def _required_ratio(size_px: float, weight: int) -> float:
 
 
 def _contrast_pairs(css: str):
-    variables = read_style_variables(css)
+    themes = read_style_themes(css)
     rules = list(_css_rules(css))
-    base_color = _resolve_color(variables.get("text", "#f2efe6"), variables)
-    base_background = _resolve_color(variables.get("ground", "#0c0d10"), variables)
-    base_size = 17.0
-    base_weight = 400
-    for selector, decls in rules:
-        if "body" in [part.strip() for part in selector.split(",")]:
-            if "color" in decls:
-                base_color = _resolve_color(decls["color"], variables) or base_color
-            background = decls.get("background-color") or decls.get("background")
-            if background:
-                base_background = _resolve_color(background, variables) or base_background
-            base_size, base_weight = _font_size_and_weight(decls, base_size, base_weight)
-            break
-
     pairs = []
     seen = set()
-    for selector, decls in rules:
-        if selector.strip() == ":root" or "color" not in decls:
+    for theme_name in ("dark", "light"):
+        variables = themes.get(theme_name) or {}
+        if not variables:
             continue
-        if selector.startswith("@"):
+        base_color = _resolve_color(variables.get("text", ""), variables)
+        base_background = _resolve_color(variables.get("ground", ""), variables)
+        base_size = 17.0
+        base_weight = 400
+        for selector, decls in rules:
+            if "body" in [part.strip() for part in selector.split(",")]:
+                if "color" in decls:
+                    base_color = _resolve_color(decls["color"], variables) or base_color
+                background = decls.get("background-color") or decls.get("background")
+                if background:
+                    base_background = _resolve_color(background, variables) or base_background
+                base_size, base_weight = _font_size_and_weight(decls, base_size, base_weight)
+                break
+        if not base_color or not base_background:
             continue
-        foreground = _resolve_color(decls["color"], variables)
-        background_value = decls.get("background-color") or decls.get("background")
-        background = (
-            _resolve_color(background_value, variables)
-            if background_value
-            else base_background
-        )
-        if background is None:
-            background = base_background
-        if not foreground or not background:
-            continue
-        size, weight = _font_size_and_weight(
-            decls,
-            base_size if selector.strip() != "body" else 17.0,
-            base_weight,
-        )
-        key = (selector, foreground, background, round(size, 2), weight)
-        if key in seen:
-            continue
-        seen.add(key)
-        pairs.append((selector, foreground, background, size, weight))
+        for selector, decls in rules:
+            if selector.strip() == ":root" or "color" not in decls:
+                continue
+            if selector.startswith("@"):
+                continue
+            foreground = _resolve_color(decls["color"], variables)
+            background_value = decls.get("background-color") or decls.get("background")
+            background = (
+                _resolve_color(background_value, variables)
+                if background_value
+                else base_background
+            )
+            if background is None:
+                background = base_background
+            if not foreground or not background:
+                continue
+            size, weight = _font_size_and_weight(
+                decls,
+                base_size if selector.strip() != "body" else 17.0,
+                base_weight,
+            )
+            label = "%s: %s" % (theme_name, selector)
+            key = (label, foreground, background, round(size, 2), weight)
+            if key in seen:
+                continue
+            seen.add(key)
+            pairs.append((label, foreground, background, size, weight))
     return pairs
+
+
+def _check_css_features(css: str) -> list[str]:
+    findings = []
+    text = _strip_css_comments(css)
+    rules = list(_css_rules(css))
+    blocks = _css_blocks(text)
+    for selector, decls in rules:
+        for prop in ("outline", "outline-width"):
+            value = decls.get(prop, "").lower().replace(" ", "")
+            if value in ("none", "0", "0px"):
+                findings.append(
+                    "FAIL: stylesheet removes focus outline selector=%s" % selector
+                )
+    focus_selectors = " ".join(
+        selector
+        for selector, decls in rules
+        if ":focus-visible" in selector
+        and decls.get("outline", "").strip().lower() not in ("", "none", "0", "0px")
+    )
+    for control in ("a", "button", "input", "select", "textarea"):
+        if not re.search(r"(?<![-\w])%s:focus-visible" % re.escape(control), focus_selectors):
+            findings.append(
+                "FAIL: stylesheet has no visible focus ring for %s:focus-visible" % control
+            )
+    skip_focus = [
+        (selector, decls)
+        for selector, decls in rules
+        if ".skip:focus" in selector
+    ]
+    if not skip_focus:
+        findings.append("FAIL: stylesheet has no .skip:focus rule")
+    else:
+        for selector, decls in skip_focus:
+            outline = decls.get("outline", "").strip().lower()
+            visible_position = any(
+                key in decls for key in ("left", "top", "inset", "position", "transform")
+            )
+            if not outline or outline in ("none", "0", "0px"):
+                findings.append("FAIL: skip link focus has no visible outline")
+            if not visible_position:
+                findings.append(
+                    "FAIL: skip link focus does not move the link into view"
+                )
+    reduced = False
+    for prelude, body in blocks:
+        if prelude.startswith("@media") and re.search(
+            r"prefers-reduced-motion\s*:\s*reduce", prelude, re.I
+        ):
+            if re.search(r"(?:animation|transition|scroll-behavior)", body, re.I) and re.search(
+                r"(?:none|0\.01ms|0s|auto|!important)", body, re.I
+            ):
+                reduced = True
+    if not reduced:
+        findings.append("FAIL: stylesheet has no reduced-motion rule")
+    return findings
 
 
 def check_css(css: str | None = None) -> list[str]:
@@ -838,10 +1142,23 @@ def check_css(css: str | None = None) -> list[str]:
     text = css
     if not text.strip():
         return ["FAIL: stylesheet is empty"]
+    findings = []
+    themes = read_style_themes(text)
+    for theme_name in ("dark", "light"):
+        variables = themes.get(theme_name) or {}
+        if not variables:
+            findings.append(
+                "FAIL: stylesheet has no %s colour theme" % theme_name
+            )
+            continue
+        for name in ("ground", "text", "muted", "accent"):
+            if not variables.get(name):
+                findings.append(
+                    "FAIL: %s theme is missing --%s" % (theme_name, name)
+                )
     pairs = _contrast_pairs(text)
     if not pairs:
-        return ["FAIL: stylesheet has no colour pairs to check"]
-    findings = []
+        findings.append("FAIL: stylesheet has no colour pairs to check")
     for selector, foreground, background, size, weight in pairs:
         ratio = contrast_ratio(foreground, background)
         required = _required_ratio(size, weight)
@@ -850,6 +1167,7 @@ def check_css(css: str | None = None) -> list[str]:
                 "FAIL: contrast selector=%s text=%s background=%s size=%.1fpx weight=%d ratio=%.2f required=%.1f"
                 % (selector, foreground, background, size, weight, ratio, required)
             )
+    findings.extend(_check_css_features(text))
     return findings
 
 
@@ -1128,6 +1446,7 @@ def _owner_pages(client, app_main, owner_token) -> list[Page]:
             "/owner",
             login.text,
             "status" if "Request marked handled." in login.text else "page",
+            public=False,
         )
     )
     for done in ("handled", "note"):
@@ -1140,6 +1459,7 @@ def _owner_pages(client, app_main, owner_token) -> list[Page]:
                 "/owner?done=" + done,
                 answer.text,
                 "status",
+                public=False,
             )
         )
     original_customers = app_main._owner_customers
@@ -1152,6 +1472,7 @@ def _owner_pages(client, app_main, owner_token) -> list[Page]:
                 "/owner",
                 answer.text,
                 "status",
+                public=False,
             )
         )
     finally:
@@ -1170,6 +1491,7 @@ def _owner_pages(client, app_main, owner_token) -> list[Page]:
                 "/owner",
                 answer.text,
                 "status" if "not available right now" in answer.text else "page",
+                public=False,
             )
         )
     finally:
