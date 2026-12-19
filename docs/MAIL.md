@@ -34,6 +34,8 @@ Status code: 200
 
 A refusal prints `Accepted: no`, the provider message and the status code. Run the command once and read the answer. It does not retry.
 
+A missing or bad setting or address prints one `Error:` line and sends no mail. The script accepts only the `resend` provider, limits the provider answer size and hides addresses, keys and database paths in errors. See `docs/audits/live-checks-hardening.md` for the live check audit.
+
 ## What a failure looks like to a visitor
 
 A visitor never sees a mail error or provider message.

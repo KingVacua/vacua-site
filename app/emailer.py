@@ -19,6 +19,7 @@ one, and the reason, with addresses and keys removed.
 from __future__ import annotations
 
 import html as html_lib
+import http.client
 import json
 import logging
 import os
@@ -31,6 +32,8 @@ from app import limits, store
 from app.content import CONTENT
 
 TIMEOUT = 10
+MAX_PROVIDER_BYTES = 64 * 1024
+MAX_MESSAGE_ID_LENGTH = 256
 
 SUBJECT = CONTENT["email"]["subject"]
 TEXT = CONTENT["email"]["text"]
@@ -87,10 +90,21 @@ def configured() -> bool:
 
 
 def _scrub(text, recipient: str = "") -> str:
-    """Remove addresses and keys from one log or error line."""
+    """Remove addresses, keys, database URLs and paths from one line."""
     value = str(text).strip() or "unknown mail error"
     if recipient:
         value = value.replace(recipient, "[address]")
+    database = os.environ.get("DATABASE_URL", "").strip()
+    if database:
+        value = value.replace(database, "[path]")
+        if database.startswith("sqlite://"):
+            target = database[len("sqlite://") :]
+            while target.startswith("//"):
+                target = target[1:]
+            if target and target not in (":memory:", "/:memory:"):
+                value = value.replace(target, "[path]")
+    value = re.sub(r"(?i)\b(?:postgres(?:ql)?|mysql|redis)://[^\s'\"<>]+", "[path]", value)
+    value = re.sub(r"(?<![\w:])/(?:[\w.-]+/)+[\w.-]+", "[path]", value)
     value = re.sub(r"[\w.+-]+@[\w.-]+", "[address]", value)
     key = api_key()
     if key:
@@ -155,7 +169,10 @@ def _deliver(to: str, message: dict, reserved: bool = False) -> tuple[str, dict]
             "status_code": status_code,
         }
     if not isinstance(response, dict):
-        response = {}
+        return "failed", {
+            "error": "mail service gave a bad answer",
+            "status_code": None,
+        }
     return "sent", {
         "id": str(response.get("id", "") or ""),
         "status_code": response.get("status_code", 200),
@@ -267,6 +284,20 @@ def _provider_message(raw) -> str:
     return " ".join(text.split())[:240]
 
 
+def _read_provider_body(handle) -> bytes:
+    """Read one provider body with a hard size limit."""
+    try:
+        raw = handle.read(MAX_PROVIDER_BYTES + 1)
+    except TypeError:
+        raw = handle.read()
+    if not isinstance(raw, (bytes, bytearray)):
+        raise MailSendError("mail service gave a bad answer")
+    data = bytes(raw)
+    if len(data) > MAX_PROVIDER_BYTES:
+        raise MailSendError("mail service answer was too large")
+    return data
+
+
 def _send_resend(to: str, message: dict) -> dict:
     payload = {
         "from": sender(),
@@ -290,27 +321,67 @@ def _send_resend(to: str, message: dict) -> dict:
     )
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            status = int(getattr(response, "status", 200) or 200)
-            raw = response.read()
+            raw_status = getattr(response, "status", 200)
+            if isinstance(raw_status, bool) or not isinstance(raw_status, int):
+                raise MailSendError("mail service gave a bad status", None)
+            status = raw_status
+            if status != 200:
+                raise MailSendError(
+                    "mail service answered %s, expected 200" % status, status
+                )
+            raw = _read_provider_body(response)
     except urllib.error.HTTPError as error:
+        code = getattr(error, "code", None)
+        if isinstance(code, bool) or not isinstance(code, int):
+            code = None
         try:
-            raw = error.read()
+            raw = _read_provider_body(error)
+        except MailSendError as limit_error:
+            raise MailSendError(limit_error.message, code) from None
         except Exception:
             raw = b""
-        message_text = _provider_message(raw) or str(error)
-        raise MailSendError(message_text, getattr(error, "code", None)) from None
+        fallback = (
+            "mail service answered HTTP %s" % code
+            if code is not None
+            else "mail service refused the message"
+        )
+        message_text = _provider_message(raw) or fallback
+        raise MailSendError(message_text, code) from None
     except urllib.error.URLError as error:
-        raise MailSendError(str(getattr(error, "reason", error)), None) from None
+        reason = getattr(error, "reason", error)
+        if isinstance(reason, TimeoutError):
+            raise MailSendError("mail service timed out", None) from None
+        raise MailSendError("mail service did not answer", None) from None
+    except MailSendError:
+        raise
     except TimeoutError:
         raise MailSendError("mail service timed out", None) from None
-    if status >= 300:
-        message_text = _provider_message(raw) or "mail service answered %s" % status
-        raise MailSendError(message_text, status)
-    try:
-        data = json.loads(raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw))
+    except (OSError, http.client.HTTPException):
+        raise MailSendError("mail service did not answer", None) from None
     except Exception:
-        data = {}
-    message_id = str(data.get("id", "") or "") if isinstance(data, dict) else ""
+        raise MailSendError("mail service gave a bad answer", None) from None
+    if not raw.strip():
+        raise MailSendError("mail service gave an empty answer", status)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise MailSendError("mail service gave a bad answer", status) from None
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        raise MailSendError("mail service gave a bad answer", status) from None
+    if not isinstance(data, dict):
+        raise MailSendError("mail service gave a bad answer", status)
+    raw_id = data.get("id")
+    if not isinstance(raw_id, str):
+        raise MailSendError("mail service gave a bad answer", status)
+    message_id = raw_id.strip()
+    if (
+        not message_id
+        or len(message_id) > MAX_MESSAGE_ID_LENGTH
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in message_id)
+    ):
+        raise MailSendError("mail service gave a bad answer", status)
     return {"id": message_id, "status_code": status}
 
 

@@ -79,7 +79,9 @@ def test_script_refuses_when_a_setting_is_missing(
     status = script.main([OWNER])
 
     assert status == 1
-    assert capsys.readouterr().out.splitlines() == ["Missing setting: " + expected]
+    assert capsys.readouterr().out.splitlines() == [
+        "Error: missing setting: " + expected
+    ]
     assert calls == []
 
 
@@ -94,7 +96,9 @@ def test_script_command_refuses_missing_key_with_one_line():
     )
 
     assert result.returncode == 1
-    assert result.stdout.splitlines() == ["Missing setting: RESEND_API_KEY"]
+    assert result.stdout.splitlines() == [
+        "Error: missing setting: RESEND_API_KEY"
+    ]
     assert result.stderr == ""
 
 
@@ -252,7 +256,7 @@ def test_repeated_script_run_prints_one_answer_each_time(mail_env, monkeypatch, 
 def test_script_refuses_bad_usage(args, capsys):
     status = script.main(args)
 
-    assert status == 2
-    assert capsys.readouterr().out.splitlines() == [
-        "Usage: python scripts/send_test_mail.py ADDRESS"
-    ]
+    lines = capsys.readouterr().out.splitlines()
+    assert status == 1
+    assert len(lines) == 1
+    assert lines[0].startswith("Error:")
