@@ -10,6 +10,7 @@ that, and never says a mail went out when it did not.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -280,7 +281,8 @@ class FormBodyLimitMiddleware:
             return
         address = security.client_address(scope)
         try:
-            outcome = store.allow_form_post(
+            outcome = await asyncio.to_thread(
+                store.allow_form_post,
                 scope_name,
                 address,
                 limits.form_hourly_limit(),
@@ -289,7 +291,7 @@ class FormBodyLimitMiddleware:
         except Exception:
             outcome = "ok"
         if outcome != "ok":
-            _record_refusal(scope_name)
+            await asyncio.to_thread(_record_refusal, scope_name)
             retry = (
                 limits.FORM_HOUR_SECONDS
                 if outcome == "hourly"
@@ -315,7 +317,7 @@ class FormBodyLimitMiddleware:
             except ValueError:
                 declared = 0
             if declared > max_bytes:
-                _record_refusal(scope_name)
+                await asyncio.to_thread(_record_refusal, scope_name)
                 await self._plain(scope, receive, send, too_big_line, 413)
                 return
         chunks = []
@@ -327,7 +329,7 @@ class FormBodyLimitMiddleware:
             chunk = message.get("body", b"")
             total += len(chunk)
             if total > max_bytes:
-                _record_refusal(scope_name)
+                await asyncio.to_thread(_record_refusal, scope_name)
                 await self._plain(scope, receive, send, too_big_line, 413)
                 return
             chunks.append(chunk)
@@ -336,7 +338,7 @@ class FormBodyLimitMiddleware:
         body = b"".join(chunks)
         content_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if not _form_body_is_utf8(body, content_type):
-            _record_refusal(scope_name)
+            await asyncio.to_thread(_record_refusal, scope_name)
             line = (
                 limits.BAD_FORM_LINE
                 if scope_name == "waitlist"
@@ -386,6 +388,13 @@ async def lifespan(app: FastAPI):
     check_settings()
     if not store.startup_database_ready():
         logger.warning("startup: database not ready")
+    else:
+        try:
+            store.ensure_table()
+        except RuntimeError as error:
+            if str(error) == store.STORE_SCHEMA_ERROR:
+                raise
+            logger.warning("startup: database not ready")
     yield
 
 
@@ -822,13 +831,22 @@ async def join(request: Request):
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
     if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
-        _record_refusal("waitlist")
+        await asyncio.to_thread(_record_refusal, "waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
     try:
         form = await request.form()
     except Exception:
-        _record_refusal("waitlist")
+        await asyncio.to_thread(_record_refusal, "waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+    return await asyncio.to_thread(_join_submit_serialized, request, form)
+
+
+def _join_submit_serialized(request: Request, form):
+    with store.serialized_request_db():
+        return _join_submit(request, form)
+
+
+def _join_submit(request: Request, form):
     if _form_is_ambiguous(form):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)

@@ -123,7 +123,9 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-def load_env(port: int, db_path: Path, mail_log: Path) -> dict[str, str]:
+def load_env(
+    port: int, db_path: Path, mail_log: Path, database_url: str | None = None
+) -> dict[str, str]:
     env = {
         key: value
         for key, value in os.environ.items()
@@ -132,7 +134,7 @@ def load_env(port: int, db_path: Path, mail_log: Path) -> dict[str, str]:
     }
     env.update(
         {
-            "DATABASE_URL": "sqlite://" + str(db_path),
+            "DATABASE_URL": database_url or ("sqlite://" + str(db_path)),
             "VACUA_SECRET_KEY": KEY,
             "VACUA_EMAIL_SENDER": SENDER,
             "RESEND_API_KEY": MAIL_KEY,
