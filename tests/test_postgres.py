@@ -469,7 +469,7 @@ def test_old_postgres_table_gets_an_id_column():
         delete_row(email)
 
 
-def test_join_200_concurrent_on_postgres(tmp_path):
+def test_join_200_concurrent_on_postgres(tmp_path, capfd):
     import test_load
 
     emails = ["postgres-load-%03d@example.com" % index for index in range(200)]
@@ -497,8 +497,9 @@ def test_join_200_concurrent_on_postgres(tmp_path):
             for email, address in zip(emails, addresses)
         ]
         answers = test_load.run_parallel(port, calls)
-        line = test_load.summarize("postgres_join_200", calls, answers)
-        print("::notice title=postgres_join_200::" + line, flush=True)
+        with capfd.disabled():
+            line = test_load.summarize("postgres_join_200", calls, answers)
+            print("::notice title=postgres_join_200::" + line, flush=True)
         assert all(
             answer.status == 303 and answer.location.startswith("/?joined=1")
             for answer in answers
