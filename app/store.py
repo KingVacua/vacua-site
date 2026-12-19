@@ -15,6 +15,7 @@ import hmac
 import os
 import sqlite3
 import stat
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -732,39 +733,74 @@ SERVICE_REQUESTS_ORDER_INDEX = (
 )
 
 
+_SQLITE_SCHEMA_READY: dict[str, int] = {}
+_SQLITE_SCHEMA_LOCK = threading.Lock()
+
+
+def _sqlite_schema_version() -> int | None:
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("pragma schema_version")
+            row = cur.fetchone()
+    if not row:
+        return None
+    return int(row[0])
+
+
+def _sqlite_schema_is_ready(dsn_value: str, target: str) -> bool:
+    if target == ":memory:":
+        return False
+    ready = _SQLITE_SCHEMA_READY.get(dsn_value)
+    if ready is None:
+        return False
+    try:
+        return _sqlite_schema_version() == ready
+    except Exception:
+        return False
+
+
 def ensure_table() -> None:
     if not enabled():
         return
     try:
         if _is_sqlite():
-            with _connect() as conn:
-                with conn.cursor() as cur:
-                    cur.execute(SQLITE_TABLE)
-                _sqlite_ensure_id(conn)
-                _sqlite_ensure_waitlist_columns(conn)
-                with conn.cursor() as cur:
-                    cur.execute(WAITLIST_ORDER_INDEX)
-                    cur.execute(SQLITE_ATTEMPTS_TABLE)
-                    cur.execute(ATTEMPTS_INDEX)
-                    cur.execute(LEAVE_TABLE)
-                    cur.execute(LEAVE_INDEX)
-                    cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
-                    cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
-                    cur.execute(REQUEST_ATTEMPTS_INDEX)
-                    cur.execute(SQLITE_REQUEST_MAILS_TABLE)
-                    cur.execute(REQUEST_MAILS_INDEX)
-                    cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
-                    cur.execute(ADDRESS_ATTEMPTS_INDEX)
-                    cur.execute(SQLITE_FORM_REFUSALS_TABLE)
-                    cur.execute(SQLITE_MAIL_SENDS_TABLE)
-                    cur.execute(MAIL_SENDS_INDEX)
-                    cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
-                    cur.execute(CONFIRMATION_MAILS_INDEX)
-                _sqlite_ensure_service_columns(conn)
-                with conn.cursor() as cur:
-                    cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
-                _validate_sqlite_schema(conn)
-                conn.commit()
+            dsn_value = dsn()
+            target = _sqlite_target()
+            with _SQLITE_SCHEMA_LOCK:
+                if _sqlite_schema_is_ready(dsn_value, target):
+                    return
+                with _connect() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(SQLITE_TABLE)
+                    _sqlite_ensure_id(conn)
+                    _sqlite_ensure_waitlist_columns(conn)
+                    with conn.cursor() as cur:
+                        cur.execute(WAITLIST_ORDER_INDEX)
+                        cur.execute(SQLITE_ATTEMPTS_TABLE)
+                        cur.execute(ATTEMPTS_INDEX)
+                        cur.execute(LEAVE_TABLE)
+                        cur.execute(LEAVE_INDEX)
+                        cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
+                        cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
+                        cur.execute(REQUEST_ATTEMPTS_INDEX)
+                        cur.execute(SQLITE_REQUEST_MAILS_TABLE)
+                        cur.execute(REQUEST_MAILS_INDEX)
+                        cur.execute(SQLITE_ADDRESS_ATTEMPTS_TABLE)
+                        cur.execute(ADDRESS_ATTEMPTS_INDEX)
+                        cur.execute(SQLITE_FORM_REFUSALS_TABLE)
+                        cur.execute(SQLITE_MAIL_SENDS_TABLE)
+                        cur.execute(MAIL_SENDS_INDEX)
+                        cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
+                        cur.execute(CONFIRMATION_MAILS_INDEX)
+                    _sqlite_ensure_service_columns(conn)
+                    with conn.cursor() as cur:
+                        cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
+                    _validate_sqlite_schema(conn)
+                    conn.commit()
+                if target != ":memory:":
+                    version = _sqlite_schema_version()
+                    if version is not None:
+                        _SQLITE_SCHEMA_READY[dsn_value] = version
             return
         with _connect() as conn:
             with conn.cursor() as cur:
@@ -829,6 +865,7 @@ def begin(
     expires_at: datetime | None = None,
     source: str = "landing",
     verified: bool = True,
+    address: str = "",
 ) -> str:
     """Save the address as unconfirmed and store the new token.
 
@@ -852,6 +889,7 @@ def begin(
         or (expires_at is not None and not isinstance(expires_at, (datetime, str)))
     ):
         return "bad"
+    address_value = address if _valid_text(address, 128) else ""
     try:
         ensure_table()
         now = _now()
@@ -869,11 +907,12 @@ def begin(
                         if verified:
                             cur.execute(
                                 "insert into waitlist"
-                                " (email, source, token_hash, token_expires_at,"
-                                " token_sent_at, verified, mail_status)"
-                                " values (%s, %s, %s, %s, now(), true, '')"
+                                " (email, source, address, token_hash,"
+                                " token_expires_at, token_sent_at, verified,"
+                                " mail_status)"
+                                " values (%s, %s, %s, %s, %s, now(), true, '')"
                                 " on conflict (email) do nothing",
-                                (email, source, token_hash, expires_at),
+                                (email, source, address_value, token_hash, expires_at),
                             )
                             if cur.rowcount:
                                 status = "new"
@@ -881,12 +920,13 @@ def begin(
                         else:
                             cur.execute(
                                 "insert into waitlist"
-                                " (email, source, token_hash, token_expires_at,"
-                                " token_sent_at, verified, mail_status)"
-                                " values (%s, %s, '', null, null, false,"
+                                " (email, source, address, token_hash,"
+                                " token_expires_at, token_sent_at, verified,"
+                                " mail_status)"
+                                " values (%s, %s, %s, '', null, null, false,"
                                 " 'mail not sent')"
                                 " on conflict (email) do nothing",
-                                (email, source),
+                                (email, source, address_value),
                             )
                             if cur.rowcount:
                                 status = "unverified"
@@ -905,11 +945,12 @@ def begin(
                         cur.execute(
                             "update waitlist set token_hash = %s,"
                             " token_expires_at = %s, token_sent_at = now(),"
-                            " verified = true, mail_status = ''"
+                            " verified = true, mail_status = '',"
+                            " address = coalesce(nullif(%s, ''), address)"
                             " where email = %s and confirmed_at is null"
                             " and (token_expires_at is null"
                             " or token_expires_at <= %s)",
-                            (token_hash, expires_at, email, now),
+                            (token_hash, expires_at, address_value, email, now),
                         )
                         if cur.rowcount:
                             status = "resent"
@@ -918,11 +959,12 @@ def begin(
                         cur.execute(
                             "update waitlist set token_hash = '',"
                             " token_expires_at = null, token_sent_at = null,"
-                            " verified = false, mail_status = 'mail not sent'"
+                            " verified = false, mail_status = 'mail not sent',"
+                            " address = coalesce(nullif(%s, ''), address)"
                             " where email = %s and confirmed_at is null"
                             " and (token_expires_at is null"
                             " or token_expires_at <= %s)",
-                            (email, now),
+                            (address_value, email, now),
                         )
                         if cur.rowcount:
                             status = "unverified"
@@ -1031,6 +1073,29 @@ def forget_token(email: str) -> None:
             conn.commit()
     except Exception:
         return
+
+
+def mark_waitlist_mail_not_sent(email: str) -> bool:
+    """Drop the token and mark one waitlist row unsent in one commit."""
+    if not enabled():
+        return False
+    if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
+        return False
+    try:
+        ensure_table()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update waitlist set token_hash = null,"
+                    " token_expires_at = null, mail_status = 'mail not sent'"
+                    " where email = %s",
+                    (email,),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def set_leave_token(email: str, token_hash: str) -> bool:

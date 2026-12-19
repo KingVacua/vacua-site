@@ -900,10 +900,9 @@ async def join(request: Request):
         expires_at,
         source,
         verified=human_ok,
+        address=address,
     )
 
-    if status in ("new", "resent", "unverified"):
-        store.set_waitlist_address(email, address)
     if status in ("offline", "bad"):
         return RedirectResponse("/?error=offline", status_code=303)
     if status == "confirmed":
@@ -918,9 +917,8 @@ async def join(request: Request):
 
     answer = emailer.send_confirmation(email, _base_url(request) + "/confirm?token=" + token)
     if answer == "limited":
-        store.forget_token(email)
         try:
-            store.set_waitlist_mail_status(email, "mail not sent")
+            store.mark_waitlist_mail_not_sent(email)
         except Exception:
             pass
         return RedirectResponse("/?joined=1&mail=off", status_code=303)

@@ -10,7 +10,7 @@ from form_helpers import with_form
 def client(monkeypatch, saved=None, offline=False, begin_status=None):
     calls = []
 
-    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True):
+    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True, address=""):
         calls.append((email, source))
         return "offline" if offline else (begin_status or "new")
 
