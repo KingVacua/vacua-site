@@ -237,12 +237,9 @@ def missing_settings() -> list[str]:
     ]
     if "VACUA_SECRET_KEY" not in missing and not tokens.configured():
         missing.append("VACUA_SECRET_KEY")
-    if (
-        "VACUA_EMAIL_SENDER" not in missing
-        and "RESEND_API_KEY" not in missing
-        and not emailer.configured()
-    ):
-        missing.append("VACUA_EMAIL_PROVIDER")
+    for name in emailer.missing_settings():
+        if name not in missing:
+            missing.append(name)
     return missing
 
 
@@ -743,6 +740,12 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     email = raw["email"].strip().lower()
     repository = raw["repository"].strip()
     note = raw["note"].strip()
+    if any(
+        ord(char) < 32 or ord(char) == 127
+        for char in name + email + repository
+    ):
+        _record_refusal("request")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     if (
         len(name) > limits.REQUEST_NAME_MAX_LENGTH
         or len(email) > limits.REQUEST_EMAIL_MAX_LENGTH

@@ -14,7 +14,9 @@ empty.
 
 A provider failure never reaches the visitor. The app logs one short line with
 the kind of request mail that failed, the provider status code when there is
-one, and the reason, with addresses and keys removed.
+one, and the reason, with addresses and keys removed. A missing, empty,
+placeholder or wrong-format sender or key stops every send before the provider
+is called. Recipients, subjects and bodies are checked and capped before use.
 """
 from __future__ import annotations
 
@@ -34,6 +36,32 @@ from app.content import CONTENT
 TIMEOUT = 10
 MAX_PROVIDER_BYTES = 64 * 1024
 MAX_MESSAGE_ID_LENGTH = 256
+MAX_SENDER_LENGTH = 254
+MAX_RECIPIENT_LENGTH = 254
+MAX_KEY_LENGTH = 512
+MAX_SUBJECT_LENGTH = 200
+MAX_TEXT_LENGTH = 50_000
+MAX_HTML_LENGTH = 50_000
+MAX_RESERVE_COUNT = 10
+
+EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
+)
+KEY_RE = re.compile(r"^re_[A-Za-z0-9_-]+$")
+PLACEHOLDER_RE = re.compile(
+    r"(?i)(replace[_-]?me|replaceme|replace[_-]?with|fill[_-]?me|set[_-]?me|"
+    r"change[_-]?me|changeme|placeholder|your[_-]|yourkey|yoursecret|"
+    r"yourtoken|yourpassword|yourdomain)"
+)
+PLACEHOLDER_ADDRESSES = frozenset(
+    {
+        "you@example.com",
+        "your@example.com",
+        "name@example.com",
+        "email@example.com",
+        "user@example.com",
+    }
+)
 
 SUBJECT = CONTENT["email"]["subject"]
 TEXT = CONTENT["email"]["text"]
@@ -65,34 +93,80 @@ def provider() -> str:
 
 def request_email() -> str:
     """Address for service request notices. Falls back to the sender address."""
-    return os.environ.get("VACUA_REQUEST_EMAIL", "").strip() or sender()
+    value = os.environ.get("VACUA_REQUEST_EMAIL", "")
+    if not isinstance(value, str):
+        value = ""
+    return value.strip() or sender()
 
 
 def mail_log_path() -> str:
     return os.environ.get("VACUA_EMAIL_LOG", "").strip()
 
 
+def _valid_address(value, max_length: int = MAX_RECIPIENT_LENGTH) -> bool:
+    if not isinstance(value, str):
+        return False
+    if not value or len(value) > max_length:
+        return False
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in value):
+        return False
+    if ".." in value or value.startswith(".") or "@." in value:
+        return False
+    return bool(EMAIL_RE.fullmatch(value))
+
+
+def _valid_sender(value) -> bool:
+    if not _valid_address(value, MAX_SENDER_LENGTH):
+        return False
+    text = value.strip()
+    if text.lower() in PLACEHOLDER_ADDRESSES:
+        return False
+    if PLACEHOLDER_RE.search(text):
+        return False
+    return True
+
+
+def _valid_key(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    text = value.strip()
+    if not text or len(text) > MAX_KEY_LENGTH:
+        return False
+    if not text.isascii():
+        return False
+    if any(ch.isspace() or ord(ch) < 33 or ord(ch) == 127 for ch in text):
+        return False
+    if PLACEHOLDER_RE.search(text):
+        return False
+    return bool(KEY_RE.fullmatch(text))
+
+
 def missing_settings() -> list[str]:
-    """Names of the mail settings that are missing for the active provider."""
+    """Names of the mail settings that are missing or not valid."""
     missing: list[str] = []
-    if provider() not in SENDERS:
+    name = provider()
+    if not isinstance(name, str) or name not in SENDERS:
         missing.append("VACUA_EMAIL_PROVIDER")
-    if not sender():
+    if not _valid_sender(sender()):
         missing.append("VACUA_EMAIL_SENDER")
-    if provider() != "log" and not api_key():
+    key = api_key()
+    if name != "log":
+        if not _valid_key(key):
+            missing.append("RESEND_API_KEY")
+    elif key and not _valid_key(key):
         missing.append("RESEND_API_KEY")
     return missing
 
 
 def configured() -> bool:
-    """True only when a provider, a sender address and its needs are set."""
+    """True only when the provider, sender and key are valid."""
     return not missing_settings()
 
 
 def _scrub(text, recipient: str = "") -> str:
     """Remove addresses, keys, database URLs and paths from one line."""
     value = str(text).strip() or "unknown mail error"
-    if recipient:
+    if isinstance(recipient, str) and recipient:
         value = value.replace(recipient, "[address]")
     database = os.environ.get("DATABASE_URL", "").strip()
     if database:
@@ -107,7 +181,7 @@ def _scrub(text, recipient: str = "") -> str:
     value = re.sub(r"(?<![\w:])/(?:[\w.-]+/)+[\w.-]+", "[path]", value)
     value = re.sub(r"[\w.+-]+@[\w.-]+", "[address]", value)
     key = api_key()
-    if key:
+    if isinstance(key, str) and len(key) >= 4:
         value = value.replace(key, "[key]")
     value = re.sub(r"\bre_[A-Za-z0-9_-]{4,}\b", "[key]", value)
     value = " ".join(value.split())
@@ -127,8 +201,48 @@ def log_failure(kind: str, reason, status_code: int | None = None) -> None:
     logger.warning("request %s mail failed: %s", kind, safe)
 
 
+def _clean_recipient(value) -> str | None:
+    if not _valid_address(value, MAX_RECIPIENT_LENGTH):
+        return None
+    return value
+
+
+def _clean_message(message) -> dict | None:
+    """Return one checked, capped message, or None."""
+    if not isinstance(message, dict):
+        return None
+    subject = message.get("subject")
+    text = message.get("text")
+    html = message.get("html", "")
+    if not isinstance(subject, str) or not isinstance(text, str):
+        return None
+    if not isinstance(html, str):
+        return None
+    subject = subject.strip()
+    if not subject or len(subject) > MAX_SUBJECT_LENGTH:
+        return None
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in subject):
+        return None
+    if not text.strip() or len(text) > MAX_TEXT_LENGTH:
+        return None
+    if any(ch == "\x00" or ord(ch) == 127 for ch in text):
+        return None
+    if len(html) > MAX_HTML_LENGTH:
+        return None
+    if any(ch == "\x00" or ord(ch) == 127 for ch in html):
+        return None
+    return {"subject": subject, "text": text, "html": html}
+
+
 def _reserve(count: int) -> bool:
     """Reserve room under the hourly mail cap. No address in any log line."""
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 1
+        or count > MAX_RESERVE_COUNT
+    ):
+        return False
     try:
         return store.claim_mail_slots(
             count, limits.mail_hourly_limit(), limits.MAIL_HOUR_SECONDS
@@ -138,23 +252,84 @@ def _reserve(count: int) -> bool:
         return False
 
 
+def _sent_result(response, name: str) -> tuple[str, dict]:
+    if not isinstance(response, dict):
+        return "failed", {
+            "error": "mail service gave a bad answer",
+            "status_code": None,
+        }
+    raw_id = response.get("id")
+    raw_status = response.get("status_code", 200)
+    if (
+        not isinstance(raw_id, str)
+        or isinstance(raw_status, bool)
+        or not isinstance(raw_status, int)
+        or raw_status != 200
+    ):
+        return "failed", {
+            "error": "mail service gave a bad answer",
+            "status_code": raw_status if isinstance(raw_status, int) and not isinstance(raw_status, bool) else None,
+        }
+    message_id = raw_id.strip()
+    if (
+        not message_id
+        or len(message_id) > MAX_MESSAGE_ID_LENGTH
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in message_id)
+    ):
+        return "failed", {
+            "error": "mail service gave a bad answer",
+            "status_code": raw_status,
+        }
+    return "sent", {
+        "id": message_id,
+        "status_code": raw_status,
+        "provider": name,
+    }
+
+
 def _deliver(to: str, message: dict, reserved: bool = False) -> tuple[str, dict]:
     """Send one message. Return a status and the provider fields."""
     if not configured():
         return "skipped", {"error": "mail is not configured", "status_code": None}
+    recipient = _clean_recipient(to)
+    if recipient is None:
+        return "failed", {
+            "error": "mail recipient is not valid",
+            "status_code": None,
+        }
+    clean_message = _clean_message(message)
+    if clean_message is None:
+        return "failed", {
+            "error": "mail message is not valid",
+            "status_code": None,
+        }
     if not reserved and not _reserve(1):
         return "limited", {"error": "hourly mail limit reached", "status_code": None}
     name = provider()
     try:
-        response = SENDERS[name](to, message)
+        response = SENDERS[name](recipient, clean_message)
     except Exception as error:
+        status_code = None
         if isinstance(error, urllib.error.HTTPError):
+            code = getattr(error, "code", None)
+            if isinstance(code, bool) or not isinstance(code, int):
+                code = None
+            status_code = code
+            raw_message = ""
             try:
-                raw = error.read()
+                raw = _read_provider_body(error)
+            except MailSendError as limit_error:
+                raw = b""
+                raw_message = limit_error.message
             except Exception:
                 raw = b""
-            raw_message = _provider_message(raw) or str(error)
-            status_code = getattr(error, "code", None)
+            if not raw_message:
+                fallback = (
+                    "mail service answered HTTP %s" % code
+                    if code is not None
+                    else "mail service refused the message"
+                )
+                raw_message = _provider_message(raw) or fallback
         else:
             raw_message = (
                 getattr(error, "message", None)
@@ -162,26 +337,23 @@ def _deliver(to: str, message: dict, reserved: bool = False) -> tuple[str, dict]
                 or error.__class__.__name__
             )
             status_code = getattr(error, "status_code", None)
+            if isinstance(status_code, bool) or not isinstance(status_code, int):
+                status_code = None
             if status_code is None:
-                status_code = getattr(error, "code", None)
+                code = getattr(error, "code", None)
+                if not isinstance(code, bool) and isinstance(code, int):
+                    status_code = code
         return "failed", {
-            "error": _scrub(raw_message, to),
+            "error": _scrub(raw_message, recipient),
             "status_code": status_code,
         }
-    if not isinstance(response, dict):
-        return "failed", {
-            "error": "mail service gave a bad answer",
-            "status_code": None,
-        }
-    return "sent", {
-        "id": str(response.get("id", "") or ""),
-        "status_code": response.get("status_code", 200),
-        "provider": name,
-    }
+    return _sent_result(response, name)
 
 
 def send_confirmation(to: str, link: str) -> str:
     """Send one mail with one link. Returns "sent", "skipped" or "failed"."""
+    if not isinstance(link, str) or not link.strip():
+        return "failed"
     message = {
         "subject": SUBJECT,
         "text": TEXT.format(link=link),
@@ -205,6 +377,23 @@ def send_test_mail(to: str) -> dict:
     return result
 
 
+def _clean_request_text(
+    value, max_length: int, required: bool, allow_newlines: bool
+) -> str:
+    if not isinstance(value, str) or len(value) > max_length:
+        raise ValueError("request fields are not valid")
+    clean = value.strip()
+    if required and not clean:
+        raise ValueError("request fields are not valid")
+    for char in clean:
+        code = ord(char)
+        if char == "\x00" or code == 127:
+            raise ValueError("request fields are not valid")
+        if code < 32 and not (allow_newlines and char in "\n\r\t"):
+            raise ValueError("request fields are not valid")
+    return clean
+
+
 def _build_message(template: dict, values: dict) -> dict:
     subject = " ".join(str(template["subject"]).format(**values).split())
     text = str(template["text"]).format(**values)
@@ -220,11 +409,21 @@ def request_messages(
 ) -> dict[str, dict]:
     """Build both service request mails from the public content file."""
     values = {
-        "name": name,
-        "email": email,
-        "repository": repository,
-        "note": note,
+        "name": _clean_request_text(
+            name, limits.REQUEST_NAME_MAX_LENGTH, True, False
+        ),
+        "email": _clean_request_text(
+            email, limits.REQUEST_EMAIL_MAX_LENGTH, True, False
+        ),
+        "repository": _clean_request_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, True, False
+        ),
+        "note": _clean_request_text(
+            note, limits.REQUEST_NOTE_MAX_LENGTH, False, True
+        ),
     }
+    if not _valid_address(values["email"], limits.REQUEST_EMAIL_MAX_LENGTH):
+        raise ValueError("request fields are not valid")
     email_content = CONTENT["email"]
     return {
         "owner": _build_message(email_content["request_owner"], values),
@@ -241,12 +440,15 @@ def send_request_emails(
     except Exception as error:
         log_failure("request", error)
         return {"owner": "failed", "visitor": "failed"}
+    if not configured():
+        log_failure("request", "mail is not configured")
+        return {"owner": "skipped", "visitor": "skipped"}
 
     targets = (
         ("owner", request_email(), messages["owner"]),
         ("visitor", email, messages["visitor"]),
     )
-    if configured() and not _reserve(len(targets)):
+    if not _reserve(len(targets)):
         return {"owner": "limited", "visitor": "limited"}
     statuses: dict[str, str] = {}
     for kind, to, message in targets:
@@ -262,15 +464,17 @@ def _provider_message(raw) -> str:
         return ""
     if isinstance(raw, bytes):
         text = raw.decode("utf-8", "replace")
+    elif isinstance(raw, str):
+        text = raw
     else:
-        text = str(raw)
+        return ""
     text = text.strip()
     if not text:
         return ""
     try:
         data = json.loads(text)
     except Exception:
-        return " ".join(text.split())[:240]
+        return ""
     if isinstance(data, dict):
         for key in ("message", "error", "detail"):
             value = data.get(key)
@@ -281,7 +485,7 @@ def _provider_message(raw) -> str:
                     sub_value = value.get(sub)
                     if isinstance(sub_value, str) and sub_value.strip():
                         return " ".join(sub_value.split())[:240]
-    return " ".join(text.split())[:240]
+    return ""
 
 
 def _read_provider_body(handle) -> bytes:

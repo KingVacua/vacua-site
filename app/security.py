@@ -175,12 +175,31 @@ def request_is_secure(request) -> bool:
     return _forwarded_proto_https(getattr(request, "headers", None))
 
 
+def _forwarded_ip(value: str) -> str:
+    """Return the first forwarded entry when it is one valid IP address."""
+    if not isinstance(value, str) or not value:
+        return ""
+    first = value.split(",", 1)[0].strip()
+    if not first:
+        return ""
+    if first.startswith("[") and "]" in first:
+        first = first[1 : first.index("]")]
+    elif first.count(":") == 1 and "." in first:
+        host, _sep, port = first.partition(":")
+        if port.isdigit():
+            first = host
+    try:
+        return str(ipaddress.ip_address(first))
+    except ValueError:
+        return ""
+
+
 def client_address(scope: dict) -> str:
     """Return the client address for a request scope.
 
     A trusted host proxy may set X-Forwarded-For. Use its first entry only
-    when the direct peer matches VACUA_TRUSTED_PROXY; otherwise use the
-    socket address from the request.
+    when the direct peer matches VACUA_TRUSTED_PROXY and the entry is one IP
+    address; otherwise use the socket address from the request.
     """
     headers = {
         key.decode("latin1").lower(): value.decode("latin1")
@@ -190,9 +209,9 @@ def client_address(scope: dict) -> str:
     peer = str(client[0])[:64] if client and client[0] else "unknown"
     forwarded = headers.get("x-forwarded-for", "")
     if forwarded and is_trusted_proxy(peer):
-        first = forwarded.split(",", 1)[0].strip()
-        if first:
-            return first[:64]
+        forwarded_ip = _forwarded_ip(forwarded)
+        if forwarded_ip:
+            return forwarded_ip[:64]
     return peer
 
 
