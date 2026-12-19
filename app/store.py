@@ -513,6 +513,33 @@ class _SqliteConnection:
     def commit(self):
         self._conn.commit()
 
+    def close(self):
+        self._conn.close()
+
+
+class _ScopedSqliteConnection:
+    """One SQLite connection shared by all store calls in one request.
+
+    Store calls keep their own commit points in the source, but inside a
+    request they share one transaction. The request commits once at the end in
+    the same order and with the same durability as before.
+    """
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def cursor(self):
+        return self._conn.cursor()
+
+    def commit(self):
+        return None
+
 
 CONNECT_TIMEOUT_SECONDS = 5
 CONNECT_OPEN_ATTEMPTS = 2
@@ -525,7 +552,7 @@ def _open_connection():
     return psycopg.connect(dsn(), connect_timeout=CONNECT_TIMEOUT_SECONDS)
 
 
-def _connect():
+def _connect_new():
     """Open one connection with a small bounded retry on open only."""
     last_error = None
     for attempt in range(CONNECT_OPEN_ATTEMPTS):
@@ -541,6 +568,13 @@ def _connect():
                 pass
     if last_error is not None:
         raise last_error
+
+
+def _connect():
+    active = getattr(_REQUEST_CONN, "sqlite", None)
+    if active is not None and _is_sqlite():
+        return active
+    return _connect_new()
 
 
 # The limit store uses the same database. For SQLite files it refuses missing
@@ -738,6 +772,7 @@ SERVICE_REQUESTS_ORDER_INDEX = (
 _SCHEMA_READY: set[tuple] = set()
 _SCHEMA_LOCK = threading.RLock()
 _LIMIT_LOCK = threading.RLock()
+_REQUEST_CONN = threading.local()
 
 
 def _serialized_limit_call(func):
@@ -768,12 +803,23 @@ def _lock_limit_key(conn, name: str, key: str) -> None:
 
 @contextmanager
 def serialized_request_db():
-    """Keep SQLite request work in one queue, like the old event loop did."""
-    if _is_sqlite():
-        with _LIMIT_LOCK:
-            yield
-    else:
+    """Keep SQLite request work in one queue and one transaction."""
+    if not _is_sqlite():
         yield
+        return
+    with _LIMIT_LOCK:
+        real = _connect_new()
+        scoped = _ScopedSqliteConnection(real)
+        previous = getattr(_REQUEST_CONN, "sqlite", None)
+        _REQUEST_CONN.sqlite = scoped
+        try:
+            yield
+        finally:
+            _REQUEST_CONN.sqlite = previous
+            try:
+                real.commit()
+            finally:
+                real.close()
 
 
 def _schema_cache_key() -> tuple | None:
