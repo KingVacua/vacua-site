@@ -150,10 +150,12 @@ and links checks so the same break fails before merge.
 ## Back up and restore the store
 
 `scripts/backup_store.py` writes all stored rows to one JSON file. The file
-has `schema_version` 1, a UTC `created_at` timestamp, and one list of rows for
-each stored table. It leaves out token fields and the token-only `leave_tokens`
-table, so the file has no secrets, tokens or cookies. It refuses plainly when
-the store cannot be read.
+has `schema_version` 1, a UTC `created_at` timestamp, one list of rows for each
+stored table and a SHA-256 `checksum`. It leaves out token fields and the
+token-only `leave_tokens` table, so the file has no secrets, tokens or cookies.
+It refuses plainly when the store is missing, empty, corrupt, wrong-type, too
+large or cannot be read. It writes through a private temp file and keeps an old
+output file intact if the write fails.
 
 ```sh
 python scripts/backup_store.py store-backup.json
@@ -161,9 +163,13 @@ python scripts/backup_store.py store-backup.json
 
 `scripts/restore_store.py` loads the file into a fresh or empty store. It
 refuses if the store already has rows, unless `--replace` is given. It also
-refuses a missing file, malformed JSON, a wrong schema version, unknown tables,
-unknown or missing fields, and a store that cannot be read. It checks the whole
-file before it changes the store.
+refuses a missing, empty, corrupt, truncated, wrong-type or too-large backup
+file, a symlink or escaping path, malformed JSON, a wrong schema version,
+missing or unknown tables, unknown or missing fields, a missing or bad
+checksum, and a store that is missing in an unsafe way, empty, corrupt,
+wrong-type, too large or unreadable. It checks the whole file and checksum
+before it changes the store, and rolls back a failed write. Bad arguments on
+the backup and restore commands print one `Error:` line and exit 1.
 
 ```sh
 python scripts/restore_store.py store-backup.json

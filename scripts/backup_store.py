@@ -10,9 +10,9 @@ left out. The command prints only counts and the output path.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -24,7 +24,7 @@ for _path in (str(SCRIPTS), str(ROOT)):
         sys.path.insert(0, _path)
 
 import store_backup_lib as backup_lib
-from store_backup_lib import BackupFormatError, StoreRefusal
+from store_backup_lib import BackupFormatError, BadArguments, StoreRefusal
 
 
 def _write_json(target: Path, document: dict, overwrite: bool) -> None:
@@ -61,13 +61,28 @@ def _write_json(target: Path, document: dict, overwrite: bool) -> None:
 
 
 def run(path: str, overwrite: bool = False, out=print) -> int:
+    refusal = backup_lib.unsafe_path_reason(str(path), "output")
+    if refusal:
+        out(refusal)
+        return 1
     target = Path(path).expanduser()
-    if target.exists() and target.is_dir():
-        out("Refused: the output path is a directory.")
+    try:
+        info = target.lstat()
+    except FileNotFoundError:
+        info = None
+    except OSError:
+        out("Refused: could not use the output path.")
         return 1
-    if target.exists() and not overwrite:
-        out("Refused: the output file already exists. Pass --overwrite to replace it.")
-        return 1
+    if info is not None:
+        if stat.S_ISDIR(info.st_mode):
+            out("Refused: the output path is a directory.")
+            return 1
+        if not stat.S_ISREG(info.st_mode):
+            out("Refused: the output path is not a regular file.")
+            return 1
+        if not overwrite:
+            out("Refused: the output file already exists. Pass --overwrite to replace it.")
+            return 1
     try:
         tables = backup_lib.read_tables()
     except StoreRefusal as error:
@@ -79,17 +94,21 @@ def run(path: str, overwrite: bool = False, out=print) -> int:
     except Exception:
         out("Refused: could not read the store.")
         return 1
+    created_at = backup_lib.utc_now()
     document = {
         "schema_version": backup_lib.SCHEMA_VERSION,
-        "created_at": backup_lib.utc_now(),
+        "created_at": created_at,
         "tables": tables,
+        "checksum": backup_lib.document_checksum(
+            backup_lib.SCHEMA_VERSION, created_at, tables
+        ),
     }
     try:
         _write_json(target, document, overwrite)
     except FileExistsError:
         out("Refused: the output file already exists. Pass --overwrite to replace it.")
         return 1
-    except OSError:
+    except Exception:
         out("Failed: could not write the backup file.")
         return 1
     total = sum(len(rows) for rows in tables.values())
@@ -103,7 +122,7 @@ def run(path: str, overwrite: bool = False, out=print) -> int:
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = backup_lib.PlainArgumentParser(
         description="Write all stored rows to one JSON backup file."
     )
     parser.add_argument("path", help="output JSON backup path")
@@ -112,7 +131,12 @@ def main(argv: list[str] | None = None, out=print) -> int:
         action="store_true",
         help="replace the output file if it already exists",
     )
-    args = parser.parse_args(argv)
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    try:
+        args = parser.parse_args(arguments)
+    except BadArguments as error:
+        out("Error: %s" % error)
+        return 1
     return run(args.path, args.overwrite, out=out)
 
 

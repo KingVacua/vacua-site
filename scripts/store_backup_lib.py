@@ -6,6 +6,13 @@ is not copied. The backup format has schema version 1.
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import stat
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -17,6 +24,9 @@ if str(ROOT) not in sys.path:
 from app import store
 
 SCHEMA_VERSION = 1
+MAX_BACKUP_BYTES = 10 * 1024 * 1024
+MAX_STORE_BYTES = 10 * 1024 * 1024
+SQLITE_HEADER = b"SQLite format 3\x00"
 
 BACKUP_TABLES = (
     "waitlist",
@@ -57,9 +67,140 @@ class BackupFormatError(Exception):
     """A plain refusal for a bad backup file."""
 
 
+class BadArguments(Exception):
+    """A plain refusal for bad command line arguments."""
+
+
+class PlainArgumentParser(argparse.ArgumentParser):
+    """Argument parser that never prints usage or raw argument values."""
+
+    def error(self, message):
+        if "the following arguments are required" in message:
+            raise BadArguments("a path is required.")
+        raise BadArguments("bad arguments.")
+
+
+def document_checksum(schema_version: int, created_at: str, tables) -> str:
+    """Return the checksum for the backup document fields."""
+    payload = {
+        "schema_version": schema_version,
+        "created_at": created_at,
+        "tables": tables,
+    }
+    raw = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def validate_checksum_format(document: dict) -> None:
+    checksum = document.get("checksum")
+    if (
+        not isinstance(checksum, str)
+        or len(checksum) != 64
+        or any(char not in "0123456789abcdef" for char in checksum)
+    ):
+        raise BackupFormatError("the backup file has a missing or bad checksum.")
+
+
+def verify_checksum(document: dict) -> None:
+    validate_checksum_format(document)
+    expected = document_checksum(
+        document.get("schema_version"),
+        document.get("created_at"),
+        document.get("tables"),
+    )
+    if not hmac.compare_digest(document["checksum"], expected):
+        raise BackupFormatError("the backup file checksum does not match.")
+
+
+def unsafe_path_reason(path_text: str, label: str) -> str | None:
+    """Return a plain refusal when a path is a symlink or uses '..'."""
+    raw = Path(path_text).expanduser()
+    if any(part == ".." for part in raw.parts):
+        return "Refused: the %s path is outside the allowed folder." % label
+    try:
+        absolute = Path(os.path.abspath(str(raw)))
+    except OSError:
+        return "Refused: the %s path is not valid." % label
+    for part in (absolute, *absolute.parents):
+        try:
+            if part.is_symlink():
+                return "Refused: the %s path is a symlink." % label
+        except OSError:
+            return "Refused: the %s path is not safe." % label
+    return None
+
+
 def _require_store() -> None:
     if not store.enabled():
         raise StoreRefusal("DATABASE_URL is not set, so the store cannot be read.")
+
+
+def _sqlite_file_path() -> Path | None:
+    target = store._sqlite_target()
+    if target == ":memory:":
+        return None
+    return Path(target)
+
+
+def _store_file_problem(path: Path, allow_missing: bool) -> None:
+    raw = str(path)
+    if any(part == ".." for part in path.parts):
+        raise StoreRefusal("the store file path is outside the allowed folder.")
+    if any(part == ".." for part in raw.replace("\\", "/").split("/")):
+        raise StoreRefusal("the store file path is outside the allowed folder.")
+    try:
+        absolute = Path(os.path.abspath(raw))
+    except OSError:
+        raise StoreRefusal("could not read the store.") from None
+    for part in (absolute, *absolute.parents):
+        try:
+            if part.is_symlink():
+                raise StoreRefusal("the store file is a symlink.")
+        except OSError:
+            raise StoreRefusal("could not read the store.") from None
+    try:
+        info = absolute.lstat()
+    except FileNotFoundError:
+        if allow_missing:
+            return
+        raise StoreRefusal("could not read the store.") from None
+    except OSError:
+        raise StoreRefusal("could not read the store.") from None
+    if not stat.S_ISREG(info.st_mode):
+        raise StoreRefusal("could not read the store.")
+    if info.st_size <= 0:
+        raise StoreRefusal("could not read the store.")
+    if info.st_size > MAX_STORE_BYTES:
+        raise StoreRefusal("the store file is too large.")
+    try:
+        with open(absolute, "rb") as handle:
+            header = handle.read(len(SQLITE_HEADER))
+    except OSError:
+        raise StoreRefusal("could not read the store.") from None
+    if header != SQLITE_HEADER:
+        raise StoreRefusal("could not read the store.")
+    try:
+        conn = sqlite3.connect(absolute.as_uri() + "?mode=ro", uri=True)
+        try:
+            result = conn.execute("pragma quick_check").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        raise StoreRefusal("could not read the store.") from None
+    if not result or result[0] != "ok":
+        raise StoreRefusal("could not read the store.")
+
+
+def check_store_file(allow_missing: bool) -> None:
+    _require_store()
+    if not store._is_sqlite():
+        return
+    path = _sqlite_file_path()
+    if path is None:
+        return
+    _store_file_problem(path, allow_missing=allow_missing)
 
 
 def _column_info(conn, table: str) -> list[tuple[str, str]]:
@@ -109,7 +250,7 @@ def read_tables() -> dict[str, list[dict]]:
     """Return every non-token stored row, grouped by table."""
     _require_store()
     try:
-        store.ensure_table()
+        check_store_file(allow_missing=False)
         tables: dict[str, list[dict]] = {}
         with store._connect() as conn:
             for table in BACKUP_TABLES:
@@ -141,9 +282,7 @@ def validate_tables_document(tables) -> None:
         raise BackupFormatError("the backup file is malformed.")
     unknown = sorted(name for name in tables if name not in BACKUP_TABLES)
     if unknown:
-        raise BackupFormatError(
-            "the backup file has unknown tables: %s." % ", ".join(unknown)
-        )
+        raise BackupFormatError("the backup file has unknown tables.")
     for rows in tables.values():
         if not isinstance(rows, list):
             raise BackupFormatError("the backup file is malformed.")
@@ -161,8 +300,7 @@ def _validate_row_fields(tables, expected: dict[str, list[str]]) -> None:
             unknown = sorted(keys - allowed_set)
             if unknown:
                 raise BackupFormatError(
-                    "the backup file has unknown fields in %s: %s."
-                    % (table, ", ".join(unknown))
+                    "the backup file has unknown fields in %s." % table
                 )
             missing = [name for name in allowed if name not in keys]
             if missing:
@@ -225,13 +363,43 @@ def _database_value(value, kind: str):
     return value
 
 
-def restore_tables(tables, replace: bool = False) -> tuple[int, int]:
+def _missing_sqlite_target() -> Path | None:
+    if not store._is_sqlite():
+        return None
+    path = _sqlite_file_path()
+    if path is None:
+        return None
+    try:
+        if path.exists() or path.is_symlink():
+            return None
+    except OSError:
+        return None
+    return path
+
+
+def _remove_new_store(path: Path | None) -> None:
+    if path is None:
+        return
+    for suffix in ("", "-journal", "-wal", "-shm"):
+        try:
+            Path(str(path) + suffix).unlink()
+        except OSError:
+            pass
+
+
+def restore_tables(tables, replace: bool = False, checksum_check=None) -> tuple[int, int]:
     """Load the given tables into an empty store, or replace its rows."""
     validate_tables_document(tables)
     _require_store()
+    created_target = _missing_sqlite_target()
     try:
+        check_store_file(allow_missing=True)
         store.ensure_table()
+    except StoreRefusal:
+        _remove_new_store(created_target)
+        raise
     except Exception:
+        _remove_new_store(created_target)
         raise StoreRefusal("could not read the store.") from None
     try:
         with store._connect() as conn:
@@ -247,6 +415,8 @@ def restore_tables(tables, replace: bool = False) -> tuple[int, int]:
             if any(not expected[table] for table in BACKUP_TABLES):
                 raise StoreRefusal("could not read the store.")
             _validate_row_fields(tables, expected)
+            if checksum_check is not None:
+                checksum_check()
             inserted = 0
             with conn.cursor() as cur:
                 has_rows = False
@@ -293,6 +463,8 @@ def restore_tables(tables, replace: bool = False) -> tuple[int, int]:
                         )
         return inserted, len(tables)
     except (StoreRefusal, BackupFormatError):
+        _remove_new_store(created_target)
         raise
     except Exception:
+        _remove_new_store(created_target)
         raise StoreRefusal("could not write the store.") from None
