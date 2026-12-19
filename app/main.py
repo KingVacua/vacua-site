@@ -27,9 +27,8 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, security, store, tokens
+from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, store, tokens
 from app.content import CONTENT
-from app.sample_report import SAMPLE_REPORT
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +81,7 @@ _install_access_log_filter()
 BASE = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["content"] = CONTENT
-templates.env.globals["sample_report"] = SAMPLE_REPORT
+templates.env.globals["sample_report"] = sample_report.report()
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -279,6 +278,8 @@ def _page_view(template_name: str, form_scope: str = ""):
         context = {}
         if form_scope:
             context["form_started"] = human.form_token(form_scope)
+        if template_name == "sample_report.html":
+            context["sample_report"] = sample_report.report()
         return templates.TemplateResponse(request, template_name, context)
     return view
 
