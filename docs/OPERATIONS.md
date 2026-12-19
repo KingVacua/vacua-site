@@ -239,7 +239,13 @@ traceback on cleaned lines. The filter now scrubs the string arguments in
 place and keeps the five-part shape. Keep the real-server secret test in
 `tests/test_startup_hardening.py`; a fake logger does not exercise uvicorn's
 access formatter. The existing `Container start` job also checks that bad
-settings stop the image with one plain line and no echoed value.
+settings stop the image with one plain line and no echoed value. Cause and
+prevention: the `Container start` check grepped the exact sentence `Error:
+missing required setting: DATABASE_URL`, so a wording change could silently
+stop the check from meaning anything; it now checks the exit code and the
+stable marker `STARTUP SETTING ERROR` printed by the plain start-up error path,
+and a CI check must match a marker the program prints on purpose, never a
+sentence.
 
 Templates, static files and the canon file already resolve from `__file__`.
 Keep resource paths built from `Path(__file__).resolve().parent`; the

@@ -23,6 +23,9 @@ REQUIRED_SETTINGS = (
     "VACUA_SECRET_KEY",
 )
 
+# CI checks match this fixed all-caps marker, never the human Error sentence.
+SETTING_ERROR_MARKER = "STARTUP SETTING ERROR"
+
 MAX_ENV_LENGTHS = {
     "DATABASE_URL": 2048,
     "VACUA_SECRET_KEY": 4096,
