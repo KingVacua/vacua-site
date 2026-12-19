@@ -17,7 +17,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -35,11 +35,24 @@ logger = logging.getLogger(__name__)
 
 ACCESS_TOKEN_RE = re.compile(r"(?i)([?&](?:token|email|owner_form)=)[^&\s\"]*")
 ACCESS_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
+ACCESS_QUERY_PAIR_RE = re.compile(r"([?&])([^=\s&\"']+)=([^&\s\"']*)")
+SECRET_QUERY_NAMES = frozenset({"token", "email", "owner_form"})
+
+
+def _scrub_query_pair(match) -> str:
+    prefix, name, _value = match.groups()
+    try:
+        decoded = unquote(name).strip().lower()
+    except Exception:
+        decoded = name.strip().lower()
+    if decoded in SECRET_QUERY_NAMES:
+        return prefix + name + "=[redacted]"
+    return match.group(0)
 
 
 def scrub_access_line(text: str) -> str:
     """Remove query secrets and email addresses from one access log line."""
-    cleaned = ACCESS_TOKEN_RE.sub(r"\1[redacted]", str(text))
+    cleaned = ACCESS_QUERY_PAIR_RE.sub(_scrub_query_pair, str(text))
     return ACCESS_EMAIL_RE.sub("[address]", cleaned)
 
 
@@ -357,18 +370,25 @@ def _owner_try_limited(request: Request) -> bool:
         return False
 
 
+def _owner_query_values(request: Request) -> list[str]:
+    try:
+        return request.query_params.getlist("token")
+    except Exception:
+        return [""]
+
+
 def _owner_guard(request: Request) -> str:
     if _owner_try_limited(request):
         logger.warning("owner visit refused")
         raise OwnerWait(limits.OWNER_TRY_WINDOW_SECONDS)
-    query_token = request.query_params.get("token", "")
-    if query_token:
-        allowed = owner.authorized(query_token)
-    else:
-        allowed = owner.valid_cookie(request.cookies.get(owner.COOKIE_NAME, ""))
-    if not allowed:
+    values = _owner_query_values(request)
+    if values:
+        if len(values) != 1 or not values[0] or not owner.authorized(values[0]):
+            _owner_refuse(request)
+        return values[0]
+    if not owner.valid_cookie(request.cookies.get(owner.COOKIE_NAME, "")):
         _owner_refuse(request)
-    return query_token
+    return ""
 
 
 def _origin_host(value: str) -> str:
@@ -401,6 +421,13 @@ async def _owner_action_guard(request: Request):
     if _owner_try_limited(request):
         logger.warning("owner visit refused")
         raise OwnerWait(limits.OWNER_TRY_WINDOW_SECONDS)
+    query_values = _owner_query_values(request)
+    if query_values and (
+        len(query_values) != 1
+        or not query_values[0]
+        or not owner.authorized(query_values[0])
+    ):
+        _owner_refuse(request)
     cookie_value = request.cookies.get(owner.COOKIE_NAME, "")
     if not owner.valid_cookie(cookie_value) or not _same_origin(request):
         _owner_refuse(request)
@@ -812,9 +839,11 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
-@app.get("/owner", response_class=HTMLResponse)
+@app.api_route("/owner", methods=["GET", "HEAD", "POST"], response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
+    if request.method == "POST":
+        raise StarletteHTTPException(status_code=405)
     session_value = request.cookies.get(owner.COOKIE_NAME, "")
     if query_token:
         session_value = owner.cookie_value()
@@ -853,9 +882,11 @@ def owner_page(request: Request, done: str = ""):
     return response
 
 
-@app.post("/owner/requests/{request_id}/handled")
+@app.api_route("/owner/requests/{request_id}/handled", methods=["GET", "HEAD", "POST"])
 async def owner_request_handled(request: Request, request_id: int):
     await _owner_action_guard(request)
+    if request.method != "POST":
+        raise StarletteHTTPException(status_code=405)
     try:
         changed = store.mark_service_request_handled(request_id)
     except Exception:
@@ -866,9 +897,11 @@ async def owner_request_handled(request: Request, request_id: int):
     return RedirectResponse("/owner?done=handled", status_code=303)
 
 
-@app.post("/owner/requests/{request_id}/note")
+@app.api_route("/owner/requests/{request_id}/note", methods=["GET", "HEAD", "POST"])
 async def owner_request_note(request: Request, request_id: int):
     form = await _owner_action_guard(request)
+    if request.method != "POST":
+        raise StarletteHTTPException(status_code=405)
     try:
         raw = form.get("note")
         if raw is None:

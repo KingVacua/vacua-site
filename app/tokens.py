@@ -12,6 +12,7 @@ connected.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import os
@@ -21,6 +22,7 @@ import time
 PURPOSE = "confirm"
 TTL_SECONDS = 48 * 3600
 LEAVE_TOKEN_BYTES = 32
+MAX_TOKEN_LENGTH = 4096
 
 
 class BadToken(Exception):
@@ -56,10 +58,14 @@ def parse(token: str, now: float | None = None) -> tuple[str, int]:
     """Return ``(email, expires)``. Raise BadToken or ExpiredToken."""
     if not configured():
         raise BadToken("no signing key")
+    if not isinstance(token, str) or not token or len(token) > MAX_TOKEN_LENGTH:
+        raise BadToken("not a token")
     try:
         padded = token + "=" * (-len(token) % 4)
-        raw = base64.urlsafe_b64decode(padded.encode()).decode()
-    except (ValueError, UnicodeDecodeError):
+        raw = base64.b64decode(
+            padded.encode("ascii"), altchars=b"-_", validate=True
+        ).decode("ascii")
+    except (ValueError, UnicodeError, binascii.Error):
         raise BadToken("not a token") from None
     payload, _, signature = raw.rpartition("|")
     if not payload or not signature:
@@ -67,15 +73,18 @@ def parse(token: str, now: float | None = None) -> tuple[str, int]:
     if not hmac.compare_digest(_sign(payload), signature):
         raise BadToken("bad signature")
     bits = payload.split("|")
-    if len(bits) != 3 or bits[0] != PURPOSE:
+    if len(bits) < 3 or bits[0] != PURPOSE:
+        raise BadToken("not a confirm token")
+    email = "|".join(bits[1:-1])
+    if not email:
         raise BadToken("not a confirm token")
     try:
-        expires = int(bits[2])
+        expires = int(bits[-1])
     except ValueError:
         raise BadToken("bad expiry") from None
     if expires <= int(time.time() if now is None else now):
         raise ExpiredToken("out of date")
-    return bits[1], expires
+    return email, expires
 
 
 def make_leave_token() -> str:
