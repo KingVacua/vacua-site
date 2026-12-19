@@ -19,15 +19,18 @@
     <form method="post" action="/join">
       <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
       {% if error in content.home.errors %}
-      <p class="error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
+      <p class="error" id="signup-error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
       {% endif %}
       <label for="email">{{ content.home.signup.email_label }}</label>
+      <p class="hint" id="email-hint">{{ content.home.signup.email_hint }}</p>
       <div class="row">
-        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby="email-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "bad" %} aria-invalid="true"{% endif %}>
         <button type="submit">{{ content.home.signup.button }}</button>
       </div>
       <label for="person-check">{{ content.forms.person_check }}</label>
-      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
+      <p class="hint" id="person-check-hint">{{ content.home.signup.person_check_hint }}</p>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off" aria-describedby="person-check-hint">
+      <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
     </form>
   </section>
   {% endif %}

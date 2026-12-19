@@ -187,10 +187,21 @@ def test_the_outside_asset_check_catches_remote_requests():
     assert external_asset_urls('<img src="/static/local.png" alt="local">') == []
 
 
-def read_style_variables(css=None):
+def theme_root_blocks(css):
+    dark = re.search(r":root\s*\{([^}]*)\}", css, re.S)
+    light = re.search(
+        r"@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*:root\s*\{([^}]*)\}\s*\}",
+        css,
+        re.S,
+    )
+    return dark, light
+
+
+def read_style_variables(css=None, theme="dark"):
     text = STYLE.read_text(encoding="utf-8") if css is None else css
-    root = re.search(r":root\s*\{(.*?)\}", text, re.S)
-    assert root, "style.css has no :root block"
+    dark, light = theme_root_blocks(text)
+    root = light if theme == "light" else dark
+    assert root, "style.css has no %s :root block" % theme
     return {
         name: value.strip()
         for name, value in re.findall(
@@ -221,11 +232,14 @@ def test_root_has_the_colour_and_space_values():
     assert used <= set(variables), sorted(used - set(variables))
 
 
-def test_colours_are_only_in_the_root_block():
+def test_colours_are_only_in_the_root_blocks():
     css = STYLE.read_text(encoding="utf-8")
-    root = re.search(r":root\s*\{(.*?)\}", css, re.S)
-    assert root
-    rest = css[: root.start()] + css[root.end():]
+    dark, light = theme_root_blocks(css)
+    assert dark, "style.css has no dark :root block"
+    assert light, "style.css has no light :root block"
+    rest = css
+    for block in (dark, light):
+        rest = rest.replace(block.group(0), "")
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rest), "colour outside :root"
     assert not re.search(r"\b(?:rgb|rgba|hsl|hsla)\s*\(", rest), "colour outside :root"
 
@@ -287,11 +301,34 @@ def test_text_pairs_meet_the_contrast_minimum(foreground, background, use):
     assert ratio >= 4.5, "%s: %.2f:1" % (use, ratio)
 
 
+def test_light_theme_text_pairs_meet_the_contrast_minimum():
+    variables = read_style_variables(theme="light")
+    for foreground, background in (
+        ("text", "ground"),
+        ("muted", "ground"),
+        ("accent", "ground"),
+        ("ground", "accent"),
+        ("ground", "text"),
+    ):
+        ratio = contrast_ratio(variables[foreground], variables[background])
+        assert ratio >= 4.5, "%s on %s: %.2f:1" % (foreground, background, ratio)
+
+
+@pytest.mark.parametrize("size,weight,required", [(24, 400, 3.0), (18.66, 700, 3.0), (22, 650, 4.5), (17, 400, 4.5)])
+def test_large_text_minimum_is_three_to_one(size, weight, required):
+    large = size >= 24 or (size >= 18.66 and weight >= 700)
+    assert (3.0 if large else 4.5) == required
+
+
 def test_look_doc_records_values_and_ratios():
     doc = LOOK.read_text(encoding="utf-8")
     variables = read_style_variables()
     for name in ("--ground", "--text", "--muted", "--accent", "--line", "--space-1", "--space-6"):
         assert name in doc, name
-    for foreground, background, use in CONTRAST_PAIRS:
-        ratio = contrast_ratio(variables[foreground], variables[background])
-        assert ("%.1f:1" % ratio) in doc, (use, ratio)
+    for theme in ("dark", "light"):
+        theme_variables = read_style_variables(theme=theme)
+        for name in ("ground", "text", "muted", "accent", "line"):
+            assert theme_variables[name] in doc, (theme, name)
+        for foreground, background, use in CONTRAST_PAIRS:
+            ratio = contrast_ratio(theme_variables[foreground], theme_variables[background])
+            assert ("%.1f:1" % ratio) in doc, (theme, use, ratio)

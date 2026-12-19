@@ -112,15 +112,27 @@ def client(monkeypatch):
     return TestClient(main.app)
 
 
-def test_every_page_has_one_main_header_footer_and_language():
+def test_every_page_has_one_main_header_footer_nav_and_language():
     for label, html in all_pages():
         root = parse(html)
         assert len(root.find_all("main")) == 1, label
         assert len(root.find_all("header")) == 1, label
+        assert len(root.find_all("nav")) == 1, label
         assert len(root.find_all("footer")) == 1, label
         html_nodes = root.find_all("html")
         assert len(html_nodes) == 1, label
-        assert html_nodes[0].attrs.get("lang", "").strip(), label
+        assert re.fullmatch(
+            r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*",
+            html_nodes[0].attrs.get("lang", "").strip(),
+        ), label
+
+
+def test_every_page_has_a_descriptive_title():
+    for label, html in all_pages():
+        titles = nodes(html, "title")
+        assert len(titles) == 1, label
+        text = titles[0].text().strip()
+        assert len(re.findall(r"[A-Za-z0-9]+", text)) >= 2, (label, text)
 
 
 def test_every_page_has_ordered_headings():
@@ -343,6 +355,88 @@ def test_lists_are_real_lists():
             assert child_nodes, label
             assert all(child.tag == "li" for child in child_nodes), label
     assert seen_list, "no list was rendered"
+
+
+def test_signup_form_has_hints_linked_error_and_live_message_area():
+    pages = dict(all_pages())
+    root = parse(pages["page: form"])
+    forms = [
+        node for node in root.find_all("form")
+        if node.attrs.get("action") == "/join"
+    ]
+    assert len(forms) == 1
+    form = forms[0]
+    fields = [
+        node for node in form.find_all("input")
+        if node.attrs.get("type", "text").lower() != "hidden"
+    ]
+    assert {field.attrs.get("id") for field in fields} == {"email", "person-check"}
+    label_targets = {
+        node.attrs.get("for")
+        for node in form.find_all("label")
+        if node.text().strip()
+    }
+    ids = {node.attrs.get("id"): node for node in root.find_all() if node.attrs.get("id")}
+    for field in fields:
+        field_id = field.attrs.get("id")
+        assert field_id in label_targets, field_id
+        assert not field.attrs.get("placeholder"), field_id
+        described = field.attrs.get("aria-describedby", "").split()
+        assert any(
+            ref in ids and ids[ref].text().strip()
+            for ref in described
+        ), (field_id, described)
+    live = [
+        node for node in form.find_all()
+        if node.attrs.get("role") == "status"
+        and node.attrs.get("aria-live") == "polite"
+    ]
+    assert live, "signup form has no live message area"
+
+    error_root = parse(pages["page: error bad"])
+    error_form = error_root.find_all("form")[0]
+    error_lines = [
+        node for node in error_form.find_all()
+        if "error" in node.classes
+    ]
+    assert len(error_lines) == 1
+    error = error_lines[0]
+    assert error.attrs.get("role") == "alert"
+    assert error.attrs.get("aria-live") == "assertive"
+    assert error.text().strip()
+    error_id = error.attrs.get("id", "")
+    assert error_id
+    email = next(
+        node for node in error_form.find_all("input")
+        if node.attrs.get("id") == "email"
+    )
+    assert error_id in email.attrs.get("aria-describedby", "").split()
+    assert email.attrs.get("aria-invalid") == "true"
+
+
+def test_reduced_motion_and_skip_focus_rules_exist():
+    css = STYLE.read_text(encoding="utf-8")
+    assert "@media (prefers-reduced-motion: reduce)" in css
+    assert ".skip:focus" in css
+    focus = re.search(r"\.skip:focus\s*\{([^}]*)\}", css, re.S)
+    assert focus
+    body = focus.group(1)
+    assert "outline" in body
+    assert "left" in body or "top" in body
+
+
+def test_no_keyboard_trap_or_unreachable_controls():
+    focusable_tags = {"a", "button", "input", "select", "textarea"}
+    for label, html in all_pages():
+        for node in nodes(html):
+            if node.tag not in focusable_tags:
+                continue
+            if node.tag == "input" and node.attrs.get("type", "").lower() == "hidden":
+                continue
+            raw = node.attrs.get("tabindex", "").strip()
+            if raw:
+                assert int(raw) >= 0, (label, node.tag, raw)
+                assert int(raw) == 0, (label, node.tag, raw)
 
 
 def test_accessibility_doc_mentions_focus_style():

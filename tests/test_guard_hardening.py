@@ -43,20 +43,27 @@ CLEAN_PAGE = """<!doctype html>
 <head><title>Test page</title></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<header>
+  <nav aria-label="Main"><a href="/">Home</a></nav>
+</header>
 <main id="main" tabindex="-1">
   <h1>Page title</h1>
   <h2>Section</h2>
   <img src="/static/preview.png" alt="A doorway">
   <form method="post" action="/join">
+    <p class="error" id="signup-error" role="alert" aria-live="assertive">That email looks wrong. Check it and try again.</p>
     <label for="email">Your email</label>
-    <input id="email" name="email" type="email">
+    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>
+    <input id="email" name="email" type="email" aria-describedby="email-hint signup-error">
     <button type="submit">Join the list</button>
+    <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
   </form>
   <section class="join done" role="status" aria-live="polite">
     <h2>Done</h2>
     <p>Saved.</p>
   </section>
 </main>
+<footer><p>Site</p></footer>
 </body>
 </html>
 """
@@ -423,14 +430,23 @@ def test_a11y_duplicate_and_missing_ids_fail():
 
 
 def test_a11y_accepts_wrapped_and_labelledby_field_labels():
+    field_block = (
+        '<label for="email">Your email</label>\n'
+        '    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>\n'
+        '    <input id="email" name="email" type="email" aria-describedby="email-hint signup-error">'
+    )
     wrapped = CLEAN_PAGE.replace(
-        '<label for="email">Your email</label>\n    <input id="email" name="email" type="email">',
-        '<label>Your email <input id="email" name="email" type="email"></label>',
+        field_block,
+        '<label>Your email <input id="email" name="email" type="email" '
+        'aria-describedby="email-hint signup-error"></label>\n'
+        '    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>',
     )
     labelledby = CLEAN_PAGE.replace(
-        '<label for="email">Your email</label>\n    <input id="email" name="email" type="email">',
+        field_block,
         '<span id="email-label">Your email</span>\n'
-        '    <input aria-labelledby="email-label" name="email" type="email">',
+        '    <p class="hint" id="email-hint">I send one mail to confirm your address.</p>\n'
+        '    <input aria-labelledby="email-label" name="email" type="email" '
+        'aria-describedby="email-hint signup-error">',
     )
 
     assert a11y_findings(wrapped) == []

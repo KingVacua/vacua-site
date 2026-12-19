@@ -59,6 +59,8 @@ CONTENT = {
             "heading": "Get the first pages",
             "body": "Join the list for the first issue preview and the first playtest. I send one mail to confirm your address.",
             "email_label": "Your email",
+            "email_hint": "I send one mail to confirm your address. No other mail.",
+            "person_check_hint": "Type your answer.",
             "button": "Join the list",
         },
         "states": {
