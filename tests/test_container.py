@@ -43,6 +43,12 @@ def test_final_stage_has_no_build_tools():
         assert tool not in final_stage, tool
 
 
+def test_dockerfile_copies_the_runtime_backup_library():
+    text = DOCKERFILE.read_text(encoding="utf-8")
+    copies = re.findall(r"^\s*(?:COPY|ADD)\s+(.+)$", text, re.MULTILINE)
+    assert any("scripts/store_backup_lib.py" in line for line in copies), copies
+
+
 def test_dockerfile_does_not_copy_tests_docs_or_local_databases():
     text = DOCKERFILE.read_text(encoding="utf-8")
     copies = re.findall(r"^\s*(?:COPY|ADD)\s+(.+)$", text, re.MULTILINE)

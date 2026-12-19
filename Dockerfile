@@ -22,6 +22,7 @@ RUN groupadd --system --gid 10001 vacua \
 WORKDIR /app
 COPY --from=builder /install /usr/local
 COPY --chown=vacua:vacua app ./app
+COPY --chown=vacua:vacua scripts/store_backup_lib.py ./scripts/store_backup_lib.py
 
 USER vacua
 EXPOSE 8000

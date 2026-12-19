@@ -312,6 +312,12 @@ writing, and keep the fake HTTPS tests in `tests/test_scheduled_backup.py` in
 the full pytest step. Do not add a scheduled backup that writes into the repo
 or prints stored rows.
 
+The `Container start` job found that the image copied only `app/`, so the new
+`/owner/export` import of `scripts/store_backup_lib.py` stopped the container.
+The Dockerfile now copies that one runtime backup module, and
+`tests/test_container.py` fails if it is removed. Keep any app runtime import
+from `scripts/` copied into the image with a matching container test.
+
 ## Run every check
 
 Run one command from the repo:
