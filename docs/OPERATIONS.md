@@ -107,6 +107,12 @@ and its database ping does not create a SQLite file. Bad arguments on these
 launch scripts print one `Error:` line and exit 1. See
 `docs/audits/launch-checks-hardening.md` for the launch check audit.
 
+The live check scripts `live_watch.py`, `smoke_live.py` and `send_test_mail.py`
+refuse missing, bad or too-large settings and response bodies with plain lines,
+never echo secrets or database paths, and cap redirects and provider answers.
+`live_watch.py` now exits 1 when the site or a public page check fails. See
+`docs/audits/live-checks-hardening.md` for the live check audit.
+
 ## Public link check
 
 Run `python scripts/link_check.py` after a route, template or static file

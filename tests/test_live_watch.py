@@ -220,7 +220,7 @@ def test_two_failed_checks_open_one_issue_with_time_address_and_status(fake_serv
         now=lambda: "2026-12-17T03:00:00Z",
     )
 
-    assert status == 0, lines
+    assert status == 1, lines
     assert fake_server.health_calls == 2
     assert fake_server.page_requests == []
     assert len(fake_server.issues) == 1
@@ -242,13 +242,13 @@ def test_a_second_down_run_adds_no_new_issue(fake_server):
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
     assert watch.run(
         env=env,
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
 
     assert len(fake_server.issues) == 1
     assert fake_server.health_calls == 4
@@ -289,7 +289,7 @@ def test_up_again_closes_the_open_issue_with_a_one_line_note(fake_server):
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
     assert len(fake_server.issues) == 1
 
     fake_server.mode = "up"
@@ -324,9 +324,9 @@ def test_no_address_set_makes_no_check_and_no_issue(fake_server, tmp_path):
         launch_path=launch,
     )
 
-    assert status == 0, lines
+    assert status == 1, lines
     assert lines == [
-        "Site address is not set. No check was made and no issue was opened."
+        "Error: site address is not set. No check was made and no issue was opened."
     ]
     assert fake_server.health_calls == 0
     assert fake_server.requests == []
@@ -370,6 +370,10 @@ def test_checks_are_thirty_seconds_apart_by_default():
         page_calls.append((base_url, path, timeout))
         return True, "HTTP 200"
 
+    class NoIssues:
+        def open_issues(self, title=None, prefix=None):
+            return []
+
     lines = []
     status = watch.run(
         env={"VACUA_BASE_URL": "https://example.com"},
@@ -377,6 +381,7 @@ def test_checks_are_thirty_seconds_apart_by_default():
         sleep=slept.append,
         health=health,
         page_check=pages,
+        github=NoIssues(),
         launch_path=ROOT / "missing-launch.md",
     )
 
@@ -404,7 +409,7 @@ def test_broken_page_opens_issue_naming_the_page(fake_server):
         now=lambda: "2026-12-17T04:00:00Z",
     )
 
-    assert status == 0, lines
+    assert status == 1, lines
     assert len(fake_server.issues) == 1
     issue = fake_server.issues[0]
     assert issue["title"] == "Site page did not answer: /services"
@@ -428,13 +433,13 @@ def test_broken_page_does_not_open_a_second_issue(fake_server):
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
     assert watch.run(
         env=env,
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
 
     assert len(fake_server.issues) == 1
     assert fake_server.issues[0]["title"] == "Site page did not answer: /privacy"
@@ -452,7 +457,7 @@ def test_broken_page_recovers_and_closes_the_issue(fake_server):
         out=lines.append,
         interval=0,
         launch_path=ROOT / "missing-launch.md",
-    ) == 0
+    ) == 1
     assert len(fake_server.issues) == 1
     assert fake_server.issues[0]["state"] == "open"
 
@@ -570,7 +575,7 @@ def test_invalid_base_url_fails_without_network(bad):
 
     assert status == 1, lines
     assert lines == [
-        "Site address is not valid. No check was made and no issue was opened."
+        "Error: site address is not valid. No check was made and no issue was opened."
     ]
     assert calls == []
 

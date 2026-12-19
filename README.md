@@ -289,7 +289,9 @@ The script refuses any address that is not clearly a test address.
 If you control a test domain later, add it to `RESERVED_DOMAINS` in the script.
 Use `--dry-run` to check the steps without posting a signup.
 When a line starts with `FAIL`, it names the step and the reason.
-See [DEPLOY.md](DEPLOY.md) for what to do when a step fails.
+A bad address or health path is refused with one plain line. Response bodies
+are limited to 2 MB. See [DEPLOY.md](DEPLOY.md) for what to do when a step
+fails.
 
 ## Export the list
 

@@ -23,7 +23,21 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+for _path in (str(SCRIPTS_DIR),):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+from launch_files import BadArguments, PlainArgumentParser
+
 TIMEOUT_SECONDS = 30
+MAX_RESPONSE_BYTES = 2_000_000
+MAX_URL_LENGTH = 2048
+MAX_REQUEST_URL_LENGTH = 4096
+MAX_HEALTH_PATH_LENGTH = 512
+MAX_EMAIL_LENGTH = 254
+MAX_REDIRECTS = 6
 RESERVED_DOMAINS = ("example.com", "example.org", "example.net")
 RESERVED_SUFFIXES = (".test", ".invalid", ".example")
 EMAIL_RE = re.compile(
@@ -111,8 +125,17 @@ def is_reserved_test_domain(domain: str) -> bool:
 
 def validate_test_address(email: str) -> tuple[bool, str]:
     """Accept only addresses that clearly belong to a smoke test."""
-    value = (email or "").strip().lower()
-    if not value or not EMAIL_RE.fullmatch(value):
+    if not isinstance(email, str):
+        return False, "that is not an email address"
+    raw = email.strip()
+    if (
+        not raw
+        or len(raw) > MAX_EMAIL_LENGTH
+        or any(ord(ch) <= 32 or ord(ch) == 127 for ch in raw)
+    ):
+        return False, "that is not an email address"
+    value = raw.lower()
+    if not EMAIL_RE.fullmatch(value):
         return False, "that is not an email address"
     local, _, domain = value.rpartition("@")
     if not TEST_LOCAL_RE.fullmatch(local):
@@ -123,17 +146,40 @@ def validate_test_address(email: str) -> tuple[bool, str]:
 
 
 def validate_site_url(site: str) -> tuple[bool, str]:
-    value = (site or "").strip()
-    parts = urlsplit(value)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+    if not isinstance(site, str):
+        return False, "the address is not valid"
+    value = site.strip()
+    if not value or len(value) > MAX_URL_LENGTH:
+        return False, "the address is empty or too long"
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in value):
+        return False, "the address has spaces or control characters"
+    try:
+        parts = urlsplit(value)
+        parts.port
+        host = parts.hostname
+    except ValueError:
+        return False, "the address is not valid"
+    if parts.scheme not in ("http", "https") or not parts.netloc or not host:
         return False, "the address must start with http:// or https://"
+    if parts.username is not None or parts.password is not None:
+        return False, "the address must not have a user name or password"
     if parts.query or parts.fragment:
         return False, "the address must not have a query or fragment"
-    try:
-        parts.port
-    except ValueError:
-        return False, "the port in the address is not valid"
+    if parts.path not in ("", "/"):
+        return False, "the address must not have a path"
     return True, value.rstrip("/")
+
+
+def valid_health_path(path) -> bool:
+    if not isinstance(path, str):
+        return False
+    if not path or len(path) > MAX_HEALTH_PATH_LENGTH:
+        return False
+    if not path.startswith("/") or path.startswith("//"):
+        return False
+    if "?" in path or "#" in path:
+        return False
+    return not any(ord(ch) <= 32 or ord(ch) == 127 for ch in path)
 
 
 def plain_network_reason(error: Exception) -> str:
@@ -143,8 +189,13 @@ def plain_network_reason(error: Exception) -> str:
         return "the connection was refused"
     if isinstance(error, socket.gaierror):
         return "the host name did not resolve"
-    text = str(error).strip()
-    return text or error.__class__.__name__
+    if isinstance(error, ssl.SSLError):
+        return "the secure connection failed"
+    if isinstance(error, http.client.HTTPException):
+        return "the site gave a bad answer"
+    if isinstance(error, OSError):
+        return "the connection failed"
+    return "the request failed"
 
 
 def fetch_once(
@@ -153,20 +204,27 @@ def fetch_once(
     body: bytes | None = None,
     headers: dict[str, str] | None = None,
 ) -> tuple[int, dict[str, str], str]:
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise StepFailed("the address must start with http:// or https://")
+    if not isinstance(url, str) or not url or len(url) > MAX_REQUEST_URL_LENGTH:
+        raise StepFailed("the address is not valid")
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in url):
+        raise StepFailed("the address is not valid")
     try:
+        parts = urlsplit(url)
         port = parts.port
+        host = parts.hostname
     except ValueError:
-        raise StepFailed("the port in the address is not valid") from None
+        raise StepFailed("the address is not valid") from None
+    if parts.scheme not in ("http", "https") or not host:
+        raise StepFailed("the address must start with http:// or https://")
+    if parts.username is not None or parts.password is not None:
+        raise StepFailed("the address must not have a user name or password")
     if parts.scheme == "https":
         connection = http.client.HTTPSConnection(
-            parts.hostname, port=port, timeout=TIMEOUT_SECONDS
+            host, port=port, timeout=TIMEOUT_SECONDS
         )
     else:
         connection = http.client.HTTPConnection(
-            parts.hostname, port=port, timeout=TIMEOUT_SECONDS
+            host, port=port, timeout=TIMEOUT_SECONDS
         )
     path = parts.path or "/"
     if parts.query:
@@ -180,13 +238,38 @@ def fetch_once(
     try:
         connection.request(method, path, body=body, headers=request_headers)
         response = connection.getresponse()
-        data = response.read()
-        response_headers = {
-            key.lower(): value for key, value in response.getheaders()
-        }
-        return response.status, response_headers, data.decode("utf-8", "replace")
+        status = getattr(response, "status", None)
+        if isinstance(status, bool) or not isinstance(status, int):
+            raise StepFailed("the site gave a bad answer")
+        if status < 100 or status > 599:
+            raise StepFailed("the site gave a bad answer")
+        try:
+            raw_headers = response.getheaders()
+            response_headers = {
+                str(key).lower(): str(value) for key, value in raw_headers
+            }
+        except (TypeError, ValueError, AttributeError):
+            raise StepFailed("the site gave a bad answer") from None
+        try:
+            data = response.read(MAX_RESPONSE_BYTES + 1)
+        except TypeError:
+            data = response.read()
+        if not isinstance(data, (bytes, bytearray)):
+            raise StepFailed("the site gave a bad answer")
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise StepFailed("the site answer was too large")
+        decoded = bytes(data).decode("utf-8", "replace")
+        if not decoded.strip() and not (300 <= status < 400):
+            raise StepFailed("the site answer was empty")
+        return status, response_headers, decoded
+    except StepFailed:
+        raise
     except (OSError, TimeoutError, http.client.HTTPException, ssl.SSLError) as error:
         raise StepFailed("could not reach the site: " + plain_network_reason(error)) from None
+    except ValueError:
+        raise StepFailed("the site gave a bad answer") from None
+    except Exception:
+        raise StepFailed("the site gave a bad answer") from None
     finally:
         connection.close()
 
@@ -199,10 +282,12 @@ def fetch(
     follow: bool = True,
 ) -> tuple[int, dict[str, str], str]:
     current = url
-    for _ in range(6):
+    for _ in range(MAX_REDIRECTS):
         status, response_headers, text = fetch_once(method, current, body, headers)
         location = response_headers.get("location", "")
         if follow and status in (301, 302, 303, 307, 308) and location:
+            if not isinstance(location, str) or len(location) > MAX_REQUEST_URL_LENGTH:
+                raise StepFailed("the redirect address is not valid")
             current = urljoin(current, location)
             continue
         return status, response_headers, text
@@ -230,10 +315,14 @@ def check_health(base: str, health_path: str = DEFAULT_HEALTH_PATH) -> str:
             "GET %s answered HTTP %d, expected 200 with ok" % (health_path, status)
         )
     if body.strip() != "ok":
-        said = short_text(body) or "an empty body"
+        if not body.strip():
+            raise StepFailed(
+                "GET %s answered HTTP %d with an empty body, not ok"
+                % (health_path, status)
+            )
         raise StepFailed(
-            "GET %s answered HTTP %d but said %r, not ok"
-            % (health_path, status, said)
+            "GET %s answered HTTP %d but the body was not ok"
+            % (health_path, status)
         )
     return "HTTP 200, ok"
 
@@ -285,7 +374,10 @@ def check_signup(base: str, email: str, state: dict[str, str]) -> str:
         follow=False,
     )
     location = headers.get("location", "")
-    query = parse_qs(urlsplit(location).query)
+    try:
+        query = parse_qs(urlsplit(location).query)
+    except ValueError:
+        query = {}
     accepted = (
         status == 303
         and query.get("joined") == ["1"]
@@ -294,8 +386,8 @@ def check_signup(base: str, email: str, state: dict[str, str]) -> str:
     if not accepted:
         if location:
             raise StepFailed(
-                "POST /join answered HTTP %d to %s, expected HTTP 303 to /?joined=1&mail=sent"
-                % (status, location)
+                "POST /join answered HTTP %d to an unexpected address, expected HTTP 303 to /?joined=1&mail=sent"
+                % status
             )
         raise StepFailed(
             "POST /join answered HTTP %d, expected HTTP 303 to /?joined=1&mail=sent"
@@ -353,8 +445,8 @@ def check_confirm_page(base: str) -> str:
     if status != 303 or location != "/?error=link":
         if location:
             raise StepFailed(
-                "GET /confirm answered HTTP %d to %s, expected HTTP 303 to /?error=link"
-                % (status, location)
+                "GET /confirm answered HTTP %d to an unexpected address, expected HTTP 303 to /?error=link"
+                % status
             )
         raise StepFailed(
             "GET /confirm answered HTTP %d, expected HTTP 303 to /?error=link"
@@ -415,26 +507,37 @@ def check_sitemap(base: str) -> str:
     if status != 200:
         raise StepFailed("GET /sitemap.xml answered HTTP %d, expected 200" % status)
     content_type = headers.get("content-type", "")
-    if "xml" not in content_type.lower():
+    if "xml" not in str(content_type).lower():
         raise StepFailed(
-            "GET /sitemap.xml answered HTTP %d with content type %r, expected XML"
-            % (status, content_type)
+            "GET /sitemap.xml answered HTTP %d with an unexpected content type, expected XML"
+            % status
+        )
+    upper = body.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        raise StepFailed(
+            "GET /sitemap.xml answered HTTP %d but did not return a safe XML sitemap"
+            % status
         )
     try:
         root = ET.fromstring(body)
-    except ET.ParseError:
+    except (ET.ParseError, ValueError):
         raise StepFailed(
             "GET /sitemap.xml answered HTTP %d but did not return valid XML" % status
         ) from None
     namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-    paths = [
-        urlsplit(loc.text or "").path for loc in root.iter(namespace + "loc")
-    ]
+    try:
+        paths = [
+            urlsplit(loc.text or "").path for loc in root.iter(namespace + "loc")
+        ]
+    except ValueError:
+        raise StepFailed(
+            "GET /sitemap.xml answered HTTP %d but did not return valid XML" % status
+        ) from None
     expected = list(PUBLIC_PATHS)
     if paths != expected:
         raise StepFailed(
-            "GET /sitemap.xml answered HTTP %d and listed %s, expected %s"
-            % (status, paths, expected)
+            "GET /sitemap.xml answered HTTP %d and listed a different set of pages than expected"
+            % status
         )
     return "XML lists the %d public pages" % len(expected)
 
@@ -447,8 +550,8 @@ def check_security_headers(base: str) -> str:
         actual = headers.get(name.lower(), "")
         if actual != expected:
             raise StepFailed(
-                "GET / answered HTTP %d with %s=%r, expected %r"
-                % (status, name, actual, expected)
+                "GET / answered HTTP %d with a different %s value than expected"
+                % (status, name)
             )
     return "HTTP 200, security headers present"
 
@@ -491,9 +594,8 @@ def perform_step(name: str, action, out) -> bool:
     except StepFailed as error:
         out("FAIL %s: %s" % (name, error))
         return False
-    except Exception as error:  # never leave a stack trace alone
-        reason = short_text(str(error)) or error.__class__.__name__
-        out("FAIL %s: unexpected error: %s" % (name, reason))
+    except Exception:  # never leave a stack trace or secret alone
+        out("FAIL %s: unexpected error" % name)
         return False
     out("PASS %s: %s" % (name, detail))
     return True
@@ -512,8 +614,8 @@ def run(
         ok, value = validate_test_address(email)
         if not ok:
             out(
-                "FAIL %s: refused %r: %s; no signup was posted"
-                % (STEP_SIGNUP, email, value)
+                "FAIL %s: refused this address: %s; no signup was posted"
+                % (STEP_SIGNUP, value)
             )
             return 1
         test_email = value
@@ -523,6 +625,9 @@ def run(
         out("FAIL %s: %s; no signup was posted" % (STEP_ADDRESS, value))
         return 1
     base = value
+    if not valid_health_path(health_path):
+        out("Error: health path is not valid. No check was made.")
+        return 1
 
     if not perform_step(STEP_ADDRESS, lambda: check_address(base), out):
         return 1
@@ -564,7 +669,7 @@ def run(
 
 
 def main(argv: list[str] | None = None, out=print) -> int:
-    parser = argparse.ArgumentParser(
+    parser = PlainArgumentParser(
         description="Check a live VacuaInterval site with a reserved test signup."
     )
     parser.add_argument(
@@ -586,14 +691,22 @@ def main(argv: list[str] | None = None, out=print) -> int:
         default=DEFAULT_HEALTH_PATH,
         help="health path to check (default: /healthz)",
     )
-    args = parser.parse_args(argv)
-    return run(
-        args.site,
-        args.email,
-        args.dry_run,
-        out=out,
-        health_path=args.health_path,
-    )
+    try:
+        args = parser.parse_args(argv)
+    except BadArguments:
+        out("Error: bad arguments.")
+        return 1
+    try:
+        return run(
+            args.site,
+            args.email,
+            args.dry_run,
+            out=out,
+            health_path=args.health_path,
+        )
+    except Exception:
+        out("Error: smoke check failed.")
+        return 1
 
 
 if __name__ == "__main__":
