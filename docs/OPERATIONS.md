@@ -187,6 +187,31 @@ names; it now redacts all of them. Keep one break test for each rule in
 `tests/test_http_layer_hardening.py` and keep that file in the full pytest
 step in CI, so the same break fails before merge.
 
+## Store layer causes and prevention
+
+The store layer audit is in
+[docs/audits/store-hardening.md](audits/store-hardening.md).
+
+Cause and prevention: `begin()` and `confirm()` read a row and then wrote it
+without a conflict guard, so concurrent requests could crash on the unique
+email or double-confirm the same row; they now use conflict-safe inserts and
+conditional updates and return the existing plain statuses. Owner handled
+updates overwrote the first time; they now update only unhandled rows. Write
+helpers leaked raw driver errors on read-only, full-disk, closed-connection and
+schema-mismatch failures; they now return their existing plain statuses (or one
+plain `RuntimeError` for the intake record) and roll back cleanly. Store writes
+accepted NUL, control characters and oversized text that broke SQLite or
+Postgres parity and the owner page; one text check at the store boundary now
+refuses them plainly, using the same caps as `app/limits.py`. SQLite and
+Postgres now validate the exact schema before writes. Owner page queries use a
+bounded limit and ordering indexes, and limit-window queries filter by time and
+cap rows instead of reading history into memory. Keep one break test for each
+rule in `tests/test_store_hardening.py`, keep that file in the full pytest step,
+and keep the shared parity test in `tests/test_postgres.py` so the Real Postgres
+job runs the same checks. Any new store write field needs the boundary text
+check and an engine-parity test; any new page query needs an explicit bound and
+a scale test.
+
 ## Back up and restore the store
 
 `scripts/backup_store.py` writes all stored rows to one JSON file. The file

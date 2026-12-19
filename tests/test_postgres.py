@@ -420,6 +420,31 @@ def test_store_backup_restore_roundtrip_in_postgres(tmp_path, monkeypatch):
                 cur.execute("drop schema if exists " + target_schema + " cascade")
 
 
+def test_store_parity_suite_runs_on_postgres(monkeypatch):
+    schema = "parity_" + uuid.uuid4().hex[:10]
+    with psycopg.connect(URL, autocommit=True) as admin:
+        with admin.cursor() as cur:
+            cur.execute("create schema " + schema)
+
+    def connect_current():
+        return psycopg.connect(
+            URL,
+            options="-c search_path=" + schema,
+            connect_timeout=10,
+        )
+
+    monkeypatch.setattr(store, "_connect", connect_current)
+    try:
+        sys.path.insert(0, str(ROOT / "tests"))
+        import test_store_hardening
+
+        test_store_hardening.run_store_parity(monkeypatch)
+    finally:
+        with psycopg.connect(URL, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute("drop schema if exists " + schema + " cascade")
+
+
 def test_old_postgres_table_gets_an_id_column():
     email = new_email()
     with psycopg.connect(URL, autocommit=True) as conn:
