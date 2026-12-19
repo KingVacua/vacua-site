@@ -114,7 +114,7 @@ def test_missing_setting_stops_startup_with_its_name(
         with TestClient(main.app):
             pass
 
-    assert str(stopped.value) == "missing required setting: %s" % missing
+    assert str(stopped.value) == "Error: missing required setting: %s" % missing
 
 
 def test_short_signing_key_stops_startup_with_its_name(monkeypatch, tmp_path):
@@ -125,7 +125,7 @@ def test_short_signing_key_stops_startup_with_its_name(monkeypatch, tmp_path):
         with TestClient(main.app):
             pass
 
-    assert str(stopped.value) == "missing required setting: VACUA_SECRET_KEY"
+    assert str(stopped.value) == "Error: missing required setting: VACUA_SECRET_KEY"
 
 
 def test_unknown_mail_provider_stops_startup_with_its_name(monkeypatch, tmp_path):
@@ -136,7 +136,7 @@ def test_unknown_mail_provider_stops_startup_with_its_name(monkeypatch, tmp_path
         with TestClient(main.app):
             pass
 
-    assert str(stopped.value) == "missing required setting: VACUA_EMAIL_PROVIDER"
+    assert str(stopped.value) == "Error: missing required setting: VACUA_EMAIL_PROVIDER"
 
 
 def test_readme_documents_the_render_start_command():
@@ -207,5 +207,5 @@ def test_render_start_command_stops_with_named_missing_setting(tmp_path):
     )
 
     assert result.returncode != 0
-    assert result.stderr.strip() == "missing required setting: DATABASE_URL"
+    assert result.stderr.strip() == "Error: missing required setting: DATABASE_URL"
     assert result.stdout == ""

@@ -184,7 +184,7 @@ def test_missing_database_stops_startup(monkeypatch):
         with TestClient(main.app):
             pass
 
-    assert str(stopped.value) == "missing required setting: DATABASE_URL"
+    assert str(stopped.value) == "Error: missing required setting: DATABASE_URL"
 
 
 def test_missing_sender_does_not_claim_a_mail_went_out(monkeypatch):

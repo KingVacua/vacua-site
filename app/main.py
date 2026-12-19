@@ -28,7 +28,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, store, tokens
+from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, store, tokens
 from app.content import CONTENT
 
 logger = logging.getLogger(__name__)
@@ -83,17 +83,35 @@ def scrub_access_line(text: str) -> str:
 
 
 class SafeAccessLogFilter(logging.Filter):
-    """Keep tokens and email addresses out of the server access log."""
+    """Keep tokens and email addresses out of the server access log.
+
+    Uvicorn's access formatter expects its five log arguments. Scrub the
+    string arguments in place instead of replacing them, so a cleaned line
+    cannot make the formatter raise and print a traceback.
+    """
 
     def filter(self, record):
         try:
+            if isinstance(record.args, tuple) and len(record.args) == 5:
+                cleaned_args = []
+                changed = False
+                for value in record.args:
+                    if isinstance(value, str):
+                        cleaned = scrub_access_line(value)
+                        if cleaned != value:
+                            changed = True
+                            value = cleaned
+                    cleaned_args.append(value)
+                if changed:
+                    record.args = tuple(cleaned_args)
+                return True
             message = record.getMessage()
+            cleaned = scrub_access_line(message)
+            if cleaned != message:
+                record.msg = cleaned
+                record.args = ()
         except Exception:
             return True
-        cleaned = scrub_access_line(message)
-        if cleaned != message:
-            record.msg = cleaned
-            record.args = ()
         return True
 
 
@@ -340,15 +358,7 @@ REQUIRED_SETTINGS = (
 
 
 def missing_settings() -> list[str]:
-    missing = [
-        name for name in REQUIRED_SETTINGS if not os.environ.get(name, "").strip()
-    ]
-    if "VACUA_SECRET_KEY" not in missing and not tokens.configured():
-        missing.append("VACUA_SECRET_KEY")
-    for name in emailer.missing_settings():
-        if name not in missing:
-            missing.append(name)
-    return missing
+    return startup.missing_settings(required=REQUIRED_SETTINGS)
 
 
 def _startup_line(missing: list[str]) -> str:
@@ -358,23 +368,25 @@ def _startup_line(missing: list[str]) -> str:
 
 
 def check_settings() -> None:
-    """Stop startup before the app can serve while a required setting is missing."""
-    missing = missing_settings()
-    if missing:
-        raise RuntimeError(_startup_line(missing))
+    """Stop startup before the app can serve with a bad or missing setting."""
+    error = startup.settings_error(required=REQUIRED_SETTINGS)
+    if error:
+        raise RuntimeError(error)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     check_settings()
+    if not store.startup_database_ready():
+        logger.warning("startup: database not ready")
     yield
 
 
-_missing_at_import = missing_settings()
-if _missing_at_import:
+_startup_error = startup.settings_error(required=REQUIRED_SETTINGS)
+if _startup_error:
     # A host imports app.main before uvicorn does anything else. Stopping here
     # gives one plain line and a non-zero exit, with no half-ready server.
-    raise SystemExit(_startup_line(_missing_at_import))
+    raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(FormBodyLimitMiddleware)

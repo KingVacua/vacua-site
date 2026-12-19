@@ -212,6 +212,39 @@ job runs the same checks. Any new store write field needs the boundary text
 check and an engine-parity test; any new page query needs an explicit bound and
 a scale test.
 
+## Start-up and environment causes and prevention
+
+The start-up and environment audit is in
+[docs/audits/startup-hardening.md](audits/startup-hardening.md).
+
+Cause and prevention: required settings were checked, but bad values such as a
+malformed Postgres URL, an unwritable SQLite folder, a bad base URL, a short
+owner token or hostile text were not checked before uvicorn served requests.
+The app now validates all known settings at import, prints one plain `Error:`
+line naming the setting with no value and exits non-zero, and ignores unknown
+`VACUA_*` variables. New settings need a rule and a length cap in
+`app/startup.py` and one break test in `tests/test_startup_hardening.py`.
+
+Start-up now waits a bounded time for the database, logs one plain warning if
+it is not ready, and still serves pages that need no database while DB-backed
+answers stay plain 503 or offline lines. `store._connect()` retries only the
+connection open, twice with a 0.2 second delay, so a database that wakes later
+recovers without a restart and a second failure stays plain. New database
+code must keep open retries in `_connect()` only and keep driver error text out
+of logs and answers.
+
+The audit found that `SafeAccessLogFilter` replaced uvicorn's five access-log
+arguments with an empty tuple after scrubbing, so uvicorn printed a logging
+traceback on cleaned lines. The filter now scrubs the string arguments in
+place and keeps the five-part shape. Keep the real-server secret test in
+`tests/test_startup_hardening.py`; a fake logger does not exercise uvicorn's
+access formatter. The existing `Container start` job also checks that bad
+settings stop the image with one plain line and no echoed value.
+
+Templates, static files and the canon file already resolve from `__file__`.
+Keep resource paths built from `Path(__file__).resolve().parent`; the
+wrong-working-directory test starts the app from a temporary folder.
+
 ## Back up and restore the store
 
 `scripts/backup_store.py` writes all stored rows to one JSON file. The file
