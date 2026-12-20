@@ -193,6 +193,7 @@ jobs:
               "VACUA_FORM_MIN_SECONDS": "2",
               "VACUA_EMAIL_PROVIDER": "log",
               "VACUA_EMAIL_LOG": "",
+              "VACUA_INTAKE_URL": "",
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
           }

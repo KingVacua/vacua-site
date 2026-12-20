@@ -17,6 +17,7 @@ import os
 import re
 import stat
 import sys
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -31,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, store, tokens
+from app import audit, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, store, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -1001,6 +1002,31 @@ def confirm(token: str = ""):
     return RedirectResponse("/?error=link", status_code=303)
 
 
+def _start_audit_worker(
+    request_id: int, name: str, email: str, repository: str
+) -> None:
+    """Call the audit intake after the owner page has answered."""
+    try:
+        ok, status, run_url, reason = audit.start_audit(
+            request_id, repository, name, email
+        )
+        if ok:
+            store.set_service_request_audit_outcome(
+                request_id, status, run_url=run_url, reason=reason
+            )
+        else:
+            store.set_service_request_audit_outcome(
+                request_id, "failed", reason=reason
+            )
+    except Exception:
+        try:
+            store.set_service_request_audit_outcome(
+                request_id, "failed", reason="the audit runner did not answer"
+            )
+        except Exception:
+            pass
+
+
 def _send_intake_request(
     name: str,
     email: str,
@@ -1264,6 +1290,35 @@ async def owner_request_note(request: Request, request_id: int):
     if not changed:
         raise StarletteHTTPException(status_code=404)
     return RedirectResponse("/owner?done=note", status_code=303)
+
+
+@app.api_route("/owner/requests/{request_id}/start-audit", methods=["GET", "HEAD", "POST"])
+async def owner_request_start_audit(request: Request, request_id: int):
+    await _owner_action_guard(request)
+    if request.method != "POST":
+        raise StarletteHTTPException(status_code=405)
+    if not audit.configured():
+        return RedirectResponse("/owner?done=audit_unset", status_code=303)
+    try:
+        claimed = await asyncio.to_thread(
+            store.claim_service_request_for_audit, request_id
+        )
+    except Exception:
+        claimed = None
+    if not claimed:
+        raise StarletteHTTPException(status_code=404)
+    thread = threading.Thread(
+        target=_start_audit_worker,
+        args=(
+            request_id,
+            claimed["name"],
+            claimed["email"],
+            claimed["repository"],
+        ),
+        daemon=True,
+    )
+    thread.start()
+    return RedirectResponse("/owner?done=audit_started", status_code=303)
 
 
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)

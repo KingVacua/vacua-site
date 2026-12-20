@@ -40,6 +40,7 @@ CHECK_ENV = {
     "RESEND_API_KEY": "re_check",
     "VACUA_EMAIL_PROVIDER": "log",
     "VACUA_OWNER_TOKEN": "",
+    "VACUA_INTAKE_URL": "",
     "VACUA_INTAKE_TOKEN": "",
     "VACUA_BASE_URL": "",
 }
@@ -88,6 +89,7 @@ NON_PUBLIC_PROBES = (
     ("GET", "/owner?token=not-a-real-token"),
     ("GET", "/owner/secret-token"),
     ("GET", "/owner/token/secret-token"),
+    ("POST", "/owner/requests/1/start-audit"),
     ("POST", "/owner/requests/1/handled"),
     ("POST", "/owner/requests/1/note"),
     ("GET", "/health"),
@@ -677,12 +679,29 @@ def _probe_is_closed(client, method: str, path: str, allowed: frozenset[str]):
     return "HTTP %d, expected 404 or safe redirect" % answer.status_code
 
 
+def _clear_owner_tries(app_main) -> None:
+    """Give each closed-route probe its own owner-try budget."""
+    store_obj = getattr(app_main, "store", None)
+    if store_obj is None or not getattr(store_obj, "enabled", lambda: False)():
+        return
+    try:
+        with store_obj._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from address_attempts where scope = 'owner'"
+                )
+            conn.commit()
+    except Exception:
+        return
+
+
 def check_non_public(client, app_main) -> list[str]:
     """Return findings for any non-public route that can be reached without auth."""
     client.cookies.clear()
     allowed = public_paths(app_main)
     findings: list[str] = []
     for method, path in non_public_probes(app_main):
+        _clear_owner_tries(app_main)
         reason = _probe_is_closed(client, method, path, allowed)
         if reason:
             findings.append(

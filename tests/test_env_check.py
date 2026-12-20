@@ -22,6 +22,7 @@ EXPECTED_KEYS = {
     "VACUA_FORM_MIN_SECONDS",
     "VACUA_EMAIL_PROVIDER",
     "VACUA_EMAIL_LOG",
+    "VACUA_INTAKE_URL",
     "VACUA_INTAKE_TOKEN",
     "VACUA_INTAKE_REPO",
 }
@@ -48,7 +49,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 16 app settings match render.yaml."]
+    assert lines == ["PASS: 17 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -153,6 +154,7 @@ def test_blueprint_matches_the_app_start_and_health_path():
     assert by_key["VACUA_TRUSTED_PROXY"]["value"] == "no"
     assert by_key["VACUA_SECRET_KEY"]["generateValue"] is True
     assert by_key["VACUA_OWNER_TOKEN"]["generateValue"] is True
+    assert by_key["VACUA_INTAKE_URL"]["sync"] is False
     assert by_key["VACUA_INTAKE_TOKEN"]["sync"] is False
     assert by_key["VACUA_INTAKE_REPO"]["value"] == "KingVacua/pre-push-audit"
 
@@ -212,7 +214,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 16
+    assert len(lines) == 17
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
@@ -232,6 +234,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     assert "VACUA_FORM_DAILY_LIMIT: optional; default: '10'" in by_key["VACUA_FORM_DAILY_LIMIT"]
     assert "VACUA_MAIL_HOURLY_LIMIT: optional; default: '20'" in by_key["VACUA_MAIL_HOURLY_LIMIT"]
     assert "VACUA_FORM_MIN_SECONDS: optional; default: '2'" in by_key["VACUA_FORM_MIN_SECONDS"]
+    assert "VACUA_INTAKE_URL: optional; default: ''" in by_key["VACUA_INTAKE_URL"]
     assert "VACUA_INTAKE_TOKEN: optional; default: ''" in by_key["VACUA_INTAKE_TOKEN"]
     assert (
         "VACUA_INTAKE_REPO: optional; default: 'KingVacua/pre-push-audit'"

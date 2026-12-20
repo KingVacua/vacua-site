@@ -163,3 +163,21 @@ at fault. When the site answers again, it closes that issue.
       `/owner` without the token.
     - Check if it fails: The default `no` ignores forwarded https headers.
       Use the proxy address or `yes`, then open the token link once again.
+
+18. **Set the audit intake address.** <!-- item: audit-intake-url -->
+    - Do: In Render **Environment** and in GitHub **Settings → Secrets and
+      variables → Actions → Secrets**, set `VACUA_INTAKE_URL` to the audit
+      intake endpoint in `docs/audits/audit-intake.md`.
+    - Worked: The owner page **Start audit** action starts one audit, and the
+      audit poll workflow runs without the "not set up yet" line.
+    - Check if it fails: Use the full http or https address with a host, no
+      user name, no password, no query and no fragment.
+
+19. **Set the audit intake token.** <!-- item: audit-intake-token -->
+    - Do: In Render **Environment** and in GitHub **Settings → Secrets and
+      variables → Actions → Secrets**, set `VACUA_INTAKE_TOKEN` to the token
+      the audit intake expects. Keep it secret.
+    - Worked: The **Start audit** action sends the request with a bearer
+      token, and the audit poll workflow checks status every 15 minutes.
+    - Check if it fails: An empty or invalid token keeps request intake, the
+      Start audit action and audit polling off with no network call.

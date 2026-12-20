@@ -37,6 +37,18 @@ request shows its last intake outcome: sent, failed with the HTTP status code
 only, or off because the token is not set. It also shows the time of the last
 try. Older rows without an outcome show "not recorded".
 
+## Audit chain
+
+After a paid request is saved, the owner page shows **Start audit** for rows
+that have not started. The form needs the owner session token. With
+`VACUA_INTAKE_URL` and `VACUA_INTAKE_TOKEN` both set, it marks the row queued
+and calls the audit intake after the response; without both it says
+`The audit runner is not set up yet` and changes nothing. The polling
+workflow `.github/workflows/audit-poll.yml` runs every 15 minutes, saves the
+status, mails the customer report link once, and mails Jermont one plain
+failure with the reason and run link. The exact contract and settings are in
+[docs/audits/audit-intake.md](audits/audit-intake.md).
+
 ## Export service requests
 
 `scripts/export_requests.py` writes saved service requests to one private CSV
@@ -99,7 +111,8 @@ See `docs/audits/export-hardening.md` for the export safety audit.
 | `VACUA_EMAIL_PROVIDER` | no | `resend` | the mail provider name. Use `log` for local runs. |
 | `VACUA_EMAIL_LOG` | no | empty | file path for the log mailer. If empty, log lines go to standard output. |
 | `VACUA_OWNER_TOKEN` | no | empty | 32+ characters, opens the private `/owner` page. The blueprint generates it. |
-| `VACUA_INTAKE_TOKEN` | no | empty | GitHub token for service request intake. Empty keeps intake off. The token is not set yet; Jermont sets it in Render. Keep it secret. |
+| `VACUA_INTAKE_URL` | no | empty | audit intake endpoint address. Empty keeps request intake, Start audit and audit polling off. Jermont sets it; see `docs/audits/audit-intake.md`. |
+| `VACUA_INTAKE_TOKEN` | no | empty | GitHub token for service request intake and bearer token for the audit intake. Empty keeps intake and Start audit off. Jermont sets it in Render and GitHub Actions secrets. Keep it secret. |
 | `VACUA_INTAKE_REPO` | no | `KingVacua/pre-push-audit` | repository that receives one dispatch for each valid saved service request. |
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app agree.

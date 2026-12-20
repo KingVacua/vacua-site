@@ -404,6 +404,7 @@ def _step_settings(root: Path, source_env: dict[str, str], base: str, db_path: P
         "VACUA_TRUSTED_PROXY": "yes",
         "VACUA_EMAIL_PROVIDER": "log",
         "VACUA_EMAIL_LOG": str(mail_log),
+        "VACUA_INTAKE_URL": "",
         "VACUA_INTAKE_TOKEN": "",
     }
     entries: dict[str, dict] = {}

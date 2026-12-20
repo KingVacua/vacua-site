@@ -116,6 +116,13 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists intake_state text not null default ''",
     "alter table service_requests add column if not exists intake_code text not null default ''",
     "alter table service_requests add column if not exists intake_attempted_at timestamptz",
+    "alter table service_requests add column if not exists audit_status text not null default 'not_started'",
+    "alter table service_requests add column if not exists audit_updated_at timestamptz",
+    "alter table service_requests add column if not exists audit_run_url text not null default ''",
+    "alter table service_requests add column if not exists audit_report_url text not null default ''",
+    "alter table service_requests add column if not exists audit_reason text not null default ''",
+    "alter table service_requests add column if not exists audit_report_mailed_at timestamptz",
+    "alter table service_requests add column if not exists audit_failure_notified_at timestamptz",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -352,6 +359,13 @@ SQLITE_SCHEMA = {
         "intake_state": "text",
         "intake_code": "text",
         "intake_attempted_at": "text",
+        "audit_status": "text",
+        "audit_updated_at": "text",
+        "audit_run_url": "text",
+        "audit_report_url": "text",
+        "audit_reason": "text",
+        "audit_report_mailed_at": "text",
+        "audit_failure_notified_at": "text",
     },
 }
 
@@ -384,6 +398,13 @@ POSTGRES_SCHEMA = {
         "intake_state": "text",
         "intake_code": "text",
         "intake_attempted_at": "time",
+        "audit_status": "text",
+        "audit_updated_at": "time",
+        "audit_run_url": "text",
+        "audit_report_url": "text",
+        "audit_reason": "text",
+        "audit_report_mailed_at": "time",
+        "audit_failure_notified_at": "time",
     },
 }
 
@@ -792,6 +813,38 @@ def _sqlite_ensure_service_columns(conn) -> None:
         if "intake_attempted_at" not in columns:
             cur.execute(
                 "alter table service_requests add column intake_attempted_at text"
+            )
+        if "audit_status" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_status"
+                " text not null default 'not_started'"
+            )
+        if "audit_updated_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_updated_at text"
+            )
+        if "audit_run_url" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_run_url"
+                " text not null default ''"
+            )
+        if "audit_report_url" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_report_url"
+                " text not null default ''"
+            )
+        if "audit_reason" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_reason"
+                " text not null default ''"
+            )
+        if "audit_report_mailed_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_report_mailed_at text"
+            )
+        if "audit_failure_notified_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column audit_failure_notified_at text"
             )
 
 
@@ -1715,7 +1768,8 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
                 cur.execute(
                     "select id, name, email, repository, note, owner_note,"
                     " handled_at, created_at, verified, mail_status,"
-                    " intake_state, intake_code, intake_attempted_at"
+                    " intake_state, intake_code, intake_attempted_at,"
+                    " audit_status, audit_updated_at, audit_run_url"
                     " from service_requests"
                     " order by created_at desc, id desc limit %s",
                     (page_limit,),
@@ -1727,7 +1781,7 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         raise RuntimeError(STORE_READ_ERROR) from None
     items = []
     for row in rows:
-        if row is None or len(row) < 13:
+        if row is None or len(row) < 16:
             raise RuntimeError("a stored record could not be read")
         try:
             row_id = int(row[0])
@@ -1747,6 +1801,19 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         intake_code = _stored_text(row[11], 3)
         if intake_code and (not intake_code.isdigit() or len(intake_code) != 3):
             raise RuntimeError("a stored record could not be read")
+        audit_status = _stored_text(row[13], 16)
+        if audit_status not in ("", "not_started", "queued", "running", "ready", "failed"):
+            raise RuntimeError("a stored record could not be read")
+        if audit_status == "":
+            audit_status = "not_started"
+        audit_labels = {
+            "not_started": "Not started",
+            "queued": "Queued",
+            "running": "Running",
+            "ready": "Ready",
+            "failed": "Failed",
+        }
+        audit_run_url = _stored_text(row[15], 2048)
         items.append(
             {
                 "id": row_id,
@@ -1762,6 +1829,10 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
                 "intake_state": intake_state,
                 "intake_code": intake_code,
                 "intake_attempted_at": _date_time_text(row[12]),
+                "audit_status": audit_status,
+                "audit_label": audit_labels[audit_status],
+                "audit_updated_at": _date_time_text(row[14]),
+                "audit_run_url": audit_run_url,
             }
         )
     return items
@@ -1821,6 +1892,219 @@ def set_service_request_intake(
         raise
     except Exception:
         raise RuntimeError("the store could not be updated") from None
+
+
+def claim_service_request_for_audit(request_id: int) -> dict | None:
+    """Atomically mark one unstarted request queued and return its fields."""
+    if not enabled():
+        return None
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set audit_status = 'queued',"
+                    " audit_updated_at = %s"
+                    " where id = %s and audit_status in ('not_started', '')",
+                    (_now(), wanted_id),
+                )
+                changed = cur.rowcount
+                if changed != 1:
+                    conn.commit()
+                    return None
+                cur.execute(
+                    "select name, email, repository from service_requests"
+                    " where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+            conn.commit()
+    except Exception:
+        return None
+    if row is None or len(row) < 3:
+        return None
+    return {
+        "id": wanted_id,
+        "name": row[0],
+        "email": row[1],
+        "repository": row[2],
+    }
+
+
+def set_service_request_audit_outcome(
+    request_id: int,
+    status: str,
+    run_url: str = "",
+    report_url: str = "",
+    reason: str = "",
+) -> bool:
+    """Save one audit status, link or reason when the row changes."""
+    if not enabled():
+        return False
+    clean_status = str(status or "").strip().lower()
+    if clean_status not in ("queued", "running", "ready", "failed"):
+        return False
+    clean_run = str(run_url or "").strip()
+    clean_report = str(report_url or "").strip()
+    clean_reason = " ".join(str(reason or "").split())[:500]
+    if (
+        not _valid_text(clean_run, 2048)
+        or not _valid_text(clean_report, 2048)
+        or not _valid_text(clean_reason, 500)
+    ):
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select audit_status, audit_run_url, audit_report_url,"
+                    " audit_reason from service_requests where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+                if row is None or len(row) < 4:
+                    conn.commit()
+                    return False
+                old_status = row[0] if row[0] in ("", "not_started") else row[0]
+                if old_status == "":
+                    old_status = "not_started"
+                old_run = row[1] or ""
+                old_report = row[2] or ""
+                old_reason = row[3] or ""
+                next_run = clean_run or old_run
+                next_report = clean_report or old_report
+                next_reason = clean_reason if clean_status == "failed" else ""
+                if (
+                    old_status == clean_status
+                    and old_run == next_run
+                    and old_report == next_report
+                    and old_reason == next_reason
+                ):
+                    conn.commit()
+                    return False
+                cur.execute(
+                    "update service_requests set audit_status = %s,"
+                    " audit_updated_at = %s, audit_run_url = %s,"
+                    " audit_report_url = %s, audit_reason = %s"
+                    " where id = %s",
+                    (
+                        clean_status,
+                        _now(),
+                        next_run,
+                        next_report,
+                        next_reason,
+                        wanted_id,
+                    ),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def service_requests_needing_audit_poll() -> list[dict]:
+    """Return bounded audit rows that need a status check or one mail."""
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, email, repository, audit_status,"
+                    " audit_run_url, audit_report_url, audit_reason,"
+                    " audit_report_mailed_at, audit_failure_notified_at"
+                    " from service_requests"
+                    " where audit_status in ('queued', 'running')"
+                    " or (audit_status = 'ready'"
+                    " and audit_report_mailed_at is null)"
+                    " or (audit_status = 'failed'"
+                    " and audit_failure_notified_at is null)"
+                    " order by id limit 100"
+                )
+                rows = cur.fetchall()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
+    items = []
+    for row in rows:
+        if row is None or len(row) < 10:
+            raise RuntimeError("a stored record could not be read")
+        try:
+            row_id = int(row[0])
+        except (TypeError, ValueError, OverflowError):
+            raise RuntimeError("a stored record could not be read") from None
+        status = _stored_text(row[4], 16)
+        if status not in ("queued", "running", "ready", "failed"):
+            raise RuntimeError("a stored record could not be read")
+        items.append(
+            {
+                "id": row_id,
+                "name": _stored_text(row[1], limits.REQUEST_NAME_MAX_LENGTH, required=True),
+                "email": _stored_text(row[2], limits.REQUEST_EMAIL_MAX_LENGTH, required=True),
+                "repository": _stored_text(
+                    row[3], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+                ),
+                "audit_status": status,
+                "audit_run_url": _stored_text(row[5], 2048),
+                "audit_report_url": _stored_text(row[6], 2048),
+                "audit_reason": _stored_text(row[7], 500),
+                "audit_report_mailed_at": row[8],
+                "audit_failure_notified_at": row[9],
+            }
+        )
+    return items
+
+
+def mark_service_request_audit_report_mailed(request_id: int) -> bool:
+    """Record the one customer report mail time. Return False if already set."""
+    if not enabled():
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set audit_report_mailed_at = %s"
+                    " where id = %s and audit_report_mailed_at is null",
+                    (_now(), int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def mark_service_request_audit_failure_notified(request_id: int) -> bool:
+    """Record the one owner failure mail time. Return False if already set."""
+    if not enabled():
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set audit_failure_notified_at = %s"
+                    " where id = %s and audit_failure_notified_at is null",
+                    (_now(), int(request_id)),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
 
 
 def set_service_request_owner_note(request_id: int, note: str) -> bool:

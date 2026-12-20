@@ -38,6 +38,7 @@ CHECK_ENV = {
     "RESEND_API_KEY": "re_check",
     "VACUA_EMAIL_PROVIDER": "log",
     "VACUA_OWNER_TOKEN": "phone-owner-token-0123456789abcdef",
+    "VACUA_INTAKE_URL": "",
     "VACUA_INTAKE_TOKEN": "",
     "VACUA_BASE_URL": "http://testserver",
     "VACUA_FORM_HOURLY_LIMIT": "1000",

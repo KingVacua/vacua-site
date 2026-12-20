@@ -20,6 +20,8 @@ FORM_FIELD = "owner_form"
 DONE_LINES = {
     "handled": "Request marked handled.",
     "note": "Note saved.",
+    "audit_started": "Audit started.",
+    "audit_unset": "The audit runner is not set up yet",
 }
 
 
