@@ -1,0 +1,65 @@
+# Purpose: Check domain cutover every 6 hours and content freshness every day.
+# State: live
+name: domain cutover
+
+on:
+  schedule:
+    - cron: "7 */6 * * *"
+    - cron: "29 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutover
+  cancel-in-progress: false
+
+jobs:
+  cutover:
+    if: github.event_name != 'schedule' || github.event.schedule == '7 */6 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Check domain cutover and update the Domain cutover issue
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          VACUA_EMAIL_SENDER: ${{ secrets.VACUA_EMAIL_SENDER }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: python scripts/cutover_check.py
+
+  freshness:
+    if: github.event_name != 'schedule' || github.event.schedule == '29 7 * * *'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements.txt
+      - name: Check content freshness and update the Freshness issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: python scripts/freshness.py
