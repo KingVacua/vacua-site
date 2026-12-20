@@ -123,6 +123,8 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists audit_reason text not null default ''",
     "alter table service_requests add column if not exists audit_report_mailed_at timestamptz",
     "alter table service_requests add column if not exists audit_failure_notified_at timestamptz",
+    "alter table service_requests add column if not exists status_key_hash text not null default ''",
+    "alter table service_requests add column if not exists status_link_mailed_at timestamptz",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -366,6 +368,8 @@ SQLITE_SCHEMA = {
         "audit_reason": "text",
         "audit_report_mailed_at": "text",
         "audit_failure_notified_at": "text",
+        "status_key_hash": "text",
+        "status_link_mailed_at": "text",
     },
 }
 
@@ -405,6 +409,8 @@ POSTGRES_SCHEMA = {
         "audit_reason": "text",
         "audit_report_mailed_at": "time",
         "audit_failure_notified_at": "time",
+        "status_key_hash": "text",
+        "status_link_mailed_at": "time",
     },
 }
 
@@ -845,6 +851,15 @@ def _sqlite_ensure_service_columns(conn) -> None:
         if "audit_failure_notified_at" not in columns:
             cur.execute(
                 "alter table service_requests add column audit_failure_notified_at text"
+            )
+        if "status_key_hash" not in columns:
+            cur.execute(
+                "alter table service_requests add column status_key_hash"
+                " text not null default ''"
+            )
+        if "status_link_mailed_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column status_link_mailed_at text"
             )
 
 
@@ -2107,6 +2122,124 @@ def mark_service_request_audit_failure_notified(request_id: int) -> bool:
         return False
 
 
+def _status_key_hash(value) -> str:
+    text = _stored_text(value, 64)
+    if not text:
+        return ""
+    if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
+        raise RuntimeError("a stored record could not be read")
+    return text
+
+
+def service_request_by_status_key(key_hash: str) -> dict | None:
+    """Return only the public status fields for one stored key hash."""
+    if not enabled():
+        return None
+    if (
+        not isinstance(key_hash, str)
+        or len(key_hash) != 64
+        or any(ch not in "0123456789abcdef" for ch in key_hash)
+    ):
+        return None
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select repository, audit_status, audit_updated_at,"
+                    " created_at, audit_report_url from service_requests"
+                    " where status_key_hash = %s limit 1",
+                    (key_hash,),
+                )
+                row = cur.fetchone()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
+    if row is None:
+        return None
+    if len(row) < 5:
+        raise RuntimeError("a stored record could not be read")
+    status = _stored_text(row[1], 16)
+    if status == "":
+        status = "not_started"
+    if status not in ("not_started", "queued", "running", "ready", "failed"):
+        raise RuntimeError("a stored record could not be read")
+    changed_day = _date_only(row[2]) or _date_only(row[3])
+    if not changed_day:
+        raise RuntimeError("a stored record could not be read")
+    return {
+        "repository": _stored_text(
+            row[0], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+        ),
+        "audit_status": status,
+        "changed_day": changed_day,
+        "report_url": _stored_text(row[4], 2048),
+    }
+
+
+def service_request_status_link_state(request_id: int) -> dict | None:
+    """Read one request's key hash and one-mail time for the link mail."""
+    if not enabled():
+        return None
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select email, repository, status_key_hash,"
+                    " status_link_mailed_at from service_requests where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+    except RuntimeError:
+        raise
+    except Exception:
+        raise RuntimeError(STORE_READ_ERROR) from None
+    if row is None:
+        return None
+    if len(row) < 4:
+        raise RuntimeError("a stored record could not be read")
+    return {
+        "email": _stored_text(
+            row[0], limits.REQUEST_EMAIL_MAX_LENGTH, required=True
+        ),
+        "repository": _stored_text(
+            row[1], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
+        ),
+        "status_key_hash": _status_key_hash(row[2]),
+        "status_link_mailed_at": row[3],
+    }
+
+
+def mark_service_request_status_link_mailed(request_id: int) -> bool:
+    """Record the one status link mail time. Return False if already set."""
+    if not enabled():
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set status_link_mailed_at = %s"
+                    " where id = %s and status_link_mailed_at is null",
+                    (_now(), wanted_id),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
 def set_service_request_owner_note(request_id: int, note: str) -> bool:
     """Set owner_note only. Return False when missing, bad text or failed."""
     if not enabled():
@@ -2139,6 +2272,7 @@ def add_service_request_with_id(
     note: str = "",
     verified: bool = True,
     mail_status: str = "",
+    status_key_hash: str = "",
 ) -> tuple[str, int | None]:
     """Save one service request and return its status and stored row id."""
     if not enabled():
@@ -2153,6 +2287,14 @@ def add_service_request_with_id(
             note, limits.REQUEST_NOTE_MAX_LENGTH, allow_newlines=True
         )
         or not _valid_text(mail_status, 100)
+        or not _valid_text(status_key_hash, 64)
+        or (
+            status_key_hash
+            and (
+                len(status_key_hash) != 64
+                or any(ch not in "0123456789abcdef" for ch in status_key_hash)
+            )
+        )
     ):
         return "bad", None
     try:
@@ -2163,10 +2305,19 @@ def add_service_request_with_id(
                 cur.execute(
                     "insert into service_requests"
                     " (name, email, repository, note, created_at, verified,"
-                    " mail_status)"
-                    " values (%s, %s, %s, %s, %s, %s, %s)"
+                    " mail_status, status_key_hash)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s)"
                     " returning id",
-                    (name, email, repository, note, now, bool(verified), mail_status),
+                    (
+                        name,
+                        email,
+                        repository,
+                        note,
+                        now,
+                        bool(verified),
+                        mail_status,
+                        status_key_hash,
+                    ),
                 )
                 row = cur.fetchone()
             conn.commit()
@@ -2184,6 +2335,7 @@ def add_service_request(
     note: str = "",
     verified: bool = True,
     mail_status: str = "",
+    status_key_hash: str = "",
 ) -> str:
     """Save one service request. Returns "ok" or "offline"."""
     status, _request_id = add_service_request_with_id(
@@ -2193,6 +2345,7 @@ def add_service_request(
         note,
         verified=verified,
         mail_status=mail_status,
+        status_key_hash=status_key_hash,
     )
     return status
 

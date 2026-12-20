@@ -117,12 +117,21 @@ def test_request_sends_owner_and_visitor_mail(site):
     assert answer.text == CONTENT["services"]["sent"]
     assert len(request_rows(db_path)) == 1
     records = read_log(log_path)
-    assert len(records) == 2
-    by_to = {record["to"]: record for record in records}
-    owner = by_to[OWNER]
-    visitor = by_to[REQUEST["email"]]
+    assert len(records) == 3
     owner_template = CONTENT["email"]["request_owner"]
     visitor_template = CONTENT["email"]["request_visitor"]
+    owner = next(record for record in records if record["to"] == OWNER)
+    visitor = next(
+        record
+        for record in records
+        if record["to"] == REQUEST["email"]
+        and record["subject"] == visitor_template["subject"].format(**REQUEST)
+    )
+    status_link = next(
+        record
+        for record in records
+        if record["to"] == REQUEST["email"] and record is not visitor
+    )
 
     assert owner["from"] == SENDER
     assert owner["subject"] == owner_template["subject"].format(**REQUEST)
@@ -142,6 +151,9 @@ def test_request_sends_owner_and_visitor_mail(site):
         r"\b(?:within|hour|hours|day|days|week|weeks|minute|minutes)\b",
         visitor_text,
     )
+    assert "/status/" in status_link["text"]
+    assert "/status/" in status_link["html"]
+    assert status_link["subject"].strip()
     for record in records:
         assert record["subject"].strip()
         assert record["text"].strip()
@@ -168,19 +180,26 @@ def test_owner_address_comes_from_setting_and_falls_back_to_sender(site, monkeyp
     assert second_answer.status_code == 200
 
     records = read_log(log_path)
-    assert len(records) == 4
+    assert len(records) == 6
     assert records[0]["to"] == OWNER
-    assert records[2]["to"] == SENDER
+    assert records[3]["to"] == SENDER
     assert records[1]["to"] == REQUEST["email"]
-    assert records[3]["to"] == REQUEST["email"]
+    assert records[2]["to"] == REQUEST["email"]
+    assert records[4]["to"] == REQUEST["email"]
+    assert records[5]["to"] == REQUEST["email"]
+    assert "/status/" in records[2]["text"]
+    assert "/status/" in records[5]["text"]
 
 
 def test_mail_failure_keeps_request_and_normal_answer(site, monkeypatch, caplog):
     client, db_path, log_path, _clock = site
     original = emailer.SENDERS["log"]
+    visitor_subject = CONTENT["email"]["request_visitor"]["subject"].format(
+        **REQUEST
+    )
 
     def fail_visitor(to, message):
-        if to == REQUEST["email"]:
+        if to == REQUEST["email"] and message.get("subject") == visitor_subject:
             raise OSError("relay refused " + REQUEST["email"])
         return original(to, message)
 
@@ -203,8 +222,10 @@ def test_mail_failure_keeps_request_and_normal_answer(site, monkeypatch, caplog)
         )
     ]
     records = read_log(log_path)
-    assert len(records) == 1
+    assert len(records) == 2
     assert records[0]["to"] == OWNER
+    assert records[1]["to"] == REQUEST["email"]
+    assert "/status/" in records[1]["text"]
     messages = [record.getMessage() for record in caplog.records]
     failed = [line for line in messages if "mail failed" in line]
     assert len(failed) == 1
@@ -224,7 +245,7 @@ def test_repeat_same_email_and_repository_sends_one_pair(site):
         follow_redirects=False,
     )
     assert first.status_code == 200
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 3
     assert len(request_rows(db_path)) == 1
 
     clock["now"] = START + timedelta(minutes=5)
@@ -236,7 +257,7 @@ def test_repeat_same_email_and_repository_sends_one_pair(site):
     assert repeat.status_code == 200
     assert repeat.text == CONTENT["services"]["sent"]
     assert len(request_rows(db_path)) == 2
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 4
 
     clock["now"] = START + timedelta(minutes=5, seconds=1)
     other = {**REQUEST, "repository": "https://example.org/example-org/other-app"}
@@ -247,7 +268,7 @@ def test_repeat_same_email_and_repository_sends_one_pair(site):
     )
     assert different.status_code == 200
     assert len(request_rows(db_path)) == 3
-    assert len(read_log(log_path)) == 4
+    assert len(read_log(log_path)) == 7
 
     clock["now"] = START + timedelta(seconds=limits.REQUEST_MAIL_WINDOW_SECONDS + 1)
     after = client.post(
@@ -257,7 +278,7 @@ def test_repeat_same_email_and_repository_sends_one_pair(site):
     )
     assert after.status_code == 200
     assert len(request_rows(db_path)) == 4
-    assert len(read_log(log_path)) == 6
+    assert len(read_log(log_path)) == 10
 
 
 def test_request_messages_have_no_internal_words_or_outside_links():

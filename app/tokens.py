@@ -22,6 +22,7 @@ import time
 PURPOSE = "confirm"
 TTL_SECONDS = 48 * 3600
 LEAVE_TOKEN_BYTES = 32
+STATUS_KEY_BYTES = 32
 MAX_TOKEN_LENGTH = 4096
 
 
@@ -90,6 +91,11 @@ def parse(token: str, now: float | None = None) -> tuple[str, int]:
 def make_leave_token() -> str:
     """Return one long random token for a removal link."""
     return secrets.token_urlsafe(LEAVE_TOKEN_BYTES)
+
+
+def make_status_key() -> str:
+    """Return one long random key for a private audit status page."""
+    return secrets.token_urlsafe(STATUS_KEY_BYTES)
 
 
 def fingerprint(token: str) -> str:

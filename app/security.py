@@ -229,6 +229,7 @@ class SecurityHeadersMiddleware:
         path = str(scope.get("path", "") or "")
         is_static = path.startswith("/static/")
         is_owner = path == "/owner" or path.startswith("/owner/")
+        is_status = path == "/status" or path.startswith("/status/")
         secure = scope_is_secure(scope)
         response_started = False
 
@@ -245,7 +246,7 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
-                if is_owner or has_set_cookie or path in NO_STORE_PATHS:
+                if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA
                 elif is_static:
@@ -254,7 +255,7 @@ class SecurityHeadersMiddleware:
                     headers["Cache-Control"] = PAGE_CACHE_CONTROL
                 if secure:
                     headers["Strict-Transport-Security"] = STRICT_TRANSPORT_SECURITY
-                if is_owner:
+                if is_owner or is_status:
                     headers["X-Robots-Tag"] = OWNER_ROBOTS_HEADER
             await send(message)
 

@@ -181,3 +181,7 @@ at fault. When the site answers again, it closes that issue.
       token, and the audit poll workflow checks status every 15 minutes.
     - Check if it fails: An empty or invalid token keeps request intake, the
       Start audit action and audit polling off with no network call.
+
+The private customer status page is at `/status/<key>`. Each accepted service
+request mails its one private link to the customer; no setting is needed. See
+[docs/audits/status-page.md](docs/audits/status-page.md).

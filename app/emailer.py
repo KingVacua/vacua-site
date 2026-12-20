@@ -179,6 +179,7 @@ def _scrub(text, recipient: str = "") -> str:
             if target and target not in (":memory:", "/:memory:"):
                 value = value.replace(target, "[path]")
     value = re.sub(r"(?i)\b(?:postgres(?:ql)?|mysql|redis)://[^\s'\"<>]+", "[path]", value)
+    value = re.sub(r"(?i)(/status/)[^\s'\"<>]+", r"\1[redacted]", value)
     value = re.sub(r"(?<![\w:])/(?:[\w.-]+/)+[\w.-]+", "[path]", value)
     value = re.sub(r"[\w.+-]+@[\w.-]+", "[address]", value)
     key = api_key()
@@ -511,6 +512,49 @@ def send_audit_report(to: str, repository: str, report_url: str) -> str:
     status, info = _deliver(to, message)
     if status != "sent":
         log_failure("audit report", info.get("error", ""), info.get("status_code"))
+    return status
+
+
+def send_status_link(to: str, repository: str, status_url: str) -> str:
+    """Send the one customer mail with the private status page link."""
+    link = _audit_link(status_url)
+    link_path = urllib.parse.urlsplit(link).path if link else ""
+    link_key = link_path[len("/status/") :] if link_path.startswith("/status/") else ""
+    if not link_key or "/" in link_key:
+        log_failure("status link", "bad status link")
+        return "failed"
+    try:
+        clean_repo = _clean_request_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, True, False
+        )
+    except ValueError:
+        log_failure("status link", "bad repository")
+        return "failed"
+    safe_repo = html_lib.escape(clean_repo, quote=True)
+    safe_link = html_lib.escape(link, quote=True)
+    message = _clean_message(
+        {
+            "subject": "Your audit status link for " + clean_repo[:160],
+            "text": (
+                "Your audit request for %s was accepted.\n\n"
+                "Use this private link to see where your audit stands:\n%s\n\n"
+                "Keep this link private. Do not share it.\n" % (clean_repo, link)
+            ),
+            "html": (
+                "<p>Your audit request for %s was accepted.</p>"
+                "<p>Use this private link to see where your audit stands:</p>"
+                '<p><a href="%s">Open your audit status</a></p>'
+                "<p>Keep this link private. Do not share it.</p>"
+                % (safe_repo, safe_link)
+            ),
+        }
+    )
+    if message is None:
+        log_failure("status link", "bad message")
+        return "failed"
+    status, info = _deliver(to, message)
+    if status != "sent":
+        log_failure("status link", info.get("error", ""), info.get("status_code"))
     return status
 
 

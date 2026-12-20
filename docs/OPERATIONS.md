@@ -49,6 +49,15 @@ status, mails the customer report link once, and mails Jermont one plain
 failure with the reason and run link. The exact contract and settings are in
 [docs/audits/audit-intake.md](audits/audit-intake.md).
 
+The private customer status page is at `GET /status/<key>`. Each accepted
+request stores a 32-byte random key hashed in `status_key_hash` and mails its
+private link once, marked by `status_link_mailed_at`. The page shows only the
+repository name, one short status word, the last changed day and a report link
+when ready. Wrong, missing, old or revoked keys and store errors all show the
+same plain 404 page; the poll never creates a key for an old row. The key is
+redacted from access logs and excluded from backups. See
+[docs/audits/status-page.md](audits/status-page.md).
+
 ## Export service requests
 
 `scripts/export_requests.py` writes saved service requests to one private CSV

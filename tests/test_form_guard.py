@@ -291,7 +291,7 @@ def test_real_service_request_uses_the_form_and_is_unchanged(guard_site):
     assert answer.text == CONTENT["services"]["sent"]
     rows = read_rows(db_path, "select verified, mail_status from service_requests")
     assert rows == [(1, "")]
-    assert mail_count(log_path) == 2
+    assert mail_count(log_path) == 3
     assert "Unverified entries: 0" in owner_page(client)
 
 

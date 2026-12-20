@@ -329,6 +329,16 @@ def _public_state_pages(client, app_main, store, tokens) -> list[Page]:
     ):
         raise RuntimeError("could not seed the leave token")
     add("leave result: removed", "/leave?token=" + leave_token)
+    status_key = tokens.make_status_key()
+    status, status_id = store.add_service_request_with_id(
+        "Phone Reader",
+        "phone-status@example.com",
+        "https://example.org/example-org/sample-app",
+        "",
+        status_key_hash=tokens.fingerprint(status_key),
+    )
+    if status == "ok" and status_id is not None:
+        add("page: /status/<key>", "/status/" + status_key)
     return pages
 
 

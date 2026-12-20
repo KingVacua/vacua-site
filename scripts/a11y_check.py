@@ -1260,6 +1260,16 @@ def _public_state_pages(
         ):
             raise RuntimeError("could not seed the leave token")
         add("leave result: removed", "/leave?token=" + leave_token, "status")
+        status_key = tokens.make_status_key()
+        status, status_id = store.add_service_request_with_id(
+            "A11y Reader",
+            "a11y-status@example.com",
+            "https://example.org/example-org/sample-app",
+            "",
+            status_key_hash=tokens.fingerprint(status_key),
+        )
+        if status == "ok" and status_id is not None:
+            add("page: /status/<key>", "/status/" + status_key)
     except Exception as error:  # noqa: BLE001 - report instead of skipping
         errors.append(
             "FAIL: page=leave result: removed could not be loaded: %s"
