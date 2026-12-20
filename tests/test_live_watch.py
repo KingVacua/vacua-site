@@ -232,6 +232,31 @@ def test_two_failed_checks_open_one_issue_with_time_address_and_status(fake_serv
     assert "HTTP 503" in issue["body"]
 
 
+def test_not_pointed_issue_says_plain_fix_and_is_not_a_page_failure(fake_server):
+    lines = []
+    status = watch.run(
+        env=env_for(fake_server),
+        out=lines.append,
+        interval=0,
+        health=lambda base_url, timeout: (
+            False,
+            "no answer within 10 seconds",
+        ),
+        launch_path=ROOT / "missing-launch.md",
+        now=lambda: "2026-12-17T03:30:00Z",
+    )
+
+    assert status == 1, lines
+    assert len(fake_server.issues) == 1
+    issue = fake_server.issues[0]
+    assert issue["title"] == watch.ISSUE_TITLE
+    assert not issue["title"].startswith(watch.PAGE_ISSUE_PREFIX)
+    body = issue["body"]
+    assert "The domain is not pointed at the site yet, see docs/DNS.md." in body
+    assert "public page" not in body.lower()
+    assert "Site page did not answer" not in body
+
+
 def test_a_second_down_run_adds_no_new_issue(fake_server):
     fake_server.mode = "down"
     env = env_for(fake_server)
@@ -417,6 +442,8 @@ def test_broken_page_opens_issue_naming_the_page(fake_server):
     assert "Time: 2026-12-17T04:00:00Z" in issue["body"]
     assert "Address: %s" % fake_server.base_url in issue["body"]
     assert "- /services: HTTP 500" in issue["body"]
+    assert "docs/DNS.md" not in issue["body"]
+    assert "public pages" in issue["body"]
     assert fake_server.page_requests.count("/services") == 2
     for path in watch.PUBLIC_PATHS:
         expected = 2 if path == "/services" else 1

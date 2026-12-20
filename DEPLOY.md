@@ -79,6 +79,8 @@ or the list is lost, confirmed rows included. Step 14 covers this.
      to this address.
    - **If it fails:** Links point to the wrong host. Use only `https://` and
      the host, with no path or query, then save.
+   - **Custom domain:** Follow [docs/DNS.md](docs/DNS.md) for the phone steps,
+     then run `python scripts/dns_check.py` until both names say `correct`.
 
 7. **Deploy.**
    - **Do:** Click **Manual Deploy**, then **Deploy latest commit**. Saving an

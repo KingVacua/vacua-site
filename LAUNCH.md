@@ -18,6 +18,11 @@ needs no outside network. On failure it prints one plain line. On success it
 ends with the list of what still needs Jermont. See
 [docs/audits/launch-rehearsal.md](docs/audits/launch-rehearsal.md).
 
+The domain steps are in [docs/DNS.md](docs/DNS.md). Run
+`python scripts/dns_check.py` to check the DNS records instead of judging by
+eye. The audit for the DNS guide and checker is in
+[docs/audits/dns-guide.md](docs/audits/dns-guide.md).
+
 The live site watches itself through `.github/workflows/live-watch.yml`. In
 GitHub, open **Settings → Secrets and variables → Actions → Variables** and add
 a repository variable named `VACUA_BASE_URL` with the live site address from
@@ -85,12 +90,17 @@ at fault. When the site answers again, it closes that issue.
      spaces.
 
 9. **Point the domain.** <!-- item: domain -->
-   - Do: Point your domain to the Render web service. Make `site.domain` in
-     `app/content.py` match its host.
-   - Worked: Your domain answers and the site domain line matches the host
-     in `VACUA_BASE_URL`.
-   - Check if it fails: Check the Render custom domain and that both names
-     are the same host.
+   - Do: Follow [docs/DNS.md](docs/DNS.md) on your phone to point
+     `vacuainterval.com` at the Render web service and delete any parking
+     record. Make `site.domain` in `app/content.py` match its host. If
+     iFreeDomains has no DNS editor, use the support message or Cloudflare
+     steps in docs/DNS.md.
+   - Worked: `python scripts/dns_check.py` exits 0 and prints `correct` for
+     both `vacuainterval.com` and `www.vacuainterval.com`, and the site domain
+     line matches the host in `VACUA_BASE_URL`.
+   - Check if it fails: Run `python scripts/dns_check.py` and read the line for
+     each name. It says `no record yet`, `registrar parking page`, or `wrong
+     address`. Fix that record as docs/DNS.md says, wait, and run it again.
 
 10. **Move the database to a paid plan.** <!-- item: paid-database -->
     - Do: In Render, change `vacua-waitlist` to a paid plan. In `render.yaml`,
