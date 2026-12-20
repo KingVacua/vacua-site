@@ -48,6 +48,20 @@ runs daily at 15:37 UTC and by hand from
 `.github/workflows/launch-readiness.yml` with the built-in token and no new
 secrets. See [docs/audits/launch-readiness.md](docs/audits/launch-readiness.md).
 
+## Store integrity
+
+`scripts/store_integrity.py --rehearsal` proves the real backup and restore
+round trip in two temporary SQLite databases with sample rows, with no live
+site and no secrets. `scripts/store_integrity.py --live` checks the owner
+export against the schema and value bounds, compares the newest backup with
+the live rows, and restores it into a temporary database. It updates one
+GitHub issue titled `Store integrity` in place with the rows `schema`, `row
+invariants`, `backup freshness`, `restore round trip` and `rehearsal result`.
+Both modes print no secret or customer email, so the output is safe to paste
+into an issue. The workflow `.github/workflows/store-integrity.yml` runs daily
+at 16:11 UTC, by hand, and on pull requests for the rehearsal only. See
+[docs/audits/store-integrity.md](docs/audits/store-integrity.md).
+
 ## Keyboard and screen-reader visitors
 
 Every page has a skip link to the main content, one main heading and one main

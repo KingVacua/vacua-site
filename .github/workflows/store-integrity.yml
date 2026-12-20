@@ -1,0 +1,63 @@
+# Purpose: Rehearse backup and restore, check the live store and keep one issue.
+# State: live
+name: store integrity
+
+on:
+  schedule:
+    - cron: "11 16 * * *"
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-integrity-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rehearsal:
+    name: Rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements.txt
+      - name: Run clean rehearsal
+        run: python scripts/store_integrity.py --rehearsal
+
+  live:
+    name: Live checks
+    if: github.event_name != 'pull_request'
+    needs: rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements.txt
+      - name: Check live store and update the Store integrity issue
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: python scripts/store_integrity.py --live
