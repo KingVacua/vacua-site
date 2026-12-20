@@ -161,6 +161,19 @@ name, exits non-zero until both records are right, and reads the Render target
 from `DEPLOY.md`. Add `--json` for a machine copy. See
 [docs/audits/dns-guide.md](audits/dns-guide.md) for the DNS guide audit.
 
+## Public words check
+
+Run `python scripts/public_words_check.py` before deploy. It starts the app
+with the test client, requests every public route and result page, and fails
+when public text, headers or assets show an internal word, marker, host, env
+name, token shape, file name or issue number. The current run checks 123
+public items as the first of the 11 checks in `scripts/site_check.py`.
+
+Allowances live in `scripts/public_words_allow.json`. Each entry needs the
+exact word, route and one-line reason. The check fails when a reason is missing
+or when an allowance no longer matches anything. See
+`docs/audits/public-words.md` for the routes, banned groups and rules.
+
 ## Public link check
 
 Run `python scripts/link_check.py` after a route, template or static file

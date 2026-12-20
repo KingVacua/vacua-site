@@ -238,17 +238,23 @@ def direction_findings(
 
 
 def banned_findings(
-    content: dict, rendered: list[tuple[str, str, str]]
+    content: dict,
+    rendered: list[tuple[str, str, str]],
+    allow_entries=None,
 ) -> list[tuple[str, str, str]]:
     findings: list[tuple[str, str, str]] = []
-    for _label, page_name, html in rendered:
-        for word in public_words_check.find_banned_words(html):
+    for label, page_name, html in rendered:
+        for word in public_words_check.find_banned_words(
+            html, allow_entries, label
+        ):
             key = _key_with_word(content, page_name, word)
             finding = (page_name, key, "banned word: %s" % word)
             if finding not in findings:
                 findings.append(finding)
-    for _label, line in public_words_check.response_text_states(content):
-        for word in public_words_check.find_banned_words(line):
+    for label, line in public_words_check.response_text_states(content):
+        for word in public_words_check.find_banned_words(
+            line, allow_entries, label
+        ):
             key = _key_with_word(content, "services", word)
             finding = ("services", key, "banned word: %s" % word)
             if finding not in findings:
@@ -265,7 +271,9 @@ def _unique(items: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
 
 
 def collect_problems(
-    content: dict, source_text: str
+    content: dict,
+    source_text: str,
+    allow_entries=None,
 ) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]], list]:
     marked = [
         (page, key, "marked line still present")
@@ -275,7 +283,7 @@ def collect_problems(
     failures.extend(empty_keys(content))
     render_findings, rendered = rendered_pages(content)
     failures.extend(render_findings)
-    failures.extend(banned_findings(content, rendered))
+    failures.extend(banned_findings(content, rendered, allow_entries))
     failures.extend(direction_findings(content, rendered))
     return _unique(failures), _unique(marked), rendered
 
@@ -335,7 +343,10 @@ def run(
     if not has_content:
         out("Error: app/content.py: no CONTENT found")
         return 1
-    failures, marked, _rendered = collect_problems(content, source_text)
+    allow_entries = public_words_check.active_allow_entries()
+    failures, marked, _rendered = collect_problems(
+        content, source_text, allow_entries
+    )
     proxy_failure = trusted_proxy_failure(trusted_proxy)
     if proxy_failure:
         failures = [proxy_failure, *failures]

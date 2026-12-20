@@ -271,12 +271,13 @@ def test_malformed_request_form_is_refused_with_a_plain_line(site):
 
 def test_no_banned_word_appears_on_either_page_or_response_line(site):
     client, _, _ = site
+    allow_entries = checker.active_allow_entries()
 
     for path in ("/services", "/services/sample", "/sample-report"):
         answer = client.get(path)
-        assert checker.find_banned_words(answer.text) == [], path
+        assert checker.find_banned_words(answer.text, allow_entries, path) == [], path
     for label, line in checker.response_text_states():
-        assert checker.find_banned_words(line) == [], label
+        assert checker.find_banned_words(line, allow_entries, label) == [], label
 
 
 def test_sitemap_lists_both_services_pages(site):

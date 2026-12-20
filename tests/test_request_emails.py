@@ -288,12 +288,15 @@ def test_request_messages_have_no_internal_words_or_outside_links():
         REQUEST["repository"],
         REQUEST["note"],
     )
+    allow_entries = checker.active_allow_entries()
     for kind in ("owner", "visitor"):
         message = messages[kind]
         combined = "\n".join(
             (message["subject"], message["text"], message["html"])
         )
-        assert checker.find_banned_words(combined) == [], kind
+        assert (
+            checker.find_banned_words(combined, allow_entries, "/contact") == []
+        ), kind
         tags, attrs = html_parts(message["html"])
         assert "img" not in tags, kind
         assert "script" not in tags, kind

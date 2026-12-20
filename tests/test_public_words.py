@@ -2,9 +2,12 @@
 import copy
 import html
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
@@ -212,3 +215,160 @@ def test_banned_token_and_key_header_patterns_fail():
 def test_sample_report_extra_note_word_fails():
     findings = checker.scan([("page: sample report", "<p>a short note</p>")])
     assert any(item.endswith(": note") for item in findings), findings
+
+
+INTERNAL_WORD_GROUPS = (
+    ("TODO marker", "TODO"),
+    ("FIXME marker", "FIXME"),
+    ("XXX marker", "XXX"),
+    ("placeholder host", "example.com"),
+    ("localhost host", "localhost"),
+    ("loopback address", "127.0.0.1"),
+    ("VACUA setting", "VACUA_SECRET_KEY"),
+    ("RESEND setting", "RESEND_API_KEY"),
+    ("long hex token", "a" * 40),
+    ("long base64 token", "Q" * 40),
+    ("traceback text", "Traceback"),
+    ("sqlite word", "sqlite"),
+    ("Postgres word", "Postgres"),
+    ("owner name", "KingVacua"),
+    ("GitHub host", "github.com"),
+    ("Render host", "render.com"),
+    ("Python file name", "main.py"),
+    ("YAML file name", "ci.yml"),
+    ("issue number", "#123"),
+)
+
+
+@pytest.mark.parametrize("group,word", INTERNAL_WORD_GROUPS)
+def test_one_injected_word_per_internal_group_fails(group, word):
+    page = "<!doctype html><html><body><p>%s</p></body></html>" % html.escape(word)
+
+    findings = checker.scan([("Page under test", page)])
+
+    assert findings, group
+    assert all(item.startswith("Page under test: ") for item in findings), findings
+
+
+def write_allow(tmp_path, entries):
+    path = tmp_path / "public_words_allow.json"
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    return path
+
+
+def test_allow_entry_with_a_reason_suppresses_only_its_route(tmp_path):
+    path = write_allow(
+        tmp_path,
+        [
+            {
+                "word": "example.com",
+                "route": "/contact",
+                "reason": "Marked contact placeholder until launch.",
+            }
+        ],
+    )
+    lines = []
+    status = checker.main(
+        pages=[("http: /contact body", "<p>contact@example.com</p>")],
+        out=lines.append,
+        allow_path=path,
+    )
+    assert status == 0, lines
+    assert lines == ["PASS: 1 public pages checked, no banned words."]
+
+    other_lines = []
+    other_status = checker.main(
+        pages=[("http: /privacy body", "<p>contact@example.com</p>")],
+        out=other_lines.append,
+        allow_path=path,
+    )
+    assert other_status == 1
+    assert any("http: /privacy body: example.com" in line for line in other_lines)
+
+
+def test_allow_entry_with_no_reason_fails(tmp_path):
+    path = write_allow(
+        tmp_path,
+        [{"word": "example.com", "route": "/contact", "reason": ""}],
+    )
+    lines = []
+
+    status = checker.main(
+        pages=[("http: /contact body", "<p>contact@example.com</p>")],
+        out=lines.append,
+        allow_path=path,
+    )
+
+    assert status == 1, lines
+    assert any("has no reason" in line for line in lines), lines
+
+
+def test_allow_entry_that_matches_nothing_fails(tmp_path):
+    path = write_allow(
+        tmp_path,
+        [
+            {
+                "word": "example.com",
+                "route": "/contact",
+                "reason": "Marked contact placeholder until launch.",
+            }
+        ],
+    )
+    lines = []
+
+    status = checker.main(
+        pages=[("http: /privacy body", "<p>clean page</p>")],
+        out=lines.append,
+        allow_path=path,
+    )
+
+    assert status == 1, lines
+    assert any("matched nothing" in line for line in lines), lines
+
+
+def test_real_allowlist_entries_have_words_routes_and_reasons():
+    entries, errors = checker.load_allow_entries()
+
+    assert errors == []
+    assert checker.validate_allow_entries(entries) == []
+    assert entries
+    for entry in entries:
+        assert entry["word"].strip()
+        assert entry["route"].startswith("/")
+        assert entry["reason"].strip()
+        assert "\n" not in entry["reason"]
+
+
+def test_http_checks_cover_every_public_route_and_result_page():
+    names = [name for name, _ in checker.http_response_states()]
+    for base in (
+        "http: /",
+        "http: /?error=bad",
+        "http: /?confirmed=1",
+        "http: /?joined=1&mail=sent signup link",
+        "http: /privacy",
+        "http: /terms",
+        "http: /services",
+        "http: /contact",
+        "http: /status/<key>",
+        "http: /status",
+        "http: /confirm?token=bad",
+        "http: /leave",
+        "http: /leave removed",
+        "http: /no-such-page",
+        "http: /robots.txt",
+        "http: /sitemap.xml",
+        "http: /.well-known/security.txt",
+        "http: /healthz",
+    ):
+        assert base + " body" in names, base
+
+
+def test_issue_and_token_patterns_do_not_catch_normal_sitemap_xml_or_form_token():
+    names = dict(checker.http_response_states())
+
+    assert "token-shaped" not in checker.find_banned_words(names["http: / body"])
+    assert "token-shaped" not in checker.find_banned_words(names["http: /sitemap.xml body"])
+    assert "issue number" not in checker.find_banned_words(
+        '<a href="#main">Skip to content</a>'
+    )
