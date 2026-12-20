@@ -139,8 +139,10 @@ runner health and retry rules are in
 
 ## Polling and one-mail rules
 
-`.github/workflows/audit-poll.yml` runs every 15 minutes and by hand. It pulls
-queued and running rows, updates them, and handles mail:
+`.github/workflows/audit-poll.yml` runs every 15 minutes at minutes 7, 22, 37
+and 52 and by hand. That keeps it off the `live-watch.yml` start minutes; see
+[docs/audits/workflow-schedule.md](workflow-schedule.md). It pulls queued and
+running rows, updates them, and handles mail:
 
 - A `ready` row mails the customer `report_url` once. `audit_report_mailed_at`
   is saved only after the mail goes out, and later polls skip rows that have

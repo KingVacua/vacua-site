@@ -553,7 +553,7 @@ def test_page_answers_while_intake_is_down_or_slow(site, monkeypatch):
 def test_polling_workflow_runs_every_fifteen_minutes_and_reads_only():
     workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
     triggers = workflow["on"]
-    assert triggers["schedule"] == [{"cron": "*/15 * * * *"}]
+    assert triggers["schedule"] == [{"cron": "7,22,37,52 * * * *"}]
     assert triggers["workflow_dispatch"] is not None
     assert workflow["permissions"] == {"contents": "read"}
     assert workflow["concurrency"]["cancel-in-progress"] == "false"

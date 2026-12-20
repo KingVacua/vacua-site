@@ -577,6 +577,48 @@ def test_other_workflows_have_no_write_permissions():
                     assert level == "read", (path.name, name, level)
 
 
+def _cron_field_values(field: str, low: int, high: int) -> set[int]:
+    values: set[int] = set()
+    for part in field.split(","):
+        step = 1
+        base = part
+        if "/" in part:
+            base, step_text = part.split("/", 1)
+            step = int(step_text)
+        if base == "*":
+            start, end = low, high
+        elif "-" in base:
+            start_text, end_text = base.split("-", 1)
+            start, end = int(start_text), int(end_text)
+        else:
+            start = int(base)
+            end = high if "/" in part else start
+        values.update(range(start, end + 1, step))
+    return values
+
+
+def test_scheduled_workflows_do_not_share_a_start_minute():
+    scheduled = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        triggers = data.get("on") or {}
+        for entry in triggers.get("schedule") or []:
+            cron = str(entry.get("cron", "")).strip()
+            fields = cron.split()
+            assert len(fields) == 5, (path.name, cron)
+            minutes = _cron_field_values(fields[0], 0, 59)
+            hours = _cron_field_values(fields[1], 0, 23)
+            starts = {(hour, minute) for hour in hours for minute in minutes}
+            scheduled.append((path.name, cron, starts))
+    for index, first in enumerate(scheduled):
+        for second in scheduled[index + 1 :]:
+            shared = sorted(first[2] & second[2])
+            assert not shared, (
+                "%s (%s) and %s (%s) share start minute/hour pairs %s"
+                % (first[0], first[1], second[0], second[1], shared)
+            )
+
+
 @pytest.mark.parametrize(
     "bad",
     [
