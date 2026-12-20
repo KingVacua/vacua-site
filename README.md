@@ -76,6 +76,19 @@ a valid backup exists for today, and backups are never edited. The workflow
 GitHub issue titled `Retention` in place. See
 [docs/audits/retention.md](docs/audits/retention.md).
 
+## Domain cutover and freshness
+
+Run `python scripts/cutover_check.py` to check whether `vacuainterval.com` has
+reached this site yet. While it has not, the script prints one waiting line.
+Once it answers, the script runs the live checks against the domain and names
+any setting that still points at the old address, without writing settings.
+Run `python scripts/freshness.py` to check that the price, service name,
+promises and dated text in the public content agree and that the newest dated
+text is under 90 days old. The workflow `.github/workflows/cutover.yml` checks
+the domain every 6 hours and freshness daily, and updates one `Domain cutover`
+issue and one `Freshness` issue in place. See
+[docs/audits/domain-cutover.md](docs/audits/domain-cutover.md).
+
 ## Keyboard and screen-reader visitors
 
 Every page has a skip link to the main content, one main heading and one main
