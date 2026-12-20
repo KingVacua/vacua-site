@@ -39,6 +39,15 @@ opens one issue titled `Site self check failed`, assigned to KingVacua, with
 the failing check names and the plain output tail. Later failures add a comment
 to that issue. When a later run passes, it closes the issue.
 
+## Launch readiness
+
+`scripts/launch_readiness.py` checks seven launch steps from outside the app
+and updates one GitHub issue titled `Launch readiness` in place. Open that
+issue on your phone to see what is done, what is left and the next click. It
+runs daily at 15:37 UTC and by hand from
+`.github/workflows/launch-readiness.yml` with the built-in token and no new
+secrets. See [docs/audits/launch-readiness.md](docs/audits/launch-readiness.md).
+
 ## Keyboard and screen-reader visitors
 
 Every page has a skip link to the main content, one main heading and one main

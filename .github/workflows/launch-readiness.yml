@@ -1,0 +1,40 @@
+# Purpose: Update one Launch readiness issue every day for a phone.
+# State: live
+name: launch readiness
+
+on:
+  schedule:
+    - cron: "37 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launch-readiness
+  cancel-in-progress: false
+
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Update the Launch readiness issue
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL || 'https://vacua-site.onrender.com' }}
+          VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
+          VACUA_EMAIL_SENDER: ${{ secrets.VACUA_EMAIL_SENDER }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: python scripts/launch_readiness.py

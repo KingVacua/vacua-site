@@ -13,9 +13,10 @@ checker was right, and the site schedule was the thing to change.
 
 ## Fix
 
-`audit-poll.yml` now uses `7,22,37,52 * * * *`. It still runs every 15 minutes,
-and none of its start minutes matches `live-watch.yml` (`*/15 * * * *`). Every
-other workflow and its timing is unchanged.
+`audit-poll.yml` now uses `8,23,38,53 * * * *` (it started on `7,22,37,52`,
+then moved one minute when the daily `launch-readiness.yml` took 15:37 UTC). It
+still runs every 15 minutes, and none of its start minutes matches
+`live-watch.yml` (`*/15 * * * *`) or `launch-readiness.yml` (`37 15 * * *`).
 
 ## Guard test
 
