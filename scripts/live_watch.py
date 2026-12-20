@@ -42,6 +42,7 @@ from launch_files import BadArguments, ConfigFileError, PlainArgumentParser, rea
 LAUNCH_PATH = ROOT / "LAUNCH.md"
 ISSUE_TITLE = "Site did not answer 2 times in a row"
 PAGE_ISSUE_PREFIX = "Site page did not answer:"
+DNS_FIX_LINE = "The domain is not pointed at the site yet, see docs/DNS.md."
 ASSIGNEE = "KingVacua"
 CHECK_SECONDS = 30
 TIMEOUT_SECONDS = 10
@@ -399,6 +400,8 @@ def issue_body(base_url: str, time_text: str, statuses: tuple[str, str]) -> str:
     return "\n".join(
         (
             "The live site did not answer 2 checks in a row.",
+            DNS_FIX_LINE,
+            "If the domain is pointed here, the site itself did not answer.",
             "",
             "Time: %s" % time_text,
             "Address: %s/healthz" % base_url.rstrip("/"),

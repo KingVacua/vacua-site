@@ -120,6 +120,14 @@ never echo secrets or database paths, and cap redirects and provider answers.
 `live_watch.py` now exits 1 when the site or a public page check fails. See
 `docs/audits/live-checks-hardening.md` for the live check audit.
 
+When the live site does not answer, the issue it opens says the domain may not
+be pointed yet and points to `docs/DNS.md`. The phone steps are in
+[docs/DNS.md](DNS.md). `python scripts/dns_check.py` asks public DNS for
+`vacuainterval.com` and `www.vacuainterval.com`, prints one plain line per
+name, exits non-zero until both records are right, and reads the Render target
+from `DEPLOY.md`. Add `--json` for a machine copy. See
+[docs/audits/dns-guide.md](audits/dns-guide.md) for the DNS guide audit.
+
 ## Public link check
 
 Run `python scripts/link_check.py` after a route, template or static file
