@@ -117,7 +117,7 @@ def test_token_missing_makes_no_call_and_logs_intake_off(
     assert answer.text == CONTENT["services"]["sent"]
     assert calls == []
     assert len(request_rows(db_path)) == 1
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 3
     lines = intake_lines(caplog)
     assert len(lines) == 1
     assert "off" in lines[0].lower()
@@ -145,7 +145,7 @@ def test_good_request_sends_one_call_with_allowed_fields_and_header(
     assert answer.text == CONTENT["services"]["sent"]
     rows = request_rows(db_path)
     assert len(rows) == 1
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 3
     assert len(calls) == 1
     request, timeout = calls[0]
     assert timeout == intake.TIMEOUT
@@ -239,7 +239,7 @@ def test_github_error_keeps_request_mail_and_answer(
     assert answer.text == CONTENT["services"]["sent"]
     assert len(calls) == 1
     assert len(request_rows(db_path)) == 1
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 3
     lines = intake_lines(caplog)
     assert len(lines) == 1
     assert str(status) in lines[0]
@@ -268,7 +268,7 @@ def test_github_timeout_keeps_request_mail_and_answer(site, monkeypatch, caplog)
     assert answer.text == CONTENT["services"]["sent"]
     assert len(calls) == 1
     assert len(request_rows(db_path)) == 1
-    assert len(read_log(log_path)) == 2
+    assert len(read_log(log_path)) == 3
     lines = intake_lines(caplog)
     assert len(lines) == 1
     assert "timeout" in lines[0].lower()

@@ -1,8 +1,9 @@
 """Shared helpers for JSON backups of the site store.
 
 Only stored rows are copied. Secret or token-only data is left out:
-waitlist token columns are not read, and the token-only leave_tokens table
-is not copied. The backup format has schema version 1.
+waitlist token columns and the service request status key hash are not read,
+and the token-only leave_tokens table is not copied. The backup format has
+schema version 1.
 """
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ SECRET_COLUMNS = frozenset(
         ("waitlist", "token_hash"),
         ("waitlist", "token_expires_at"),
         ("waitlist", "token_sent_at"),
+        ("service_requests", "status_key_hash"),
     }
 )
 

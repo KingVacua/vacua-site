@@ -32,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import audit, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, store, tokens
+from app import audit, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -47,6 +47,7 @@ ACCESS_TOKEN_RE = re.compile(r"(?i)([?&](?:token|email|owner_form)=)[^&\s\"]*")
 ACCESS_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 ACCESS_QUERY_PAIR_RE = re.compile(r"([?&])([^=\s&\"']+)=([^&\s\"']*)")
 ACCESS_DB_URL_RE = re.compile(r"(?i)\b(?:postgres(?:ql)?|sqlite)://[^\s\"']+")
+ACCESS_STATUS_PATH_RE = re.compile(r"(?i)(/status/)([^?#\s\"']+)")
 ACCESS_REPO_RE = re.compile(
     r"(?i)\b(?:KingVacua(?:/[A-Za-z0-9_.-]+)?|vacua-site)\b"
 )
@@ -87,6 +88,7 @@ def _scrub_query_pair(match) -> str:
 def scrub_access_line(text: str) -> str:
     """Remove query secrets, database URLs, repo names and emails from a log line."""
     cleaned = ACCESS_QUERY_PAIR_RE.sub(_scrub_query_pair, str(text))
+    cleaned = ACCESS_STATUS_PATH_RE.sub(r"\1[redacted]", cleaned)
     cleaned = ACCESS_DB_URL_RE.sub("[database]", cleaned)
     cleaned = ACCESS_REPO_RE.sub("[repo]", cleaned)
     return ACCESS_EMAIL_RE.sub("[address]", cleaned)
@@ -1002,6 +1004,25 @@ def confirm(token: str = ""):
     return RedirectResponse("/?error=link", status_code=303)
 
 
+@app.get("/status", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/status/", response_class=HTMLResponse, include_in_schema=False)
+def status_missing():
+    raise StarletteHTTPException(status_code=404)
+
+
+@app.get("/status/{key:path}", response_class=HTMLResponse, include_in_schema=False)
+def status_page(request: Request, key: str):
+    audit = status_service.lookup(key)
+    if audit is None:
+        raise StarletteHTTPException(status_code=404)
+    return templates.TemplateResponse(
+        request,
+        "status.html",
+        {"audit": audit},
+        headers={"X-Robots-Tag": security.OWNER_ROBOTS_HEADER},
+    )
+
+
 def _start_audit_worker(
     request_id: int, name: str, email: str, repository: str
 ) -> None:
@@ -1144,6 +1165,8 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         already_mailed = store.request_recently_mailed(
             email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
         )
+        status_key = tokens.make_status_key()
+        status_key_hash = tokens.fingerprint(status_key)
         status, request_id = store.add_service_request_with_id(
             name,
             email,
@@ -1151,9 +1174,10 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
             note,
             verified=human_ok,
             mail_status="" if human_ok else "mail not sent",
+            status_key_hash=status_key_hash,
         )
     except Exception:
-        status, request_id = "offline", None
+        status, request_id, status_key = "offline", None, ""
     if status == "ok" and request_id is not None:
         try:
             store.set_service_request_address(request_id, address)
@@ -1174,6 +1198,15 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
                     pass
         except Exception as error:
             emailer.log_failure("request", error)
+    if human_ok and request_id is not None and status_key:
+        try:
+            status_service.send_link_once(
+                request_id,
+                status_key,
+                _base_url(request) + "/status/" + status_key,
+            )
+        except Exception:
+            pass
     if human_ok and request_id is not None:
         background_tasks.add_task(
             _send_intake_request,

@@ -76,6 +76,8 @@ SAMPLE_ROWS = {
             "audit_reason": "",
             "audit_report_mailed_at": _stamp(2, 7),
             "audit_failure_notified_at": None,
+            "status_key_hash": "roundtrip-secret-status-hash",
+            "status_link_mailed_at": _stamp(2, 7),
         }
     ],
     "confirmation_mails": [
@@ -149,6 +151,7 @@ COMPARE_COLUMNS = {
         "audit_reason",
         "audit_report_mailed_at",
         "audit_failure_notified_at",
+        "status_link_mailed_at",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),
@@ -162,9 +165,11 @@ COMPARE_COLUMNS = {
 SECRET_TEXT = (
     "roundtrip-secret-token-hash",
     "roundtrip-secret-leave-hash",
+    "roundtrip-secret-status-hash",
     "token_hash",
     "token_expires_at",
     "token_sent_at",
+    "status_key_hash",
     "leave_tokens",
 )
 
@@ -268,10 +273,15 @@ def _check_restored_tokens(target: Path) -> None:
             "select token_hash, token_expires_at, token_sent_at from waitlist"
         ).fetchall()
         leave_count = conn.execute("select count(*) from leave_tokens").fetchone()[0]
+        status_hashes = conn.execute(
+            "select status_key_hash from service_requests"
+        ).fetchall()
     if any(value is not None for row in token_rows for value in row):
         raise CheckFailed("the restore put token fields back into waitlist")
     if int(leave_count) != 0:
         raise CheckFailed("the restore put rows into leave_tokens")
+    if any(value not in (None, "") for row in status_hashes for value in row):
+        raise CheckFailed("the restore put status key hashes into service_requests")
 
 
 def check(temp_parent: str | None = None) -> str:
