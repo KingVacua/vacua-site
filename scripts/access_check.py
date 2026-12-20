@@ -58,6 +58,7 @@ CHECK_ENV = {
     "RESEND_API_KEY": RESEND_KEY_CANARY,
     "VACUA_EMAIL_PROVIDER": "log",
     "VACUA_OWNER_TOKEN": OWNER_TOKEN_CANARY,
+    "VACUA_INTAKE_URL": "",
     "VACUA_INTAKE_TOKEN": "",
     "VACUA_BASE_URL": "http://testserver",
     "VACUA_FORM_HOURLY_LIMIT": "1000",
@@ -95,6 +96,7 @@ PUBLIC_STATIC = frozenset({"/static"})
 OWNER_PAGES = frozenset({"/owner"})
 OWNER_ACTIONS = frozenset(
     {
+        "/owner/requests/{request_id}/start-audit",
         "/owner/requests/{request_id}/handled",
         "/owner/requests/{request_id}/note",
     }

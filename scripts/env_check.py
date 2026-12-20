@@ -82,9 +82,13 @@ EFFECTS = {
     "VACUA_FORM_MIN_SECONDS": (
         "The app uses 2 seconds as the minimum time from form open to send."
     ),
+    "VACUA_INTAKE_URL": (
+        "The owner page Start audit action says the audit runner is not set "
+        "up yet. Request intake and audit polling stay off."
+    ),
     "VACUA_INTAKE_TOKEN": (
-        "Service request intake is off. A saved request is not sent to the "
-        "checker repository."
+        "Service request intake and the owner audit action stay off. The "
+        "audit polling job does not poll or send audit mail."
     ),
     "VACUA_INTAKE_REPO": (
         "Service request intake sends dispatches to KingVacua/pre-push-audit."

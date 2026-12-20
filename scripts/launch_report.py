@@ -128,6 +128,21 @@ ITEMS = (
         "mail.",
     ),
     Item(
+        "audit-intake-url",
+        "Audit intake address",
+        OWNER_JERMONT,
+        "Done when VACUA_INTAKE_URL is set in Render and in GitHub "
+        "Actions secrets to the intake address in docs/audits/audit-intake.md "
+        "and the owner page Start audit action starts one audit.",
+    ),
+    Item(
+        "audit-intake-token",
+        "Audit intake token",
+        OWNER_JERMONT,
+        "Done when VACUA_INTAKE_TOKEN is set in Render and in GitHub "
+        "Actions secrets to the token the audit intake expects.",
+    ),
+    Item(
         "domain",
         "Domain",
         OWNER_JERMONT,
@@ -237,6 +252,15 @@ def _valid_base_url(value: str) -> bool:
     return not parts.query and not parts.fragment
 
 
+def _valid_audit_url(value: str) -> bool:
+    parts = urlsplit((value or "").strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    if parts.username is not None or parts.password is not None:
+        return False
+    return not parts.query and not parts.fragment
+
+
 def _valid_trusted_proxy(value: str) -> bool:
     try:
         return parse_trusted_proxy(value) != "no"
@@ -301,6 +325,10 @@ def detect_statuses(root: Path | None = None, env: dict | None = None) -> dict[s
         "owner-token": len(values.get("VACUA_OWNER_TOKEN", "").strip()) >= 32,
         "request-email": bool(values.get("VACUA_REQUEST_EMAIL", "").strip()),
         "mail-log": bool(values.get("VACUA_EMAIL_LOG", "").strip()),
+        "audit-intake-url": _valid_audit_url(values.get("VACUA_INTAKE_URL", "")),
+        "audit-intake-token": bool(
+            values.get("VACUA_INTAKE_TOKEN", "").strip()
+        ),
         "domain": _domain_matches(content, values, marked),
         "paid-database": bool(plan and plan not in ("free", "none")),
         "real-signup": False,

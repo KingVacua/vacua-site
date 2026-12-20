@@ -28,6 +28,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from app import limits, store
@@ -457,6 +458,104 @@ def send_request_emails(
         if status != "sent":
             log_failure(kind, info.get("error", ""), info.get("status_code"))
     return statuses
+
+
+def _audit_link(value) -> str:
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    if not text or len(text) > 2048:
+        return ""
+    if any(ord(ch) < 33 or ord(ch) == 127 for ch in text):
+        return ""
+    parts = urllib.parse.urlsplit(text)
+    if parts.scheme.lower() not in ("http", "https"):
+        return ""
+    if not parts.hostname or parts.username is not None or parts.password is not None:
+        return ""
+    return text
+
+
+def send_audit_report(to: str, repository: str, report_url: str) -> str:
+    """Send the one customer report mail with the report link."""
+    link = _audit_link(report_url)
+    try:
+        clean_repo = _clean_request_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, True, False
+        )
+    except ValueError:
+        log_failure("audit report", "bad repository")
+        return "failed"
+    if not link:
+        log_failure("audit report", "bad report link")
+        return "failed"
+    safe_repo = html_lib.escape(clean_repo, quote=True)
+    safe_link = html_lib.escape(link, quote=True)
+    message = _clean_message(
+        {
+            "subject": "Your audit report is ready for " + clean_repo[:160],
+            "text": (
+                "The audit report for %s is ready.\n\n"
+                "Report link: %s\n" % (clean_repo, link)
+            ),
+            "html": (
+                "<p>The audit report for %s is ready.</p>"
+                '<p><a href="%s">Open the report</a></p>'
+                % (safe_repo, safe_link)
+            ),
+        }
+    )
+    if message is None:
+        log_failure("audit report", "bad message")
+        return "failed"
+    status, info = _deliver(to, message)
+    if status != "sent":
+        log_failure("audit report", info.get("error", ""), info.get("status_code"))
+    return status
+
+
+def send_audit_failure(repository: str, reason: str, run_url: str = "") -> str:
+    """Send one plain failure mail to Jermont with the reason and run link."""
+    try:
+        clean_repo = _clean_request_text(
+            repository, limits.REQUEST_REPOSITORY_MAX_LENGTH, True, False
+        )
+    except ValueError:
+        clean_repo = "a service request"
+    clean_reason = " ".join(str(reason or "").split())[:500]
+    if not clean_reason:
+        clean_reason = "The audit failed."
+    link = _audit_link(run_url)
+    lines = [
+        "The audit for %s failed." % clean_repo,
+        "Reason: %s" % clean_reason,
+    ]
+    lines.append("Run link: %s" % (link or "not available"))
+    html_parts = [
+        "<p>The audit for %s failed.</p>" % html_lib.escape(clean_repo, quote=True),
+        "<p>Reason: %s</p>" % html_lib.escape(clean_reason, quote=True),
+    ]
+    if link:
+        html_parts.append(
+            '<p><a href="%s">Open the run</a></p>'
+            % html_lib.escape(link, quote=True)
+        )
+    else:
+        html_parts.append("<p>Run link: not available</p>")
+    message = _clean_message(
+        {
+            "subject": "Audit failed for " + clean_repo[:160],
+            "text": "\n".join(lines) + "\n",
+            "html": "".join(html_parts),
+        }
+    )
+    if message is None:
+        log_failure("audit failure", "bad message")
+        return "failed"
+    status, info = _deliver(request_email(), message)
+    if status != "sent":
+        log_failure("audit failure", info.get("error", ""), info.get("status_code"))
+    return status
 
 
 def _provider_message(raw) -> str:

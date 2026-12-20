@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import psycopg
 
-from app import emailer, owner
+from app import audit, emailer, owner
 
 REQUIRED_SETTINGS = (
     "DATABASE_URL",
@@ -41,6 +41,7 @@ MAX_ENV_LENGTHS = {
     "VACUA_FORM_DAILY_LIMIT": 64,
     "VACUA_MAIL_HOURLY_LIMIT": 64,
     "VACUA_FORM_MIN_SECONDS": 64,
+    "VACUA_INTAKE_URL": 2048,
     "VACUA_INTAKE_TOKEN": 4096,
     "VACUA_INTAKE_REPO": 512,
 }
@@ -192,6 +193,8 @@ def _invalid_settings(env) -> list[str]:
         if key == "DATABASE_URL" and not _valid_database_url(text):
             invalid.append(key)
         elif key == "VACUA_BASE_URL" and not _valid_base_url(text):
+            invalid.append(key)
+        elif key == "VACUA_INTAKE_URL" and not audit.valid_url(text):
             invalid.append(key)
         elif key == "VACUA_OWNER_TOKEN":
             if (
