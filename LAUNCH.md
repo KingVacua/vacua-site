@@ -8,6 +8,16 @@ locally with the same settings). It prints one plain line per setting and
 checks the database connection. It never prints a setting value. It exits
 non-zero when a required setting is missing or fails its rule.
 
+To prove the full owner path before launch, run
+`python scripts/launch_rehearsal.py` from a fresh clone. It reads the required
+settings from `render.yaml`, starts the app on a local port with a temporary
+database and the fake log mail provider, and walks the public pages, signup,
+confirm, leave, service request, owner page, owner export, backup and restore,
+and the live smoke check. It sends no real mail, touches no real database and
+needs no outside network. On failure it prints one plain line. On success it
+ends with the list of what still needs Jermont. See
+[docs/audits/launch-rehearsal.md](docs/audits/launch-rehearsal.md).
+
 The live site watches itself through `.github/workflows/live-watch.yml`. In
 GitHub, open **Settings → Secrets and variables → Actions → Variables** and add
 a repository variable named `VACUA_BASE_URL` with the live site address from

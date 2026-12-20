@@ -115,6 +115,40 @@ jobs:
             exit 1
           fi
 
+  rehearsal:
+    name: Launch rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vacua
+          POSTGRES_PASSWORD: vacua
+          POSTGRES_DB: vacua_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vacua -d vacua_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://vacua:vacua@localhost:5432/vacua_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Run launch rehearsal
+        run: python scripts/launch_rehearsal.py
+      - name: Test launch rehearsal
+        run: python -m pytest tests/test_launch_rehearsal.py -v
+
   container:
     name: Container start
     runs-on: ubuntu-24.04
