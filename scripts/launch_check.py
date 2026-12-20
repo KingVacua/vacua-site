@@ -27,6 +27,7 @@ from jinja2 import UndefinedError
 
 import launch_files
 import public_words_check
+import render_config_check
 from app import content as content_module
 from app.security import parse_trusted_proxy, trusted_proxy_value
 
@@ -350,6 +351,13 @@ def run(
     proxy_failure = trusted_proxy_failure(trusted_proxy)
     if proxy_failure:
         failures = [proxy_failure, *failures]
+    try:
+        render_text = launch_files.read_config(
+            render_config_check.BLUEPRINT_PATH, "render.yaml"
+        )
+        render_failures = render_config_check.check_blueprint(render_text)
+    except launch_files.ConfigFileError as error:
+        render_failures = ["Error: %s" % error]
     for page, key, problem in failures:
         out("FAIL: %s: %s: %s" % (page, key, problem))
     for page, key, problem in marked:
@@ -357,9 +365,15 @@ def run(
             out("OPEN: %s: %s: %s" % (page, key, problem))
         else:
             out("FAIL: %s: %s: %s" % (page, key, problem))
-    if not failures and (allow_marked or not marked):
+    for failure in render_failures:
+        out(failure)
+    if not failures and not render_failures and (allow_marked or not marked):
         out("PASS: content check ok")
-    return 1 if failures or (marked and not allow_marked) else 0
+    return (
+        1
+        if failures or render_failures or (marked and not allow_marked)
+        else 0
+    )
 
 
 def main(argv: list[str] | None = None, out=print) -> int:

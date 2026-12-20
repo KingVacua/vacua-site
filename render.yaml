@@ -2,11 +2,19 @@ services:
   - type: web
     name: vacua-site
     runtime: python
-    plan: free
-    region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
+    buildFilter:
+      ignoredPaths:
+        - .github/**
+        - reports/**
+        - build/**
+        - dist/**
+        - __pycache__/**
+        - "**/__pycache__/**"
+        - .pytest_cache/**
+        - .venv/**
     envVars:
       # Required. Postgres address. Render fills this from the database below.
       - key: DATABASE_URL
