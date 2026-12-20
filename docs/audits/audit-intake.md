@@ -125,11 +125,17 @@ short outage does not fail a healthy audit.
 | `audit_reason` | Plain failure reason when the audit failed. |
 | `audit_report_mailed_at` | Time the customer report mail went out; null until then. |
 | `audit_failure_notified_at` | Time the owner failure mail went out; null until then. |
+| `audit_started_at` | Time the start call first succeeded; null until then. |
+| `audit_stuck_at` | Time the current quiet period was marked stuck; cleared on a change. |
+| `audit_stuck_notified_at` | Time the stuck mail went out; cleared with the follow-up mail. |
 
 The owner page shows one short status word: `Not started`, `Queued`,
 `Running`, `Ready` or `Failed`. It also shows the time of the last change and
-the run link when present. The `Start audit` form is shown only for rows in
-`not_started`.
+the run link when present. The `Start audit` form is shown for rows in
+`not_started`. A failed start keeps its reason and shows **Try again**; a row
+that already had a successful start never starts twice. The stuck watch,
+runner health and retry rules are in
+[docs/audits/stuck-watch.md](stuck-watch.md).
 
 ## Polling and one-mail rules
 

@@ -32,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import audit, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, tokens
+from app import audit, audit_health, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -762,12 +762,19 @@ def _owner_customers() -> tuple[list[dict], bool]:
         return [], True
 
 
-def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool, int, int]:
+def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool, int, int, dict]:
+    empty_summary = {
+        "not_started": 0,
+        "queued_or_running": 0,
+        "stuck": 0,
+        "ready": 0,
+    }
     try:
         waitlist = store.owner_waitlist(owner.MAX_ROWS)
         waitlist_total = store.count() or 0
         requests = store.owner_service_requests(owner.MAX_ROWS)
         request_total = store.count_service_requests()
+        request_summary = store.service_request_summary()
         refused = store.count_form_refusals()
         unverified = store.count_unverified_entries()
         return (
@@ -778,10 +785,11 @@ def _owner_lists() -> tuple[list[dict], int, list[dict], int, bool, int, int]:
             False,
             int(refused),
             int(unverified),
+            request_summary,
         )
     except Exception:
         logger.warning("owner lists unavailable")
-        return [], 0, [], 0, True, 0, 0
+        return [], 0, [], 0, True, 0, 0, empty_summary
 
 
 @app.get("/healthz", response_class=PlainTextResponse)
@@ -1033,12 +1041,18 @@ def _start_audit_worker(
         )
         if ok:
             store.set_service_request_audit_outcome(
-                request_id, status, run_url=run_url, reason=reason
+                request_id,
+                status,
+                run_url=run_url,
+                reason=reason,
+                started=True,
             )
+            audit_health.record_success()
         else:
             store.set_service_request_audit_outcome(
                 request_id, "failed", reason=reason
             )
+            audit_health.record_failure(reason)
     except Exception:
         try:
             store.set_service_request_audit_outcome(
@@ -1046,6 +1060,7 @@ def _start_audit_worker(
             )
         except Exception:
             pass
+        audit_health.record_failure("the audit runner did not answer")
 
 
 def _send_intake_request(
@@ -1235,6 +1250,7 @@ def owner_page(request: Request, done: str = ""):
         load_error,
         refused_count,
         unverified_count,
+        request_summary,
     ) = _owner_lists()
     customers, customer_error = _owner_customers()
     response = templates.TemplateResponse(
@@ -1247,6 +1263,7 @@ def owner_page(request: Request, done: str = ""):
             "waitlist_total": waitlist_total,
             "requests": requests,
             "request_total": request_total,
+            "request_summary": request_summary,
             "refused_count": refused_count,
             "unverified_count": unverified_count,
             "done_line": owner.DONE_LINES.get(done, ""),

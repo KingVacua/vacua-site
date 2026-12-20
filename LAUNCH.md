@@ -185,3 +185,11 @@ at fault. When the site answers again, it closes that issue.
 The private customer status page is at `/status/<key>`. Each accepted service
 request mails its one private link to the customer; no setting is needed. See
 [docs/audits/status-page.md](docs/audits/status-page.md).
+
+The stuck watch mails Jermont once when a queued or running request has no
+change for 24 hours, mails once more when it changes again, and mails once
+when the audit runner looks down after three failed polls and again when a
+poll succeeds. The owner page shows request counts at the top of the list,
+and a failed start shows **Try again** while a started request never starts
+twice. No setting is needed. See
+[docs/audits/stuck-watch.md](docs/audits/stuck-watch.md).

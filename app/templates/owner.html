@@ -47,6 +47,7 @@
   {% endif %}
 
   <h2>Service requests ({{ request_total }})</h2>
+  <p>Requests summary: {{ request_summary.not_started }} not started, {{ request_summary.queued_or_running }} queued or running, {{ request_summary.stuck }} stuck, {{ request_summary.ready }} reports ready.</p>
   <p>Newest first. Showing the newest 100.</p>
   {% if requests %}
   <ul class="plain-list">
@@ -61,10 +62,16 @@
       {% else %}<p>Intake: not recorded.</p>{% endif %}
       {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
       <p>Audit: {{ req.audit_label }}{% if req.audit_updated_at %} at {{ req.audit_updated_at }}{% endif %}{% if req.audit_run_url %} — <a href="{{ req.audit_run_url }}">Run</a>{% endif %}</p>
+      {% if req.audit_status == 'failed' and req.audit_reason %}<p>Reason: {{ req.audit_reason }}</p>{% endif %}
       {% if req.audit_status == 'not_started' %}
       <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
         <input type="hidden" name="owner_form" value="{{ form_token }}">
         <button type="submit">Start audit</button>
+      </form>
+      {% elif req.audit_status == 'failed' and req.audit_can_retry %}
+      <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
+        <input type="hidden" name="owner_form" value="{{ form_token }}">
+        <button type="submit">Try again</button>
       </form>
       {% endif %}
       {% if not req.handled %}

@@ -76,6 +76,9 @@ SAMPLE_ROWS = {
             "audit_reason": "",
             "audit_report_mailed_at": _stamp(2, 7),
             "audit_failure_notified_at": None,
+            "audit_started_at": _stamp(2, 5),
+            "audit_stuck_at": None,
+            "audit_stuck_notified_at": None,
             "status_key_hash": "roundtrip-secret-status-hash",
             "status_link_mailed_at": _stamp(2, 7),
         }
@@ -110,6 +113,15 @@ SAMPLE_ROWS = {
         {"id": 5, "form": "roundtrip-form", "refused_at": _stamp(2, 12)}
     ],
     "mail_sends": [{"id": 6, "sent_at": _stamp(2, 13)}],
+    "audit_runner_state": [
+        {
+            "id": 1,
+            "failure_count": 2,
+            "outage_mailed_at": None,
+            "last_error": "intake answered HTTP 503",
+            "updated_at": _stamp(2, 14),
+        }
+    ],
     "leave_tokens": [
         {
             "token_hash": "roundtrip-secret-leave-hash",
@@ -151,6 +163,9 @@ COMPARE_COLUMNS = {
         "audit_reason",
         "audit_report_mailed_at",
         "audit_failure_notified_at",
+        "audit_started_at",
+        "audit_stuck_at",
+        "audit_stuck_notified_at",
         "status_link_mailed_at",
     ),
     "confirmation_mails": ("email", "sent_at"),
@@ -160,6 +175,13 @@ COMPARE_COLUMNS = {
     "address_attempts": ("scope", "address", "attempted_at"),
     "form_refusals": ("id", "form", "refused_at"),
     "mail_sends": ("id", "sent_at"),
+    "audit_runner_state": (
+        "id",
+        "failure_count",
+        "outage_mailed_at",
+        "last_error",
+        "updated_at",
+    ),
 }
 
 SECRET_TEXT = (

@@ -112,6 +112,18 @@ def configured() -> bool:
     return bool(url() and token())
 
 
+def missing_settings() -> list[str]:
+    """Names of audit runner settings that are missing or not valid."""
+    problems: list[str] = []
+    _value, url_state = _url_setting()
+    if url_state != "ok":
+        problems.append("VACUA_INTAKE_URL")
+    _token, token_state = intake._token_setting()
+    if token_state != "ok":
+        problems.append("VACUA_INTAKE_TOKEN")
+    return problems
+
+
 def _clean_text(value, max_length: int = MAX_TEXT_LENGTH) -> str:
     if not isinstance(value, str):
         return ""
@@ -277,7 +289,8 @@ def start_audit(
     run_url = _clean_link(data.get("run_url"))
     if data.get("run_url") and not run_url:
         return False, "", "", "intake gave a bad answer"
-    return True, status, run_url, ""
+    reason = _clean_text(data.get("reason")) if status == "failed" else ""
+    return True, status, run_url, reason
 
 
 def fetch_status(

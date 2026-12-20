@@ -543,7 +543,7 @@ def test_roundtrip_uses_temp_store_and_never_touches_real_store(tmp_path, monkey
 
     lines = []
     assert roundtrip.run(out=lines.append, temp_parent=str(tmp_path)) == 0, lines
-    assert lines == ["PASS: store roundtrip kept 9 rows in 9 tables."]
+    assert lines == ["PASS: store roundtrip kept 10 rows in 10 tables."]
 
 
 def test_roundtrip_detects_bad_checksum(tmp_path, monkeypatch):
