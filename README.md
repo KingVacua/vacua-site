@@ -10,8 +10,11 @@ No accounts and no payments yet. This is the first slice.
 
 To edit public words, change the text in `app/content.py`, grouped by page.
 Run `python scripts/launch_check.py` to find lines marked TODO before launch.
-Run `python scripts/public_words_check.py` to check public words,
-`python scripts/link_check.py` to check every public link, static file, anchor,
+Run `python scripts/public_words_check.py` to check public words. Any
+allowance needs an exact word, route and one-line reason in
+`scripts/public_words_allow.json`; a missing reason or a stale entry fails the
+check. Read `docs/audits/public-words.md` for the route list and banned groups.
+Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error
 text and colour contrast.

@@ -560,8 +560,9 @@ def check_public_words(base: str) -> str:
     script_dir = str(Path(__file__).resolve().parent)
     if script_dir not in sys.path:
         sys.path.insert(0, script_dir)
-    from public_words_check import find_banned_words
+    from public_words_check import active_allow_entries, find_banned_words
 
+    allow_entries = active_allow_entries()
     pages = [(path, 200) for path in PUBLIC_PATHS]
     pages += [
         ("/no-such-page", 404),
@@ -578,7 +579,8 @@ def check_public_words(base: str) -> str:
             raise StepFailed(
                 "GET %s answered HTTP %d, expected %d" % (path, status, wanted)
             )
-        found = find_banned_words(body)
+        scan_body = body.replace(base.rstrip("/"), "")
+        found = find_banned_words(scan_body, allow_entries, path)
         if found:
             raise StepFailed(
                 "GET %s answered HTTP %d and shows an internal word: %s"

@@ -113,9 +113,10 @@ def test_public_responses_show_no_internal_words_or_owner_paths(site):
         "/healthz",
     ]
 
+    allow_entries = checker.active_allow_entries()
     for path in paths:
         answer = client.get(path)
-        assert checker.find_banned_words(answer.text) == [], path
+        assert checker.find_banned_words(answer.text, allow_entries, path) == [], path
         assert "/owner" not in answer.text, path
         assert "owner" not in answer.text.lower(), path
 
@@ -129,7 +130,7 @@ def test_public_responses_show_no_internal_words_or_owner_paths(site):
         "confirmed=1",
     ):
         answer = client.get("/?" + query)
-        assert checker.find_banned_words(answer.text) == [], query
+        assert checker.find_banned_words(answer.text, allow_entries, "/") == [], query
         assert "owner" not in answer.text.lower(), query
 
 

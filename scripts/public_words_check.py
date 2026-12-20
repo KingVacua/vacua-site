@@ -129,6 +129,14 @@ BANNED_WORDS = (
     "ticket",
     "acme/widgets",
     "example-owner",
+    "XXX",
+    "example.com",
+    "localhost",
+    "127.0.0.1",
+    "RESEND_",
+    "Traceback",
+    "sqlite",
+    "render.com",
 )
 
 BANNED_PATTERNS = (
@@ -199,6 +207,17 @@ BANNED_PATTERNS = (
             r"SENDGRID|MAILGUN|OPENAI|ANTHROPIC|HEROKU)_[A-Z0-9_]+\b"
         ),
     ),
+    (
+        "token-shaped",
+        re.compile(
+            r"(?<![A-Za-z0-9+/_-])(?:[A-Fa-f0-9]{32,}|"
+            r"[A-Za-z0-9+/_-]{32,}={0,2})(?![A-Za-z0-9+/_-])"
+        ),
+    ),
+    (
+        "issue number",
+        re.compile(r"(?<![A-Za-z0-9&])#\d{1,7}\b"),
+    ),
 )
 
 SAMPLE_REPORT_BANNED_WORDS = ("key", "note")
@@ -211,7 +230,33 @@ SAMPLE_REPORT_BANNED_PATTERNS = (
 )
 
 ALLOWED_LEAVE_HREF = re.compile(r'href=(["\'])/leave\?token=[A-Za-z0-9_-]+\1')
+FORM_STARTED_INPUT = re.compile(
+    r'<input\b(?=[^>]*\bname\s*=\s*["\']form_started["\'])[^>]*>', re.I
+)
+FORM_INPUT_VALUE = re.compile(r'(\bvalue\s*=\s*)(["\'])[^"\']*\2', re.I)
 CI_WORD = re.compile(r"(?<![a-z0-9])ci(?![a-z0-9])")
+ALLOW_PATH = SCRIPTS_DIR / "public_words_allow.json"
+PAGE_ROUTE_BY_LABEL = {
+    "form": "/",
+    "confirmed": "/",
+    "already": "/",
+    "check": "/",
+    "waiting": "/",
+    "unsent": "/",
+    "unreachable": "/",
+    "canon panel": "/",
+    "canon panel (real)": "/",
+    "universe": "/universe",
+    "novel": "/novel",
+    "game": "/game",
+    "workforce": "/workforce",
+    "services": "/services",
+    "services sample": "/services/sample",
+    "sample report": "/sample-report",
+    "privacy": "/privacy",
+    "contact": "/contact",
+    "404": "/no-such-page",
+}
 
 CHECK_ENV = {
     "DATABASE_URL": "sqlite:///:memory:",
@@ -231,6 +276,13 @@ TAG_RE = re.compile(r"<[^>]*>", re.S)
 
 def _without_allowed_leave_href(html: str) -> str:
     return ALLOWED_LEAVE_HREF.sub('href="/leave"', html)
+
+
+def _without_hidden_form_token(html: str) -> str:
+    return FORM_STARTED_INPUT.sub(
+        lambda match: FORM_INPUT_VALUE.sub(r"\1\2\2", match.group(0)),
+        html,
+    )
 
 
 def _jsonld_texts(raw: str) -> list[str]:
@@ -290,23 +342,149 @@ def _contains_word(word: str, variants: list[str]) -> bool:
     return False
 
 
-def find_banned_words(html: str) -> list[str]:
+def public_route(label) -> str:
+    """Return the route an allow entry must name for one checked item."""
+    text = str(label)
+    if text.startswith("http: "):
+        target = text[6:]
+        for suffix in (" body", " headers"):
+            if target.endswith(suffix):
+                target = target[: -len(suffix)]
+                break
+        return target.split("?", 1)[0] or "/"
+    if text.startswith("page: "):
+        name = text[6:]
+        if name.startswith("error "):
+            return "/"
+        return PAGE_ROUTE_BY_LABEL.get(name, "/")
+    if text.startswith("signup link:"):
+        return "/"
+    if text.startswith("leave result:"):
+        return "/leave"
+    if text.startswith("services response:"):
+        return "/services/request"
+    if text.startswith("response:"):
+        key = text.split(":", 1)[1].strip()
+        if key.startswith("health_"):
+            return "/healthz"
+        return "/join"
+    if text.startswith("security contact"):
+        return "/.well-known/security.txt"
+    if text.startswith("asset: "):
+        return text[7:]
+    return text
+
+
+def load_allow_entries(path: Path | None = None) -> tuple[list, list[str]]:
+    """Load the allow-list file and return (entries, plain load errors)."""
+    target = Path(path) if path is not None else ALLOW_PATH
+    try:
+        text = target.read_text(encoding="utf-8")
+    except OSError as error:
+        return [], ["allow-list %s could not be read (%s)" % (target.name, type(error).__name__)]
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return [], ["allow-list %s is not valid JSON" % target.name]
+    if not isinstance(data, list):
+        return [], ["allow-list %s must be a JSON list" % target.name]
+    return data, []
+
+
+def validate_allow_entries(entries) -> list[str]:
+    """Return one plain line for each allow entry with a bad shape."""
+    if not isinstance(entries, list):
+        return ["allow-list must be a JSON list"]
+    findings: list[str] = []
+    for index, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict):
+            findings.append("allow-list entry %d is not an object" % index)
+            continue
+        word = entry.get("word")
+        route = entry.get("route")
+        reason = entry.get("reason")
+        if not isinstance(word, str) or not word.strip():
+            findings.append("allow-list entry %d has no word" % index)
+        if not isinstance(route, str) or not route.strip():
+            findings.append("allow-list entry %d has no route" % index)
+        if not isinstance(reason, str) or not reason.strip():
+            findings.append("allow-list entry %d has no reason" % index)
+        elif "\n" in reason or "\r" in reason:
+            findings.append("allow-list entry %d reason must be one line" % index)
+    return findings
+
+
+def _valid_allow_entry(entry) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    word = entry.get("word")
+    route = entry.get("route")
+    reason = entry.get("reason")
+    if not isinstance(word, str) or not word.strip():
+        return False
+    if not isinstance(route, str) or not route.strip():
+        return False
+    if not isinstance(reason, str) or not reason.strip():
+        return False
+    return "\n" not in reason and "\r" not in reason
+
+
+def _allow_matches(word, label, allow_entries, used_allow=None) -> bool:
+    route = public_route(label)
+    for index, entry in enumerate(allow_entries or []):
+        if not _valid_allow_entry(entry):
+            continue
+        if entry["word"] != word:
+            continue
+        allowed_route = entry["route"].strip()
+        if allowed_route not in (route, str(label)):
+            continue
+        if used_allow is not None:
+            used_allow.add(index)
+        return True
+    return False
+
+
+def active_allow_entries(path: Path | None = None) -> list[dict]:
+    """Return only well-formed allow entries from the allow-list file."""
+    entries, errors = load_allow_entries(path)
+    if errors or not isinstance(entries, list):
+        return []
+    return [entry for entry in entries if _valid_allow_entry(entry)]
+
+
+def find_banned_words(
+    html: str,
+    allow_entries=None,
+    label: str | None = None,
+    used_allow=None,
+) -> list[str]:
     """Return each banned word found in the page HTML, in list order."""
-    raw = _without_allowed_leave_href(html)
+    raw = _without_hidden_form_token(_without_allowed_leave_href(html))
     variants = _scan_variants(raw)
     found = []
     for word in BANNED_WORDS:
         if _contains_word(word, variants):
             found.append(word)
-    for label, pattern in BANNED_PATTERNS:
-        if any(pattern.search(variant) for variant in variants):
-            found.append(label)
+    for label_name, pattern in BANNED_PATTERNS:
+        if label_name == "token-shaped":
+            pattern_variants = [variants[0], variants[1]] + variants[3:]
+        else:
+            pattern_variants = variants
+        if any(pattern.search(variant) for variant in pattern_variants):
+            found.append(label_name)
+    if allow_entries and label is not None:
+        found = [
+            word
+            for word in found
+            if not _allow_matches(word, label, allow_entries, used_allow)
+        ]
     return found
 
 
 def find_sample_report_leaks(html: str) -> list[str]:
     """Return extra words banned only on the public sample report page."""
-    raw = _without_allowed_leave_href(html)
+    raw = _without_hidden_form_token(_without_allowed_leave_href(html))
     variants = _scan_variants(raw)
     found = []
     for word in SAMPLE_REPORT_BANNED_WORDS:
@@ -480,18 +658,24 @@ def direction_findings(pages: list[tuple[str, str]]) -> list[str]:
     return findings
 
 
-def scan(pages: list[tuple[str, str]]) -> list[str]:
+def scan(
+    pages: list[tuple[str, str]],
+    allow_entries=None,
+    used_allow=None,
+) -> list[str]:
     """Check named pages for banned words and lost below/above pointers."""
     findings = []
     for page_name, html in pages:
         if not isinstance(html, str) or not html.strip():
             findings.append("%s: page is empty or unreadable" % page_name)
             continue
-        for word in find_banned_words(html):
+        for word in find_banned_words(html, allow_entries, page_name, used_allow):
             findings.append("%s: %s" % (page_name, word))
         label = re.sub(r"[-_]+", " ", page_name.lower())
         if "sample report" in label:
             for word in find_sample_report_leaks(html):
+                if _allow_matches(word, page_name, allow_entries, used_allow):
+                    continue
                 findings.append("%s: %s" % (page_name, word))
     findings.extend(direction_findings(pages))
     return findings
@@ -732,51 +916,97 @@ def http_response_states() -> list[tuple[str, str]]:
     with check_environment():
         from fastapi.testclient import TestClient
         from app import main as app_main
+        from app import store, tokens
 
-        client = TestClient(app_main.app)
+        with TestClient(app_main.app) as client:
 
-        def add(label: str, response) -> None:
-            states.extend(_response_states(label, response))
+            def add(label: str, response) -> None:
+                states.extend(_response_states(label, response))
 
-        add("http: /", client.get("/"))
-        for error in ("bad", "offline", "link", "expired"):
-            add(
-                "http: /?error=%s" % error,
-                client.get("/?error=" + error),
-            )
-        for query in (
-            "confirmed=1",
-            "already=1",
-            "joined=1&mail=sent",
-            "joined=1&mail=pending",
-            "joined=1&mail=off",
-            "joined=1&mail=failed",
-        ):
-            add("http: /?%s" % query, client.get("/?" + query))
-        for path in app_main.PUBLIC_PAGES:
-            if path != "/":
+            add("http: /", client.get("/"))
+            for error in ("bad", "offline", "link", "expired"):
+                add(
+                    "http: /?error=%s" % error,
+                    client.get("/?error=" + error),
+                )
+            for query in (
+                "confirmed=1",
+                "already=1",
+                "joined=1&mail=sent",
+                "joined=1&mail=pending",
+                "joined=1&mail=off",
+                "joined=1&mail=failed",
+            ):
+                add("http: /?%s" % query, client.get("/?" + query))
+            for path in app_main.PUBLIC_PAGES:
+                if path != "/":
+                    add("http: %s" % path, client.get(path))
+            add("http: /healthz", client.get("/healthz"))
+            add("http: /no-such-page", client.get("/no-such-page"))
+            add("http: /terms", client.get("/terms"))
+            add("http: /confirm?token=bad", client.get("/confirm?token=bad"))
+            add("http: /leave", client.get("/leave"))
+            add("http: /leave?token=bad", client.get("/leave?token=bad"))
+            for path in ("/robots.txt", "/sitemap.xml", "/.well-known/security.txt"):
                 add("http: %s" % path, client.get(path))
-        add("http: /no-such-page", client.get("/no-such-page"))
-        for path in ("/robots.txt", "/sitemap.xml", "/.well-known/security.txt"):
-            add("http: %s" % path, client.get(path))
-        add(
-            "http: join refusal",
-            client.post(
-                "/join",
-                content=b"not a form",
-                headers={"content-type": "application/json"},
-                follow_redirects=False,
-            ),
-        )
-        add(
-            "http: request refusal",
-            client.post(
-                "/services/request",
-                content=b"not a form",
-                headers={"content-type": "application/json"},
-                follow_redirects=False,
-            ),
-        )
+
+            client.cookies.set("vacua_leave", "sampleLeaveToken0123456789")
+            add(
+                "http: /?joined=1&mail=sent signup link",
+                client.get("/?joined=1&mail=sent"),
+            )
+            client.cookies.clear()
+
+            store.ensure_table()
+            leave_token = "publicWordsLeaveToken0123456789"
+            if store.add("public-words-leave@example.org") == "ok":
+                store.set_leave_token(
+                    "public-words-leave@example.org",
+                    tokens.fingerprint(leave_token),
+                )
+                add(
+                    "http: /leave removed",
+                    client.get("/leave?token=" + leave_token),
+                )
+            else:
+                raise RuntimeError("could not seed the leave row")
+
+            status_key = tokens.make_status_key()
+            status, status_id = store.add_service_request_with_id(
+                "Public Words Reader",
+                "public-words-status@example.org",
+                "https://example.org/example-org/sample-app",
+                "",
+                status_key_hash=tokens.fingerprint(status_key),
+            )
+            if status == "ok" and status_id is not None:
+                store.set_service_request_audit_outcome(
+                    status_id, "running", run_url="https://audit.example/runs/1"
+                )
+                add("http: /status/<key>", client.get("/status/" + status_key))
+            else:
+                raise RuntimeError("could not seed the status row")
+
+            add("http: /status", client.get("/status"))
+            add("http: /status/bad-key", client.get("/status/bad-key"))
+            add(
+                "http: join refusal",
+                client.post(
+                    "/join",
+                    content=b"not a form",
+                    headers={"content-type": "application/json"},
+                    follow_redirects=False,
+                ),
+            )
+            add(
+                "http: request refusal",
+                client.post(
+                    "/services/request",
+                    content=b"not a form",
+                    headers={"content-type": "application/json"},
+                    follow_redirects=False,
+                ),
+            )
     return states
 
 
@@ -792,6 +1022,7 @@ def main(
     pages: list[tuple[str, str]] | None = None,
     out: Callable[[str], None] = print,
     argv: list[str] | None = None,
+    allow_path: Path | None = None,
 ) -> int:
     if argv is None and _is_argv_list(pages):
         argv = list(pages)
@@ -801,6 +1032,10 @@ def main(
         return 1
     try:
         file_findings: list[str] = []
+        render_errors: list[str] = []
+        assets: list[tuple[str, str]] = []
+        rendered: list[tuple[str, str]] = []
+        http_states: list[tuple[str, str]] = []
         if pages is None:
             try:
                 for problem in guard_files.public_file_problems(ROOT):
@@ -814,7 +1049,6 @@ def main(
                     % type(error).__name__
                 )
                 assets = []
-            render_errors: list[str] = []
             if str(ROOT) not in sys.path:
                 sys.path.insert(0, str(ROOT))
             try:
@@ -855,10 +1089,36 @@ def main(
                     % type(error).__name__
                 )
             checked = rendered + response_text_states() + http_states + assets
-            findings = file_findings + render_errors + scan(checked)
         else:
             checked = list(pages)
-            findings = scan(checked)
+
+        allow_entries_for_scan = None
+        allow_findings: list[str] = []
+        allow_valid: list[tuple[int, dict]] = []
+        used_allow: set[int] = set()
+        if pages is None or allow_path is not None:
+            entries, load_errors = load_allow_entries(allow_path)
+            allow_findings.extend(load_errors)
+            if not load_errors:
+                allow_findings.extend(validate_allow_entries(entries))
+            if isinstance(entries, list):
+                allow_valid = [
+                    (index, entry)
+                    for index, entry in enumerate(entries)
+                    if _valid_allow_entry(entry)
+                ]
+            allow_entries_for_scan = [entry for _index, entry in allow_valid]
+
+        findings = scan(checked, allow_entries_for_scan, used_allow)
+        if pages is None:
+            findings = file_findings + render_errors + findings
+        findings.extend(allow_findings)
+        for position, (_original_index, entry) in enumerate(allow_valid):
+            if position not in used_allow:
+                findings.append(
+                    "allow-list: entry '%s' on '%s' matched nothing"
+                    % (entry["word"].strip(), entry["route"].strip())
+                )
         if not checked:
             findings.append("no public pages were checked")
         findings = sorted(dict.fromkeys(findings))
