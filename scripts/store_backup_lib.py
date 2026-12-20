@@ -39,6 +39,7 @@ BACKUP_TABLES = (
     "address_attempts",
     "form_refusals",
     "mail_sends",
+    "audit_runner_state",
 )
 
 SKIPPED_TABLES = ("leave_tokens",)

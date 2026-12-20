@@ -58,6 +58,17 @@ same plain 404 page; the poll never creates a key for an old row. The key is
 redacted from access logs and excluded from backups. See
 [docs/audits/status-page.md](audits/status-page.md).
 
+The audit poll runs a stuck watch. A queued or running request with no change
+for more than 24 hours is marked stuck and mails Jermont one plain notice with
+the repository, status, how long and the run link. A later change sends one
+follow-up and re-arms the watch. Three failed start or status calls in a row
+mail one outage notice with the last plain error and the names of wrong or
+missing settings, and the first good poll mails one recovery. The owner page
+shows a one-line count of not started, queued or running, stuck and ready
+reports requests. A failed start keeps its reason and shows **Try again**;
+a started request is never claimed twice. See
+[docs/audits/stuck-watch.md](audits/stuck-watch.md).
+
 ## Export service requests
 
 `scripts/export_requests.py` writes saved service requests to one private CSV

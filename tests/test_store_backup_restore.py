@@ -304,4 +304,4 @@ def test_roundtrip_check_script_passes_from_command_line():
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     assert answer.stderr == ""
-    assert answer.stdout.strip() == "PASS: store roundtrip kept 9 rows in 9 tables."
+    assert answer.stdout.strip() == "PASS: store roundtrip kept 10 rows in 10 tables."

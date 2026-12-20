@@ -602,6 +602,162 @@ def send_audit_failure(repository: str, reason: str, run_url: str = "") -> str:
     return status
 
 
+def _audit_text(value, fallback: str, limit: int = 500) -> str:
+    text = " ".join(str(value or "").split())[:limit]
+    if not text or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        return fallback
+    return text
+
+
+def _audit_repository(value) -> str:
+    try:
+        return _clean_request_text(
+            value, limits.REQUEST_REPOSITORY_MAX_LENGTH, True, False
+        )
+    except ValueError:
+        return "a service request"
+
+
+def send_audit_stuck(
+    repository: str, status: str, duration: str, run_url: str = ""
+) -> str:
+    """Mail Jermont once when one queued or running request is stuck."""
+    clean_repo = _audit_repository(repository)
+    clean_status = _audit_text(status, "queued", 32).lower()
+    clean_duration = _audit_text(duration, "more than 24 hours", 100)
+    link = _audit_link(run_url)
+    lines = [
+        "The audit for %s looks stuck." % clean_repo,
+        "Status: %s" % clean_status,
+        "No change for: %s" % clean_duration,
+        "Run link: %s" % (link or "not available"),
+    ]
+    html_parts = [
+        "<p>The audit for %s looks stuck.</p>"
+        % html_lib.escape(clean_repo, quote=True),
+        "<p>Status: %s</p>" % html_lib.escape(clean_status, quote=True),
+        "<p>No change for: %s</p>" % html_lib.escape(clean_duration, quote=True),
+    ]
+    if link:
+        html_parts.append(
+            '<p><a href="%s">Open the run</a></p>'
+            % html_lib.escape(link, quote=True)
+        )
+    else:
+        html_parts.append("<p>Run link: not available</p>")
+    message = _clean_message(
+        {
+            "subject": "Audit looks stuck for " + clean_repo[:160],
+            "text": "\n".join(lines) + "\n",
+            "html": "".join(html_parts),
+        }
+    )
+    if message is None:
+        log_failure("audit stuck", "bad message")
+        return "failed"
+    status_value, info = _deliver(request_email(), message)
+    if status_value != "sent":
+        log_failure("audit stuck", info.get("error", ""), info.get("status_code"))
+    return status_value
+
+
+def send_audit_stuck_changed(
+    repository: str, status: str, run_url: str = ""
+) -> str:
+    """Mail Jermont one follow-up when a stuck request changes again."""
+    clean_repo = _audit_repository(repository)
+    clean_status = _audit_text(status, "changed", 32).lower()
+    link = _audit_link(run_url)
+    lines = [
+        "The audit for %s changed after it was stuck." % clean_repo,
+        "New status: %s" % clean_status,
+        "Run link: %s" % (link or "not available"),
+    ]
+    html_parts = [
+        "<p>The audit for %s changed after it was stuck.</p>"
+        % html_lib.escape(clean_repo, quote=True),
+        "<p>New status: %s</p>" % html_lib.escape(clean_status, quote=True),
+    ]
+    if link:
+        html_parts.append(
+            '<p><a href="%s">Open the run</a></p>'
+            % html_lib.escape(link, quote=True)
+        )
+    else:
+        html_parts.append("<p>Run link: not available</p>")
+    message = _clean_message(
+        {
+            "subject": "Audit changed after a stall for " + clean_repo[:160],
+            "text": "\n".join(lines) + "\n",
+            "html": "".join(html_parts),
+        }
+    )
+    if message is None:
+        log_failure("audit changed", "bad message")
+        return "failed"
+    status_value, info = _deliver(request_email(), message)
+    if status_value != "sent":
+        log_failure("audit changed", info.get("error", ""), info.get("status_code"))
+    return status_value
+
+
+def send_audit_runner_down(last_error: str, settings: list[str] | None = None) -> str:
+    """Mail Jermont one plain outage notice after repeated failed calls."""
+    clean_error = _audit_text(last_error, "intake did not answer", 500)
+    names = [name for name in (settings or []) if isinstance(name, str) and name]
+    setting_text = ", ".join(names) if names else "none"
+    lines = [
+        "The audit runner looks down.",
+        "Last error: %s" % clean_error,
+        "Settings that are wrong or missing: %s" % setting_text,
+    ]
+    html_parts = [
+        "<p>The audit runner looks down.</p>",
+        "<p>Last error: %s</p>" % html_lib.escape(clean_error, quote=True),
+        "<p>Settings that are wrong or missing: %s</p>"
+        % html_lib.escape(setting_text, quote=True),
+    ]
+    message = _clean_message(
+        {
+            "subject": "The audit runner looks down",
+            "text": "\n".join(lines) + "\n",
+            "html": "".join(html_parts),
+        }
+    )
+    if message is None:
+        log_failure("audit runner down", "bad message")
+        return "failed"
+    status_value, info = _deliver(request_email(), message)
+    if status_value != "sent":
+        log_failure(
+            "audit runner down", info.get("error", ""), info.get("status_code")
+        )
+    return status_value
+
+
+def send_audit_runner_recovered() -> str:
+    """Mail Jermont one recovery notice after a poll succeeds again."""
+    message = _clean_message(
+        {
+            "subject": "The audit runner is answering again",
+            "text": (
+                "The audit runner is answering again.\n\n"
+                "The last poll succeeded.\n"
+            ),
+            "html": "<p>The audit runner is answering again.</p><p>The last poll succeeded.</p>",
+        }
+    )
+    if message is None:
+        log_failure("audit runner recovery", "bad message")
+        return "failed"
+    status_value, info = _deliver(request_email(), message)
+    if status_value != "sent":
+        log_failure(
+            "audit runner recovery", info.get("error", ""), info.get("status_code")
+        )
+    return status_value
+
+
 def _provider_message(raw) -> str:
     if raw is None:
         return ""

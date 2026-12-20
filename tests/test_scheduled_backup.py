@@ -373,7 +373,7 @@ def test_good_run_writes_verified_backup_and_prints_one_row_count_line(
     assert status == 0, lines
     assert len(lines) == 1, lines
     assert lines[0] == (
-        "Backed up 3 rows from 9 tables to vacua-store-backup-2026-12-19.json."
+        "Backed up 3 rows from 10 tables to vacua-store-backup-2026-12-19.json."
     )
     target = out_dir / "vacua-store-backup-2026-12-19.json"
     assert target.is_file()
