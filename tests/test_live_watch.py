@@ -569,6 +569,7 @@ def test_other_workflows_have_no_write_permissions():
         "store-backup.yml",
         "launch-readiness.yml",
         "store-integrity.yml",
+        "retention.yml",
     }
     for path in paths:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)

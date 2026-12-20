@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "name": "old requests are closed and stripped",
+      "table": "service_requests",
+      "age_days": 400,
+      "time_column": "created_at",
+      "action": "close_and_strip",
+      "close_column": "handled_at",
+      "strip_columns": {
+        "name": "Removed",
+        "email": "removed@example.invalid",
+        "repository": "removed",
+        "note": "",
+        "owner_note": "",
+        "address": "",
+        "audit_reason": "",
+        "audit_run_url": "",
+        "audit_report_url": "",
+        "status_key_hash": ""
+      },
+      "clear_columns": [
+        "status_link_mailed_at"
+      ]
+    },
+    {
+      "name": "old signup attempt rows are removed",
+      "table": "signup_attempts",
+      "age_days": 200,
+      "time_column": "attempted_at",
+      "action": "remove"
+    },
+    {
+      "name": "old request attempt rows are removed",
+      "table": "request_attempts",
+      "age_days": 200,
+      "time_column": "attempted_at",
+      "action": "remove"
+    },
+    {
+      "name": "old address attempt rows are removed",
+      "table": "address_attempts",
+      "age_days": 200,
+      "time_column": "attempted_at",
+      "action": "remove"
+    },
+    {
+      "name": "old confirmation mail rows are removed",
+      "table": "confirmation_mails",
+      "age_days": 200,
+      "time_column": "sent_at",
+      "action": "remove"
+    },
+    {
+      "name": "old request mail rows are removed",
+      "table": "request_mails",
+      "age_days": 200,
+      "time_column": "sent_at",
+      "action": "remove"
+    },
+    {
+      "name": "old form refusal rows are removed",
+      "table": "form_refusals",
+      "age_days": 200,
+      "time_column": "refused_at",
+      "action": "remove"
+    },
+    {
+      "name": "old mail send rows are removed",
+      "table": "mail_sends",
+      "age_days": 200,
+      "time_column": "sent_at",
+      "action": "remove"
+    },
+    {
+      "name": "old audit runner state is removed",
+      "table": "audit_runner_state",
+      "age_days": 200,
+      "time_column": "updated_at",
+      "action": "remove"
+    },
+    {
+      "name": "removed signups keep only a count",
+      "table": "waitlist",
+      "age_days": 0,
+      "time_column": "created_at",
+      "action": "count_marked_removed",
+      "marked_column": "mail_status",
+      "marked_value": "removed"
+    }
+  ]
+}

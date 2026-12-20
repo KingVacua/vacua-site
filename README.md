@@ -62,6 +62,20 @@ into an issue. The workflow `.github/workflows/store-integrity.yml` runs daily
 at 16:11 UTC, by hand, and on pull requests for the rehearsal only. See
 [docs/audits/store-integrity.md](docs/audits/store-integrity.md).
 
+## Retention
+
+`scripts/retention.py --rehearsal` works on a temporary copy of the store and
+prints what it would do. `scripts/retention.py --live` ages out old store rows
+on the real store, and `scripts/retention.py --erase <email or request id>`
+removes one customer's rows and keeps one anonymous tombstone row. The age-out
+rules and numbers are in `spec/retention_rules.json`: old requests are closed
+and stripped after 400 days, audit and status rows are removed after 200 days,
+and removed signups keep only an anonymous count. A store is changed only when
+a valid backup exists for today, and backups are never edited. The workflow
+`.github/workflows/retention.yml` runs daily at 11:42 UTC and updates one
+GitHub issue titled `Retention` in place. See
+[docs/audits/retention.md](docs/audits/retention.md).
+
 ## Keyboard and screen-reader visitors
 
 Every page has a skip link to the main content, one main heading and one main
