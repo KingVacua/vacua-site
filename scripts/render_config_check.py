@@ -4,7 +4,8 @@
 Reads render.yaml and refuses a file that:
 
 - drops a required key for the site service
-- sets a plan or a region, so the current Render choices stay
+- drops or changes plan, which must stay free
+- drops or changes region, which must stay oregon
 - sets autoDeploy or autoDeployTrigger away from the current setting
 - uses a build filter that would skip a commit touching app/, scripts/,
   spec/, templates/ or requirements.txt
@@ -65,13 +66,21 @@ PROTECTED_SAMPLES = {
 MISSING_KEY = (
     "FAIL: render.yaml: service %s is missing required key: %%s." % SERVICE_NAME
 )
-PLAN_SET = (
-    "FAIL: render.yaml: service %s must not set plan; Render keeps the current "
-    "plan when it is left out." % SERVICE_NAME
+MISSING_PLAN = (
+    "FAIL: render.yaml: service %s must set plan: free; a missing plan lets "
+    "Render make a paid service." % SERVICE_NAME
 )
-REGION_SET = (
-    "FAIL: render.yaml: service %s must not set region; Render keeps the current "
-    "region when it is left out." % SERVICE_NAME
+MISSING_REGION = (
+    "FAIL: render.yaml: service %s must set region: oregon; a missing region "
+    "lets Render pick another place." % SERVICE_NAME
+)
+PLAN_OTHER = (
+    "FAIL: render.yaml: service %s must keep plan: free; a paid plan costs "
+    "Jermont money." % SERVICE_NAME
+)
+REGION_OTHER = (
+    "FAIL: render.yaml: service %s must keep region: oregon; another region "
+    "moves the service out of oregon." % SERVICE_NAME
 )
 AUTO_DEPLOY_SET = (
     "FAIL: render.yaml: service %s must keep autoDeploy as it is; remove it or "
@@ -337,10 +346,16 @@ def check_blueprint(text: str) -> list[str]:
     for key in REQUIRED_KEYS:
         if key not in service:
             failures.append(MISSING_KEY % key)
-    if "plan" in service:
-        failures.append(PLAN_SET)
-    if "region" in service:
-        failures.append(REGION_SET)
+    plan = service.get("plan")
+    if "plan" not in service or plan in (None, ""):
+        failures.append(MISSING_PLAN)
+    elif not isinstance(plan, str) or plan.strip().lower() != "free":
+        failures.append(PLAN_OTHER)
+    region = service.get("region")
+    if "region" not in service or region in (None, ""):
+        failures.append(MISSING_REGION)
+    elif not isinstance(region, str) or region.strip().lower() != "oregon":
+        failures.append(REGION_OTHER)
     if "autoDeploy" in service and not _same_auto_deploy(service.get("autoDeploy")):
         failures.append(AUTO_DEPLOY_SET)
     if "autoDeployTrigger" in service:

@@ -6,8 +6,8 @@ Run every 15 minutes from `.github/workflows/live-watch.yml`, or by hand:
     python scripts/live_watch.py
 
 The site address comes from `VACUA_BASE_URL`. If that is empty, the script
-reads the address named with `VACUA_BASE_URL` in `LAUNCH.md`. With no address,
-the script prints one plain Error line and stops without an issue.
+prints `Waiting: no site address yet.` and exits 0. It makes no network call
+and does not open, close or change any issue.
 
 The script checks `/healthz` twice, 30 seconds apart. When it answers, the
 script fetches the main public pages once each and checks for a 200 answer. A
@@ -37,16 +37,15 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from launch_files import BadArguments, ConfigFileError, PlainArgumentParser, read_config
+from launch_files import BadArguments, PlainArgumentParser
 
-LAUNCH_PATH = ROOT / "LAUNCH.md"
 ISSUE_TITLE = "Site did not answer 2 times in a row"
 PAGE_ISSUE_PREFIX = "Site page did not answer:"
 DNS_FIX_LINE = "The domain is not pointed at the site yet, see docs/DNS.md."
 ASSIGNEE = "KingVacua"
+WAITING_LINE = "Waiting: no site address yet."
 CHECK_SECONDS = 30
 TIMEOUT_SECONDS = 10
-MAX_LAUNCH_BYTES = 1_000_000
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_URL_LENGTH = 2048
 MAX_STATUS_LENGTH = 120
@@ -72,7 +71,6 @@ PUBLIC_PATHS = (
     "/robots.txt",
     "/sitemap.xml",
 )
-URL_RE = re.compile(r"https?://[^\s`'\"<>)]+")
 
 
 class GitHubError(RuntimeError):
@@ -115,25 +113,8 @@ def valid_base_url(value: str) -> bool:
     return parts.path in ("", "/")
 
 
-def base_url_from_launch(text: str) -> str:
-    """Find the site address named with VACUA_BASE_URL in LAUNCH.md."""
-    if not isinstance(text, str):
-        return ""
-    lines = text.splitlines()
-    for index, line in enumerate(lines):
-        if "VACUA_BASE_URL" not in line:
-            continue
-        nearby = [line]
-        if index + 1 < len(lines):
-            nearby.append(lines[index + 1])
-        for candidate in nearby:
-            match = URL_RE.search(candidate)
-            if match:
-                return _clean_url(match.group(0).rstrip(".,;:"))
-    return ""
-
-
-def read_base_url(env=None, launch_path: Path | str = LAUNCH_PATH) -> str:
+def read_base_url(env=None) -> str:
+    """Read VACUA_BASE_URL. An empty value returns an empty string."""
     source = os.environ if env is None else env
     try:
         raw_value = source.get("VACUA_BASE_URL", "")
@@ -145,23 +126,7 @@ def read_base_url(env=None, launch_path: Path | str = LAUNCH_PATH) -> str:
         raise ConfigError("site address setting has a bad type")
     if len(raw_value) > MAX_URL_LENGTH:
         raise ConfigError("site address setting is too large")
-    raw = _clean_url(raw_value)
-    if raw:
-        return raw
-    try:
-        path = Path(launch_path)
-    except (TypeError, ValueError, OSError):
-        raise ConfigError("LAUNCH.md: could not be read") from None
-    try:
-        text = read_config(path, "LAUNCH.md")
-    except ConfigFileError as error:
-        raise ConfigError(str(error)) from None
-    url = base_url_from_launch(text)
-    if not url:
-        raise ConfigError("site address is not set")
-    if len(url) > MAX_URL_LENGTH:
-        raise ConfigError("site address setting is too large")
-    return url
+    return _clean_url(raw_value)
 
 
 def check_path(
@@ -500,15 +465,17 @@ def run(
     github=None,
     interval: float = CHECK_SECONDS,
     timeout: float = TIMEOUT_SECONDS,
-    launch_path: Path | str = LAUNCH_PATH,
     now=None,
 ) -> int:
     source = os.environ if env is None else env
     try:
-        base_url = read_base_url(source, launch_path=launch_path)
+        base_url = read_base_url(source)
     except ConfigError as error:
         out("Error: %s. No check was made and no issue was opened." % error)
         return 1
+    if not base_url:
+        out(WAITING_LINE)
+        return 0
     if not valid_base_url(base_url):
         out("Error: site address is not valid. No check was made and no issue was opened.")
         return 1
@@ -643,7 +610,7 @@ def main(argv: list[str] | None = None, out=print) -> int:
     parser.add_argument(
         "--base-url",
         default=None,
-        help="site address; default comes from VACUA_BASE_URL or LAUNCH.md",
+        help="site address; default comes from VACUA_BASE_URL",
     )
     parser.add_argument(
         "--interval",
@@ -656,11 +623,6 @@ def main(argv: list[str] | None = None, out=print) -> int:
         type=float,
         default=TIMEOUT_SECONDS,
         help="seconds to wait for one answer (default: 10)",
-    )
-    parser.add_argument(
-        "--launch",
-        default=str(LAUNCH_PATH),
-        help="path to LAUNCH.md for the fallback site address",
     )
     try:
         args = parser.parse_args(argv)
@@ -676,7 +638,6 @@ def main(argv: list[str] | None = None, out=print) -> int:
             out=out,
             interval=args.interval,
             timeout=args.timeout,
-            launch_path=Path(args.launch),
         )
     except Exception:
         out("Error: live watch failed.")

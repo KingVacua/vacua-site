@@ -150,7 +150,9 @@ launch scripts print one `Error:` line and exit 1. See
 The live check scripts `live_watch.py`, `smoke_live.py` and `send_test_mail.py`
 refuse missing, bad or too-large settings and response bodies with plain lines,
 never echo secrets or database paths, and cap redirects and provider answers.
-`live_watch.py` now exits 1 when the site or a public page check fails. See
+When `VACUA_BASE_URL` is empty, `live_watch.py` prints
+`Waiting: no site address yet.` and exits 0 without a network or issue call.
+With an address set, it exits 1 when the site or a public page check fails. See
 `docs/audits/live-checks-hardening.md` for the live check audit.
 
 When the live site does not answer, the issue it opens says the domain may not

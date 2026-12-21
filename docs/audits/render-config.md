@@ -17,6 +17,8 @@ services:
   - type: web
     name: vacua-site
     runtime: python
+    plan: free
+    region: oregon
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
@@ -95,9 +97,9 @@ databases:
 ```
 
 The site service keeps the existing build command, start command, health check
-path and environment variable names. It leaves out `plan` and `region` so the
-current Render choices stay. It also leaves out `autoDeploy` so the current
-setting stays.
+path and environment variable names. It sets `plan: free` so Render does not
+make a paid service, and `region: oregon` so Render keeps the documented
+place. It leaves out `autoDeploy` so the current setting stays.
 
 ## Refusal lines
 
@@ -115,11 +117,13 @@ FAIL: render.yaml: service vacua-site is missing required key: envVars.
 FAIL: render.yaml: service vacua-site is missing required key: buildFilter.
 ```
 
-A plan or region gives this line:
+A missing plan, missing region, paid plan or other region gives this line:
 
 ```text
-FAIL: render.yaml: service vacua-site must not set plan; Render keeps the current plan when it is left out.
-FAIL: render.yaml: service vacua-site must not set region; Render keeps the current region when it is left out.
+FAIL: render.yaml: service vacua-site must set plan: free; a missing plan lets Render make a paid service.
+FAIL: render.yaml: service vacua-site must set region: oregon; a missing region lets Render pick another place.
+FAIL: render.yaml: service vacua-site must keep plan: free; a paid plan costs Jermont money.
+FAIL: render.yaml: service vacua-site must keep region: oregon; another region moves the service out of oregon.
 ```
 
 A changed auto-deploy setting gives this line:
@@ -157,11 +161,12 @@ local file fixtures only.
 1. Open <https://dashboard.render.com/blueprints> and click **New Blueprint
    Instance**.
 2. Choose repo `KingVacua/vacua-site` and branch `main`, then click **Apply**.
-   Render reads `render.yaml`. Leave plan, region and auto-deploy as they are.
+   Render reads `render.yaml`. Keep the plan on Free. Leave region and
+   auto-deploy as they are.
 3. Or, to keep the current service, open it, then **Settings → Build & Deploy
    → Build Filters**, and paste the ignored paths from `render.yaml`. Do not
-   change the build command, start command or health check path; the file
-   already carries them.
+   change the plan, region, build command, start command or health check path;
+   the file already carries them.
 4. After the next `main` commit that changes `app/`, open the service log and
    check that it built. A bot-only commit under `.github/`, `reports/`,
    `build/`, `dist/`, `__pycache__/`, `.pytest_cache/` or `.venv/` now skips
