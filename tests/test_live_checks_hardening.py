@@ -185,9 +185,7 @@ def base_watch_env(server="https://example.com"):
     }
 
 
-def test_watch_missing_url_fails_with_one_line_and_no_network(tmp_path):
-    launch = tmp_path / "LAUNCH.md"
-    launch.write_text("# Launch\n\nNo address here.\n", encoding="utf-8")
+def test_watch_missing_url_waits_with_one_line_and_no_network():
     lines = []
     health = FakeHealth([])
     status = watch.run(
@@ -195,54 +193,11 @@ def test_watch_missing_url_fails_with_one_line_and_no_network(tmp_path):
         out=lines.append,
         sleep=lambda seconds: None,
         health=health,
-        launch_path=launch,
     )
-    assert status == 1, lines
-    assert len(lines) == 1, lines
-    assert "is not set" in lines[0], lines
+    assert status == 0, lines
+    assert lines == ["Waiting: no site address yet."], lines
     assert "Traceback" not in lines[0]
     assert health.calls == []
-
-
-@pytest.mark.parametrize("kind", ["missing", "empty", "dir", "huge", "symlink"])
-def test_watch_refuses_bad_launch_file(tmp_path, kind):
-    launch = tmp_path / "LAUNCH.md"
-    outside = tmp_path / "outside.md"
-    secret_path = "SECRET-token-" + str(tmp_path)
-    if kind == "empty":
-        launch.write_text("", encoding="utf-8")
-    elif kind == "dir":
-        launch.mkdir()
-    elif kind == "huge":
-        launch.write_bytes(b"x" * (watch.MAX_LAUNCH_BYTES + 1))
-    elif kind == "symlink":
-        outside.write_text("VACUA_BASE_URL https://example.com\n", encoding="utf-8")
-        launch.symlink_to(outside)
-    lines = []
-    health = FakeHealth([])
-    status = watch.run(
-        env={},
-        out=lines.append,
-        sleep=lambda seconds: None,
-        health=health,
-        launch_path=launch,
-    )
-    assert status == 1, lines
-    assert len(lines) == 1, lines
-    assert lines[0].startswith("Error:"), lines
-    assert "Traceback" not in lines[0]
-    assert health.calls == []
-    assert secret_path not in lines[0]
-    if kind == "missing":
-        assert "missing" in lines[0]
-    elif kind == "empty":
-        assert "empty" in lines[0]
-    elif kind == "dir":
-        assert "not a file" in lines[0]
-    elif kind == "huge":
-        assert "large" in lines[0]
-    elif kind == "symlink":
-        assert "symlink" in lines[0]
 
 
 @pytest.mark.parametrize(
@@ -264,7 +219,6 @@ def test_watch_refuses_bad_type_or_huge_url_setting(value):
         sleep=lambda seconds: None,
         health=health,
         github=FakeGitHub(),
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert len(lines) == 1, lines
@@ -283,7 +237,6 @@ def test_watch_missing_github_token_fails_before_network(watch_env):
         out=lines.append,
         sleep=lambda seconds: None,
         health=health,
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert len(lines) == 1, lines
@@ -323,7 +276,6 @@ def test_watch_refuses_bad_github_settings_without_echo(watch_env, key, value, s
         out=lines.append,
         sleep=lambda seconds: None,
         health=health,
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert len(lines) == 1, lines
@@ -342,10 +294,9 @@ def test_watch_refuses_bad_timing_settings(watch_env, key, value):
         "out": lines.append,
         "sleep": lambda seconds: None,
         "health": health,
-        "page_check": FakePages(),
-        "github": FakeGitHub(),
-        "launch_path": ROOT / "missing.md",
-        "interval": 0,
+                    "page_check": FakePages(),
+            "github": FakeGitHub(),
+            "interval": 0,
         "timeout": 1,
     }
     kwargs[key] = value
@@ -376,7 +327,6 @@ def test_watch_health_exception_reports_failure_not_traceback(watch_env):
         sleep=lambda seconds: None,
         health=broken,
         github=FakeGitHub(),
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert all("Traceback" not in line for line in lines)
@@ -392,7 +342,6 @@ def test_watch_checker_wrong_type_is_a_failure(watch_env):
         sleep=lambda seconds: None,
         health=lambda base_url, timeout: None,
         github=FakeGitHub(),
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert all("Traceback" not in line for line in lines)
@@ -407,7 +356,6 @@ def test_watch_down_site_still_returns_failure_after_opening_issue(watch_env):
         sleep=lambda seconds: None,
         health=FakeHealth([(False, "HTTP 503"), (False, "HTTP 503")]),
         github=client,
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     assert len(client.opened) == 1
@@ -503,7 +451,6 @@ def test_watch_github_error_does_not_print_token_or_body_secret(monkeypatch, wat
         out=lines.append,
         sleep=lambda seconds: None,
         health=FakeHealth([(False, "HTTP 503"), (False, "HTTP 503")]),
-        launch_path=ROOT / "missing.md",
     )
     assert status == 1, lines
     text = "\n".join(lines)
@@ -540,7 +487,6 @@ def test_watch_repeated_failure_output_is_deterministic(watch_env):
             sleep=lambda seconds: None,
             health=FakeHealth([(False, "HTTP 503"), (False, "HTTP 503")]),
             github=client,
-            launch_path=ROOT / "missing.md",
             now=lambda: "2026-12-19T00:00:00Z",
         )
         return status, lines

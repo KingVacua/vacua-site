@@ -69,12 +69,12 @@ def test_the_repository_render_yaml_passes():
     assert lines == ["PASS: render.yaml site service is safe."]
 
 
-def test_site_service_has_expected_build_filter_and_no_plan_or_region():
+def test_site_service_has_free_plan_oregon_region_and_expected_build_filter():
     blueprint = checker.parse_blueprint(blueprint_text())
     assert len(blueprint["services"]) == 1
     service = blueprint["services"][0]
-    assert "plan" not in service
-    assert "region" not in service
+    assert service["plan"] == "free"
+    assert service["region"] == "oregon"
     ignored = service["buildFilter"]["ignoredPaths"]
     assert ".github/**" in ignored
     assert "reports/**" in ignored
@@ -93,30 +93,48 @@ def test_each_missing_required_key_is_refused(key):
     ), lines
 
 
-def test_plan_is_refused():
-    text = blueprint_text().replace(
-        "    runtime: python\n", "    runtime: python\n    plan: free\n"
-    )
+def test_missing_plan_is_refused():
+    text = remove_service_block(blueprint_text(), "plan")
     lines = []
     status = checker.run(blueprint_text=text, out=lines.append)
     assert status == 1, lines
-    assert (
-        "FAIL: render.yaml: service vacua-site must not set plan; Render keeps "
-        "the current plan when it is left out." in lines
-    ), lines
+    assert lines == [
+        "FAIL: render.yaml: service vacua-site must set plan: free; a missing "
+        "plan lets Render make a paid service."
+    ], lines
 
 
-def test_region_is_refused():
-    text = blueprint_text().replace(
-        "    runtime: python\n", "    runtime: python\n    region: oregon\n"
-    )
+def test_missing_region_is_refused():
+    text = remove_service_block(blueprint_text(), "region")
     lines = []
     status = checker.run(blueprint_text=text, out=lines.append)
     assert status == 1, lines
-    assert (
-        "FAIL: render.yaml: service vacua-site must not set region; Render keeps "
-        "the current region when it is left out." in lines
-    ), lines
+    assert lines == [
+        "FAIL: render.yaml: service vacua-site must set region: oregon; a missing "
+        "region lets Render pick another place."
+    ], lines
+
+
+def test_paid_plan_is_refused():
+    text = blueprint_text().replace("    plan: free\n", "    plan: starter\n")
+    lines = []
+    status = checker.run(blueprint_text=text, out=lines.append)
+    assert status == 1, lines
+    assert lines == [
+        "FAIL: render.yaml: service vacua-site must keep plan: free; a paid plan "
+        "costs Jermont money."
+    ], lines
+
+
+def test_other_region_is_refused():
+    text = blueprint_text().replace("    region: oregon\n", "    region: frankfurt\n")
+    lines = []
+    status = checker.run(blueprint_text=text, out=lines.append)
+    assert status == 1, lines
+    assert lines == [
+        "FAIL: render.yaml: service vacua-site must keep region: oregon; another "
+        "region moves the service out of oregon."
+    ], lines
 
 
 def test_auto_deploy_false_is_refused():
@@ -225,18 +243,13 @@ def test_required_keys_match_the_site_start_command_and_health_path():
 def test_launch_check_runs_the_render_config_check(tmp_path, monkeypatch):
     launch_check = load_checker_from("launch_check")
     bad = tmp_path / "render.yaml"
-    bad.write_text(
-        blueprint_text().replace(
-            "    runtime: python\n", "    runtime: python\n    plan: free\n"
-        ),
-        encoding="utf-8",
-    )
+    bad.write_text(remove_service_block(blueprint_text(), "plan"), encoding="utf-8")
     monkeypatch.setattr(checker, "BLUEPRINT_PATH", bad)
     monkeypatch.setattr(launch_check.render_config_check, "BLUEPRINT_PATH", bad)
     lines = []
     status = launch_check.run(out=lines.append, allow_marked=True)
     assert status == 1, lines
-    assert any("must not set plan" in line for line in lines), lines
+    assert any("must set plan: free" in line for line in lines), lines
 
 
 def load_checker_from(name: str):

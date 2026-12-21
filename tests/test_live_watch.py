@@ -198,7 +198,6 @@ def test_up_site_checks_twice_and_opens_no_issue(fake_server):
         env=env_for(fake_server),
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 0, lines
@@ -216,7 +215,6 @@ def test_two_failed_checks_open_one_issue_with_time_address_and_status(fake_serv
         env=env_for(fake_server),
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
         now=lambda: "2026-12-17T03:00:00Z",
     )
 
@@ -242,7 +240,6 @@ def test_not_pointed_issue_says_plain_fix_and_is_not_a_page_failure(fake_server)
             False,
             "no answer within 10 seconds",
         ),
-        launch_path=ROOT / "missing-launch.md",
         now=lambda: "2026-12-17T03:30:00Z",
     )
 
@@ -266,18 +263,43 @@ def test_a_second_down_run_adds_no_new_issue(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
     assert watch.run(
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
 
     assert len(fake_server.issues) == 1
     assert fake_server.health_calls == 4
     assert any("already open" in line for line in lines), lines
+
+
+def test_down_with_open_issue_keeps_red_path_and_existing_issue_line(fake_server):
+    fake_server.mode = "down"
+    fake_server.issues.append(
+        {
+            "number": 44,
+            "title": watch.ISSUE_TITLE,
+            "body": "open issue",
+            "assignees": ["KingVacua"],
+            "state": "open",
+        }
+    )
+    lines = []
+
+    status = watch.run(
+        env=env_for(fake_server),
+        out=lines.append,
+        interval=0,
+    )
+
+    assert status == 1, lines
+    assert lines == ["Site did not answer twice. Issue already open: #44."]
+    assert fake_server.health_calls == 2
+    assert len(fake_server.issues) == 1
+    assert fake_server.issues[0]["state"] == "open"
+    assert fake_server.comments == []
 
 
 def test_one_bad_check_and_one_good_check_opens_no_issue(fake_server):
@@ -296,7 +318,6 @@ def test_one_bad_check_and_one_good_check_opens_no_issue(fake_server):
         sleep=lambda seconds: None,
         health=health,
         interval=30,
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 0, lines
@@ -313,7 +334,6 @@ def test_up_again_closes_the_open_issue_with_a_one_line_note(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
     assert len(fake_server.issues) == 1
 
@@ -322,7 +342,6 @@ def test_up_again_closes_the_open_issue_with_a_one_line_note(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
         now=lambda: "2026-12-17T03:15:00Z",
     )
 
@@ -335,37 +354,15 @@ def test_up_again_closes_the_open_issue_with_a_one_line_note(fake_server):
     assert "answered again" in comment
 
 
-def test_no_address_set_makes_no_check_and_no_issue(fake_server, tmp_path):
-    launch = tmp_path / "LAUNCH.md"
-    launch.write_text("# Launch\n\nNo site address here.\n", encoding="utf-8")
-    env = env_for(fake_server)
-    env.pop("VACUA_BASE_URL")
-    lines = []
-
-    status = watch.run(
-        env=env,
-        out=lines.append,
-        interval=0,
-        launch_path=launch,
-    )
-
-    assert status == 1, lines
-    assert lines == [
-        "Error: site address is not set. No check was made and no issue was opened."
-    ]
-    assert fake_server.health_calls == 0
-    assert fake_server.requests == []
-    assert fake_server.issues == []
-
-
-def test_launch_md_address_is_the_fallback_when_the_variable_is_empty(fake_server, tmp_path):
-    fake_server.mode = "up"
-    launch = tmp_path / "LAUNCH.md"
-    launch.write_text(
-        "6. Set the base address.\n"
-        "   - Do: Paste `%s` into `VACUA_BASE_URL` in Render. Save.\n"
-        % fake_server.base_url,
-        encoding="utf-8",
+def test_empty_address_waits_and_does_not_touch_issue_44(fake_server):
+    fake_server.issues.append(
+        {
+            "number": 44,
+            "title": watch.ISSUE_TITLE,
+            "body": "open issue",
+            "assignees": ["KingVacua"],
+            "state": "open",
+        }
     )
     env = env_for(fake_server)
     env.pop("VACUA_BASE_URL")
@@ -375,11 +372,15 @@ def test_launch_md_address_is_the_fallback_when_the_variable_is_empty(fake_serve
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=launch,
     )
 
     assert status == 0, lines
-    assert fake_server.health_calls == 2
+    assert lines == ["Waiting: no site address yet."]
+    assert fake_server.health_calls == 0
+    assert fake_server.requests == []
+    assert len(fake_server.issues) == 1
+    assert fake_server.issues[0]["number"] == 44
+    assert fake_server.issues[0]["state"] == "open"
 
 
 def test_checks_are_thirty_seconds_apart_by_default():
@@ -407,7 +408,6 @@ def test_checks_are_thirty_seconds_apart_by_default():
         health=health,
         page_check=pages,
         github=NoIssues(),
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 0, lines
@@ -430,7 +430,6 @@ def test_broken_page_opens_issue_naming_the_page(fake_server):
         env=env_for(fake_server),
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
         now=lambda: "2026-12-17T04:00:00Z",
     )
 
@@ -459,13 +458,11 @@ def test_broken_page_does_not_open_a_second_issue(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
     assert watch.run(
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
 
     assert len(fake_server.issues) == 1
@@ -483,7 +480,6 @@ def test_broken_page_recovers_and_closes_the_issue(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     ) == 1
     assert len(fake_server.issues) == 1
     assert fake_server.issues[0]["state"] == "open"
@@ -493,7 +489,6 @@ def test_broken_page_recovers_and_closes_the_issue(fake_server):
         env=env,
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
         now=lambda: "2026-12-17T04:15:00Z",
     )
 
@@ -514,7 +509,6 @@ def test_a_single_page_failure_is_confirmed_before_it_opens_an_issue(fake_server
         env=env_for(fake_server),
         out=lines.append,
         interval=0,
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 0, lines
@@ -550,14 +544,13 @@ def test_watched_paths_are_real_public_routes(monkeypatch):
         assert client.get(path).status_code == 200, path
 
 
-def test_real_launch_doc_has_the_fallback_address_and_the_watch_variable():
+def test_real_launch_doc_names_watch_variable_and_waiting_line():
     text = (ROOT / "LAUNCH.md").read_text(encoding="utf-8")
 
-    assert watch.read_base_url(env={}, launch_path=ROOT / "LAUNCH.md") == (
-        "https://vacua-site.onrender.com"
-    )
+    assert watch.read_base_url(env={}) == ""
     assert "VACUA_BASE_URL" in text
     assert ".github/workflows/live-watch.yml" in text
+    assert "Waiting: no site address yet." in text
 
 
 def test_other_workflows_have_no_write_permissions():
@@ -647,7 +640,6 @@ def test_invalid_base_url_fails_without_network(bad):
         out=lines.append,
         sleep=lambda seconds: calls.append(("sleep", seconds)),
         health=lambda base_url, timeout: calls.append((base_url, timeout)),
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 1, lines
@@ -665,7 +657,6 @@ def test_failure_without_github_settings_returns_one():
         out=lines.append,
         sleep=lambda seconds: None,
         health=lambda base_url, timeout: (False, "HTTP 503"),
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 1, lines
@@ -684,7 +675,6 @@ def test_github_error_fails_with_plain_fail_line():
         sleep=lambda seconds: None,
         health=lambda base_url, timeout: (False, "HTTP 503"),
         github=BrokenGitHub(),
-        launch_path=ROOT / "missing-launch.md",
     )
 
     assert status == 1, lines
