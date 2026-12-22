@@ -55,6 +55,7 @@ def copy_repo(tmp_path: Path) -> Path:
             "tests",
             "docs",
             "reports",
+            "build",
             "__pycache__",
             ".pytest_cache",
             "*.pyc",

@@ -44,6 +44,8 @@ jobs:
         run: python scripts/a11y_check.py
       - name: Check public pages at phone width
         run: python scripts/check_phone_layout.py
+      - name: Check public pages in a browser
+        run: python scripts/visual_check.py
       - name: Load test
         run: python -m pytest tests/test_load.py -v -s
       - name: Check private route access
