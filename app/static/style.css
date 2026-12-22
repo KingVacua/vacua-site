@@ -220,6 +220,24 @@ button:hover { filter: brightness(1.08); }
 .page-intro { margin: 0 0 var(--space-4); }
 .content-section { margin: 0 0 var(--space-5); }
 .content-section h2 { margin-top: 0; }
+.first-visit {
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.first-visit h2 { margin-top: 0; margin-bottom: var(--space-2); }
+.first-visit ol { margin: 0; padding-left: var(--space-4); }
+.first-visit li { margin: 0 0 var(--space-1); }
+.first-visit li:last-child { margin-bottom: 0; }
+.start-strip {
+  border-left: 3px solid var(--accent);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.start-strip p { margin: 0; }
 .pricing {
   background: var(--ground);
   border: 1px solid var(--line);

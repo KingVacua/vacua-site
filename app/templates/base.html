@@ -1,4 +1,6 @@
 {% set noindex = noindex|default(false) %}
+{% set home_page = home_page|default(false) %}
+{% from "partials/blocks.html" import start_strip %}
 {% set page_title %}{% block title %}{{ content.site.default_title }}{% endblock %}{% endset %}
 {% set page_description %}{% block description %}{{ content.site.default_description }}{% endblock %}{% endset %}
 {% set site_domain = content.site.domain.strip().rstrip("/") %}
@@ -40,6 +42,9 @@
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
 {% include "partials/header.html" %}
 <main id="main" tabindex="-1">
+{% if not noindex and not home_page %}
+{{ start_strip() }}
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 {% include "partials/footer.html" %}

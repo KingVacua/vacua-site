@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
-{% from "partials/blocks.html" import cta_link %}
+{% set home_page = true %}
+{% from "partials/blocks.html" import first_visit, cta_link %}
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
@@ -8,6 +9,7 @@
     <p class="eyebrow">{{ content.home.eyebrow }}</p>
     <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
     <p class="lede">{{ content.home.lead }}</p>
+    {{ first_visit(content.first_visit.heading, content.first_visit.steps, content.first_visit.anchor) }}
     {% include "partials/pricing.html" %}
     <p class="cta-note">{{ content.home.cta_note }}</p>
   </section>

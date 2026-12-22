@@ -27,3 +27,20 @@
 {% macro cta_link() %}
 <p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
 {% endmacro %}
+
+{% macro first_visit(heading, steps, anchor='') %}
+<section class="first-visit"{% if anchor %} id="{{ anchor }}"{% endif %} aria-labelledby="first-visit-heading">
+  <h2 id="first-visit-heading">{{ heading }}</h2>
+  <ol class="first-visit-steps">
+    {% for step in steps %}
+    <li><strong>{{ step.label }}.</strong> {{ step.text }}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endmacro %}
+
+{% macro start_strip() %}
+<aside class="start-strip" aria-label="{{ content.first_visit.strip.label }}">
+  <p>{{ content.first_visit.strip.lead }} <a href="{{ content.first_visit.strip.href }}">{{ content.first_visit.strip.label }}</a></p>
+</aside>
+{% endmacro %}
