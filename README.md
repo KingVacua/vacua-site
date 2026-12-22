@@ -359,6 +359,7 @@ It checks the live site in order and prints one line per step:
 - `PASS Address answers` — the live address answers.
 - `PASS Health path` — `/healthz` answers 200 with `ok`.
 - `PASS Signup page` — the signup page loads with its form.
+- `PASS Health path` — `/healthz` answers 200 with `ok`.
 - `PASS Signup page` — the signup page loads with its form.
 - `PASS Test signup` — a reserved test signup is accepted and gives a removal link.
 - `PASS Leave link` — the removal link removes the test row.
