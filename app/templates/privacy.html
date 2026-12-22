@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% set page_path = "/privacy" %}
+{% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.privacy.title }}{% endblock %}
 {% block description %}{{ content.privacy.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.privacy.eyebrow }}</p>
-  <h1>{{ content.privacy.heading }}</h1>
-  <p class="lede">{{ content.privacy.lead }}</p>
+  {{ intro(content.privacy.eyebrow, content.privacy.heading, content.privacy.lead) }}
   <p>{{ content.privacy.what_happens }}</p>
   <p>{{ content.privacy.how_to_remove }}</p>
 {% endblock %}

@@ -300,7 +300,12 @@ class ResourceParser(HTMLParser):
         if values.get("style", "").strip():
             self.inline.append((tag, "style attribute"))
         if tag == "script":
-            if values.get("src", "").strip():
+            script_type = (
+                values.get("type", "").split(";", 1)[0].strip().lower()
+            )
+            if script_type == "application/ld+json":
+                pass  # structured data, not executable script
+            elif values.get("src", "").strip():
                 self._add(tag, "src", values["src"], "script-src")
             else:
                 self.inline.append((tag, "inline script"))

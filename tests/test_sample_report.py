@@ -113,7 +113,9 @@ def test_sample_report_has_every_section_the_real_report_has(client):
     )
     assert SAMPLE_REPORT["checks"]
     assert "files read" in SAMPLE_REPORT["checked"].lower()
-    assert "$19.77 per month" in html
+    assert CONTENT["pricing"]["price"] in html
+    assert CONTENT["pricing"]["note"] in html
+    assert CONTENT["pricing"]["cta"] in html
     assert "advice" in html.lower()
 
 
@@ -149,6 +151,9 @@ def test_sample_report_page_has_no_more_than_stated_facts(client):
     html = client.get("/sample-report").text
     allowed = {"·"}
     for value in CONTENT["sample_report"].values():
+        if isinstance(value, str):
+            allowed.add(value)
+    for value in CONTENT["pricing"].values():
         if isinstance(value, str):
             allowed.add(value)
     for value in SAMPLE_REPORT.values():

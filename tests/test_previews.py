@@ -25,6 +25,7 @@ PAGE_CONTENT = {
     "/services": "services",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
+    "/sample-work": "sample_work",
     "/privacy": "privacy",
     "/contact": "contact",
 }

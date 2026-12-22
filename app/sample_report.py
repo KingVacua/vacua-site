@@ -56,7 +56,7 @@ SAMPLE_REPORT = {
     ),
     "monthly_line": (
         "Each month you get a new report with the same checks and a list of new "
-        "findings for $19.77 per month."
+        "findings."
     ),
 }
 

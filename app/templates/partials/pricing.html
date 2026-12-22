@@ -1,0 +1,14 @@
+{% set offer_data = structured_data(content) %}
+<div class="pricing" itemscope itemtype="{{ offer_data.service_type }}">
+  <meta itemprop="name" content="{{ offer_data.service_name }}">
+  <meta itemprop="serviceType" content="{{ offer_data.service_name }}">
+  <div itemprop="offers" itemscope itemtype="{{ offer_data.offer_type }}">
+    <meta itemprop="price" content="{{ offer_data.price }}">
+    <meta itemprop="priceCurrency" content="{{ offer_data.price_currency }}">
+    <meta itemprop="url" content="{{ offer_data.offer_url }}">
+    <meta itemprop="availability" content="{{ offer_data.availability }}">
+    <p class="price">{{ content.pricing.price }}</p>
+    <p>{{ content.pricing.note }}</p>
+    <p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
+  </div>
+</div>

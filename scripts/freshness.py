@@ -79,7 +79,7 @@ PROMISE_GROUPS = (
     (
         "cancel any time",
         re.compile(r"\bcancel any time\b", re.I),
-        ("services.description", "services.price_note", "services.stop"),
+        ("pricing.note", "services.description", "services.stop"),
     ),
     (
         "one mail",
@@ -335,15 +335,15 @@ def check_price(
     sample_report: dict,
     templates: dict[str, str],
 ) -> FreshnessItem:
-    canonical_text = get_path(content, "services.price")
+    canonical_text = get_path(content, "pricing.price")
     if not isinstance(canonical_text, str) or not canonical_text.strip():
         return FreshnessItem(
-            "price", False, "disagrees", "services.price is missing"
+            "price", False, "disagrees", "pricing.price is missing"
         )
     canonical_match = PRICE_RE.search(canonical_text)
     if not canonical_match:
         return FreshnessItem(
-            "price", False, "disagrees", "services.price has no clear price"
+            "price", False, "disagrees", "pricing.price has no clear price"
         )
     expected_amount = _normalize_amount(canonical_match.group(1))
     expected_cadence = _cadence(canonical_text)
@@ -352,7 +352,7 @@ def check_price(
             "price",
             False,
             "disagrees",
-            "services.price has no clear billing period",
+            "pricing.price has no clear billing period",
         )
     mentions: list[tuple[str, str, str]] = []
     for label, text in _price_sources(content, sample_report, templates):
@@ -393,17 +393,18 @@ def check_price(
                     CADENCE_PHRASE[expected_cadence],
                 ),
             )
-    return FreshnessItem(
-        "price",
-        True,
-        "ok",
-        "%d price mentions agree on $%s %s"
-        % (
+    if len(mentions) == 1:
+        detail = "1 price mention agrees on $%s %s" % (
+            expected_amount,
+            CADENCE_PHRASE[expected_cadence],
+        )
+    else:
+        detail = "%d price mentions agree on $%s %s" % (
             len(mentions),
             expected_amount,
             CADENCE_PHRASE[expected_cadence],
-        ),
-    )
+        )
+    return FreshnessItem("price", True, "ok", detail)
 
 
 def _normalized_phrase(value: str) -> str:

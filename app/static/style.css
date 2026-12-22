@@ -217,6 +217,19 @@ button:hover { filter: brightness(1.08); }
 }
 .button:hover, .button:focus-visible { background: var(--accent); color: var(--ground); filter: brightness(1.08); }
 .next-step { margin-bottom: var(--space-4); }
+.page-intro { margin: 0 0 var(--space-4); }
+.content-section { margin: 0 0 var(--space-5); }
+.content-section h2 { margin-top: 0; }
+.pricing {
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+.pricing p { margin: 0 0 var(--space-1); }
+.pricing p:last-child { margin-bottom: 0; }
 .error { color: var(--accent); font-size: 16px; margin: var(--space-2) 0 0; }
 .hint { color: var(--muted); font-size: 16px; margin: 0 0 var(--space-2); }
 .form-message { margin: var(--space-2) 0 0; }
@@ -287,6 +300,7 @@ footer {
   font-size: 16px;
 }
 footer p { margin: 0; }
+footer p + p { margin-top: var(--space-1); }
 
 .canon-panel {
   border: 1px solid var(--line);

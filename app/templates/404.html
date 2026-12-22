@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
+{% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.not_found.title }}{% endblock %}
 {% block description %}{{ content.not_found.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.not_found.eyebrow }}</p>
-  <h1>{{ content.not_found.heading }}</h1>
-  <p class="lede">{{ content.not_found.body }}</p>
+  {{ intro(content.not_found.eyebrow, content.not_found.heading, content.not_found.body) }}
   <p><a href="/">{{ content.not_found.link }}</a></p>
 {% endblock %}

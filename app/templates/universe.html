@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 {% set page_path = "/universe" %}
+{% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.universe.title }}{% endblock %}
 {% block description %}{{ content.universe.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.universe.eyebrow }}</p>
-  <h1>{{ content.universe.heading }}</h1>
-  <p class="lede">{{ content.universe.lead }}</p>
+  {{ intro(content.universe.eyebrow, content.universe.heading, content.universe.lead) }}
   <p>{{ content.universe.body }}</p>
 {% endblock %}

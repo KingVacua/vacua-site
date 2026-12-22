@@ -1,18 +1,12 @@
 {% extends "base.html" %}
 {% set page_path = "/workforce" %}
+{% from "partials/blocks.html" import intro, section_list %}
 {% block title %}{{ content.workforce.title }}{% endblock %}
 {% block description %}{{ content.workforce.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.workforce.eyebrow }}</p>
-  <h1>{{ content.workforce.heading }}</h1>
-  <p class="lede">{{ content.workforce.lead }}</p>
+  {{ intro(content.workforce.eyebrow, content.workforce.heading, content.workforce.lead) }}
   <p>{{ content.workforce.body }}</p>
-  <h2>{{ content.workforce.points_heading }}</h2>
-  <ul class="plain-list">
-    {% for line in content.workforce.points %}
-    <li>{{ line }}</li>
-    {% endfor %}
-  </ul>
+  {{ section_list(content.workforce.points_heading, content.workforce.points) }}
   <p>{{ content.workforce.closing }}</p>
   <p><a href="/#signup">{{ content.workforce.link }}</a></p>
 {% endblock %}

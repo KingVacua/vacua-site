@@ -36,9 +36,9 @@ def test_home_headline_says_what_the_visitor_gets(home):
 def test_home_shows_the_price_plainly(home):
     html = home.get("/").text
 
-    assert "$19.77 a month" in CONTENT["home"]["price"]
-    assert CONTENT["home"]["price"] in html
-    assert CONTENT["home"]["price_note"] == "Cancel any time."
+    assert "$19.77 a month" in CONTENT["pricing"]["price"]
+    assert CONTENT["pricing"]["price"] in html
+    assert CONTENT["pricing"]["note"] == "Cancel any time."
     assert "Cancel any time." in html
     assert 'class="price"' in html
 
@@ -47,7 +47,7 @@ def test_home_repeats_one_clear_call_to_action_top_and_bottom(home):
     html = home.get("/").text
     link = '<a class="button" href="/services#request">Request a scan</a>'
 
-    assert CONTENT["home"]["cta"] == "Request a scan"
+    assert CONTENT["pricing"]["cta"] == "Request a scan"
     assert html.count(link) == 2
     first = html.index(link)
     second = html.index(link, first + 1)

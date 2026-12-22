@@ -16,6 +16,8 @@ allowance needs an exact word, route and one-line reason in
 check. Read `docs/audits/public-words.md` for the route list and banned groups.
 The visitor audit of every public page and the home page changes are in
 [docs/audits/site-attraction-1.md](docs/audits/site-attraction-1.md).
+The shared page layout, one pricing block and page parts are in
+[docs/audits/site-templates.md](docs/audits/site-templates.md).
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error
@@ -104,6 +106,8 @@ checks these rules on every public page state, form answer and the owner page.
 - `GET /` — the page, with three cards, the canon panel, and the signup form.
 - `GET /services` — the repair and watch service, the price, and the request form.
 - `GET /services/sample` — a short sample monthly report for a made-up repository.
+- `GET /sample-report` — a real sanitized sample report.
+- `GET /sample-work` — what a customer gets: checked, found, fixed and the cost.
 - `POST /services/request` — validates one request, saves it in `service_requests`,
   sends one notice to the owner and one receipt to the visitor, and answers
   with one plain line. When `VACUA_INTAKE_TOKEN` is set, it then sends one
