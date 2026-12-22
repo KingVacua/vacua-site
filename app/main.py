@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import stat
 import sys
 import threading
@@ -74,6 +75,29 @@ MAX_REQUEST_TARGET_BYTES = 16384
 MAX_QUERY_PARAMETERS = 64
 LONG_REQUEST_LINE = "Request is too long."
 MANY_REQUEST_PARAMS_LINE = "Bad request."
+SUBMIT_NONCE_SECONDS = 60
+_SUBMIT_NONCE_LOCK = threading.Lock()
+_SUBMIT_NONCES: dict[str, float] = {}
+
+
+def _claim_submit_nonce(value) -> bool:
+    """True on the first use of a form nonce, False on a double submit."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > 128
+        or not value.isascii()
+    ):
+        return True
+    now = time.monotonic()
+    with _SUBMIT_NONCE_LOCK:
+        for key, seen in list(_SUBMIT_NONCES.items()):
+            if now - seen > SUBMIT_NONCE_SECONDS:
+                _SUBMIT_NONCES.pop(key, None)
+        if value in _SUBMIT_NONCES:
+            return False
+        _SUBMIT_NONCES[value] = now
+    return True
 
 
 def _scrub_query_pair(match) -> str:
@@ -446,6 +470,8 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = ""):
         context = {}
         if form_scope:
             context["form_started"] = human.form_token(form_scope)
+            if form_scope == "request":
+                context["form_nonce"] = secrets.token_urlsafe(18)
         if template_name == "sample_report.html":
             context["sample_report"] = sample_report.report()
         if template_name == "fix_page.html":
@@ -619,14 +645,29 @@ def _header_values(request: Request, name: str) -> list[str]:
 
 
 def _same_origin_values(
-    origin_values: list[str], referer_values: list[str], allowed: list[str]
+    origin_values: list[str],
+    referer_values: list[str],
+    allowed: list[str],
+    sec_fetch_site_values: list[str] | None = None,
 ) -> bool:
     if len(origin_values) > 1 or len(referer_values) > 1:
+        return False
+    if sec_fetch_site_values is not None and len(sec_fetch_site_values) > 1:
         return False
     if origin_values:
         source = origin_values[0].strip()
         if not source:
             return False
+        # With Referrer-Policy: no-referrer, Chromium sends Origin: null for
+        # a same-origin form post. The browser-set fetch metadata header
+        # proves the post came from this origin; scripts cannot set it.
+        if source.lower() == "null":
+            return bool(
+                allowed
+                and sec_fetch_site_values
+                and len(sec_fetch_site_values) == 1
+                and sec_fetch_site_values[0].strip().lower() == "same-origin"
+            )
         is_origin = True
     elif referer_values:
         source = referer_values[0].strip()
@@ -659,6 +700,7 @@ def _same_origin(request: Request) -> bool:
         _header_values(request, "origin"),
         _header_values(request, "referer"),
         _allowed_origin_hosts(request),
+        _header_values(request, "sec-fetch-site"),
     )
 
 
@@ -695,6 +737,7 @@ def _scope_same_origin(scope: dict) -> bool:
         _raw_header_values(scope, "origin"),
         _raw_header_values(scope, "referer"),
         _scope_allowed_origin_hosts(scope),
+        _raw_header_values(scope, "sec-fetch-site"),
     )
 
 
@@ -1209,6 +1252,9 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         ):
             _record_refusal("request")
             return PlainTextResponse(limits.REQUEST_TOO_MANY_LINE, status_code=429)
+        submit_nonce = form.get("form_nonce", "")
+        if not _claim_submit_nonce(submit_nonce):
+            return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
         already_mailed = store.request_recently_mailed(
             email, repository, limits.REQUEST_MAIL_WINDOW_SECONDS
         )

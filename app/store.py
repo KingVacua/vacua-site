@@ -1941,7 +1941,7 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
                 "note": note,
                 "owner_note": owner_note,
                 "handled": row[6] is not None,
-                "date": _date_only(row[7]),
+                "date": _date_time_text(row[7]),
                 "verified": _stored_flag(row[8]),
                 "mail_status": mail_status,
                 "intake_state": intake_state,

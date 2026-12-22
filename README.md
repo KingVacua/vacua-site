@@ -33,6 +33,8 @@ links and guard coverage are in
 [docs/audits/site-fix-library.md](docs/audits/site-fix-library.md).
 The browser visual pass, screenshots and tap-target fix are in
 [docs/audits/site-visual-pass.md](docs/audits/site-visual-pass.md).
+The real-browser buyer funnel check, its proofs, faults and refusals are in
+[docs/audits/site-funnel.md](docs/audits/site-funnel.md).
 Run `python scripts/truth_guard.py` to check public claims and page dates.
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
