@@ -35,6 +35,8 @@ The browser visual pass, screenshots and tap-target fix are in
 [docs/audits/site-visual-pass.md](docs/audits/site-visual-pass.md).
 The real-browser buyer funnel check, its proofs, faults and refusals are in
 [docs/audits/site-funnel.md](docs/audits/site-funnel.md).
+The machine-readable JSON-LD, llms.txt and Atom feed are in
+[docs/audits/site-machine-readable.md](docs/audits/site-machine-readable.md).
 The launch-gated workflows, their exact needed values, skip line and launch-day
 steps are in
 [docs/audits/launch-gated-workflows.md](docs/audits/launch-gated-workflows.md).
@@ -356,6 +358,7 @@ It checks the live site in order and prints one line per step:
 
 - `PASS Address answers` — the live address answers.
 - `PASS Health path` — `/healthz` answers 200 with `ok`.
+- `PASS Signup page` — the signup page loads with its form.
 - `PASS Signup page` — the signup page loads with its form.
 - `PASS Test signup` — a reserved test signup is accepted and gives a removal link.
 - `PASS Leave link` — the removal link removes the test row.
