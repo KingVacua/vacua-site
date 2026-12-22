@@ -29,11 +29,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import pass_context
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -136,7 +137,19 @@ def _install_access_log_filter() -> None:
 
 _install_access_log_filter()
 
+@pass_context
+def _fact_text(context, text):
+    if not isinstance(text, str):
+        return text
+    content = context.get("content") or CONTENT
+    pricing = content.get("pricing") or {}
+    price = str(pricing.get("price") or "")
+    note = str(pricing.get("note") or "")
+    return text.replace("{price}", price).replace("{cancel}", note)
+
+
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+templates.env.filters["facts"] = _fact_text
 templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
@@ -1393,13 +1406,17 @@ def robots(request: Request) -> str:
     lines = [CONTENT["robots"]["user_agent"]]
     for path in PUBLIC_PAGES:
         lines.append(CONTENT["robots"]["allow"].format(path=path))
-    lines.append(CONTENT["robots"]["sitemap"].format(base=_base_url(request)))
+    lines.append(
+        CONTENT["robots"]["sitemap"].format(
+            base=site_address.public_base(request, CONTENT)
+        )
+    )
     return "\n".join(lines) + "\n"
 
 
 @app.get("/sitemap.xml", response_class=Response)
 def sitemap(request: Request) -> Response:
-    base = _base_url(request)
+    base = site_address.public_base(request, CONTENT)
     image_url = xml_escape(base + CONTENT["site"]["preview_image"])
     urls = [
         "<url><loc>%s</loc><image:image><image:loc>%s</image:loc></image:image></url>"

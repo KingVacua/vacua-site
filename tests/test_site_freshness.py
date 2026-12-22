@@ -31,6 +31,13 @@ def folded(text: str) -> str:
     return " ".join(text.lower().split())
 
 
+def resolved(text: str) -> str:
+    pricing = CONTENT["pricing"]
+    return text.replace("{price}", pricing["price"]).replace(
+        "{cancel}", pricing["note"]
+    )
+
+
 def page_text(html: str) -> str:
     html = html_lib.unescape(html)
     main_html = html.split("<main", 1)[1].split("</main>", 1)[0]
@@ -140,9 +147,9 @@ FAQ_BACKING = {
             "I reply by email with the next step and a payment link.",
         ),
         (
-            "Cancel any time: send a note and I stop the watch for that repository.",
+            "Cancel any time. Send a note and I stop the watch for that repository.",
             "app/limits.py",
-            "Cancel any time: send a note and I stop the watch for that repository.",
+            "{cancel} Send a note and I stop the watch for that repository.",
         ),
     ),
     "What will you not touch in my repository?": (
@@ -221,7 +228,9 @@ FAQ_BACKING = {
 
 
 def test_every_faq_question_has_a_backing_line_in_report_or_limits_code():
-    items = {item["q"]: item["a"] for item in CONTENT["faq"]["questions"]}
+    items = {
+        item["q"]: resolved(item["a"]) for item in CONTENT["faq"]["questions"]
+    }
 
     assert set(items) == set(FAQ_BACKING)
     for question, answer in items.items():
@@ -236,9 +245,11 @@ def test_every_faq_question_has_a_backing_line_in_report_or_limits_code():
 
 
 def test_every_service_promise_in_limits_code_appears_in_the_faq():
-    answers = folded(" ".join(item["a"] for item in CONTENT["faq"]["questions"]))
+    answers = folded(
+        resolved(" ".join(item["a"] for item in CONTENT["faq"]["questions"]))
+    )
     for promise in limits.SERVICE_PROMISES:
-        assert folded(promise).rstrip(".") in answers, promise
+        assert folded(resolved(promise)).rstrip(".") in answers, promise
 
 
 def test_limits_page_shows_every_plain_limit_from_limits_code(client):
@@ -268,7 +279,7 @@ def test_faq_has_every_question_and_short_answer_and_the_six_checks(client):
     assert len(CONTENT["faq"]["questions"]) == 9
     for item in CONTENT["faq"]["questions"]:
         assert item["q"] in html
-        assert folded(item["a"]) in text
+        assert folded(resolved(item["a"])) in text
     for check in sample_report.SAMPLE_REPORT["checks"]:
         assert check in html
     assert CONTENT["pricing"]["price"] in html

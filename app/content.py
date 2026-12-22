@@ -68,7 +68,7 @@ CONTENT = {
     },
     "home": {
         "title": "VacuaInterval — GitHub Actions audit and repair",
-        "description": "I check, repair and watch GitHub Actions on one repository. Cancel any time.",
+        "description": "I check, repair and watch GitHub Actions on one repository. {cancel}",
         "eyebrow": "GitHub Actions, handled",
         "headline_line_one": "GitHub Actions that keep working.",
         "headline_line_two": "Fixed for you, watched every month.",
@@ -186,7 +186,7 @@ CONTENT = {
     },
     "services": {
         "title": "Services — VacuaInterval",
-        "description": "Repair and a monthly watch for GitHub Actions on one repository. Cancel any time.",
+        "description": "Repair and a monthly watch for GitHub Actions on one repository. {cancel}",
         "eyebrow": "Services",
         "heading": "I repair and watch GitHub Actions.",
         "lead": "For small teams, I fix broken automation on one repository and keep watch on it each month.",
@@ -209,7 +209,7 @@ CONTENT = {
         "start_heading": "How it starts",
         "start": "Send the request form above. I reply by email with the next step and a payment link.",
         "stop_heading": "How it stops",
-        "stop": "Cancel any time. Send a note and I stop the watch for that repository.",
+        "stop": "{cancel} Send a note and I stop the watch for that repository.",
         "sample_link": "See a sample report",
         "sent": "Thank you. Your request is saved. I reply by email with the next step.",
         "errors": {
@@ -339,7 +339,7 @@ CONTENT = {
             },
             {
                 "q": "How does billing and cancel work?",
-                "a": "The price is one flat monthly fee for each repository. The site takes no payment. I reply by email with the next step and a payment link. Cancel any time: send a note and I stop the watch for that repository.",
+                "a": "The price is one flat monthly fee for each repository. The site takes no payment. I reply by email with the next step and a payment link. {cancel} Send a note and I stop the watch for that repository.",
             },
             {
                 "q": "What will you not touch in my repository?",

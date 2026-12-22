@@ -27,7 +27,10 @@ PAGE_CONTENT = {
 }
 PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}
 PUBLIC_DESCRIPTIONS = {
-    path: CONTENT[key]["description"] for path, key in PAGE_CONTENT.items()
+    path: CONTENT[key]["description"].replace(
+        "{cancel}", CONTENT["pricing"]["note"]
+    )
+    for path, key in PAGE_CONTENT.items()
 }
 SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 

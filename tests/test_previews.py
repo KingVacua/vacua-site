@@ -22,6 +22,7 @@ PAGE_CONTENT = {
     "/universe": "universe",
     "/novel": "novel",
     "/game": "game",
+    "/workforce": "workforce",
     "/services": "services",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
@@ -126,7 +127,9 @@ def test_every_public_page_has_a_preview_card(client):
         meta = page.meta_map()
         links = page.link_map()
         title = CONTENT[key]["title"]
-        description = CONTENT[key]["description"]
+        description = CONTENT[key]["description"].replace(
+            "{cancel}", CONTENT["pricing"]["note"]
+        )
         url = root + path
 
         assert page.title_text == title, path

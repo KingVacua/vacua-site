@@ -81,7 +81,7 @@ SERVICE_PROMISES = (
     "The price is one flat monthly fee for each repository.",
     "The site takes no payment.",
     "I reply by email with the next step and a payment link.",
-    "Cancel any time: send a note and I stop the watch for that repository.",
+    "{cancel} Send a note and I stop the watch for that repository.",
     "Only automation files that the scan finds and you accept are changed.",
     "A month of watching is 30 days for one repository.",
     "New breaks found in that period are fixed the same way.",

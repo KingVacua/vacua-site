@@ -2,7 +2,7 @@
 {% set page_path = "/services" %}
 {% from "partials/blocks.html" import intro, section_paragraph, section_list %}
 {% block title %}{{ content.services.title }}{% endblock %}
-{% block description %}{{ content.services.description }}{% endblock %}
+{% block description %}{{ content.services.description|facts }}{% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   {% include "partials/pricing.html" %}
@@ -29,6 +29,6 @@
   </section>
 
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
-  {{ section_paragraph(content.services.stop_heading, content.services.stop) }}
+  {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
   <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
 {% endblock %}

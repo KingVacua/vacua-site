@@ -92,7 +92,10 @@ def test_each_services_page_answers_200_with_its_own_title(site, path, key):
 
     assert answer.status_code == 200
     assert "<title>%s</title>" % CONTENT[key]["title"] in answer.text
-    assert CONTENT[key]["description"] in answer.text
+    description = CONTENT[key]["description"].replace(
+        "{cancel}", CONTENT["pricing"]["note"]
+    )
+    assert description in answer.text
 
 
 def test_services_page_shows_price_list_and_request_form(site):
@@ -110,7 +113,10 @@ def test_services_page_shows_price_list_and_request_form(site):
     for line in CONTENT["services"]["what"]:
         assert line in answer.text
     assert CONTENT["services"]["start"] in answer.text
-    assert CONTENT["services"]["stop"] in answer.text
+    stop = CONTENT["services"]["stop"].replace(
+        "{cancel}", CONTENT["pricing"]["note"]
+    )
+    assert stop in answer.text
     assert 'action="/services/request"' in answer.text
     for field in ("name", "email", "repository", "note"):
         assert 'name="%s"' % field in answer.text

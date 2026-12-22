@@ -25,6 +25,10 @@ Page weight, compression, print style and cache checks are in
 The claim-by-claim truth check, sample report pass/fail lines, FAQ, limits page
 and one `Last updated` date source are in
 [docs/audits/site-freshness.md](docs/audits/site-freshness.md).
+The one price and cancel source, claim-to-code drift guard, date staleness
+guard, sitemap and robots base address, and canonical and share meta checks are
+in [docs/audits/site-truth-guard.md](docs/audits/site-truth-guard.md).
+Run `python scripts/truth_guard.py` to check public claims and page dates.
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error

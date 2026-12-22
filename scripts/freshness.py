@@ -468,11 +468,20 @@ def check_service_name(content: dict) -> FreshnessItem:
     return FreshnessItem("service name", True, "ok", detail)
 
 
+def _resolve_facts(value: str, content: dict) -> str:
+    pricing = content.get("pricing") if isinstance(content.get("pricing"), dict) else {}
+    price = pricing.get("price") if isinstance(pricing.get("price"), str) else ""
+    note = pricing.get("note") if isinstance(pricing.get("note"), str) else ""
+    return value.replace("{price}", price).replace("{cancel}", note)
+
+
 def check_promises(content: dict) -> FreshnessItem:
     problems: list[str] = []
     for label, pattern, paths in PROMISE_GROUPS:
         for path in paths:
             value = get_path(content, path)
+            if isinstance(value, str):
+                value = _resolve_facts(value, content)
             if not isinstance(value, str) or not pattern.search(value):
                 problems.append("%s does not say %s" % (path, label))
     status_home = get_path(content, "home.status")

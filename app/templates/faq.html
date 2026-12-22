@@ -10,7 +10,7 @@
 {%- for item in content.faq.questions %}
 <section>
 <h2>{{ item.q }}</h2>
-<p>{{ item.a }}</p>
+<p>{{ item.a|facts }}</p>
 {%- if loop.first %}
 <ul class="plain-list">
 {%- for check in sample_report.checks %}
