@@ -19,6 +19,8 @@ EXPECTED_TEMPLATE_FILES = (
     "base.html",
     "contact.html",
     "faq.html",
+    "fix_index.html",
+    "fix_page.html",
     "game.html",
     "index.html",
     "leave_result.html",

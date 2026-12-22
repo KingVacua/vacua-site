@@ -209,6 +209,19 @@ FEATURE_CLAIM_RE = re.compile(
 )
 NEGATIVE_RE = re.compile(r"\b(?:do not|don't|not|never|no)\b", re.I)
 
+# Every number or time promise on a /fix/ page needs a backing line in the repo.
+FIX_BACKED_NUMBERS = {
+    "60": (".github/keepalive.md", "60 days"),
+}
+FIX_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9])\d+(?:[.,]\d+)?\b")
+FIX_PROMISE_RE = re.compile(
+    r"\b(?:guarantee[ds]?|promis(?:e|es|ed)|always|"
+    r"within\s+(?:\w+\s+)?(?:minutes?|hours?|days?|weeks?)|\b"
+    r"fix(?:es|ed)?\b[^.!?]{0,30}\b(?:minutes?|hours?|days?|weeks?)\b|"
+    r"(?:minutes?|hours?|days?|weeks?)\s+to\s+fix)\b",
+    re.I,
+)
+
 
 def folded(text: str) -> str:
     return " ".join(str(text).lower().split())
@@ -522,6 +535,180 @@ def check_staleness(
     return failures, warnings
 
 
+def _fix_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _fix_strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _fix_strings(item)
+
+
+def _fix_backing_ok(relative: str, phrase: str) -> bool:
+    return folded(phrase) in folded(_read_source(relative))
+
+
+def check_fix_pages(pages: dict[str, str], content: dict, fix_module=None) -> list[str]:
+    if fix_module is None:
+        from app import fix_pages as fix_module
+
+    failures: list[str] = []
+    records = tuple(getattr(fix_module, "PAGES", ()))
+    groups = tuple(getattr(fix_module, "GROUPS", ()))
+    index_data = getattr(fix_module, "INDEX", {})
+    by_slug = {record.get("slug"): record for record in records if isinstance(record, dict)}
+    valid_kinds = {kind for kind, _label in groups}
+
+    blocks = index_data.get("blocks") if isinstance(index_data, dict) else {}
+    blocks = blocks if isinstance(blocks, dict) else {}
+    required_blocks = ("see", "causes", "steps", "proof", "scan_heading", "scan_body")
+    for field in required_blocks:
+        if not isinstance(blocks.get(field), str) or not blocks.get(field, "").strip():
+            failures.append(_failure("/fix", 'index block "%s"' % field, "is missing from the data file"))
+
+    index_html = pages.get("/fix", "")
+    index_text = page_text(index_html)
+    if not index_html.strip():
+        failures.append(_failure("/fix", "index page", "is missing from the rendered pages"))
+    for field in ("title", "description", "eyebrow", "heading", "lead"):
+        value = index_data.get(field) if isinstance(index_data, dict) else ""
+        if not isinstance(value, str) or not value.strip():
+            failures.append(_failure("/fix", 'index field "%s"' % field, "is missing from the data file"))
+        elif field in ("title", "description"):
+            if folded(value) not in folded(full_text(index_html)):
+                failures.append(_failure("/fix", 'index field "%s"' % field, "is missing from the page"))
+        elif folded(value) not in index_text:
+            failures.append(_failure("/fix", 'index field "%s"' % field, "is missing from the page"))
+
+    grouped = getattr(fix_module, "grouped", lambda: ())()
+    grouped_slugs = {item.get("slug") for group in grouped for item in group.get("pages", ())}
+    if grouped_slugs != set(by_slug) or len(records) != len(grouped_slugs):
+        failures.append(_failure("/fix", "index groups", "do not list every record once"))
+    for kind, label in groups:
+        if folded(label) not in index_text:
+            failures.append(_failure("/fix", 'index group "%s"' % label, "is missing from the page"))
+        for record in records:
+            if record.get("kind") != kind:
+                continue
+            slug = record.get("slug", "")
+            symptom = str(record.get("symptom") or "")
+            link = '<a href="/fix/%s">%s</a>' % (slug, html_lib.escape(symptom))
+            if link not in index_html:
+                failures.append(
+                    _failure("/fix", 'index link "%s"' % symptom, "is missing from the page")
+                )
+
+    pricing = content.get("pricing") if isinstance(content, dict) else {}
+    pricing = pricing if isinstance(pricing, dict) else {}
+    cta_href = str(pricing.get("cta_href") or "")
+    cta_label = str(pricing.get("cta") or "")
+
+    for record in records:
+        slug = str(record.get("slug") or "")
+        path = "/fix/" + slug if slug else "/fix/<missing slug>"
+        if not slug:
+            failures.append(_failure(path, "record slug", "is missing"))
+            continue
+        if record.get("kind") not in valid_kinds:
+            failures.append(_failure(path, "record kind", "is not one of the index groups"))
+        for field in ("symptom", "title", "description", "eyebrow", "heading", "lead"):
+            value = record.get(field)
+            if not isinstance(value, str) or not value.strip():
+                failures.append(_failure(path, 'field "%s"' % field, "is missing"))
+        for field in ("see", "causes", "steps", "proof"):
+            value = record.get(field)
+            if not isinstance(value, (list, tuple)) or not value or not all(
+                isinstance(line, str) and line.strip() for line in value
+            ):
+                failures.append(_failure(path, 'block "%s"' % field, "has no plain lines"))
+
+        related = record.get("related")
+        if (
+            not isinstance(related, (list, tuple))
+            or len(related) != 2
+            or len(set(related)) != 2
+            or slug in related
+        ):
+            failures.append(_failure(path, "related links", "must name two other fix pages"))
+            related = ()
+        for target in related:
+            if target not in by_slug:
+                failures.append(
+                    _failure(path, 'related link "/fix/%s"' % target, "points to no fix record")
+                )
+
+        html = pages.get(path)
+        if not isinstance(html, str) or not html.strip():
+            failures.append(_failure(path, "fix page", "is missing from the rendered pages"))
+            continue
+        text = page_text(html)
+        for field in ("symptom", "heading", "lead"):
+            value = record.get(field)
+            if isinstance(value, str) and value.strip() and folded(value) not in text:
+                failures.append(_failure(path, 'field "%s"' % field, "is missing from the page"))
+        for field in ("see", "causes", "steps", "proof"):
+            heading = blocks.get(field)
+            if isinstance(heading, str) and heading.strip() and folded(heading) not in text:
+                failures.append(
+                    _failure(path, 'block "%s"' % heading, "is missing from the page")
+                )
+            value = record.get(field)
+            if isinstance(value, (list, tuple)):
+                for line in value:
+                    if isinstance(line, str) and line.strip() and folded(line) not in text:
+                        failures.append(
+                            _failure(path, 'line "%s"' % line, "is missing from the page")
+                        )
+        for field in ("scan_heading", "scan_body"):
+            value = blocks.get(field)
+            if isinstance(value, str) and value.strip() and folded(value) not in text:
+                failures.append(
+                    _failure(path, 'scan block "%s"' % value, "is missing from the page")
+                )
+        if cta_href and ('href="%s"' % html_lib.escape(cta_href)) not in html:
+            failures.append(
+                _failure(path, 'scan link "%s"' % cta_href, "is missing from the page")
+            )
+        if cta_label and folded(cta_label) not in text:
+            failures.append(
+                _failure(path, 'scan link text "%s"' % cta_label, "is missing from the page")
+            )
+        for target in related:
+            if target in by_slug:
+                link = 'href="/fix/%s"' % target
+                if link not in html:
+                    failures.append(
+                        _failure(path, 'related link "/fix/%s"' % target, "is missing from the page")
+                    )
+
+        record_text = folded(" ".join(_fix_strings(record)))
+        for match in FIX_NUMBER_RE.finditer(record_text):
+            number = match.group(0)
+            backing = FIX_BACKED_NUMBERS.get(number)
+            if backing is None:
+                failures.append(
+                    _failure(path, 'number "%s"' % number, "has no backing in the repo")
+                )
+            else:
+                relative, phrase = backing
+                if folded(phrase) not in record_text or not _fix_backing_ok(relative, phrase):
+                    failures.append(
+                        _failure(
+                            path,
+                            'number claim "%s"' % phrase,
+                            'does not match %s' % relative,
+                        )
+                    )
+        for match in FIX_PROMISE_RE.finditer(record_text):
+            claim = " ".join(match.group(0).split())
+            failures.append(
+                _failure(path, 'fix promise "%s"' % claim, "makes a claim the site cannot keep")
+            )
+    return failures
+
+
 def evaluate(
     pages_list,
     content: dict,
@@ -529,6 +716,7 @@ def evaluate(
     report: dict,
     shown_date: date,
     today: date,
+    fix_module=None,
 ) -> tuple[list[str], list[str]]:
     pages = dict(pages_list)
     failures: list[str] = []
@@ -538,6 +726,7 @@ def evaluate(
     failures.extend(check_limits(pages, limits_module))
     failures.extend(check_feature_claims(pages))
     failures.extend(check_fact_tokens(pages))
+    failures.extend(check_fix_pages(pages, content, fix_module))
     stale_failures, warnings = check_staleness(pages, shown_date, today)
     failures.extend(stale_failures)
     return failures, warnings

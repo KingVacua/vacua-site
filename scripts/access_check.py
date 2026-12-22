@@ -83,6 +83,19 @@ PUBLIC_PAGES = frozenset(
         "/limits",
         "/privacy",
         "/contact",
+        "/fix",
+        "/fix/scheduled-workflow-never-runs",
+        "/fix/scheduled-workflow-runs-at-wrong-time",
+        "/fix/job-works-on-pr-but-fails-on-main",
+        "/fix/write-permission-at-top-level",
+        "/fix/action-not-pinned-to-full-version",
+        "/fix/missing-workflow-permissions",
+        "/fix/actions-billing-limit",
+        "/fix/duplicate-workflow-runs",
+        "/fix/render-deploy-exits",
+        "/fix/deploy-health-check-fails",
+        "/fix/flaky-timeout",
+        "/fix/cache-restore-miss",
     }
 )
 PUBLIC_SUPPORT = frozenset(

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set page_path = "/fix/" ~ fix_page.slug %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ fix_page.title }}{% endblock %}
+{% block description %}{{ fix_page.description }}{% endblock %}
+{% block content %}
+  {{ intro(fix_page.eyebrow, fix_page.heading, fix_page.lead) }}
+  <div class="fix-page">
+    <section class="content-section">
+      <h2>{{ fix_index.blocks.see }}</h2>
+      <ul class="plain-list">
+        {% for line in fix_page.see %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="content-section">
+      <h2>{{ fix_index.blocks.causes }}</h2>
+      <ul class="plain-list">
+        {% for line in fix_page.causes %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="content-section">
+      <h2>{{ fix_index.blocks.steps }}</h2>
+      <ol class="plain-list">
+        {% for line in fix_page.steps %}<li>{{ line }}</li>{% endfor %}
+      </ol>
+    </section>
+    <section class="content-section">
+      <h2>{{ fix_index.blocks.proof }}</h2>
+      <ul class="plain-list">
+        {% for line in fix_page.proof %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="content-section fix-scan">
+      <h2>{{ fix_index.blocks.scan_heading }}</h2>
+      <p>{{ fix_index.blocks.scan_body }}</p>
+      <p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
+    </section>
+  </div>
+  <section class="content-section fix-related" aria-label="{{ fix_index.related_label }}">
+    <h2>{{ fix_index.related_heading }}</h2>
+    <ul class="plain-list">
+      {% for item in fix_page.related_pages %}<li><a href="/fix/{{ item.slug }}">{{ item.symptom }}</a></li>{% endfor %}
+    </ul>
+  </section>
+  <p><a href="/fix">{{ fix_index.back_link }}</a> &middot; <a href="/faq">{{ content.faq.nav_label }}</a></p>
+{% endblock %}

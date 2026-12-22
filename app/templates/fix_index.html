@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% set page_path = "/fix" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ fix_index.title }}{% endblock %}
+{% block description %}{{ fix_index.description }}{% endblock %}
+{% block content %}
+  {{ intro(fix_index.eyebrow, fix_index.heading, fix_index.lead) }}
+  <div class="fix-index">
+    {% for group in fix_groups %}
+    <section class="content-section">
+      <h2>{{ group.label }}</h2>
+      <ul class="plain-list">
+        {% for item in group.pages %}<li><a href="/fix/{{ item.slug }}">{{ item.symptom }}</a></li>{% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  <p><a href="/services">{{ fix_index.back_link }}</a> &middot; <a href="/faq">{{ content.faq.nav_label }}</a></p>
+{% endblock %}
