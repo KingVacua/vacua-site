@@ -118,6 +118,10 @@ jobs:
             echo "The database tests skipped. That proves nothing."
             exit 1
           fi
+      - name: Check the buyer funnel on Postgres
+        env:
+          DATABASE_URL: postgresql://vacua:vacua@localhost:5432/vacua_test
+        run: python scripts/funnel_check.py
 
   rehearsal:
     name: Launch rehearsal

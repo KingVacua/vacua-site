@@ -35,3 +35,10 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_API_URL: ${{ github.api_url }}
         run: python scripts/live_watch.py
+      - name: Install browser check dependencies
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+      - name: Check the live buyer funnel
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
+        run: python scripts/funnel_live.py
