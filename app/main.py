@@ -30,6 +30,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
 from app import assets, audit, audit_health, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, structured_data, tokens
@@ -416,6 +417,7 @@ app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, open
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
