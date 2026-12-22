@@ -203,6 +203,20 @@ button {
 }
 button:hover { filter: brightness(1.08); }
 
+.cta { margin: 0 0 var(--space-1); }
+.cta-note { color: var(--muted); font-size: 16px; margin: 0 0 var(--space-5); max-width: var(--measure); }
+.button {
+  display: inline-block;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  color: var(--ground);
+  font-weight: 650;
+  padding: var(--space-2) var(--space-3);
+  text-decoration: none;
+}
+.button:hover, .button:focus-visible { background: var(--accent); color: var(--ground); filter: brightness(1.08); }
+.next-step { margin-bottom: var(--space-4); }
 .error { color: var(--accent); font-size: 16px; margin: var(--space-2) 0 0; }
 .hint { color: var(--muted); font-size: 16px; margin: 0 0 var(--space-2); }
 .form-message { margin: var(--space-2) 0 0; }

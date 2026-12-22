@@ -519,7 +519,7 @@ def test_app_started_from_temp_folder_finds_templates_and_static(tmp_path):
         status, _, home = http_request(port, "GET", "/")
         assert status == 200
         assert CONTENT["home"]["headline_line_one"] in home
-        assert 'href="/static/style.css"' in home
+        assert 'href="/static/style.css?v=' in home
         status, headers, css = http_request(port, "GET", "/static/style.css")
         assert status == 200
         assert css.strip()

@@ -117,7 +117,7 @@ def test_fresh_content_prints_one_summary_line_and_one_issue_line_per_item():
     body = issue["body"]
     assert freshness.MARKER in body
     assert "Updated: 2026-12-20T07:29:00Z" in body
-    assert "price: ok - 3 price mentions agree on $19.77 a month" in body
+    assert "price: ok - 5 price mentions agree on $19.77 a month" in body
     assert (
         "service name: ok - VacuaInterval and GitHub Actions agree across "
         "public sources"

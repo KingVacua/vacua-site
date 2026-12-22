@@ -60,7 +60,7 @@ def description_in(html: str) -> str:
 
 
 def assert_shared_frame(html: str) -> None:
-    assert 'href="/static/style.css"' in html
+    assert re.search(r'href="/static/style\.css\?v=[0-9a-f]{6}"', html)
     assert 'class="skip" href="#main"' in html
     assert '<header class="site-header">' in html
     assert '<main id="main" tabindex="-1">' in html
