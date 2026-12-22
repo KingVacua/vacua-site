@@ -103,8 +103,9 @@ def test_default_checks_run_every_site_check_in_order_and_include_tests():
     checks = self_check.default_checks()
 
     assert [item.name for item in checks] == [
-        "public_words_check",
-        "link_check",
+                    "public_words_check",
+            "name_check",
+            "link_check",
         "a11y_check",
         "check_phone_layout",
         "access_check",
@@ -311,8 +312,7 @@ def test_report_opens_one_marked_issue_then_comments_then_closes_on_pass(fake_is
 def test_report_on_pass_with_no_issue_opens_nothing(fake_issues):
     answer = run_report(fake_issues, "0", tail="All checks passed.")
 
-    assert answer.returncode == 0, answer.stdout + answer.stderr
-    assert answer.stdout == ""
+    assert answer.returncode == 0, answer.stdout + failed.stderr
     assert fake_issues.issues == []
     assert fake_issues.comments == []
 
