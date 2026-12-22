@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set page_path = "/faq" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.faq.title }}{% endblock %}
+{% block description %}{{ content.faq.description }}{% endblock %}
+{% block content %}
+{{ intro(content.faq.eyebrow, content.faq.heading) }}
+<p class="last-updated">{{ content.faq.updated_label }} {{ last_updated }}</p>
+<div class="faq">
+{%- for item in content.faq.questions %}
+<section>
+<h2>{{ item.q }}</h2>
+<p>{{ item.a }}</p>
+{%- if loop.first %}
+<ul class="plain-list">
+{%- for check in sample_report.checks %}
+<li>{{ check }}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
+</section>
+{%- endfor %}
+</div>
+<section>
+<h2>{{ content.faq.cost_heading }}</h2>
+{% include "partials/pricing.html" %}
+</section>
+<p><a href="/limits">{{ content.faq.limits_link }}</a> &middot; <a href="/sample-report">{{ content.faq.work_link }}</a></p>
+{% endblock %}

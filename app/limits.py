@@ -57,6 +57,41 @@ MAIL_HOUR_SECONDS = 60 * 60
 MAX_LIMIT_SETTING = 100_000
 MAX_FORM_MIN_SECONDS = 86_400
 
+# What the service does not do. The limits page shows these lines as written.
+SERVICE_LIMITS = (
+    "No new features. I do not build new automation or add features to your repository.",
+    "No product choices. You decide what your product does.",
+    "No secrets handling. I do not ask for secrets, store them or handle secret values.",
+    "No access to your data beyond what you send me.",
+    "No guarantee of green checks during third-party outages.",
+    "No work outside the repository you name.",
+)
+
+# Service promises that the FAQ repeats. Keep each line in step with the site copy.
+SERVICE_PROMISES = (
+    "A scan reads the automation files in one repository and runs six checks.",
+    "There is no set time for a fix.",
+    "Fixes are sent as small changes you review and accept.",
+    "Each month you get a new report with the same checks and a list of new findings.",
+    "When a check keeps failing, it stays on the list.",
+    "I do not promise green checks during a third-party outage.",
+    "The request form asks for your name, your email and the repository address, plus one optional line.",
+    "Do not send secrets or access details.",
+    "I reply by email to the address you give me.",
+    "The price is one flat monthly fee for each repository.",
+    "The site takes no payment.",
+    "I reply by email with the next step and a payment link.",
+    "Cancel any time: send a note and I stop the watch for that repository.",
+    "Only automation files that the scan finds and you accept are changed.",
+    "A month of watching is 30 days for one repository.",
+    "New breaks found in that period are fixed the same way.",
+    "If a finding involves a secret, I tell you the file and line to check without seeing the value.",
+)
+
+# One month of watching covers one repository for this many days.
+WATCH_PERIOD_DAYS = 30
+WATCH_REPOSITORY_COUNT = 1
+
 
 def _positive(raw: str, default: int, maximum: int = MAX_LIMIT_SETTING) -> int:
     if not isinstance(raw, str):

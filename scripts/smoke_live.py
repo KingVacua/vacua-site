@@ -96,6 +96,8 @@ PUBLIC_PATHS = (
     "/services/sample",
     "/sample-report",
     "/sample-work",
+    "/faq",
+    "/limits",
     "/privacy",
     "/contact",
 )

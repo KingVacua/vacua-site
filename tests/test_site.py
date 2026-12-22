@@ -20,6 +20,8 @@ PAGE_CONTENT = {
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
     "/sample-work": "sample_work",
+    "/faq": "faq",
+    "/limits": "limits",
     "/privacy": "privacy",
     "/contact": "contact",
 }

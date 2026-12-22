@@ -10,8 +10,8 @@
     <section>
       <h2>{{ content.sample_work.checked_heading }}</h2>
       <ul class="plain-list">
-        {% for check in sample_report.checks %}
-        <li>{{ check }}</li>
+        {% for item in sample_report.check_results %}
+        <li>{{ item.status }}: {{ item.check }}{% if item.line %} &mdash; {{ item.line }}{% endif %}</li>
         {% endfor %}
         <li>{{ sample_report.checked }}</li>
       </ul>

@@ -5,13 +5,15 @@
 {% block description %}{{ content.sample_report.description }}{% endblock %}
 {% block content %}
   {{ intro(content.sample_report.eyebrow, content.sample_report.heading, content.sample_report.example_line) }}
+  <p class="last-updated">{{ content.sample_report.last_updated_label }} {{ last_updated }}</p>
+  <p class="sample-label">{{ content.sample_report.sample_note }}</p>
 
   <div class="sample-report">
     <section>
       <h2>{{ content.sample_report.checked_heading }}</h2>
       <ul class="plain-list">
-        {% for check in sample_report.checks %}
-        <li>{{ check }}</li>
+        {% for item in sample_report.check_results %}
+        <li>{{ item.status }}: {{ item.check }}{% if item.line %} &mdash; {{ item.line }}{% endif %}</li>
         {% endfor %}
         <li>{{ sample_report.checked }}</li>
       </ul>
@@ -62,5 +64,7 @@
     <a href="/services">{{ content.sample_report.back_link }}</a>
     &middot;
     <a href="/sample-work">{{ content.sample_report.work_link }}</a>
+    &middot;
+    <a href="/faq">{{ content.sample_report.faq_link }}</a>
   </p>
 {% endblock %}

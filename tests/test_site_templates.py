@@ -156,7 +156,7 @@ def test_every_price_appearance_uses_the_one_pricing_block(client):
     link = '<a class="button" href="%s">%s</a>' % (href, cta)
 
     for path in ("/", "/services", "/sample-report", "/services/sample",
-                 "/sample-work"):
+                 "/sample-work", "/faq"):
         html = client.get(path).text
         assert 'class="pricing"' in html, path
         assert html.count(price) == 1, path
@@ -345,7 +345,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
         assert site["props"]["name"] == [CONTENT["site"]["name"]], path
         assert site["props"]["url"] == ["https://vacuainterval.com/"], path
         if path in ("/", "/services", "/sample-report", "/services/sample",
-                    "/sample-work"):
+                    "/sample-work", "/faq"):
             service = find_item(items, "Service")
             offer = find_item(items, "Offer")
             assert service["props"]["name"] == [CONTENT["site"]["service_name"]]
