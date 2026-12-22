@@ -52,6 +52,7 @@ def default_checks(python: str = sys.executable) -> list[Check]:
         Check("launch_report", (python, script("launch_report.py"))),
         Check("launch_doc_check", (python, script("launch_doc_check.py"))),
         Check("truth_guard", (python, script("truth_guard.py"))),
+        Check("machine_readable_check", (python, script("machine_readable_check.py"))),
         Check("tests", (python, "-m", "pytest", "-q")),
     ]
 

@@ -103,6 +103,9 @@ PUBLIC_SUPPORT = frozenset(
         "/healthz",
         "/robots.txt",
         "/sitemap.xml",
+        "/structured-data.json",
+        "/llms.txt",
+        "/feed.xml",
         "/.well-known/security.txt",
     }
 )

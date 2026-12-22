@@ -115,6 +115,7 @@ def test_default_checks_run_every_site_check_in_order_and_include_tests():
         "launch_report",
         "launch_doc_check",
         "truth_guard",
+        "machine_readable_check",
         "tests",
     ]
     for item in checks[:-1]:

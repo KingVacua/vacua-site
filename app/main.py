@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, fix_pages, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, customers as customer_feed, dates, discovery, emailer, fix_pages, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -1487,3 +1487,88 @@ def sitemap(request: Request) -> Response:
         + "\n</urlset>\n"
     )
     return Response(content=body, media_type="application/xml")
+
+
+@app.get("/structured-data.json", response_class=Response)
+def structured_data_json(request: Request) -> Response:
+    base = site_address.public_base(request, CONTENT)
+    bundle = discovery.jsonld_bundle(base)
+    body = json.dumps(bundle, ensure_ascii=False)
+    return Response(content=body, media_type="application/ld+json")
+
+
+@app.get("/llms.txt", response_class=PlainTextResponse)
+def llms_txt() -> str:
+    site = CONTENT["site"]
+    pricing = CONTENT["pricing"]
+    lines = [site["name"], "", site["default_description"], "", pricing["price"], "", "Pages:"]
+    key_map = {
+        "/": "home",
+        "/universe": "universe",
+        "/novel": "novel",
+        "/game": "game",
+        "/workforce": "workforce",
+        "/services": "services",
+        "/services/sample": "services_sample",
+        "/sample-report": "sample_report",
+        "/sample-work": "sample_work",
+        "/faq": "faq",
+        "/limits": "limits",
+        "/privacy": "privacy",
+        "/contact": "contact",
+    }
+    for path, template in PAGE_ROUTES:
+        if path == "/fix":
+            title = fix_pages.INDEX["title"]
+            desc = fix_pages.INDEX["description"]
+        elif path.startswith("/fix/"):
+            slug = path[len("/fix/"):]
+            page = fix_pages.page(slug)
+            title = page["title"]
+            desc = page["description"]
+        else:
+            key = key_map.get(path, "")
+            content = CONTENT.get(key, {}) if key else {}
+            title = content.get("title", path)
+            desc = content.get("description", "")
+        desc = str(desc).replace("{cancel}", str(pricing.get("note") or ""))
+        lines.append("- [%s](%s): %s" % (title, path, desc))
+    return "\n".join(lines) + "\n"
+
+
+@app.get("/feed.xml", response_class=Response)
+def atom_feed(request: Request) -> Response:
+    import xml.etree.ElementTree as ET
+    base = site_address.public_base(request, CONTENT)
+    updated = dates.LAST_UPDATED
+    # Parse the date into ISO form.
+    try:
+        parsed = datetime.strptime(updated, "%B %d, %Y").date()
+        iso = parsed.isoformat() + "T00:00:00Z"
+    except ValueError:
+        iso = updated
+    feed = ET.Element("feed", {"xmlns": "http://www.w3.org/2005/Atom"})
+    title = ET.SubElement(feed, "title")
+    title.text = CONTENT["site"]["name"] + " updates"
+    link = ET.SubElement(feed, "link", {"href": base + "/"})
+    fid = ET.SubElement(feed, "id")
+    fid.text = base + "/"
+    upd = ET.SubElement(feed, "updated")
+    upd.text = iso
+    # One entry per page that carries a real date.
+    dated_pages = (
+        ("/sample-report", "Sample report"),
+        ("/faq", "FAQ"),
+        ("/limits", "Limits"),
+    )
+    for path, label in dated_pages:
+        entry = ET.SubElement(feed, "entry")
+        et = ET.SubElement(entry, "title")
+        et.text = label
+        el = ET.SubElement(entry, "link", {"href": base + path})
+        eid = ET.SubElement(entry, "id")
+        eid.text = base + path
+        eu = ET.SubElement(entry, "updated")
+        eu.text = iso
+    body = '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(feed, encoding="unicode")
+    return Response(content=body, media_type="application/atom+xml")

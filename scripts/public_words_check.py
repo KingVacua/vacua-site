@@ -292,6 +292,16 @@ def _without_allowed_leave_href(html: str) -> str:
     return ALLOWED_LEAVE_HREF.sub('href="/leave"', html)
 
 
+LD_JSON_LINK_RE = re.compile(
+    r'<link\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>',
+    re.I,
+)
+
+
+def _without_ld_json_link(html: str) -> str:
+    return LD_JSON_LINK_RE.sub("", html)
+
+
 def _without_hidden_form_token(html: str) -> str:
     return FORM_STARTED_INPUT.sub(
         lambda match: FORM_INPUT_VALUE.sub(r"\1\2\2", match.group(0)),
@@ -474,7 +484,7 @@ def find_banned_words(
     used_allow=None,
 ) -> list[str]:
     """Return each banned word found in the page HTML, in list order."""
-    raw = _without_hidden_form_token(_without_allowed_leave_href(html))
+    raw = _without_ld_json_link(_without_hidden_form_token(_without_allowed_leave_href(html)))
     variants = _scan_variants(raw)
     found = []
     for word in BANNED_WORDS:
@@ -498,7 +508,7 @@ def find_banned_words(
 
 def find_sample_report_leaks(html: str) -> list[str]:
     """Return extra words banned only on the public sample report page."""
-    raw = _without_hidden_form_token(_without_allowed_leave_href(html))
+    raw = _without_ld_json_link(_without_hidden_form_token(_without_allowed_leave_href(html)))
     variants = _scan_variants(raw)
     found = []
     for word in SAMPLE_REPORT_BANNED_WORDS:
