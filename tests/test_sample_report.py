@@ -156,6 +156,9 @@ def test_sample_report_page_has_no_more_than_stated_facts(client):
     for value in CONTENT["pricing"].values():
         if isinstance(value, str):
             allowed.add(value)
+    for value in CONTENT["first_visit"]["strip"].values():
+        if isinstance(value, str):
+            allowed.add(value)
     for value in SAMPLE_REPORT.values():
         if isinstance(value, str):
             allowed.add(value)

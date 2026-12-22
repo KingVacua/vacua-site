@@ -39,6 +39,33 @@ CONTENT = {
         "cta": "Request a scan",
         "cta_href": "/services#request",
     },
+    "first_visit": {
+        "heading": "Start here.",
+        "anchor": "start-here",
+        "steps": (
+            {
+                "label": "What this is",
+                "text": "I check, repair and watch GitHub Actions for your repository.",
+            },
+            {
+                "label": "Who it is for",
+                "text": "Small teams and solo builders who use GitHub Actions to test, build and release.",
+            },
+            {
+                "label": "What you get",
+                "text": "A complete check, fixes you review and a short report each month.",
+            },
+            {
+                "label": "Price and how to start",
+                "text": "The price is one flat monthly fee for each repository, and you start by sending your repository address.",
+            },
+        ),
+        "strip": {
+            "label": "Start here",
+            "lead": "New to VacuaInterval?",
+            "href": "/#start-here",
+        },
+    },
     "home": {
         "title": "VacuaInterval — GitHub Actions audit and repair",
         "description": "I check, repair and watch GitHub Actions on one repository. Cancel any time.",
