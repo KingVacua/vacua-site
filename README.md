@@ -20,6 +20,8 @@ The shared page layout, one pricing block and page parts are in
 [docs/audits/site-templates.md](docs/audits/site-templates.md).
 The guided first-visit track and the Start here strip are in
 [docs/audits/site-first-visit.md](docs/audits/site-first-visit.md).
+Page weight, compression, print style and cache checks are in
+[docs/audits/site-speed.md](docs/audits/site-speed.md).
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error
