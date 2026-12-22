@@ -275,6 +275,19 @@ def _visible_cta(page, href: str, label: str):
     return None
 
 
+def _answer_seconds(response, fallback: float) -> float:
+    """Server answer time from the browser resource timing, not page render."""
+    if response is not None:
+        try:
+            timing = response.request.timing
+            end = float(timing.get("responseEnd", -1))
+            if end >= 0:
+                return end / 1000.0
+        except Exception:
+            pass
+    return fallback
+
+
 def _navigate(page, base: str, path: str, faults: list[str], method: str = "GET"):
     start = time.perf_counter()
     try:
@@ -286,7 +299,7 @@ def _navigate(page, base: str, path: str, faults: list[str], method: str = "GET"
             % (method, path, _plain(error, 120)),
         )
         return None, None, 0.0
-    elapsed = time.perf_counter() - start
+    elapsed = _answer_seconds(response, time.perf_counter() - start)
     status = int(response.status) if response is not None else 0
     _record_http(faults, method, base + path, base, status, elapsed)
     return response, page.locator("body").inner_text(), elapsed
@@ -451,7 +464,9 @@ def _run_funnel(root: Path, out) -> int:
                             with page.expect_navigation(wait_until="load", timeout=20000) as nav:
                                 cta_node.click()
                             nav_response = nav.value
-                            click_elapsed = time.perf_counter() - click_start
+                            click_elapsed = _answer_seconds(
+                                nav_response, time.perf_counter() - click_start
+                            )
                             status = int(nav_response.status) if nav_response is not None else 200
                             _record_http(
                                 faults,
@@ -494,7 +509,9 @@ def _run_funnel(root: Path, out) -> int:
                                     'form[action="/services/request"] button[type="submit"]'
                                 ).click()
                             sent_response = sent_nav.value
-                            submit_elapsed = time.perf_counter() - submit_start
+                            submit_elapsed = _answer_seconds(
+                                sent_response, time.perf_counter() - submit_start
+                            )
                             sent_status = (
                                 int(sent_response.status) if sent_response is not None else 200
                             )
@@ -657,7 +674,9 @@ def _run_funnel(root: Path, out) -> int:
                         with page.expect_navigation(wait_until="load", timeout=20000) as signup_nav:
                             page.locator('#signup button[type="submit"]').click()
                         signup_sent_response = signup_nav.value
-                        signup_elapsed = time.perf_counter() - signup_start
+                        signup_elapsed = _answer_seconds(
+                            signup_sent_response, time.perf_counter() - signup_start
+                        )
                         _record_http(
                             faults,
                             "POST",

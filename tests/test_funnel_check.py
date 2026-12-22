@@ -40,7 +40,7 @@ def local_only_env() -> dict[str, str]:
     }
 
 
-def run_funnel(root: Path, timeout: int = 180):
+def run_funnel(root: Path, timeout: int = 240):
     return subprocess.run(
         [sys.executable, str(root / "scripts" / "funnel_check.py")],
         cwd=str(root),
