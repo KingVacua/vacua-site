@@ -78,7 +78,7 @@ CONTENT = {
         "cards": (
             {
                 "heading": "A full check",
-                "body": "A scan of your GitHub Actions finds failing checks, weak spots and steps that waste your time.",
+                "body": "A scan of your GitHub Actions finds broken checks and weak spots.",
             },
             {
                 "heading": "Fixes you review",
@@ -93,6 +93,7 @@ CONTENT = {
         "who": "Small teams and solo builders who rely on GitHub Actions to test, build and release, and who want it to work without the worry.",
         "next_heading": "Start with one repository.",
         "next_body": "Tell me your name, your email and the repository address. I reply by email with the next step and a payment link.",
+        "faq_link": "Read the FAQ",
         "canon": {
             "eyebrow": "From the canon",
             "image_slot": "Image slot",
@@ -223,7 +224,7 @@ CONTENT = {
         },
     },
     "services_sample": {
-        "title": "Sample report — VacuaInterval",
+        "title": "Sample monthly report — VacuaInterval",
         "description": "A short sample report for a made-up repository: what was checked, what was found, what was fixed and what stays watched.",
         "eyebrow": "Sample report",
         "heading": "Sample report",
@@ -242,7 +243,7 @@ CONTENT = {
             {
                 "heading": "What was found",
                 "lines": (
-                    "One check failed after a stored key expired.",
+                    "One check failed because a job asked for write access at the top level.",
                     "The release step ran twice for the same change.",
                     "The clean-up job failed when there was nothing to remove.",
                 ),
@@ -250,7 +251,7 @@ CONTENT = {
             {
                 "heading": "What was fixed",
                 "lines": (
-                    "The stored key was renewed, and the check passed again.",
+                    "The job now asks for read access only, and the check passed again.",
                     "The release step now waits for the check once.",
                     "The clean-up job now ends cleanly when there is nothing to remove.",
                 ),
@@ -270,10 +271,10 @@ CONTENT = {
     },
     "sample_work": {
         "title": "Sample report: what you get — VacuaInterval",
-        "description": "An example from a real repository with the name removed: what was checked, what was found, what was fixed and what it cost.",
+        "description": "A sample repository, not a customer: what was checked, what was found, what was fixed and what it cost.",
         "eyebrow": "Sample report",
         "heading": "What a customer gets.",
-        "lead": "This is an example from a real repository, with the name removed.",
+        "lead": "This is a sample repository, not a customer. It shows what a customer gets from the same report code.",
         "checked_heading": "What was checked",
         "found_heading": "What was found",
         "fixed_heading": "What was fixed",
@@ -286,11 +287,13 @@ CONTENT = {
         "back_link": "Back to services",
     },
     "sample_report": {
-        "title": "Real sample report — VacuaInterval",
-        "description": "A real sample report with the date and repository name removed: what was checked, counts by severity, the three worst findings, what to fix first and why, and what you get each month.",
+        "title": "Sample report — VacuaInterval",
+        "description": "A current sample report for a sample repository, not a customer: pass and fail lines, counts by severity, the three worst findings, what to fix first, and what you get each month.",
         "eyebrow": "Sample report",
         "heading": "A real sample report.",
-        "example_line": "This is an example from a real repository, with the name removed.",
+        "example_line": "This is a sample repository, not a customer. Every check, count and line comes from the report code.",
+        "sample_note": "Sample repository only. This is not a customer report.",
+        "last_updated_label": "Last updated",
         "checked_heading": "What was checked",
         "counts_heading": "Counts by severity",
         "findings_heading": "The three worst findings",
@@ -299,10 +302,73 @@ CONTENT = {
         "monthly_heading": "What you get each month",
         "cost_heading": "What it cost",
         "work_link": "See what a customer gets",
+        "faq_link": "Read the FAQ",
+        "limits_link": "See the limits",
         "file_label": "File",
         "line_label": "Line",
         "back_link": "Back to services",
         "request_link": "Request a scan",
+    },
+    "faq": {
+        "title": "FAQ — VacuaInterval",
+        "description": "Answers about what the GitHub Actions scan checks, fixes, the monthly watch, billing, cancellation, secrets and limits.",
+        "eyebrow": "FAQ",
+        "heading": "Questions buyers ask.",
+        "nav_label": "FAQ",
+        "updated_label": "Last updated",
+        "questions": (
+            {
+                "q": "What does a scan check?",
+                "a": "A scan reads the automation files in one repository and runs six checks:",
+            },
+            {
+                "q": "How long does a fix take?",
+                "a": "There is no set time for a fix. I reply by email with the next step and a payment link. Fixes are sent as small changes you review and accept.",
+            },
+            {
+                "q": "What happens when a check keeps failing?",
+                "a": "When a check keeps failing, it stays on the list. Each month you get a new report with the same checks and a list of new findings. Fixes are sent as small changes you review and accept. I do not promise green checks during a third-party outage.",
+            },
+            {
+                "q": "What do I need to give you?",
+                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. The form takes up to 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
+            },
+            {
+                "q": "How do I reach you?",
+                "a": "Send the request form on the Services page. I reply by email to the address you give me. For anything else, use the Contact page.",
+            },
+            {
+                "q": "How does billing and cancel work?",
+                "a": "The price is one flat monthly fee for each repository. The site takes no payment. I reply by email with the next step and a payment link. Cancel any time: send a note and I stop the watch for that repository.",
+            },
+            {
+                "q": "What will you not touch in my repository?",
+                "a": "Only automation files that the scan finds and you accept are changed. I do not build new automation or add features to your repository. You decide what your product does. I work only in the repository you name.",
+            },
+            {
+                "q": "What happens to secrets?",
+                "a": "I do not ask for secrets, store them or handle secret values. Do not send secrets or access details. I have no access to your data beyond what you send. If a finding involves a secret, I tell you the file and line to check without seeing the value.",
+            },
+            {
+                "q": "What do the 30 days of watching cover?",
+                "a": "A month of watching is 30 days for one repository. Each month you get a new report with the same checks and a list of new findings. New breaks found in that period are fixed the same way. Fixes are sent as small changes you review and accept.",
+            },
+        ),
+        "cost_heading": "What it cost",
+        "limits_link": "Read the limits",
+        "work_link": "See the sample report",
+    },
+    "limits": {
+        "title": "Limits — VacuaInterval",
+        "description": "Plain limits for the VacuaInterval service: no new features, no product choices, no secrets handling, no access to your data beyond what you send me, no green guarantee during third-party outages and no work outside your repository.",
+        "eyebrow": "Limits",
+        "heading": "What this service does not do.",
+        "lead": "Plain limits, so you know what you are buying.",
+        "nav_label": "Limits",
+        "updated_label": "Last updated",
+        "closing": "These limits are part of the service.",
+        "faq_link": "Read the FAQ",
+        "services_link": "Back to services",
     },
     "privacy": {
         "title": "Privacy — VacuaInterval",
@@ -310,7 +376,7 @@ CONTENT = {
         "eyebrow": "Privacy",
         "heading": "Privacy",
         "lead": "The site has no accounts to create and no sign-in. It takes no payments and does not collect card or bank details on the site.",
-        "what_happens": "The site keeps only what you send through the waitlist or service request form. When you join the waitlist, the site keeps your email address and sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
+        "what_happens": "The site keeps what you send through the waitlist or service request form, plus the network address used for rate limits and form refusal counts. When you join the waitlist, the site keeps your email address and sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
         "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
     },
     "contact": {

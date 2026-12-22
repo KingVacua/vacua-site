@@ -188,7 +188,7 @@ def test_no_second_price_or_button_label_under_app(client):
         assert "$" not in text and "19.77" not in text, text
 
     for path in ("/", "/services", "/sample-report", "/services/sample",
-                 "/sample-work"):
+                 "/sample-work", "/faq"):
         html = client.get(path).text
         assert html.count(CONTENT["pricing"]["price"]) == 1, path
         assert html.count('class="pricing"') == 1, path

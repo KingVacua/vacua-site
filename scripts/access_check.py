@@ -79,6 +79,8 @@ PUBLIC_PAGES = frozenset(
         "/services/sample",
         "/sample-report",
         "/sample-work",
+        "/faq",
+        "/limits",
         "/privacy",
         "/contact",
     }

@@ -33,7 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -141,6 +141,8 @@ templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
+templates.env.globals["last_updated"] = dates.LAST_UPDATED
+templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -162,6 +164,8 @@ PAGE_ROUTES = (
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),
     ("/sample-work", "sample_work.html"),
+    ("/faq", "faq.html"),
+    ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
 )

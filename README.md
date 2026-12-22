@@ -22,6 +22,9 @@ The guided first-visit track and the Start here strip are in
 [docs/audits/site-first-visit.md](docs/audits/site-first-visit.md).
 Page weight, compression, print style and cache checks are in
 [docs/audits/site-speed.md](docs/audits/site-speed.md).
+The claim-by-claim truth check, sample report pass/fail lines, FAQ, limits page
+and one `Last updated` date source are in
+[docs/audits/site-freshness.md](docs/audits/site-freshness.md).
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error

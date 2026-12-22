@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set page_path = "/limits" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.limits.title }}{% endblock %}
+{% block description %}{{ content.limits.description }}{% endblock %}
+{% block content %}
+  {{ intro(content.limits.eyebrow, content.limits.heading, content.limits.lead) }}
+  <p class="last-updated">{{ content.limits.updated_label }} {{ last_updated }}</p>
+
+  <ul class="plain-list limits-list">
+    {% for line in service_limits %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ul>
+
+  <p>{{ content.limits.closing }}</p>
+  <p>
+    <a href="/faq">{{ content.limits.faq_link }}</a>
+    &middot;
+    <a href="/services">{{ content.limits.services_link }}</a>
+  </p>
+{% endblock %}

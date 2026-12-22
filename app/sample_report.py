@@ -1,4 +1,4 @@
-"""Sanitized copy of a real sample report.
+"""Sanitized current sample report and its pass and fail lines.
 
 The date, repository names, file names and extra comments are removed.
 """
@@ -41,7 +41,7 @@ SAMPLE_REPORT = {
             "level": "Low",
             "file": "3",
             "line": 28,
-            "title": "Top permission block is not empty (advice)",
+            "title": "Purpose line or State line is missing (advice)",
         },
     ),
     "fix_first": (
@@ -60,6 +60,18 @@ SAMPLE_REPORT = {
     ),
 }
 
+# Which check fails at which severity in the sample. Each fail names a finding.
+CHECK_STATUS = {
+    "Every action is pinned to a full version ID.": ("Pass", ""),
+    "Every automation file sets permissions at the top or on every job.": ("Fail", "Medium"),
+    "No automation file grants write permission at the top level.": ("Fail", "High"),
+    "Every automation file has a Purpose line and a State line (advice).": (
+        "Fail",
+        "Low",
+    ),
+    "No schedule uses a range with a step.": ("Pass", ""),
+    "No automation file is parked or in an unknown state.": ("Pass", ""),
+}
 MAX_REPORT_BYTES = 100_000
 MAX_REPORT_KEYS = 16
 MAX_CHECKS = 50
@@ -249,8 +261,22 @@ def validate(data=None) -> dict:
     clean_findings = _text(source.get("clean_findings"), MAX_LONG_TEXT_LENGTH)
     clean_fix = _text(source.get("clean_fix"), MAX_LONG_TEXT_LENGTH)
     monthly_line = _text(source.get("monthly_line"), MAX_SHORT_TEXT_LENGTH)
+    finding_by_level = {item["level"]: item for item in findings}
+    check_results = []
+    for check in checks:
+        status, level = CHECK_STATUS.get(check, ("Pass", ""))
+        line = ""
+        finding = finding_by_level.get(level)
+        if finding:
+            line = "File %s, line %s: %s" % (
+                finding["file"],
+                finding["line"],
+                finding["title"],
+            )
+        check_results.append({"check": check, "status": status, "line": line})
     return {
         "checks": tuple(checks),
+        "check_results": tuple(check_results),
         "checked": checked,
         "counts": tuple(counts),
         "findings": tuple(findings),
@@ -264,6 +290,7 @@ def validate(data=None) -> dict:
 def _empty_report() -> dict:
     return {
         "checks": (),
+        "check_results": (),
         "checked": "",
         "counts": (),
         "findings": (),
