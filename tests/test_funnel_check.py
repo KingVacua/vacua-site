@@ -40,16 +40,22 @@ def local_only_env() -> dict[str, str]:
     }
 
 
-def run_funnel(root: Path, timeout: int = 240):
+def run_funnel_with_env(root: Path, extra_env: dict[str, str], timeout: int = 240):
+    env = local_only_env()
+    env.update(extra_env)
     return subprocess.run(
         [sys.executable, str(root / "scripts" / "funnel_check.py")],
         cwd=str(root),
-        env=local_only_env(),
+        env=env,
         capture_output=True,
         text=True,
         errors="replace",
         timeout=timeout,
     )
+
+
+def run_funnel(root: Path, timeout: int = 240):
+    return run_funnel_with_env(root, {}, timeout=timeout)
 
 
 def copy_repo(tmp_path: Path) -> Path:
@@ -112,6 +118,7 @@ def test_funnel_check_passes_on_clean_tree():
         "PASS entry /fix/actions-billing-limit:",
         "PASS empty fields:",
         "PASS bad email:",
+        "PASS same email together:",
         "PASS request mail:",
         "PASS signup confirmation mail:",
         "PASS removal link:",
@@ -154,6 +161,17 @@ def test_break_double_submit_stores_twice_turns_funnel_check_red(tmp_path):
 
     failure = assert_funnel_failure(answer, "request stored twice on a double submit:")
     assert "stored 2 rows" in failure
+
+
+def test_postgres_refusal_when_database_url_is_not_postgres(tmp_path):
+    answer = run_funnel_with_env(
+        ROOT, {"DATABASE_URL": "sqlite:///" + str(tmp_path / "wrong.db")}
+    )
+
+    failure = assert_funnel_failure(
+        answer, "Postgres run not proven when DATABASE_URL is set:"
+    )
+    assert "not a Postgres address" in failure
 
 
 def test_bad_flag_unit():

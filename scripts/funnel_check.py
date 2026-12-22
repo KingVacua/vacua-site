@@ -5,9 +5,10 @@ Run with:
 
     python scripts/funnel_check.py
 
-The script starts the app on a free local port with a temporary SQLite store
-and the file mailer (the log provider, never Resend). It then opens a real
-browser and:
+When `DATABASE_URL` is not set, the script starts the app on a free local port
+with a temporary SQLite store and the file mailer (the log provider, never
+Resend). When `DATABASE_URL` is set to a Postgres address, it uses that
+Postgres database instead. It then opens a real browser and:
 
 - opens /, /sample-report and /fix/actions-billing-limit, follows the one
   request call to action to /services#request, fills the form and reads the
@@ -16,9 +17,12 @@ browser and:
   reaches the file mailer with the correct subject and a real body;
 - signs up through the home form, checks the confirmation mail, then uses the
   removal link once and proves the address is gone;
+- sends two people with the same email at the same moment and proves one
+  waitlist row and two of their own requests;
 - refuses an empty field, a bad email, missing mail, a relative mail link,
-  a failed removal, a missing owner row, a double-submit duplicate, any 500 and
-  any page slower than 2 seconds.
+  a failed removal, a missing owner row, a double-submit duplicate, any 500,
+  any page slower than 2 seconds, and a Postgres run not proven when
+  `DATABASE_URL` is set.
 
 It prints PASS lines for proofs and one FAIL line per fault, then one summary
 line. It exits non-zero when any fault is found.
@@ -35,6 +39,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -79,6 +84,7 @@ ENTRY_POINTS = (
     ),
 )
 SIGNUP_EMAIL = "funnel-signup@" + OWNED_DOMAIN
+SHARED_EMAIL = "funnel-shared@" + OWNED_DOMAIN
 CONFIRM_LINK_RE = re.compile(r"https?://[^\s\"'<>]+/confirm\?token=[A-Za-z0-9_-]+")
 CONFIRM_PATH_RE = re.compile(r"(?<![:\w])/confirm\?token=[A-Za-z0-9_-]+")
 APP_LINK_RE = re.compile(r"https?://[^\s\"'<>]+/(?:confirm|status|leave)\?[^\s\"'<>]*")
@@ -100,7 +106,9 @@ def _content():
     return CONTENT
 
 
-def _server_env(base: str, tmp: Path) -> dict[str, str]:
+def _server_env(
+    base: str, tmp: Path, postgres_url: str = ""
+) -> dict[str, str]:
     env = visual_check._server_env(base, tmp)
     env.update(
         {
@@ -115,12 +123,95 @@ def _server_env(base: str, tmp: Path) -> dict[str, str]:
             "VACUA_FORM_DAILY_LIMIT": "1000",
             "VACUA_MAIL_HOURLY_LIMIT": "1000",
             "VACUA_FORM_MIN_SECONDS": "2",
-            "VACUA_TRUSTED_PROXY": "no",
-            "DATABASE_URL": "sqlite:///" + str(tmp / "funnel.db"),
+            "VACUA_TRUSTED_PROXY": "127.0.0.1",
+            "DATABASE_URL": postgres_url or ("sqlite:///" + str(tmp / "funnel.db")),
         }
     )
     env.pop("VACUA_DATABASE", None)
     return env
+
+
+def _select_database(tmp: Path) -> tuple[str, str, str]:
+    """Pick Postgres when DATABASE_URL is set, SQLite on a laptop otherwise."""
+    raw = os.environ.get("DATABASE_URL", "").strip()
+    if not raw:
+        return "sqlite", "", "sqlite:///" + str(tmp / "funnel.db")
+    if raw.startswith("postgres://") or raw.startswith("postgresql://"):
+        return "postgres", raw, ""
+    return "invalid", raw, ""
+
+
+def _postgres_ready(url: str) -> tuple[bool, str]:
+    try:
+        import psycopg
+
+        with psycopg.connect(url, connect_timeout=10):
+            pass
+        return True, ""
+    except Exception:
+        return False, "the Postgres database named by DATABASE_URL did not answer"
+
+
+class _Db:
+    """Small read/write helper for the temporary SQLite file or Postgres."""
+
+    def __init__(self, mode: str, sqlite_path: Path | None, postgres_url: str):
+        self.mode = mode
+        self.sqlite_path = sqlite_path
+        self.postgres_url = postgres_url
+
+    def _sql(self, sql: str) -> str:
+        if self.mode == "postgres":
+            return sql.replace("?", "%s")
+        return sql
+
+    def fetchall(self, sql: str, params: tuple = ()) -> list[tuple]:
+        try:
+            if self.mode == "postgres":
+                import psycopg
+
+                with psycopg.connect(self.postgres_url, connect_timeout=10) as conn:
+                    with conn.cursor() as cur:
+                        if params:
+                            cur.execute(self._sql(sql), params)
+                        else:
+                            cur.execute(self._sql(sql))
+                        rows = cur.fetchall()
+                return list(rows)
+            if self.sqlite_path is None or not self.sqlite_path.exists():
+                return []
+            with sqlite3.connect(str(self.sqlite_path)) as conn:
+                return list(conn.execute(sql, params).fetchall())
+        except Exception:
+            return []
+
+    def count(self, sql: str, params: tuple = ()) -> int:
+        rows = self.fetchall(sql, params)
+        try:
+            return int(rows[0][0]) if rows else 0
+        except (TypeError, ValueError, IndexError):
+            return 0
+
+    def execute(self, sql: str, params: tuple = ()) -> None:
+        try:
+            if self.mode == "postgres":
+                import psycopg
+
+                with psycopg.connect(self.postgres_url, connect_timeout=10) as conn:
+                    with conn.cursor() as cur:
+                        if params:
+                            cur.execute(self._sql(sql), params)
+                        else:
+                            cur.execute(self._sql(sql))
+                    conn.commit()
+            elif self.sqlite_path is not None and self.sqlite_path.exists():
+                with sqlite3.connect(str(self.sqlite_path)) as conn:
+                    conn.execute(sql, params)
+        except Exception:
+            pass
+
+
+_ACTIVE_DB: _Db | None = None
 
 
 def _add_fault(faults: list[str], line: str) -> None:
@@ -148,8 +239,10 @@ def _read_mails(path: Path) -> list[dict]:
     return records
 
 
-def _row_count(db_path: Path, sql: str, params: tuple = ()) -> int:
-    if not db_path.exists():
+def _row_count(db_path: Path | None, sql: str, params: tuple = ()) -> int:
+    if _ACTIVE_DB is not None:
+        return _ACTIVE_DB.count(sql, params)
+    if db_path is None or not db_path.exists():
         return 0
     try:
         with sqlite3.connect(str(db_path)) as conn:
@@ -159,8 +252,10 @@ def _row_count(db_path: Path, sql: str, params: tuple = ()) -> int:
         return 0
 
 
-def _rows(db_path: Path, sql: str, params: tuple = ()) -> list[tuple]:
-    if not db_path.exists():
+def _rows(db_path: Path | None, sql: str, params: tuple = ()) -> list[tuple]:
+    if _ACTIVE_DB is not None:
+        return _ACTIVE_DB.fetchall(sql, params)
+    if db_path is None or not db_path.exists():
         return []
     try:
         with sqlite3.connect(str(db_path)) as conn:
@@ -393,8 +488,160 @@ def _check_mail(
     return ok
 
 
+def _emit_funnel(out, faults: list[str], proofs: list[str], entry_count: int, mode: str) -> int:
+    if faults:
+        for fault in faults:
+            out("FAIL %s" % fault)
+        out("FAIL funnel check: %d fault(s) found." % len(faults))
+        return 1
+    for line in proofs:
+        out(line)
+    summary = (
+        "PASS funnel check: buyer path proved from %d entry points; "
+        "requests stored once; owner page and mail checks passed; "
+        "removal link worked; no 500 or slow page."
+        % entry_count
+    )
+    if mode == "postgres":
+        summary += " Stored in Postgres."
+    out(summary)
+    return 0
+
+
+def _cleanup_database(db: _Db, emails: list[str]) -> None:
+    if db.mode != "postgres":
+        return
+    for email in emails:
+        for table in (
+            "leave_tokens",
+            "confirmation_mails",
+            "signup_attempts",
+            "request_attempts",
+            "waitlist",
+            "service_requests",
+        ):
+            db.execute("delete from %s where email = ?" % table, (email,))
+
+
+def _hidden_value(html: str, name: str) -> str:
+    match = re.search(
+        r'name="%s"[^>]*value="([^"]*)"' % re.escape(name), html or ""
+    )
+    return match.group(1) if match else ""
+
+
+def _same_email_probe(base: str, faults: list[str], proofs: list[str]) -> None:
+    """Two people with one email at the same moment: one waitlist row, two requests."""
+    probe_headers = {"X-Forwarded-For": "198.51.100.77"}
+    request_fields: list[dict[str, str]] = []
+    for index in (1, 2):
+        status, _headers, html, seconds = _http(
+            "GET", base + "/services", headers=probe_headers, timeout=20
+        )
+        _record_http(faults, "GET", base + "/services", base, status, seconds)
+        token = _hidden_value(html, "form_started")
+        nonce = _hidden_value(html, "form_nonce")
+        if status != 200 or not token or not nonce:
+            _add_fault(
+                faults,
+                "same email at the same moment could not get a request form: GET /services answered HTTP %d"
+                % status,
+            )
+            return
+        request_fields.append(
+            {
+                "name": "Funnel Shared %d" % index,
+                "email": SHARED_EMAIL,
+                "repository": "https://" + OWNED_DOMAIN + "/shared-%d/app" % index,
+                "note": "Funnel shared moment %d" % index,
+                "form_started": token,
+                "form_nonce": nonce,
+                "person_check": PERSON_ANSWER,
+            }
+        )
+    status, _headers, html, seconds = _http(
+        "GET", base + "/", headers=probe_headers, timeout=20
+    )
+    _record_http(faults, "GET", base + "/", base, status, seconds)
+    signup_token = _hidden_value(html, "form_started")
+    if status != 200 or not signup_token:
+        _add_fault(
+            faults,
+            "same email at the same moment could not get a signup form: GET / answered HTTP %d"
+            % status,
+        )
+        return
+    time.sleep(2.35)
+    signup_fields = {
+        "email": SHARED_EMAIL,
+        "form_started": signup_token,
+        "person_check": PERSON_ANSWER,
+    }
+
+    def post(path: str, fields: dict[str, str]):
+        body = urllib.parse.urlencode(fields).encode("utf-8")
+        return _http(
+            "POST",
+            base + path,
+            body=body,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Origin": base,
+                "Referer": base + "/",
+                "X-Forwarded-For": "198.51.100.77",
+            },
+            timeout=20,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        request_answers = [
+            pool.submit(post, "/services/request", fields)
+            for fields in request_fields
+        ]
+        request_results = [future.result() for future in request_answers]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        join_answers = [
+            pool.submit(post, "/join", dict(signup_fields)) for _ in range(2)
+        ]
+        join_results = [future.result() for future in join_answers]
+    for path, result in zip(
+        ["/services/request", "/services/request", "/join", "/join"],
+        request_results + join_results,
+    ):
+        result_status, _headers, _text, seconds = result
+        _record_http(faults, "POST", base + path, base, result_status, seconds)
+    wait_rows = _row_count(
+        None, "select count(*) from waitlist where email = ?", (SHARED_EMAIL,)
+    )
+    request_rows = _rows(
+        None,
+        "select name, note from service_requests where email = ? order by name",
+        (SHARED_EMAIL,),
+    )
+    names = {str(row[0]) for row in request_rows}
+    notes = {str(row[1]) for row in request_rows}
+    if (
+        wait_rows != 1
+        or len(request_rows) != 2
+        or names != {"Funnel Shared 1", "Funnel Shared 2"}
+        or notes != {"Funnel shared moment 1", "Funnel shared moment 2"}
+    ):
+        statuses = "%d,%d,%d,%d" % tuple(
+            result[0] for result in request_results + join_results
+        )
+        _add_fault(
+            faults,
+            "two people with the same email at the same moment did not end with one waitlist row and their own requests: waitlist rows %d, requests %d, HTTP %s"
+            % (wait_rows, len(request_rows), statuses),
+        )
+    else:
+        proofs.append(
+            "PASS same email together: two people with the same email ended with 1 waitlist row and 2 of their own requests"
+        )
+
+
 def _run_funnel(root: Path, out) -> int:
-    global SENT_LINE
+    global SENT_LINE, _ACTIVE_DB
     try:
         from playwright.sync_api import sync_playwright
     except Exception:
@@ -412,10 +659,30 @@ def _run_funnel(root: Path, out) -> int:
     with tempfile.TemporaryDirectory(prefix="vacua-funnel-check-") as temp_name:
         tmp = Path(temp_name)
         db_path = tmp / "funnel.db"
+        mode, postgres_url, sqlite_url = _select_database(tmp)
+        if mode == "invalid":
+            _add_fault(
+                faults,
+                "Postgres run not proven when DATABASE_URL is set: DATABASE_URL is not a Postgres address",
+            )
+            return _emit_funnel(out, faults, proofs, 0, mode)
+        if mode == "postgres":
+            ready, reason = _postgres_ready(postgres_url)
+            if not ready:
+                _add_fault(
+                    faults,
+                    "Postgres run not proven when DATABASE_URL is set: %s" % reason,
+                )
+                return _emit_funnel(out, faults, proofs, 0, mode)
+        sqlite_path = (
+            Path(sqlite_url[len("sqlite:///"):]) if sqlite_url else db_path
+        )
+        db = _Db(mode, sqlite_path, postgres_url)
+        _ACTIVE_DB = db
         mail_log = tmp / "mail.log"
         port = visual_check._free_port()
         base = "http://127.0.0.1:%d" % port
-        env = _server_env(base, tmp)
+        env = _server_env(base, tmp, postgres_url if mode == "postgres" else "")
         proc = None
         try:
             proc = visual_check._start_server(root, base, env, tmp)
@@ -662,6 +929,9 @@ def _run_funnel(root: Path, out) -> int:
                             "PASS bad email: a bad email was refused with HTTP %d and stored nothing"
                             % status
                         )
+
+                    # Two people with the same email at the same moment.
+                    _same_email_probe(base, faults, proofs)
 
                     # Signup confirmation mail, confirm link and removal link.
                     _navigate(page, base, "/", faults)
@@ -922,7 +1192,7 @@ def _run_funnel(root: Path, out) -> int:
                                 "request stored twice on a double submit: request from %s stored %d rows"
                                 % (path, len(matches)),
                             )
-                    if entry_results and all(
+                    stored_ok = bool(entry_results) and all(
                         any(
                             row[1] == fields["name"]
                             and row[2] == fields["email"]
@@ -931,10 +1201,25 @@ def _run_funnel(root: Path, out) -> int:
                             for row in stored_rows
                         )
                         for _path, fields, _token in entry_results
-                    ):
+                    )
+                    if stored_ok:
+                        where = (
+                            "the Postgres database named by DATABASE_URL"
+                            if mode == "postgres"
+                            else "the temporary SQLite file"
+                        )
                         proofs.append(
-                            "PASS request stored: all %d requests are stored once in the temporary SQLite file"
-                            % len(entry_results)
+                            "PASS request stored: all %d requests are stored once in %s"
+                            % (len(entry_results), where)
+                        )
+                        if mode == "postgres":
+                            proofs.append(
+                                "PASS postgres run: requests, signup and owner rows were proved in the Postgres database named by DATABASE_URL"
+                            )
+                    elif mode == "postgres":
+                        _add_fault(
+                            faults,
+                            "Postgres run not proven when DATABASE_URL is set: the requests were not stored in Postgres",
                         )
 
                     owner_response, owner_body, _secs = _navigate(
@@ -1013,25 +1298,25 @@ def _run_funnel(root: Path, out) -> int:
                     context.close()
                     browser.close()
 
-            if faults:
-                for fault in faults:
-                    out("FAIL %s" % fault)
-                out("FAIL funnel check: %d fault(s) found." % len(faults))
-                return 1
-            for line in proofs:
-                out(line)
-            out(
-                "PASS funnel check: buyer path proved from %d entry points; "
-                "requests stored once; owner page and mail checks passed; "
-                "removal link worked; no 500 or slow page."
-                % len(entry_results)
-            )
-            return 0
+            return _emit_funnel(out, faults, proofs, len(entry_results), mode)
         except visual_check.VisualFailure as error:
+            if mode == "postgres":
+                _add_fault(
+                    faults,
+                    "Postgres run not proven when DATABASE_URL is set: %s"
+                    % _plain(error),
+                )
+                return _emit_funnel(out, faults, proofs, len(entry_results), mode)
             out("FAIL funnel check: %s" % _plain(error))
             return 1
         finally:
             visual_check._stop_server(proc)
+            _cleanup_database(
+                db,
+                [fields["email"] for _path, fields, _token in entry_results]
+                + [SIGNUP_EMAIL, SHARED_EMAIL, "funnel-probe@" + OWNED_DOMAIN],
+            )
+            _ACTIVE_DB = None
 
 
 def run(out=print, root: Path | None = None) -> int:

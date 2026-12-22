@@ -469,6 +469,29 @@ def test_old_postgres_table_gets_an_id_column():
         delete_row(email)
 
 
+def test_funnel_break_postgres_not_proven_turns_red(tmp_path):
+    from test_funnel_check import (
+        assert_funnel_failure,
+        copy_repo,
+        edit,
+        run_funnel_with_env,
+    )
+
+    repo = copy_repo(tmp_path)
+    edit(
+        repo / "scripts" / "funnel_check.py",
+        '            "DATABASE_URL": postgres_url or ("sqlite:///" + str(tmp / "funnel.db")),',
+        '            "DATABASE_URL": "sqlite:///" + str(tmp / "funnel.db"),',
+    )
+
+    answer = run_funnel_with_env(repo, {"DATABASE_URL": URL})
+
+    failure = assert_funnel_failure(
+        answer, "Postgres run not proven when DATABASE_URL is set:"
+    )
+    assert "not stored in Postgres" in failure
+
+
 def test_join_200_concurrent_on_postgres(tmp_path, capfd):
     import test_load
 
