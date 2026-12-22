@@ -225,7 +225,7 @@ class FakeIssues:
                 with owner.lock:
                     owner.requests.append(("PATCH", self.path))
                     match = re.fullmatch(
-                        r"/repos/KingVacua/vacua-site/issues/(\d+)/?", path
+                        r"/repos/KingVacua/vacua-site/issues/(\d+)", path
                     )
                     if match:
                         number = int(match.group(1))
@@ -296,16 +296,16 @@ def test_report_opens_one_marked_issue_then_comments_then_closes_on_pass(fake_is
         failures="a11y_check",
         tail="FAIL a11y_check: bad heading\nFailed: a11y_check.",
     )
-    assert again.returncode == 0, again.stdout + failed.stderr
+    assert again.returncode == 0, again.stdout + again.stderr
     assert len(fake_issues.issues) == 1
     assert len(fake_issues.comments) == 1
     assert fake_issues.comments[0]["number"] == issue["number"]
     assert "a11y_check" in fake_issues.comments[0]["body"]
 
     passed = run_report(fake_issues, "0", tail="All checks passed.")
-    assert passed.returncode == 0, passed.stdout + failed.stderr
+    assert passed.returncode == 0, passed.stdout + passed.stderr
     assert len(fake_issues.issues) == 1
-    assert len(fake_issues.issues[0]["state"] == "closed"
+    assert fake_issues.issues[0]["state"] == "closed"
     assert len(fake_issues.comments) == 2
     assert "passed" in fake_issues.comments[1]["body"]
 
@@ -321,11 +321,6 @@ def test_report_on_pass_with_no_issue_opens_nothing(fake_issues):
 def test_workflow_lint():
     text = WORKFLOW.read_text(encoding="utf-8")
     workflow = yaml.load(text, Loader=yaml.BaseLoader)
-
-    triggers = workflow["on"]
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
-    assert triggers["workflow_dispatch"] is not None
-    assert triggers["schedule"] == [{"cron": "26 9 * * 1"}]
 
     triggers = workflow["on"]
     assert set(triggers) == {"schedule", "workflow_dispatch"}
