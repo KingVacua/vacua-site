@@ -66,6 +66,7 @@ PUBLIC_PATHS = (
     "/services",
     "/services/sample",
     "/sample-report",
+    "/sample-work",
     "/privacy",
     "/contact",
     "/robots.txt",

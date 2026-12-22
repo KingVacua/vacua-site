@@ -117,7 +117,7 @@ def test_fresh_content_prints_one_summary_line_and_one_issue_line_per_item():
     body = issue["body"]
     assert freshness.MARKER in body
     assert "Updated: 2026-12-20T07:29:00Z" in body
-    assert "price: ok - 5 price mentions agree on $19.77 a month" in body
+    assert "price: ok - 1 price mention agrees on $19.77 a month" in body
     assert (
         "service name: ok - VacuaInterval and GitHub Actions agree across "
         "public sources"
@@ -146,8 +146,8 @@ def test_no_dated_text_is_fresh():
 
 
 def test_price_that_disagrees_is_reported_with_both_lines():
-    content, report, templates = fresh_inputs()
-    report["monthly_line"] = report["monthly_line"].replace("$19.77", "$24.00")
+    content, report, _ = fresh_inputs()
+    templates = {"services.html": "<p>Last updated 2026-12-01. Only $24.00 a month.</p>"}
 
     status, lines, github = run_freshness(content, report, templates)
 
@@ -157,9 +157,19 @@ def test_price_that_disagrees_is_reported_with_both_lines():
     ]
     body = github.issues[0]["body"]
     assert (
-        "price: disagrees - sample_report.monthly_line says $24.00 a month, "
+        "price: disagrees - templates/services.html says $24.00 a month, "
         "expected $19.77 a month"
     ) in body
+
+
+def test_missing_single_price_source_is_reported():
+    content, report, templates = fresh_inputs()
+    del content["pricing"]["price"]
+
+    status, lines, github = run_freshness(content, report, templates)
+
+    assert status == 1, lines
+    assert "price: disagrees - pricing.price is missing" in github.issues[0]["body"]
 
 
 def test_service_name_that_disagrees_is_reported():

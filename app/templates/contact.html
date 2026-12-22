@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% set page_path = "/contact" %}
+{% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.contact.title }}{% endblock %}
 {% block description %}{{ content.contact.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.contact.eyebrow }}</p>
-  <h1>{{ content.contact.heading }}</h1>
+  {{ intro(content.contact.eyebrow, content.contact.heading) }}
   <p class="contact-line">{{ content.contact.address_label }} <a href="mailto:{{ content.contact.address }}">{{ content.contact.address }}</a></p>
 {% endblock %}

@@ -32,7 +32,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, tokens
+from app import assets, audit, audit_health, canon, customers as customer_feed, emailer, human, intake, limits, owner, sample_report, security, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -139,6 +139,7 @@ templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
+templates.env.globals["structured_data"] = structured_data.build
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -159,6 +160,7 @@ PAGE_ROUTES = (
     ("/services", "services.html"),
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),
+    ("/sample-work", "sample_work.html"),
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
 )

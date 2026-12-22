@@ -1,23 +1,8 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Audit status — VacuaInterval</title>
-  <link rel="stylesheet" href="{{ asset_url('style.css') }}">
-</head>
-<body>
-<a class="skip" href="#main">{{ content.site.skip_link }}</a>
-<header class="site-header">
-  <a class="site-name" href="/">{{ content.site.name }}</a>
-  <nav aria-label="{{ content.site.nav_label }}">
-    {% for item in content.site.nav %}
-    <a href="{{ item.href }}">{{ item.label }}</a>
-    {% endfor %}
-  </nav>
-</header>
-<main id="main" tabindex="-1">
+{% extends "base.html" %}
+{% set noindex = true %}
+{% set page_path = "/status" %}
+{% block title %}Audit status — VacuaInterval{% endblock %}
+{% block content %}
   <p class="eyebrow">Audit status</p>
   <h1>Audit for {{ audit.repository }}</h1>
   <p>Status: <strong>{{ audit.status }}</strong></p>
@@ -25,9 +10,4 @@
   {% if audit.report_url %}
   <p><a href="{{ audit.report_url }}">Open the audit report</a></p>
   {% endif %}
-</main>
-<footer>
-  <p>{{ content.site.footer }}</p>
-</footer>
-</body>
-</html>
+{% endblock %}

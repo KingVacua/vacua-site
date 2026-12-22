@@ -300,6 +300,7 @@ def test_missing_base_url_and_owner_token_serve_reduced_public_site(tmp_path):
             "/services",
             "/services/sample",
             "/sample-report",
+            "/sample-work",
             "/privacy",
             "/contact",
         ):
@@ -840,6 +841,7 @@ def test_secrets_never_appear_in_logs_error_pages_or_startup_output(tmp_path):
             "/services",
             "/services/sample",
             "/sample-report",
+            "/sample-work",
             "/privacy",
             "/contact",
             "/robots.txt",

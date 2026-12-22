@@ -1,100 +1,85 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Owner — VacuaInterval</title>
-  <link rel="stylesheet" href="{{ asset_url('style.css') }}">
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
-  <span class="site-name">Owner</span>
-</header>
-<main id="main" tabindex="-1">
-  <p class="eyebrow">Owner</p>
-  <h1>Requests and signups</h1>
-  <p>Service request intake is {% if intake_on %}on{% else %}off{% endif %}.</p>
-  {% if done_line %}<p class="lede" role="status" aria-live="polite">{{ done_line }}</p>{% endif %}
-  {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
-  <p>Refused posts: {{ refused_count }}</p>
-  <p>Unverified entries: {{ unverified_count }}</p>
+{% extends "base.html" %}
+{% set noindex = true %}
+{% set page_path = "/owner" %}
+{% block title %}Owner — VacuaInterval{% endblock %}
+{% block content %}
+    <p class="eyebrow">Owner</p>
+    <h1>Requests and signups</h1>
+    <p>Service request intake is {% if intake_on %}on{% else %}off{% endif %}.</p>
+    {% if done_line %}<p class="lede" role="status" aria-live="polite">{{ done_line }}</p>{% endif %}
+    {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
+    <p>Refused posts: {{ refused_count }}</p>
+    <p>Unverified entries: {{ unverified_count }}</p>
 
-  <h2>Newest customers</h2>
-  {% if customer_error %}
-  <p role="status" aria-live="polite">The customer list is not available right now.</p>
-  {% elif customers %}
-  <ul class="plain-list">
-    {% for item in customers %}
-    <li>{{ item.repository }} — {{ item.state }}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>No customers yet.</p>
-  {% endif %}
+    <h2>Newest customers</h2>
+    {% if customer_error %}
+    <p role="status" aria-live="polite">The customer list is not available right now.</p>
+    {% elif customers %}
+    <ul class="plain-list">
+      {% for item in customers %}
+      <li>{{ item.repository }} — {{ item.state }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No customers yet.</p>
+    {% endif %}
 
-  <h2>Waitlist signups ({{ waitlist_total }})</h2>
-  <p>Newest first. Showing the newest 100.</p>
-  {% if waitlist %}
-  <ul class="plain-list">
-    {% for item in waitlist %}
-    <li>{{ item.email }} — {{ item.date }} — {% if not item.verified %}Unverified{% elif item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}{% if item.mail_status %} — {{ item.mail_status }}{% endif %}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>No signups yet.</p>
-  {% endif %}
+    <h2>Waitlist signups ({{ waitlist_total }})</h2>
+    <p>Newest first. Showing the newest 100.</p>
+    {% if waitlist %}
+    <ul class="plain-list">
+      {% for item in waitlist %}
+      <li>{{ item.email }} — {{ item.date }} — {% if not item.verified %}Unverified{% elif item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}{% if item.mail_status %} — {{ item.mail_status }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No signups yet.</p>
+    {% endif %}
 
-  <h2>Service requests ({{ request_total }})</h2>
-  <p>Requests summary: {{ request_summary.not_started }} not started, {{ request_summary.queued_or_running }} queued or running, {{ request_summary.stuck }} stuck, {{ request_summary.ready }} reports ready.</p>
-  <p>Newest first. Showing the newest 100.</p>
-  {% if requests %}
-  <ul class="plain-list">
-    {% for req in requests %}
-    <li>
-      <div>{{ req.date }} — {{ req.name }} — {{ req.email }} — {{ req.repository }}{% if req.note %} — {{ req.note }}{% endif %}</div>
-      <p>Status: {% if not req.verified %}Unverified{% elif req.handled %}Handled{% else %}Open{% endif %}</p>
-      {% if req.mail_status %}<p>Mail: {{ req.mail_status }}</p>{% endif %}
-      {% if req.intake_state == 'sent' %}<p>Intake: sent{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
-      {% elif req.intake_state == 'failed' %}<p>Intake: failed{% if req.intake_code %} (HTTP {{ req.intake_code }}){% else %} (no HTTP status){% endif %}{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
-      {% elif req.intake_state == 'off' %}<p>Intake: off (token is not set){% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
-      {% else %}<p>Intake: not recorded.</p>{% endif %}
-      {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
-      <p>Audit: {{ req.audit_label }}{% if req.audit_updated_at %} at {{ req.audit_updated_at }}{% endif %}{% if req.audit_run_url %} — <a href="{{ req.audit_run_url }}">Run</a>{% endif %}</p>
-      {% if req.audit_status == 'failed' and req.audit_reason %}<p>Reason: {{ req.audit_reason }}</p>{% endif %}
-      {% if req.audit_status == 'not_started' %}
-      <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
-        <input type="hidden" name="owner_form" value="{{ form_token }}">
-        <button type="submit">Start audit</button>
-      </form>
-      {% elif req.audit_status == 'failed' and req.audit_can_retry %}
-      <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
-        <input type="hidden" name="owner_form" value="{{ form_token }}">
-        <button type="submit">Try again</button>
-      </form>
-      {% endif %}
-      {% if not req.handled %}
-      <form method="post" action="/owner/requests/{{ req.id }}/handled">
-        <input type="hidden" name="owner_form" value="{{ form_token }}">
-        <button type="submit">Mark handled</button>
-      </form>
-      {% endif %}
-      <form class="stack" method="post" action="/owner/requests/{{ req.id }}/note">
-        <input type="hidden" name="owner_form" value="{{ form_token }}">
-        <label for="note-{{ req.id }}">Note</label>
-        <input id="note-{{ req.id }}" name="note" type="text" maxlength="{{ note_max }}" value="{{ req.owner_note }}">
-        <button type="submit">Save note</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>No requests yet.</p>
-  {% endif %}
-</main>
-<footer>
-  <p>VacuaInterval</p>
-</footer>
-</body>
-</html>
+    <h2>Service requests ({{ request_total }})</h2>
+    <p>Requests summary: {{ request_summary.not_started }} not started, {{ request_summary.queued_or_running }} queued or running, {{ request_summary.stuck }} stuck, {{ request_summary.ready }} reports ready.</p>
+    <p>Newest first. Showing the newest 100.</p>
+    {% if requests %}
+    <ul class="plain-list">
+      {% for req in requests %}
+      <li>
+        <div>{{ req.date }} — {{ req.name }} — {{ req.email }} — {{ req.repository }}{% if req.note %} — {{ req.note }}{% endif %}</div>
+        <p>Status: {% if not req.verified %}Unverified{% elif req.handled %}Handled{% else %}Open{% endif %}</p>
+        {% if req.mail_status %}<p>Mail: {{ req.mail_status }}</p>{% endif %}
+        {% if req.intake_state == 'sent' %}<p>Intake: sent{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+        {% elif req.intake_state == 'failed' %}<p>Intake: failed{% if req.intake_code %} (HTTP {{ req.intake_code }}){% else %} (no HTTP status){% endif %}{% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+        {% elif req.intake_state == 'off' %}<p>Intake: off (token is not set){% if req.intake_attempted_at %} at {{ req.intake_attempted_at }}{% endif %}.</p>
+        {% else %}<p>Intake: not recorded.</p>{% endif %}
+        {% if req.owner_note %}<p>Owner note: {{ req.owner_note }}</p>{% endif %}
+        <p>Audit: {{ req.audit_label }}{% if req.audit_updated_at %} at {{ req.audit_updated_at }}{% endif %}{% if req.audit_run_url %} — <a href="{{ req.audit_run_url }}">Run</a>{% endif %}</p>
+        {% if req.audit_status == 'failed' and req.audit_reason %}<p>Reason: {{ req.audit_reason }}</p>{% endif %}
+        {% if req.audit_status == 'not_started' %}
+        <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
+          <input type="hidden" name="owner_form" value="{{ form_token }}">
+          <button type="submit">Start audit</button>
+        </form>
+        {% elif req.audit_status == 'failed' and req.audit_can_retry %}
+        <form method="post" action="/owner/requests/{{ req.id }}/start-audit">
+          <input type="hidden" name="owner_form" value="{{ form_token }}">
+          <button type="submit">Try again</button>
+        </form>
+        {% endif %}
+        {% if not req.handled %}
+        <form method="post" action="/owner/requests/{{ req.id }}/handled">
+          <input type="hidden" name="owner_form" value="{{ form_token }}">
+          <button type="submit">Mark handled</button>
+        </form>
+        {% endif %}
+        <form class="stack" method="post" action="/owner/requests/{{ req.id }}/note">
+          <input type="hidden" name="owner_form" value="{{ form_token }}">
+          <label for="note-{{ req.id }}">Note</label>
+          <input id="note-{{ req.id }}" name="note" type="text" maxlength="{{ note_max }}" value="{{ req.owner_note }}">
+          <button type="submit">Save note</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No requests yet.</p>
+    {% endif %}
+{% endblock %}

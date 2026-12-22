@@ -1,0 +1,13 @@
+{% set site_data = structured_data(content) %}
+<header class="site-header">
+  <a class="site-name" href="/">{{ content.site.name }}</a>
+  <nav aria-label="{{ content.site.nav_label }}"{% if not noindex %} itemscope itemtype="{{ site_data.website_type }}"{% endif %}>
+{% if not noindex %}
+    <meta itemprop="name" content="{{ site_data.site_name }}">
+    <meta itemprop="url" content="{{ site_data.site_url }}">
+{% endif %}
+    {% for item in content.site.nav %}
+    <a href="{{ item.href }}">{{ item.label }}</a>
+    {% endfor %}
+  </nav>
+</header>

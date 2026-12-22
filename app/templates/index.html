@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
+{% from "partials/blocks.html" import cta_link %}
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
@@ -7,9 +8,7 @@
     <p class="eyebrow">{{ content.home.eyebrow }}</p>
     <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
     <p class="lede">{{ content.home.lead }}</p>
-    <p class="price">{{ content.home.price }}</p>
-    <p>{{ content.home.price_note }}</p>
-    <p class="cta"><a class="button" href="/services#request">{{ content.home.cta }}</a></p>
+    {% include "partials/pricing.html" %}
     <p class="cta-note">{{ content.home.cta_note }}</p>
   </section>
 
@@ -74,7 +73,7 @@
   <section class="join next-step">
     <h2>{{ content.home.next_heading }}</h2>
     <p>{{ content.home.next_body }}</p>
-    <p class="cta"><a class="button" href="/services#request">{{ content.home.cta }}</a></p>
+    {{ cta_link() }}
   </section>
 
   <p class="status">

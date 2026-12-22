@@ -87,7 +87,7 @@ The script reads the public content sources: `app/content.py`,
 items and prints one line per item into one GitHub issue titled `Freshness` in
 place:
 
-- `price` — every price and billing period agrees with `services.price`.
+- `price` — every price and billing period agrees with `pricing.price`.
 - `service name` — the public brand and the service name agree across the
   public sources.
 - `promises` — no other mail, cancel any time, one mail and the status line

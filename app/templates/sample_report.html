@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% set page_path = "/sample-report" %}
+{% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.sample_report.title }}{% endblock %}
 {% block description %}{{ content.sample_report.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.sample_report.eyebrow }}</p>
-  <h1>{{ content.sample_report.heading }}</h1>
-  <p class="lede">{{ content.sample_report.example_line }}</p>
+  {{ intro(content.sample_report.eyebrow, content.sample_report.heading, content.sample_report.example_line) }}
 
   <div class="sample-report">
     <section>
@@ -52,11 +51,16 @@
       <h2>{{ content.sample_report.monthly_heading }}</h2>
       <p>{{ sample_report.monthly_line }}</p>
     </section>
+
+    <section>
+      <h2>{{ content.sample_report.cost_heading }}</h2>
+      {% include "partials/pricing.html" %}
+    </section>
   </div>
 
   <p>
     <a href="/services">{{ content.sample_report.back_link }}</a>
     &middot;
-    <a href="/services#request">{{ content.sample_report.request_link }}</a>
+    <a href="/sample-work">{{ content.sample_report.work_link }}</a>
   </p>
 {% endblock %}

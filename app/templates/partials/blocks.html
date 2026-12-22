@@ -1,0 +1,29 @@
+{% macro intro(eyebrow, heading, lede='') %}
+<div class="page-intro">
+  <p class="eyebrow">{{ eyebrow }}</p>
+  <h1>{{ heading }}</h1>
+  {% if lede %}<p class="lede">{{ lede }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro section_paragraph(heading, body) %}
+<section class="content-section">
+  <h2>{{ heading }}</h2>
+  <p>{{ body }}</p>
+</section>
+{% endmacro %}
+
+{% macro section_list(heading, lines) %}
+<section class="content-section">
+  <h2>{{ heading }}</h2>
+  <ul class="plain-list">
+    {% for line in lines %}
+    <li>{{ line }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endmacro %}
+
+{% macro cta_link() %}
+<p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
+{% endmacro %}

@@ -1,3 +1,4 @@
+{% set noindex = noindex|default(false) %}
 {% set page_title %}{% block title %}{{ content.site.default_title }}{% endblock %}{% endset %}
 {% set page_description %}{% block description %}{{ content.site.default_description }}{% endblock %}{% endset %}
 {% set site_domain = content.site.domain.strip().rstrip("/") %}
@@ -12,6 +13,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
+{% if noindex %}
+  <meta name="robots" content="noindex, nofollow">
+{% else %}
   <link rel="canonical" href="{{ page_url }}">
   <link rel="image_src" href="{{ preview_url }}">
   <meta property="og:type" content="website">
@@ -29,23 +33,15 @@
   <meta name="twitter:description" content="{{ page_description }}">
   <meta name="twitter:image" content="{{ preview_url }}">
   <meta name="twitter:image:alt" content="{{ content.site.default_description }}">
+{% endif %}
   <link rel="stylesheet" href="{{ asset_url('style.css') }}">
 </head>
 <body>
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
-<header class="site-header">
-  <a class="site-name" href="/">{{ content.site.name }}</a>
-  <nav aria-label="{{ content.site.nav_label }}">
-    {% for item in content.site.nav %}
-    <a href="{{ item.href }}">{{ item.label }}</a>
-    {% endfor %}
-  </nav>
-</header>
+{% include "partials/header.html" %}
 <main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
-<footer>
-  <p>{{ content.site.footer }}</p>
-</footer>
+{% include "partials/footer.html" %}
 </body>
 </html>
