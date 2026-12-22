@@ -1,4 +1,5 @@
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -37,6 +38,14 @@ APP_ENV = (
 )
 
 
+def pytest_collection_modifyitems(config, items):
+    """Shuffle test order when PYTEST_RANDOM_SEED is set by the runner."""
+    seed = os.environ.get("PYTEST_RANDOM_SEED", "").strip()
+    if not seed:
+        return
+    random.Random(int(seed)).shuffle(items)
+
+
 @pytest.fixture(autouse=True)
 def clean_app_env(monkeypatch):
     """No test inherits a real key or sender. Each test sets what it needs."""
@@ -45,3 +54,14 @@ def clean_app_env(monkeypatch):
     app_main = sys.modules.get("app.main")
     if app_main is not None:
         monkeypatch.setattr(app_main, "_owner_customers", lambda: ([], False))
+
+
+@pytest.fixture(autouse=True)
+def isolate_module_state(monkeypatch):
+    """Give each test its own mail log list and an empty schema cache."""
+    from app import emailer, store
+
+    monkeypatch.setattr(emailer, "LOG", [])
+    store._SCHEMA_READY.clear()
+    yield
+    store._SCHEMA_READY.clear()

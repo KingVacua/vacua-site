@@ -38,9 +38,9 @@ LOCAL_SERVER = (
 
 
 def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+    from port_helpers import free_port as next_port
+
+    return next_port()
 
 
 def server_env(db_path: Path, port: int) -> dict[str, str]:

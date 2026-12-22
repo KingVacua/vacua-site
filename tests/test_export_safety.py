@@ -443,7 +443,9 @@ def test_waitlist_symlink_into_app_or_static_is_refused(tmp_path):
     db_path = make_waitlist_fixture(tmp_path)
     folder = tmp_path / "exports"
     folder.mkdir()
-    target = ROOT / "app" / "static" / "export-safety-waitlist.csv"
+    target = (
+        ROOT / "app" / "static" / ("export-safety-waitlist-%s.csv" % tmp_path.name)
+    )
     target.unlink(missing_ok=True)
     link = folder / "link.csv"
     link.symlink_to(target)
