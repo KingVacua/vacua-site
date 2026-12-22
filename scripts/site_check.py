@@ -38,6 +38,7 @@ def default_checks(python: str = sys.executable) -> list[Check]:
 
     return [
         Check("public_words_check", (python, script("public_words_check.py"))),
+        Check("name_check", (python, script("name_check.py"))),
         Check("link_check", (python, script("link_check.py"))),
         Check("a11y_check", (python, script("a11y_check.py"))),
         Check("check_phone_layout", (python, script("check_phone_layout.py"))),
@@ -137,20 +138,10 @@ def run(
         else:
             failed.append(check.name)
             out("FAIL %s: %s" % (check.name, detail))
+    return 1 if failed else 0
+
     if failed:
         out("Failed: %s." % ", ".join(failed))
         return 1
     out("All checks passed.")
     return 0
-
-
-def main(argv: list[str] | None = None, out=print) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args:
-        out("Error: site_check takes no arguments")
-        return 1
-    return run(out=out)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
