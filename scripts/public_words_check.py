@@ -895,7 +895,7 @@ def response_text_states(content: dict | None = None) -> list[tuple[str, str]]:
             if isinstance(line, str):
                 states.append(("response: %s" % key, line))
     security = content.get("security", {}) if isinstance(content, dict) else {}
-    contact = content.get("contact", {}) if isinstance(content, dict) else {}
+    contact = content.get("contact", {}) if isinstance(contact, dict) else {}
     if isinstance(security, dict) and isinstance(security.get("contact"), str):
         line = security["contact"]
         address = contact.get("address") if isinstance(contact, dict) else ""
