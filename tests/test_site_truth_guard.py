@@ -1,0 +1,338 @@
+"""Tests for the site truth guard, one fact source, search files and share meta."""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import re
+import sys
+from datetime import date, datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import dates, limits, main, sample_report
+from app.content import CONTENT
+
+ROOT = Path(__file__).resolve().parent.parent
+GUARD_SCRIPT = ROOT / "scripts" / "truth_guard.py"
+WORDS_SCRIPT = ROOT / "scripts" / "public_words_check.py"
+SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+HTML_RAW_BUDGET = 7000
+HTML_GZIP_BUDGET = 2500
+
+PAGE_CONTENT_KEYS = {
+    "/": "home",
+    "/universe": "universe",
+    "/novel": "novel",
+    "/game": "game",
+    "/workforce": "workforce",
+    "/services": "services",
+    "/services/sample": "services_sample",
+    "/sample-report": "sample_report",
+    "/sample-work": "sample_work",
+    "/faq": "faq",
+    "/limits": "limits",
+    "/privacy": "privacy",
+    "/contact": "contact",
+}
+
+
+def load_script(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+truth_guard = load_script("truth_guard_test", GUARD_SCRIPT)
+checker = load_script("public_words_check_truth", WORDS_SCRIPT)
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setattr(main.store, "count_confirmed", lambda: None)
+    monkeypatch.setattr(main.store, "ping", lambda: True)
+    return TestClient(main.app)
+
+
+def render_pages(content):
+    env = checker.template_env()
+    pages = []
+    for path, template in main.PAGE_ROUTES:
+        html = env.get_template(template).render(
+            page_path=path,
+            state="form",
+            error="",
+            count=None,
+            panel=None,
+            content=content,
+        )
+        pages.append((path, html))
+    return pages
+
+
+def shown_date():
+    return datetime.strptime(dates.LAST_UPDATED, "%B %d, %Y").date()
+
+
+def evaluate(pages, content=None):
+    return truth_guard.evaluate(
+        pages,
+        CONTENT if content is None else content,
+        limits,
+        sample_report.report(),
+        shown_date(),
+        shown_date(),
+    )
+
+
+class HeadParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.in_title = False
+        self.title = []
+        self.meta = {}
+        self.links = {}
+
+    def handle_starttag(self, tag, attrs):
+        values = {key.lower(): (value or "") for key, value in attrs}
+        if tag == "title":
+            self.in_title = True
+        elif tag == "meta":
+            key = values.get("property") or values.get("name")
+            if key:
+                self.meta[key] = values.get("content", "")
+        elif tag == "link":
+            rel = values.get("rel")
+            if rel:
+                self.links[rel] = values.get("href", "")
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title.append(data)
+
+
+def parse_head(html):
+    parser = HeadParser()
+    parser.feed(html)
+    return "".join(parser.title), parser.meta, parser.links
+
+
+def test_one_price_and_cancel_edit_changes_every_public_page(client, monkeypatch):
+    changed = copy.deepcopy(CONTENT)
+    changed["pricing"]["price"] = "$24.00 a month for each repository"
+    changed["pricing"]["note"] = "Stop any time."
+    monkeypatch.setitem(main.templates.env.globals, "content", changed)
+    pricing_paths = {
+        "/",
+        "/services",
+        "/sample-report",
+        "/services/sample",
+        "/sample-work",
+        "/faq",
+    }
+
+    for path in main.PUBLIC_PAGES:
+        html = client.get(path).text
+        assert "19.77" not in html, path
+        assert "Cancel any time" not in html, path
+        if path in pricing_paths:
+            assert "$24.00 a month for each repository" in html, path
+            assert "Stop any time." in html, path
+
+
+def test_price_and_cancel_each_have_one_source_in_app_code():
+    cancel_hits = []
+    price_hits = []
+    for path in sorted((ROOT / "app").rglob("*")):
+        if path.suffix not in (".py", ".html", ".css", ".js"):
+            continue
+        if "__pycache__" in path.parts:
+            continue
+        for line_no, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), 1
+        ):
+            if "Cancel any time" in line:
+                cancel_hits.append(
+                    (path.relative_to(ROOT).as_posix(), line_no, line.strip())
+                )
+            if "19.77" in line:
+                price_hits.append(
+                    (path.relative_to(ROOT).as_posix(), line_no, line.strip())
+                )
+
+    assert len(cancel_hits) == 1, cancel_hits
+    assert cancel_hits[0][0] == "app/content.py"
+    assert cancel_hits[0][2] == '"note": "Cancel any time.",'
+    assert len(price_hits) == 1, price_hits
+    assert price_hits[0][0] == "app/content.py"
+
+
+def test_truth_guard_passes_on_the_current_site():
+    lines = []
+    status = truth_guard.run(out=lines.append, today=shown_date())
+
+    assert status == 0, lines
+    assert any(line.startswith("PASS: site truth and dates ok") for line in lines)
+    assert not any(line.startswith("FAIL:") for line in lines)
+
+
+def test_drift_removing_a_claimed_report_section_fails_with_one_line():
+    pages = dict(render_pages(CONTENT))
+    html = pages["/sample-report"]
+    pages["/sample-report"] = re.sub(
+        r"<section>\s*<h2>Counts by severity</h2>.*?</section>",
+        "",
+        html,
+        count=1,
+        flags=re.S,
+    )
+    failures, _warnings = evaluate(list(pages.items()))
+
+    assert len(failures) == 1, failures
+    assert failures[0].startswith("FAIL: /sample-report:")
+    assert 'report section "Counts by severity"' in failures[0]
+
+
+def test_drift_faq_answer_contradicting_limits_fails_with_one_line():
+    changed = copy.deepcopy(CONTENT)
+    for item in changed["faq"]["questions"]:
+        if item["q"] == "What do the 30 days of watching cover?":
+            item["a"] = item["a"].replace("30 days", "60 days")
+    pages = render_pages(changed)
+    failures, _warnings = evaluate(pages, changed)
+
+    assert len(failures) == 1, failures
+    assert failures[0].startswith("FAIL: /faq:")
+    assert "What do the 30 days of watching cover?" in failures[0]
+    assert "A month of watching is 30 days for one repository." in failures[0]
+
+
+def test_drift_unbacked_feature_claim_on_a_public_page_fails_with_one_line():
+    pages = render_pages(CONTENT)
+    pages.append(
+        (
+            "/extra",
+            "<!doctype html><html><body><main>"
+            "<h1>Extra</h1><p>I also deploy your app.</p>"
+            "</main></body></html>",
+        )
+    )
+    failures, _warnings = evaluate(pages)
+
+    assert len(failures) == 1, failures
+    assert failures[0].startswith("FAIL: /extra:")
+    assert 'feature claim "I also deploy your app."' in failures[0]
+
+
+def test_drift_dropping_the_not_a_customer_label_fails_with_one_line():
+    changed = copy.deepcopy(CONTENT)
+    changed["sample_report"]["sample_note"] = (
+        "Sample repository only. This is a sample report."
+    )
+    pages = render_pages(changed)
+    failures, _warnings = evaluate(pages, changed)
+
+    assert len(failures) == 1, failures
+    assert failures[0].startswith("FAIL: /sample-report:")
+    assert 'sample label "not a customer"' in failures[0]
+
+
+def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
+    pages = dict(render_pages(CONTENT))
+    pages["/faq"] = pages["/faq"].replace(
+        "</main>",
+        "<p>Changed December 30, 2026.</p></main>",
+    )
+    failures, _warnings = truth_guard.check_staleness(
+        pages, date(2026, 12, 22), date(2026, 12, 22)
+    )
+
+    assert len(failures) == 1, failures
+    assert failures[0] == (
+        "FAIL: /faq: content date 2026-12-30 is newer than Last updated 2026-12-22"
+    )
+
+
+def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
+    pages = render_pages(CONTENT)
+    lines = []
+    status = truth_guard.run(
+        out=lines.append,
+        pages=pages,
+        shown_date=date(2026, 12, 22),
+        today=date(2027, 2, 10),
+    )
+
+    assert status == 0, lines
+    assert not any(line.startswith("FAIL:") for line in lines)
+    warnings = [line for line in lines if line.startswith("WARN: ")]
+    assert warnings
+    assert any(
+        "/faq" in line and "2026-12-22" in line and "45 days" in line
+        for line in warnings
+    ), warnings
+
+
+def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(client):
+    assert set(PAGE_CONTENT_KEYS) == set(main.PUBLIC_PAGES)
+    domain = CONTENT["site"]["domain"].strip().rstrip("/")
+    if not domain.startswith(("http://", "https://")):
+        domain = "https://" + domain
+    image = domain + CONTENT["site"]["preview_image"]
+
+    for path, key in PAGE_CONTENT_KEYS.items():
+        answer = client.get(path)
+        assert answer.status_code == 200, path
+        title, meta, links = parse_head(answer.text)
+        expected_title = CONTENT[key]["title"]
+        expected_description = CONTENT[key]["description"].replace(
+            "{cancel}", CONTENT["pricing"]["note"]
+        )
+        assert title == expected_title, path
+        assert meta.get("description") == expected_description, path
+        assert links.get("canonical") == domain + path, path
+        assert meta.get("og:title") == expected_title, path
+        assert meta.get("og:description") == expected_description, path
+        assert meta.get("og:image") == image, path
+        assert meta.get("og:image"), path
+
+
+def test_sitemap_and_robots_use_one_base_address_and_hide_placeholder(client, monkeypatch):
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    root = ElementTree.fromstring(sitemap.text)
+    locs = [node.text for node in root.findall("s:url/s:loc", SITEMAP_NS)]
+    assert [urlsplit(loc).path for loc in locs] == list(main.PUBLIC_PAGES)
+    assert "vacuainterval.com" not in sitemap.text
+    assert {urlsplit(loc).netloc for loc in locs} == {"testserver"}
+    robots = client.get("/robots.txt")
+    assert "Sitemap: http://testserver/sitemap.xml" in robots.text
+    assert "vacuainterval.com" not in robots.text
+
+    monkeypatch.setitem(CONTENT["site"], "domain", "preview.example.test")
+    sitemap = client.get("/sitemap.xml")
+    root = ElementTree.fromstring(sitemap.text)
+    locs = [node.text for node in root.findall("s:url/s:loc", SITEMAP_NS)]
+    assert {urlsplit(loc).netloc for loc in locs} == {"preview.example.test"}
+    assert all(urlsplit(loc).scheme == "https" for loc in locs)
+    robots = client.get("/robots.txt")
+    assert "Sitemap: https://preview.example.test/sitemap.xml" in robots.text
+
+
+def test_sitemap_fits_the_s31_byte_budgets(client):
+    answer = client.get("/sitemap.xml", headers={"Accept-Encoding": "gzip"})
+    assert answer.status_code == 200
+    assert len(answer.content) <= HTML_RAW_BUDGET, len(answer.content)
+    assert answer.headers.get("content-encoding") == "gzip"
+    sent = int(answer.headers["content-length"])
+    assert sent <= HTML_GZIP_BUDGET, sent

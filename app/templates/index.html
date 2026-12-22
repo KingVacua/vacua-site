@@ -3,7 +3,7 @@
 {% set home_page = true %}
 {% from "partials/blocks.html" import first_visit, cta_link %}
 {% block title %}{{ content.home.title }}{% endblock %}
-{% block description %}{{ content.home.description }}{% endblock %}
+{% block description %}{{ content.home.description|facts }}{% endblock %}
 {% block content %}
   <section class="intro">
     <p class="eyebrow">{{ content.home.eyebrow }}</p>

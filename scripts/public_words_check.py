@@ -713,6 +713,7 @@ def template_env(strict: bool = False):
         autoescape=base.autoescape,
         undefined=StrictUndefined,
     )
+    env.filters.update(base.filters)
     env.globals.update(base.globals)
     return env
 
