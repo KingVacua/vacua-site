@@ -257,6 +257,16 @@ def wait_for(predicate, timeout=4.0):
     return predicate()
 
 
+def wait_started(db_path, request_id):
+    """Wait until the background start worker has saved the queued row."""
+    return wait_for(
+        lambda: (
+            row_dict(db_path, request_id)["audit_status"] == "queued"
+            and row_dict(db_path, request_id)["audit_run_url"] == RUN_URL
+            and row_dict(db_path, request_id)["audit_started_at"] is not None
+        )
+    )
+
 @pytest.mark.parametrize("missing", ["VACUA_INTAKE_URL", "VACUA_INTAKE_TOKEN"])
 def test_missing_setting_says_not_set_up_and_changes_nothing(
     site, monkeypatch, missing
@@ -290,7 +300,7 @@ def test_start_audit_posts_once_and_cannot_start_twice(site):
 
     assert answer.status_code == 303
     assert answer.headers["location"] == "/owner?done=audit_started"
-    assert wait_for(lambda: row_dict(db_path, request_id)["audit_run_url"] == RUN_URL)
+    assert wait_started(db_path, request_id)
     row = row_dict(db_path, request_id)
     assert row["audit_status"] == "queued"
     assert row["audit_updated_at"] is not None
@@ -349,7 +359,7 @@ def test_poll_moves_queued_to_running_to_ready_and_mails_once(site):
     request_id = seed_request(db_path)
     token = form_token(login(client).text)
     post_start(client, request_id, token)
-    assert wait_for(lambda: row_dict(db_path, request_id)["audit_run_url"] == RUN_URL)
+    assert wait_started(db_path, request_id)
     server.get_responses = [
         {"status": "running", "run_url": RUN_URL},
         {"status": "ready", "run_url": RUN_URL, "report_url": REPORT_URL},
@@ -391,7 +401,7 @@ def test_ready_twice_does_not_mail_twice_even_before_sent_time_is_saved(site):
     request_id = seed_request(db_path)
     token = form_token(login(client).text)
     post_start(client, request_id, token)
-    assert wait_for(lambda: row_dict(db_path, request_id)["audit_status"] == "queued")
+    assert wait_started(db_path, request_id)
     server.get_responses = [
         {"status": "ready", "run_url": RUN_URL, "report_url": REPORT_URL},
         {"status": "ready", "run_url": RUN_URL, "report_url": REPORT_URL},
@@ -421,7 +431,7 @@ def test_failed_audit_mails_jermont_once_with_reason_and_run_link(site):
     request_id = seed_request(db_path)
     token = form_token(login(client).text)
     post_start(client, request_id, token)
-    assert wait_for(lambda: row_dict(db_path, request_id)["audit_status"] == "queued")
+    assert wait_started(db_path, request_id)
     server.get_responses = [
         {
             "status": "failed",
@@ -490,7 +500,7 @@ def test_poll_5xx_leaves_queued_row_for_the_next_poll(site):
     request_id = seed_request(db_path)
     token = form_token(login(client).text)
     post_start(client, request_id, token)
-    assert wait_for(lambda: row_dict(db_path, request_id)["audit_status"] == "queued")
+    assert wait_started(db_path, request_id)
     server.get_code = 503
     server.get_default = {"status": "queued"}
 
@@ -548,6 +558,35 @@ def test_page_answers_while_intake_is_down_or_slow(site, monkeypatch):
     row = row_dict(db_path, down_id)
     assert row["audit_reason"] == "intake did not answer"
     assert "Audit: Failed at" in client.get("/owner").text
+
+
+def test_two_intake_servers_keep_separate_request_counts():
+    from urllib.request import Request, urlopen
+
+    first = FakeIntake()
+    second = FakeIntake()
+    try:
+        urlopen(Request(first.base_url + "/audit", method="GET"), timeout=5).read()
+        assert first.count("GET") == 1
+        assert second.count("GET") == 0
+        assert second.requests == []
+
+        urlopen(
+            Request(
+                second.base_url + "/audit",
+                data=b"{}",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+            ),
+            timeout=5,
+        ).read()
+        assert first.count("GET") == 1
+        assert first.count("POST") == 0
+        assert second.count("GET") == 0
+        assert second.count("POST") == 1
+    finally:
+        first.close()
+        second.close()
 
 
 def test_polling_workflow_runs_every_fifteen_minutes_and_reads_only():

@@ -29,6 +29,8 @@ from urllib.parse import urlencode
 
 import pytest
 
+from port_helpers import free_port
+
 from app import limits, main as app_main
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -115,12 +117,6 @@ def read_peak_rss(pid: int) -> int:
         if line.startswith("VmHWM:"):
             return int(line.split()[1]) * 1024
     return 0
-
-
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
 
 
 def load_env(
