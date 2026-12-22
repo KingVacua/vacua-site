@@ -35,6 +35,9 @@ The browser visual pass, screenshots and tap-target fix are in
 [docs/audits/site-visual-pass.md](docs/audits/site-visual-pass.md).
 The real-browser buyer funnel check, its proofs, faults and refusals are in
 [docs/audits/site-funnel.md](docs/audits/site-funnel.md).
+The launch-gated workflows, their exact needed values, skip line and launch-day
+steps are in
+[docs/audits/launch-gated-workflows.md](docs/audits/launch-gated-workflows.md).
 Run `python scripts/truth_guard.py` to check public claims and page dates.
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
