@@ -28,6 +28,9 @@ and one `Last updated` date source are in
 The one price and cancel source, claim-to-code drift guard, date staleness
 guard, sitemap and robots base address, and canonical and share meta checks are
 in [docs/audits/site-truth-guard.md](docs/audits/site-truth-guard.md).
+The 12-page `/fix/` library, its shared template and data file, index, internal
+links and guard coverage are in
+[docs/audits/site-fix-library.md](docs/audits/site-fix-library.md).
 Run `python scripts/truth_guard.py` to check public claims and page dates.
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check

@@ -373,9 +373,14 @@ def test_http_checks_cover_every_public_route_and_result_page():
 
 def test_issue_and_token_patterns_do_not_catch_normal_sitemap_xml_or_form_token():
     names = dict(checker.http_response_states())
+    entries = checker.active_allow_entries()
 
     assert "token-shaped" not in checker.find_banned_words(names["http: / body"])
-    assert "token-shaped" not in checker.find_banned_words(names["http: /sitemap.xml body"])
+    assert "token-shaped" not in checker.find_banned_words(
+        names["http: /sitemap.xml body"],
+        entries,
+        "http: /sitemap.xml body",
+    )
     assert "issue number" not in checker.find_banned_words(
         '<a href="#main">Skip to content</a>'
     )

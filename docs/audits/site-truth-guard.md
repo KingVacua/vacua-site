@@ -56,6 +56,12 @@ text:
 - **Sample label.** `/sample-report` must keep the `not a customer` label from
   `sample_report.sample_note`; `/sample-work` must keep it in its lead.
 - **Limits page.** Every `SERVICE_LIMITS` line must appear on `/limits`.
+- **Fix pages.** Every record in `app/fix_pages.py` must render all blocks, the
+  scan block, its two related links and its group link in the index. A number
+  needs backing in the repo (`60 days` is backed by `.github/keepalive.md`), and
+  a fix-time or guarantee promise fails. Drift tests cover a missing block, a
+  broken related record, an unbacked number and a newer date on a fix page. See
+  [site-fix-library.md](site-fix-library.md).
 
 Each drift test changes the data or page text and asserts one clear failure
 line:

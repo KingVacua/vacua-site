@@ -94,6 +94,7 @@ CONTENT = {
         "next_heading": "Start with one repository.",
         "next_body": "Tell me your name, your email and the repository address. I reply by email with the next step and a payment link.",
         "faq_link": "Read the FAQ",
+        "fix_link": "Fix a failing job",
         "canon": {
             "eyebrow": "From the canon",
             "image_slot": "Image slot",
@@ -356,6 +357,7 @@ CONTENT = {
         ),
         "cost_heading": "What it cost",
         "limits_link": "Read the limits",
+        "fix_link": "Find a fix for a failing job",
         "work_link": "See the sample report",
     },
     "limits": {

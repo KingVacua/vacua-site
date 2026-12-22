@@ -34,7 +34,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, customers as customer_feed, dates, emailer, fix_pages, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -156,6 +156,8 @@ templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
 templates.env.globals["last_updated"] = dates.LAST_UPDATED
 templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
+templates.env.globals["fix_index"] = fix_pages.INDEX
+templates.env.globals["fix_groups"] = fix_pages.grouped()
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -181,7 +183,8 @@ PAGE_ROUTES = (
     ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
-)
+    ("/fix", "fix_index.html"),
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -438,13 +441,15 @@ app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
-def _page_view(template_name: str, form_scope: str = ""):
+def _page_view(template_name: str, form_scope: str = "", fix_slug: str = ""):
     def view(request: Request) -> HTMLResponse:
         context = {}
         if form_scope:
             context["form_started"] = human.form_token(form_scope)
         if template_name == "sample_report.html":
             context["sample_report"] = sample_report.report()
+        if template_name == "fix_page.html":
+            context["fix_page"] = fix_pages.page(fix_slug)
         return templates.TemplateResponse(request, template_name, context)
     return view
 
@@ -452,9 +457,14 @@ def _page_view(template_name: str, form_scope: str = ""):
 for _path, _template in PAGE_ROUTES:
     if _path == "/":
         continue
+    _fix_slug = _path[len("/fix/"):] if _template == "fix_page.html" else ""
     app.add_api_route(
         _path,
-        _page_view(_template, "request" if _path == "/services" else ""),
+        _page_view(
+            _template,
+            "request" if _path == "/services" else "",
+            _fix_slug,
+        ),
         methods=["GET"],
         response_class=HTMLResponse,
         name="page_" + _path.strip("/").replace("/", "_"),

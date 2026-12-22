@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 import pytest
 from fastapi.testclient import TestClient
 
-from app import dates, limits, main, sample_report
+from app import dates, fix_pages, limits, main, sample_report
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,6 +64,9 @@ def render_pages(content):
     env = checker.template_env()
     pages = []
     for path, template in main.PAGE_ROUTES:
+        context = {}
+        if template == "fix_page.html":
+            context["fix_page"] = fix_pages.page(path[len("/fix/"):])
         html = env.get_template(template).render(
             page_path=path,
             state="form",
@@ -71,6 +74,7 @@ def render_pages(content):
             count=None,
             panel=None,
             content=content,
+            **context,
         )
         pages.append((path, html))
     return pages
@@ -80,7 +84,7 @@ def shown_date():
     return datetime.strptime(dates.LAST_UPDATED, "%B %d, %Y").date()
 
 
-def evaluate(pages, content=None):
+def evaluate(pages, content=None, fix_module=None):
     return truth_guard.evaluate(
         pages,
         CONTENT if content is None else content,
@@ -88,6 +92,7 @@ def evaluate(pages, content=None):
         sample_report.report(),
         shown_date(),
         shown_date(),
+        fix_module,
     )
 
 
@@ -247,6 +252,79 @@ def test_drift_dropping_the_not_a_customer_label_fails_with_one_line():
     assert 'sample label "not a customer"' in failures[0]
 
 
+def test_drift_removing_a_fix_block_fails_with_a_line_naming_the_page():
+    pages = dict(render_pages(CONTENT))
+    html = pages["/fix/flaky-timeout"]
+    pages["/fix/flaky-timeout"] = re.sub(
+        r'<section class="content-section">\s*<h2>How to prove it is fixed</h2>.*?</section>',
+        "",
+        html,
+        count=1,
+        flags=re.S,
+    )
+    failures, _warnings = evaluate(list(pages.items()))
+
+    assert failures, "a missing fix block must fail"
+    assert all(line.startswith("FAIL: /fix/flaky-timeout:") for line in failures), failures
+    assert any('block "How to prove it is fixed"' in line for line in failures), failures
+
+
+def test_drift_broken_related_fix_record_fails_with_one_line():
+    records = [dict(record) for record in fix_pages.PAGES]
+    records[0]["related"] = ("no-such-fix", records[0]["related"][1])
+    fake = type(
+        "FakeFixPages",
+        (),
+        {
+            "PAGES": tuple(records),
+            "GROUPS": fix_pages.GROUPS,
+            "INDEX": fix_pages.INDEX,
+            "grouped": staticmethod(fix_pages.grouped),
+        },
+    )
+    failures, _warnings = evaluate(render_pages(CONTENT), fix_module=fake)
+
+    assert len(failures) == 1, failures
+    assert failures[0].startswith("FAIL: /fix/scheduled-workflow-never-runs:")
+    assert 'related link "/fix/no-such-fix"' in failures[0]
+
+
+def test_drift_invented_number_or_fast_fix_promise_on_a_fix_page_fails():
+    records = [dict(record) for record in fix_pages.PAGES]
+    records[0]["lead"] = "I fix this in 2 hours for 400 teams."
+    fake = type(
+        "FakeFixPages",
+        (),
+        {
+            "PAGES": tuple(records),
+            "GROUPS": fix_pages.GROUPS,
+            "INDEX": fix_pages.INDEX,
+            "grouped": staticmethod(fix_pages.grouped),
+        },
+    )
+    failures, _warnings = evaluate(render_pages(CONTENT), fix_module=fake)
+    lines = [line for line in failures if line.startswith("FAIL: /fix/scheduled-workflow-never-runs:")]
+
+    assert any('number "2"' in line for line in lines), failures
+    assert any('number "400"' in line for line in lines), failures
+    assert any('fix promise "fix this in 2 hours"' in line for line in lines), failures
+
+
+def test_staleness_fails_when_a_fix_page_has_a_newer_date():
+    pages = dict(render_pages(CONTENT))
+    pages["/fix/flaky-timeout"] = pages["/fix/flaky-timeout"].replace(
+        "</main>",
+        "<p>Changed December 30, 2026.</p></main>",
+    )
+    failures, _warnings = truth_guard.check_staleness(
+        pages, date(2026, 12, 22), date(2026, 12, 22)
+    )
+
+    assert failures == [
+        "FAIL: /fix/flaky-timeout: content date 2026-12-30 is newer than Last updated 2026-12-22"
+    ], failures
+
+
 def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
     pages = dict(render_pages(CONTENT))
     pages["/faq"] = pages["/faq"].replace(
@@ -284,20 +362,28 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
 
 
 def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(client):
-    assert set(PAGE_CONTENT_KEYS) == set(main.PUBLIC_PAGES)
+    pages = dict(PAGE_CONTENT_KEYS)
+    pages["/fix"] = fix_pages.INDEX
+    for record in fix_pages.PAGES:
+        pages["/fix/" + record["slug"]] = record
+    assert set(pages) == set(main.PUBLIC_PAGES)
     domain = CONTENT["site"]["domain"].strip().rstrip("/")
     if not domain.startswith(("http://", "https://")):
         domain = "https://" + domain
     image = domain + CONTENT["site"]["preview_image"]
 
-    for path, key in PAGE_CONTENT_KEYS.items():
+    for path, data in pages.items():
         answer = client.get(path)
         assert answer.status_code == 200, path
         title, meta, links = parse_head(answer.text)
-        expected_title = CONTENT[key]["title"]
-        expected_description = CONTENT[key]["description"].replace(
-            "{cancel}", CONTENT["pricing"]["note"]
-        )
+        if isinstance(data, dict):
+            expected_title = data["title"]
+            expected_description = data["description"]
+        else:
+            expected_title = CONTENT[data]["title"]
+            expected_description = CONTENT[data]["description"].replace(
+                "{cancel}", CONTENT["pricing"]["note"]
+            )
         assert title == expected_title, path
         assert meta.get("description") == expected_description, path
         assert links.get("canonical") == domain + path, path

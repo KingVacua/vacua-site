@@ -22,8 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
+for _path in (str(ROOT), str(SCRIPTS_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 import guard_files
 
 BANNED_WORDS = (
@@ -258,8 +259,18 @@ PAGE_ROUTE_BY_LABEL = {
     "limits": "/limits",
     "privacy": "/privacy",
     "contact": "/contact",
+    "fix index": "/fix",
     "404": "/no-such-page",
 }
+try:
+    from app import fix_pages as _fix_pages
+
+    PAGE_ROUTE_BY_LABEL.update(
+        ("fix " + _item["slug"], "/fix/" + _item["slug"])
+        for _item in _fix_pages.PAGES
+    )
+except Exception:
+    pass
 
 CHECK_ENV = {
     "DATABASE_URL": "sqlite:///:memory:",
@@ -781,9 +792,24 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         ("limits.html", "page: limits", "limits"),
         ("privacy.html", "page: privacy", "privacy"),
         ("contact.html", "page: contact", "contact"),
+        ("fix_index.html", "page: fix index", "fix"),
         ("404.html", "page: 404", "not_found"),
     ):
         specs.append((label, page_name, template_name, {}))
+    try:
+        from app import fix_pages as _fix_pages
+
+        for _record in _fix_pages.PAGES:
+            specs.append(
+                (
+                    "page: fix " + _record["slug"],
+                    "fix",
+                    "fix_page.html",
+                    {"fix_page": _fix_pages.page(_record["slug"])},
+                )
+            )
+    except Exception:
+        pass
 
     specs.append(
         (

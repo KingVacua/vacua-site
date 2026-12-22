@@ -10,7 +10,7 @@ from xml.etree import ElementTree
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, security
+from app import fix_pages, main, security
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -120,14 +120,20 @@ def test_every_public_page_has_a_preview_card(client):
     root = site_root(CONTENT["site"]["domain"])
     image = root + CONTENT["site"]["preview_image"]
 
-    for path, key in PAGE_CONTENT.items():
+    pages = dict(PAGE_CONTENT)
+    pages["/fix"] = fix_pages.INDEX
+    for record in fix_pages.PAGES:
+        pages["/fix/" + record["slug"]] = record
+    for path, data in pages.items():
         answer = client.get(path)
         assert answer.status_code == 200, path
         page = parse_head(answer.text)
         meta = page.meta_map()
         links = page.link_map()
-        title = CONTENT[key]["title"]
-        description = CONTENT[key]["description"].replace(
+        if isinstance(data, str):
+            data = CONTENT[data]
+        title = data["title"]
+        description = data["description"].replace(
             "{cancel}", CONTENT["pricing"]["note"]
         )
         url = root + path
@@ -153,7 +159,7 @@ def test_every_public_page_has_a_preview_card(client):
 
 def test_no_preview_tag_points_at_another_site(client):
     root = site_root(CONTENT["site"]["domain"])
-    for path in PAGE_CONTENT:
+    for path in main.PUBLIC_PAGES:
         page = parse_head(client.get(path).text)
         for values in page.attr_values:
             for value in values.values():

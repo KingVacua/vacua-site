@@ -8,5 +8,225 @@
     "word": "example.com",
     "route": "/.well-known/security.txt",
     "reason": "Security contact uses the marked placeholder contact address until launch."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "Render",
+    "route": "/fix",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/fix",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/scheduled-workflow-never-runs",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/scheduled-workflow-never-runs",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/scheduled-workflow-never-runs",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/job-works-on-pr-but-fails-on-main",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/job-works-on-pr-but-fails-on-main",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/job-works-on-pr-but-fails-on-main",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/write-permission-at-top-level",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/write-permission-at-top-level",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/write-permission-at-top-level",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/action-not-pinned-to-full-version",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/action-not-pinned-to-full-version",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/action-not-pinned-to-full-version",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/missing-workflow-permissions",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/missing-workflow-permissions",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/missing-workflow-permissions",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/actions-billing-limit",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/actions-billing-limit",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/duplicate-workflow-runs",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/duplicate-workflow-runs",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/duplicate-workflow-runs",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "Render",
+    "route": "/fix/render-deploy-exits",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/render-deploy-exits",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "Render",
+    "route": "/fix/deploy-health-check-fails",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/deploy-health-check-fails",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fix/deploy-health-check-fails",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "Render",
+    "route": "/fix/flaky-timeout",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/flaky-timeout",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "workflow",
+    "route": "/fix/cache-restore-miss",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/cache-restore-miss",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "workflow",
+    "route": "/robots.txt",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "Render",
+    "route": "/robots.txt",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/robots.txt",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/robots.txt",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/sitemap.xml",
+    "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
+  },
+  {
+    "word": "Render",
+    "route": "/sitemap.xml",
+    "reason": "The page links to a fix page whose slug names the hosting service Render."
+  },
+  {
+    "word": "branch",
+    "route": "/sitemap.xml",
+    "reason": "An internal site path /fix/... in a link or search file is not a branch name."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/sitemap.xml",
+    "reason": "A long internal /fix/... path in a link or search file is not a secret."
   }
 ]
