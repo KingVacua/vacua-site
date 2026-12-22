@@ -96,7 +96,10 @@ def test_every_required_header_is_on_success_redirect_404_and_form_answers(site)
     not_found = client.get("/no-such-page")
     assert not_found.status_code == 404
     assert_required_headers(not_found)
-    assert '<link rel="stylesheet" href="/static/style.css">' in not_found.text
+    assert re.search(
+        r'<link rel="stylesheet" href="/static/style\.css\?v=[0-9a-f]{6}">',
+        not_found.text,
+    )
     assert "Page not found" in not_found.text
 
     form_success = client.post(

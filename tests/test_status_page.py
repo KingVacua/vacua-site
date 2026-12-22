@@ -152,7 +152,7 @@ def test_good_key_shows_only_repo_name_status_word_and_day(site):
     assert "<script" not in page.text.lower()
     assert "http://" not in page.text
     assert "https://" not in page.text
-    assert 'href="/static/style.css"' in page.text
+    assert 'href="/static/style.css?v=' in page.text
     row = row_dict(db_path, request_id)
     assert row["status_link_mailed_at"] is not None
     assert row["status_key_hash"] == tokens.fingerprint(key)

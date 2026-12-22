@@ -3,9 +3,28 @@
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
-  <p class="eyebrow">{{ content.home.eyebrow }}</p>
-  <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
-  <p class="lede">{{ content.home.lead }}</p>
+  <section class="intro">
+    <p class="eyebrow">{{ content.home.eyebrow }}</p>
+    <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
+    <p class="lede">{{ content.home.lead }}</p>
+    <p class="price">{{ content.home.price }}</p>
+    <p>{{ content.home.price_note }}</p>
+    <p class="cta"><a class="button" href="/services#request">{{ content.home.cta }}</a></p>
+    <p class="cta-note">{{ content.home.cta_note }}</p>
+  </section>
+
+  <h2>{{ content.home.what_heading }}</h2>
+  <section class="cards">
+    {% for card in content.home.cards %}
+    <article>
+      <h2>{{ card.heading }}</h2>
+      <p>{{ card.body }}</p>
+    </article>
+    {% endfor %}
+  </section>
+
+  <h2>{{ content.home.who_heading }}</h2>
+  <p>{{ content.home.who }}</p>
 
   {% if state in content.home.states %}
   <section class="join done" role="status" aria-live="polite">
@@ -35,15 +54,6 @@
   </section>
   {% endif %}
 
-  <section class="cards">
-    {% for card in content.home.cards %}
-    <article>
-      <h2>{{ card.heading }}</h2>
-      <p>{{ card.body }}</p>
-    </article>
-    {% endfor %}
-  </section>
-
   {% if panel %}
   <section class="canon-panel">
     <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
@@ -60,6 +70,12 @@
     <p class="source">{{ content.home.canon.source_line }}</p>
   </section>
   {% endif %}
+
+  <section class="join next-step">
+    <h2>{{ content.home.next_heading }}</h2>
+    <p>{{ content.home.next_body }}</p>
+    <p class="cta"><a class="button" href="/services#request">{{ content.home.cta }}</a></p>
+  </section>
 
   <p class="status">
     {{ content.home.status }}{% if count %} {{ content.home.count_line.format(count=count) }}{% endif %}

@@ -291,14 +291,19 @@ def resource_requests(html):
     return stylesheets, eager, lazy
 
 
+def assert_versioned_stylesheet(sheets):
+    assert len(sheets) == 1, sheets
+    assert re.fullmatch(r"/static/style\.css\?v=[0-9a-f]{6}", sheets[0]), sheets
+
+
 def test_first_screen_asks_for_one_extra_file_at_most():
     for label, html in all_pages():
         stylesheets, eager, _lazy = resource_requests(html)
-        assert stylesheets == ["/static/style.css"], label
-        assert eager == ["/static/style.css"], (label, eager)
+        assert_versioned_stylesheet(stylesheets)
+        assert eager == stylesheets, (label, eager)
     stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: canon panel"])
-    assert stylesheets == ["/static/style.css"]
-    assert eager == ["/static/style.css"]
+    assert_versioned_stylesheet(stylesheets)
+    assert eager == stylesheets
     assert lazy == ["/static/panel.png"]
 
 
