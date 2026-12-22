@@ -1,1 +1,1 @@
-REAL_CONTENT_PLACEHOLDER_NEEDS_REPLACEMENT
+"""Tests for the one-command site self check and its weekly workflow."""
