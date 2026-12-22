@@ -163,6 +163,19 @@ name, exits non-zero until both records are right, and reads the Render target
 from `DEPLOY.md`. Add `--json` for a machine copy. See
 [docs/audits/dns-guide.md](audits/dns-guide.md) for the DNS guide audit.
 
+## Launch-gated workflows
+
+Cause and prevention: a scheduled workflow that needs a launch value must not
+show red just because launch is not done. A red run must always mean a real
+break. Each launch-gated workflow starts with the shared
+`scripts/launch_gate.py` step. It prints one `SKIP <workflow>: needs <names>.`
+line, puts the missing names in the step summary, exits 0, and guards every
+later step with its `ready` output. Keep the catalog and exact values in
+[docs/audits/launch-gated-workflows.md](audits/launch-gated-workflows.md), and
+keep `scripts/launch_gate_check.py` plus its five break tests in
+`tests/test_launch_gate.py` green. Never add a launch-gated workflow without
+the same gate.
+
 ## Public words check
 
 Run `python scripts/public_words_check.py` before deploy. It starts the app
