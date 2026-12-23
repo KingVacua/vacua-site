@@ -1,0 +1,33 @@
+name: p85 fix vs
+on:
+  push:
+    branches: [p85-heal-schedules]
+    paths: ['.github/workflows/__p85_fix.yml']
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: p85-heal-schedules
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Update the workflow permissions test
+        run: |
+          python3 - <<'PYEOF'
+          from pathlib import Path
+          path = Path("tests/test_live_watch.py")
+          text = path.read_text(encoding="utf-8")
+          old = '    for path in paths:\n        data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)\n        permissions = data.get("permissions") or {}\n        for name, level in permissions.items():\n            assert level == "read", (path.name, name, level)\n        for job in (data.get("jobs") or {}).values():\n            for name, level in (job.get("permissions") or {}).items():\n                if name == "issues" and path.name in issue_writers:\n                    assert level == "write", (path.name, name, level)\n                else:\n                    assert level == "read", (path.name, name, level)'
+          new = '    heal_permissions = {\n        "actions": "write",\n        "contents": "write",\n        "issues": "write",\n    }\n    for path in paths:\n        data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)\n        permissions = data.get("permissions") or {}\n        for name, level in permissions.items():\n            assert level == "read", (path.name, name, level)\n        for job_name, job in (data.get("jobs") or {}).items():\n            job_permissions = job.get("permissions") or {}\n            if path.name == "heal-schedules.yml" and job_name == "heal":\n                assert job_permissions == heal_permissions, (\n                    path.name,\n                    job_name,\n                    job_permissions,\n                )\n                continue\n            for name, level in job_permissions.items():\n                if name == "issues" and path.name in issue_writers:\n                    assert level == "write", (path.name, name, level)\n                else:\n                    assert level == "read", (path.name, name, level)'
+          assert old in text, "old block not found"
+          path.write_text(text.replace(old, new, 1), encoding="utf-8")
+          PYEOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/test_live_watch.py
+          git commit -m "P85: allow the heal-schedules job its three write permissions"
+          git push origin HEAD:p85-heal-schedules
