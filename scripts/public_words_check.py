@@ -231,8 +231,13 @@ SAMPLE_REPORT_BANNED_PATTERNS = (
 )
 
 ALLOWED_LEAVE_HREF = re.compile(r'href=(["\'])/leave\?token=[A-Za-z0-9_-]+\1')
-FORM_STARTED_INPUT = re.compile(
-    r'<input\b(?=[^>]*\bname\s*=\s*["\']form_started["\'])[^>]*>', re.I
+# Any hidden form token the page fills in at random (form_started, form_nonce,
+# and any future form_* token). Its value is not page copy, so it is blanked
+# before the banned-pattern scan.
+FORM_TOKEN_INPUT = re.compile(
+    r'<input\b(?=[^>]*\btype\s*=\s*["\']hidden["\'])'
+    r'(?=[^>]*\bname\s*=\s*["\']form_[A-Za-z_]+["\'])[^>]*>',
+    re.I,
 )
 FORM_INPUT_VALUE = re.compile(r'(\bvalue\s*=\s*)(["\'])[^"\']*\2', re.I)
 CI_WORD = re.compile(r"(?<![a-z0-9])ci(?![a-z0-9])")
@@ -303,7 +308,7 @@ def _without_ld_json_link(html: str) -> str:
 
 
 def _without_hidden_form_token(html: str) -> str:
-    return FORM_STARTED_INPUT.sub(
+    return FORM_TOKEN_INPUT.sub(
         lambda match: FORM_INPUT_VALUE.sub(r"\1\2\2", match.group(0)),
         html,
     )

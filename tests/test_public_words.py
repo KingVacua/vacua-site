@@ -384,3 +384,39 @@ def test_issue_and_token_patterns_do_not_catch_normal_sitemap_xml_or_form_token(
     assert "issue number" not in checker.find_banned_words(
         '<a href="#main">Skip to content</a>'
     )
+
+
+def test_hidden_form_token_values_are_stripped():
+    page = """<!doctype html>
+<html>
+<body>
+  <p>Send a request.</p>
+  <form method="post" action="/services/request">
+    <input type="hidden" name="form_started" value="1712345678.abcdef">
+    <input type="hidden" name="form_nonce" value="D65efF0Ce0pXr0Zynci">
+  </form>
+</body>
+</html>
+"""
+    assert checker.find_banned_words(page) == []
+
+
+def test_any_future_hidden_form_token_is_stripped():
+    page = CLEAN_PAGE.replace(
+        "</form>",
+        '  <input type="hidden" name="form_probe" value="a1b2c3d4e5f6">\n  </form>',
+    )
+    assert checker.find_banned_words(page) == []
+
+
+def test_a_real_commit_id_in_page_text_still_fails():
+    page = CLEAN_PAGE.replace("</body>", "  <p>Built from 0f58180d today.</p>\n</body>")
+    assert "commit id" in checker.find_banned_words(page)
+
+
+def test_a_visible_form_field_with_a_commit_id_still_fails():
+    page = CLEAN_PAGE.replace(
+        "</form>",
+        '  <input name="form_note" value="0f58180d">\n  </form>',
+    )
+    assert "commit id" in checker.find_banned_words(page)
