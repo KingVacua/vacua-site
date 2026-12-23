@@ -335,7 +335,6 @@ def test_workflow_lint():
     assert list(jobs) == ["check", "report"]
     assert jobs["check"]["permissions"] == {"contents": "read"}
     assert jobs["report"]["permissions"] == {
-        "contents": "read",
         "issues": "write",
     }
     for job in jobs.values():
