@@ -67,6 +67,9 @@ def render_pages(content):
         context = {}
         if template == "fix_page.html":
             context["fix_page"] = fix_pages.page(path[len("/fix/"):])
+        if template == "guide.html":
+            from app import guides as guides_module
+            context["guide"] = guides_module.page(path[len("/guides/"):])
         html = env.get_template(template).render(
             page_path=path,
             state="form",
@@ -366,6 +369,9 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     pages["/fix"] = fix_pages.INDEX
     for record in fix_pages.PAGES:
         pages["/fix/" + record["slug"]] = record
+    from app import guides as guides_module
+    for record in guides_module.GUIDES:
+        pages["/guides/" + record["slug"]] = record
     assert set(pages) == set(main.PUBLIC_PAGES)
     domain = CONTENT["site"]["domain"].strip().rstrip("/")
     if not domain.startswith(("http://", "https://")):
