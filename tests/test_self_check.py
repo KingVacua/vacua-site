@@ -328,7 +328,7 @@ def test_workflow_lint():
     assert triggers["schedule"] == [{"cron": "26 9 * * 1"}]
 
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["concurrency"]["group"] == "site-self-check"
+    assert workflow["concurrency"]["group"] == "site-self-check-${{ github.ref }}"
     assert workflow["concurrency"]["cancel-in-progress"] == "false"
 
     jobs = workflow["jobs"]
