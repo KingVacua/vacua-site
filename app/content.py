@@ -17,6 +17,7 @@ CONTENT = {
             {"href": "/game", "label": "Game"},
             {"href": "/workforce", "label": "Workforce"},
             {"href": "/services", "label": "Services"},
+            {"href": "/checks", "label": "Checks"},
             {"href": "/privacy", "label": "Privacy"},
             {"href": "/contact", "label": "Contact"},
         ),
@@ -309,6 +310,14 @@ CONTENT = {
         "line_label": "Line",
         "back_link": "Back to services",
         "request_link": "Request a scan",
+    },
+    "checks": {
+        "title": "What I check — VacuaInterval",
+        "description": "The checks that run on your GitHub Actions: permissions, timeouts, concurrency, secrets and more.",
+        "eyebrow": "What I check",
+        "heading": "What is broken in your automation.",
+        "lead": "A failing check or a stalled release step has a cause. These checks find it in your GitHub Actions files.",
+        "nav_label": "Checks",
     },
     "faq": {
         "title": "FAQ — VacuaInterval",
