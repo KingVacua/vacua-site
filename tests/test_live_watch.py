@@ -565,13 +565,26 @@ def test_other_workflows_have_no_write_permissions():
         "retention.yml",
         "cutover.yml",
     }
+    heal_permissions = {
+        "actions": "write",
+        "contents": "write",
+        "issues": "write",
+    }
     for path in paths:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         permissions = data.get("permissions") or {}
         for name, level in permissions.items():
             assert level == "read", (path.name, name, level)
-        for job in (data.get("jobs") or {}).values():
-            for name, level in (job.get("permissions") or {}).items():
+        for job_name, job in (data.get("jobs") or {}).items():
+            job_permissions = job.get("permissions") or {}
+            if path.name == "heal-schedules.yml" and job_name == "heal":
+                assert job_permissions == heal_permissions, (
+                    path.name,
+                    job_name,
+                    job_permissions,
+                )
+                continue
+            for name, level in job_permissions.items():
                 if name == "issues" and path.name in issue_writers:
                     assert level == "write", (path.name, name, level)
                 else:
