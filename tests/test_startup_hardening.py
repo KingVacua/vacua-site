@@ -318,6 +318,9 @@ def test_missing_base_url_and_owner_token_serve_reduced_public_site(tmp_path):
             "/fix/deploy-health-check-fails",
             "/fix/flaky-timeout",
             "/fix/cache-restore-miss",
+            "/guides/scheduled-workflow-fails",
+            "/guides/unused-workflow-permissions",
+            "/guides/workflow-concurrency",
         ):
             status, _, body = http_request(port, "GET", path)
             assert status == 200, (path, status)
@@ -874,6 +877,9 @@ def test_secrets_never_appear_in_logs_error_pages_or_startup_output(tmp_path):
             "/fix/deploy-health-check-fails",
             "/fix/flaky-timeout",
             "/fix/cache-restore-miss",
+            "/guides/scheduled-workflow-fails",
+            "/guides/unused-workflow-permissions",
+            "/guides/workflow-concurrency",
             "/robots.txt",
             "/sitemap.xml",
             "/healthz",
