@@ -1,0 +1,38 @@
+# Temporary P86 apply workflow. Deleted before the PR is opened.
+name: p86 apply vs
+
+on:
+  push:
+    branches: [p86-harden-healer]
+    paths: ['.github/workflows/__p86_apply.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: p86-harden-healer
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Apply the healer and tests
+        run: |
+          set -Eeuo pipefail
+          cat .p86-upload/part-* > /tmp/vs-test.b64
+          echo "0d38d735e07d798001bd852ab31342c849ed3b6e7a10528698cc13ead414cf5b  /tmp/vs-test.b64" | sha256sum -c -
+          base64 -d /tmp/vs-test.b64 | xz -dc > /tmp/vs-test.py
+          mkdir -p tests
+          cp /tmp/vs-test.py tests/test_heal_missed_schedules.py
+          curl -fsSL https://raw.githubusercontent.com/KingVacua/pre-push-audit/main/scripts/heal_missed_schedules.py -o .github/self-check/heal_missed_schedules.py
+          echo "e85cb1cff69eed38b88036b8d94e2830860f86e943cc373fbb793bbb9b83eb08  .github/self-check/heal_missed_schedules.py" | sha256sum -c -
+          chmod +x .github/self-check/heal_missed_schedules.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/self-check/heal_missed_schedules.py tests/test_heal_missed_schedules.py
+          git commit -m "P86: harden the vacua-site missed-run healer"
+          git push origin HEAD:p86-harden-healer
