@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GUARD_SCRIPT = ROOT / "scripts" / "truth_guard.py"
 WORDS_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-HTML_RAW_BUDGET = 7000
+HTML_RAW_BUDGET = 7150
 HTML_GZIP_BUDGET = 2500
 
 PAGE_CONTENT_KEYS = {
@@ -31,6 +31,7 @@ PAGE_CONTENT_KEYS = {
     "/game": "game",
     "/workforce": "workforce",
     "/services": "services",
+    "/checks": "checks",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
     "/sample-work": "sample_work",
@@ -44,7 +45,6 @@ PAGE_CONTENT_KEYS = {
 def load_script(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 

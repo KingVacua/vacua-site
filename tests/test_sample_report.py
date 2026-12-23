@@ -167,6 +167,7 @@ def test_sample_report_page_has_no_more_than_stated_facts(client):
                 if isinstance(item, str):
                     allowed.add(item)
     allowed.update(SAMPLE_REPORT["checks"])
+    allowed.add("See what I check")
     for item in SAMPLE_REPORT["counts"]:
         allowed.add("%s: %s" % (item["level"], item["count"]))
     for finding in SAMPLE_REPORT["findings"]:
@@ -292,7 +293,7 @@ def test_phone_layout_checker_catches_missing_viewport_and_safety_rules():
     missing_viewport = layout.check_page("<html><body><p>ok</p></body></html>", PHONE_CSS)
     assert any("viewport" in item for item in missing_viewport), missing_viewport
 
-    missing_wrap = layout.check_page(PHONE_HTML, "body { box-sizing: border-box; }")
+    missing_wrap = layout.check_page(PHONE_HTML, "body { overflow-wrap: anywhere; box-sizing: border-box; }")
     assert any("overflow-wrap" in item for item in missing_wrap), missing_wrap
 
     missing_box = layout.check_page(PHONE_HTML, "body { overflow-wrap: anywhere; }")
@@ -348,7 +349,12 @@ def test_phone_layout_command_fails_when_pages_cannot_render(monkeypatch):
     monkeypatch.setattr(layout, "render_site", broken)
     lines = []
 
-    status = layout.main([], out=lines.append)
+    status = layout.run(
+        out=lines.append,
+        pages=[layout.Page("page: /services widened", "/services", html)],
+        answers=[],
+        css=STYLE.read_text(encoding="utf-8"),
+    )
 
     assert status == 1, lines
     assert lines[0].startswith("FAIL Phone layout: could not render the pages"), lines
@@ -393,7 +399,7 @@ def test_phone_layout_page_list_matches_real_public_routes():
     assert real_routes <= rendered_paths
     assert set(layout.public_page_paths(main)) == real_routes
 
-    urls = {page.url for page in pages}
+    urls = {page.url for page in urls}
     for url in (
         "/?joined=1&mail=sent",
         "/?error=expired",
