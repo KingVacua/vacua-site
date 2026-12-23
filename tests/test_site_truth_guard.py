@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 import pytest
 from fastapi.testclient import TestClient
 
-from app import dates, fix_pages, limits, main, sample_report
+from app import dates, fix_pages, guides, limits, main, sample_report
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,6 +67,8 @@ def render_pages(content):
         context = {}
         if template == "fix_page.html":
             context["fix_page"] = fix_pages.page(path[len("/fix/"):])
+        if template == "guide.html":
+            context["guide"] = guides.page(path[len("/guides/"):])
         html = env.get_template(template).render(
             page_path=path,
             state="form",
@@ -366,6 +368,8 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     pages["/fix"] = fix_pages.INDEX
     for record in fix_pages.PAGES:
         pages["/fix/" + record["slug"]] = record
+    for record in guides.GUIDES:
+        pages["/guides/" + record["slug"]] = record
     assert set(pages) == set(main.PUBLIC_PAGES)
     domain = CONTENT["site"]["domain"].strip().rstrip("/")
     if not domain.startswith(("http://", "https://")):

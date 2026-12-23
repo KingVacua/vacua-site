@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 import pytest
 from fastapi.testclient import TestClient
 
-from app import fix_pages, main
+from app import fix_pages, guides, main
 from app.content import CONTENT
 
 PAGE_CONTENT = {
@@ -37,6 +37,10 @@ PUBLIC_TITLES["/fix"] = fix_pages.INDEX["title"]
 PUBLIC_DESCRIPTIONS["/fix"] = fix_pages.INDEX["description"]
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
+    PUBLIC_TITLES[_path] = _record["title"]
+    PUBLIC_DESCRIPTIONS[_path] = _record["description"]
+for _record in guides.GUIDES:
+    _path = "/guides/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
     PUBLIC_DESCRIPTIONS[_path] = _record["description"]
 SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}

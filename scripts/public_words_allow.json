@@ -228,5 +228,55 @@
     "word": "token-shaped",
     "route": "/sitemap.xml",
     "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "branch",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "token",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "token",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "branch",
+    "route": "/guides/workflow-concurrency",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "pull request",
+    "route": "/guides/workflow-concurrency",
+    "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/workflow-concurrency",
+    "reason": "A guide page uses this GitHub Actions term."
   }
 ]
