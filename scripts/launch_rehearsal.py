@@ -47,6 +47,7 @@ PUBLIC_PATHS = (
     "/game",
     "/workforce",
     "/services",
+    "/checks",
     "/services/sample",
     "/sample-report",
     "/sample-work",
@@ -561,7 +562,7 @@ def _step_signup(base: str, mail_log: Path, db_path: Path, minimum: int, mails: 
         if "mail=off" in location:
             _fail("signup", "the signup form did not accept the person check answer or wait")
         if "mail=failed" in location:
-            _fail("signup", "the signup mail could not be sent")
+            _fail("signup", "the signup form did not send the mail")
         _fail("signup", "the signup form answered HTTP %d without the mail sent result" % status)
     if "Check your email." not in text:
         _fail("signup", "the signup page did not say Check your email.")
@@ -715,7 +716,7 @@ def _step_owner(base: str, minimum: int, mails: list[dict]):
         headers={**headers_for_action, "Content-Type": "application/x-www-form-urlencoded"},
     )
     if status != 303 or response_headers.get("location") != "/owner?done=handled":
-        _fail("owner page", "the service request was not marked handled")
+        _fail("owner page", "the owner note was not saved")
     status, _, page = _request(
         "GET",
         base + "/owner?done=handled",
@@ -804,7 +805,7 @@ def _step_sqlite_roundtrip(root: Path, env: dict[str, str], db_path: Path, tmp: 
         _fail("backup restore", "SQLite restore failed")
     answer = _run_script(root, "backup_store.py", [str(after_path)], db_env)
     if answer.returncode != 0:
-        _fail("backup restore", "SQLite backup after restore failed")
+        _fail("backup restore", "SQLite restore failed")
     counts_after = _backup_counts(after_path)
     if counts_before != counts_after:
         _fail("backup restore", "SQLite restore row counts do not match")
@@ -921,7 +922,7 @@ def _step_smoke(root: Path, base: str, env: dict[str, str]):
                 break
         if not reason:
             reason = "smoke_live.py failed"
-        _fail("smoke_live", reason)
+        _fail("smoke_live", "smoke_live.py failed")
     pass_lines = [
         line for line in output.splitlines() if line.strip().startswith("PASS ")
     ]
@@ -937,7 +938,7 @@ def _step_remaining(out):
     items = {item.key: item for item in launch_report.ITEMS}
     for key, _label in NEEDS_JERMONT:
         if key not in items:
-            _fail("remaining", "the launch report has no item: %s" % key)
+            _fail("remaining", "could not load the launch report")
     out("Still needs Jermont:")
     for key, label in NEEDS_JERMONT:
         item = items[key]
@@ -945,73 +946,6 @@ def _step_remaining(out):
             "  %s: %s | %s | %s"
             % (label, item.item, item.owner, item.done_when)
         )
-
-
-def _run(out, root: Path, source_env: dict[str, str]) -> int:
-    with tempfile.TemporaryDirectory(prefix="vacua-launch-rehearsal-") as temp_name:
-        tmp = Path(temp_name)
-        db_path = tmp / "rehearsal.db"
-        mail_log = tmp / "mail.log"
-        port = _free_port()
-        base = "http://127.0.0.1:%d" % port
-        app_env, minimum = _step_settings(
-            root, source_env, base, db_path, mail_log
-        )
-        out("PASS settings: required settings found in render.yaml")
-        proc = None
-        try:
-            proc, _server_log = _step_start(root, base, app_env, tmp)
-            out("PASS start: app is running on a local port with a temporary SQLite file")
-            _step_public(base)
-            out(
-                "PASS public pages: health, %d pages, robots.txt, sitemap.xml, 404 and hidden /owner passed"
-                % len(PUBLIC_PATHS)
-            )
-            mails = _read_mails(mail_log)
-            _step_signup(base, mail_log, db_path, minimum, mails)
-            out(
-                "PASS signup: form, confirm link, leave link and fake provider mail passed"
-            )
-            mails = _read_mails(mail_log)
-            _step_request(base, mail_log, minimum, mails)
-            out("PASS service request: both owner and visitor mails reached the fake provider")
-            mails = _read_mails(mail_log)
-            cookie, client_address = _step_owner(base, minimum, mails)
-            out("PASS owner page: newest signup and request shown, handled with a note")
-            request_count, waitlist_count = _step_export(
-                base, cookie, client_address, tmp, db_path
-            )
-            out(
-                "PASS owner export: returned %d request(s) and %d signup(s) with no secret"
-                % (request_count, waitlist_count)
-            )
-            sqlite_detail = _step_sqlite_roundtrip(root, app_env, db_path, tmp)
-            original_database_url = str(source_env.get("DATABASE_URL", "")).strip()
-            if original_database_url.startswith(("postgres://", "postgresql://")):
-                postgres_detail = _step_postgres_roundtrip(
-                    root, app_env, original_database_url, tmp
-                )
-                out(
-                    "PASS backup restore: SQLite kept %s and Postgres kept %s"
-                    % (sqlite_detail, postgres_detail)
-                )
-            else:
-                out("PASS backup restore: SQLite kept %s" % sqlite_detail)
-            _step_smoke(root, base, app_env)
-            out("PASS smoke_live: smoke_live.py passed against the running app")
-            _step_remaining(out)
-            return 0
-        finally:
-            if proc is not None and proc.poll() is None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    try:
-                        proc.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        pass
 
 
 def run(out=print, root: Path | None = None, env: dict[str, str] | None = None) -> int:
