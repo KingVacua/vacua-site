@@ -12,11 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: signup-e2e-${{ github.ref }}
+  group: signup-e2e-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   signup:
+    permissions:
+      contents: read
     name: Signup end to end
     runs-on: ubuntu-24.04
     timeout-minutes: 10
