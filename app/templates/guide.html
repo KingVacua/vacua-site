@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set page_path = "/guides/" ~ guide.slug %}
+{% from "partials/blocks.html" import intro, section_paragraph %}
+{% block title %}{{ guide.title }}{% endblock %}
+{% block description %}{{ guide.description }}{% endblock %}
+{% block content %}
+  {{ intro(guide.eyebrow, guide.heading, guide.lead) }}
+  <div class="guide-page">
+  {%- for section in guide.sections %}
+    <section class="content-section">
+      <h2>{{ section.heading }}</h2>
+      <p>{{ section.body }}</p>
+    </section>
+  {%- endfor %}
+    <section class="content-section">
+      <h2>Example</h2>
+      <code>{% for line in guide.yaml.split("\n") %}{{ line }}<br>{% endfor %}</code>
+    </section>
+  </div>
+  <p><a href="/checks">Checks</a> &middot; <a href="/fix">Fix</a></p>
+{% endblock %}
