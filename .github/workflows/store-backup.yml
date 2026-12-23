@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: store-backup
+  group: store-backup-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

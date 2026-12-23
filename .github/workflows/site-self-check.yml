@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: site-self-check
+  group: site-self-check-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
