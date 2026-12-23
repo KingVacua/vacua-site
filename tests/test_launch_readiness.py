@@ -537,7 +537,7 @@ def test_workflow_runs_daily_at_1537_and_by_hand_with_builtin_token():
     assert triggers["workflow_dispatch"] is not None
     assert triggers["schedule"] == [{"cron": "37 15 * * *"}]
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["concurrency"]["group"] == "launch-readiness"
+    assert workflow["concurrency"]["group"] == "launch-readiness-${{ github.ref }}"
     assert workflow["concurrency"]["cancel-in-progress"] == "false"
     jobs = workflow["jobs"]
     assert list(jobs) == ["readiness"]
