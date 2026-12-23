@@ -228,5 +228,55 @@
     "word": "token-shaped",
     "route": "/sitemap.xml",
     "reason": "A long internal /fix/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "Guide page names the GitHub Actions workflow term."
+  },
+  {
+    "word": "commit",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "Guide page talks about keeping a scheduled job alive."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "A long internal /guides/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "Guide page names the GitHub Actions workflow term."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "A long internal /guides/... path in a link or search file is not a secret."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/workflow-concurrency",
+    "reason": "Guide page names the GitHub Actions workflow term."
+  },
+  {
+    "word": "branch",
+    "route": "/guides/workflow-concurrency",
+    "reason": "Guide page discusses branch keys in concurrency groups."
+  },
+  {
+    "word": "workflow",
+    "route": "/checks",
+    "reason": "Checks page links to guide pages whose slugs name the workflow term."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/checks",
+    "reason": "A long internal /guides/... path in a link is not a secret."
+  },
+  {
+    "word": "branch",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "Guide page talks about the default branch."
   }
 ]
