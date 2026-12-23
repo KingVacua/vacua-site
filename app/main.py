@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, customers as customer_feed, dates, discovery, emailer, fix_pages, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, customers as customer_feed, dates, discovery, emailer, fix_pages, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -171,7 +171,6 @@ def _fact_text(context, text):
     note = str(pricing.get("note") or "")
     return text.replace("{price}", price).replace("{cancel}", note)
 
-
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.filters["facts"] = _fact_text
 templates.env.globals["content"] = CONTENT
@@ -182,6 +181,7 @@ templates.env.globals["last_updated"] = dates.LAST_UPDATED
 templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
 templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
+templates.env.globals["checks"] = checks_module.CHECKS
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -200,6 +200,7 @@ PAGE_ROUTES = (
     ("/game", "game.html"),
     ("/workforce", "workforce.html"),
     ("/services", "services.html"),
+    ("/checks", "checks.html"),
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),
     ("/sample-work", "sample_work.html"),

@@ -167,6 +167,7 @@ def test_sample_report_page_has_no_more_than_stated_facts(client):
                 if isinstance(item, str):
                     allowed.add(item)
     allowed.update(SAMPLE_REPORT["checks"])
+    allowed.add("See what I check")
     for item in SAMPLE_REPORT["counts"]:
         allowed.add("%s: %s" % (item["level"], item["count"]))
     for finding in SAMPLE_REPORT["findings"]:

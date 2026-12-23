@@ -93,6 +93,7 @@ PUBLIC_PATHS = (
     "/game",
     "/workforce",
     "/services",
+    "/checks",
     "/services/sample",
     "/sample-report",
     "/sample-work",

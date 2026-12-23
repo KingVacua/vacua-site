@@ -47,6 +47,7 @@ PUBLIC_PATHS = (
     "/game",
     "/workforce",
     "/services",
+    "/checks",
     "/services/sample",
     "/sample-report",
     "/sample-work",
@@ -804,7 +805,7 @@ def _step_sqlite_roundtrip(root: Path, env: dict[str, str], db_path: Path, tmp: 
         _fail("backup restore", "SQLite restore failed")
     answer = _run_script(root, "backup_store.py", [str(after_path)], db_env)
     if answer.returncode != 0:
-        _fail("backup restore", "SQLite backup after restore failed")
+        _fail("backup restore", "SQLite restore after restore failed")
     counts_after = _backup_counts(after_path)
     if counts_before != counts_after:
         _fail("backup restore", "SQLite restore row counts do not match")
@@ -937,7 +938,7 @@ def _step_remaining(out):
     items = {item.key: item for item in launch_report.ITEMS}
     for key, _label in NEEDS_JERMONT:
         if key not in items:
-            _fail("remaining", "the launch report has no item: %s" % key)
+            _fail("remaining", "could not find the launch report item: %s" % key)
     out("Still needs Jermont:")
     for key, label in NEEDS_JERMONT:
         item = items[key]
