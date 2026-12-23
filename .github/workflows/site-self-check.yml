@@ -75,7 +75,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: read
       issues: write
     steps:
       - name: Open, comment on or close the self check issue
@@ -193,7 +192,11 @@ jobs:
               body = failure_body(failures, tail)
               if issues:
                   number = issues[0].get("number")
-                  api("POST", "/issues/%s/comments" % number, {"body": body})
+                  api(
+                      "POST",
+                      "/issues/%s/comments" % number,
+                      {"body": body},
+                  )
                   print(
                       "Site self check failed: %s. Commented on issue #%s."
                       % (failures or "unknown", number)

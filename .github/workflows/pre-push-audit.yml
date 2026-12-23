@@ -13,11 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: pre-push-audit-${{ github.ref }}
+  group: pre-push-audit-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   audit:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
