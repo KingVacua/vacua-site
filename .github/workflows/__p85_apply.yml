@@ -33,3 +33,4 @@ jobs:
           git add .github/workflows/heal-schedules.yml .github/self-check/heal_missed_schedules.py
           git commit -m "P85: add the shared missed-schedule healer"
           git push origin HEAD:p85-heal-schedules
+# rerun 2
