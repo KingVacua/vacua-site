@@ -10,5 +10,13 @@
     <li><strong>{{ check.name }}.</strong> {{ check.catches }}</li>
   {%- endfor %}
   </ul>
+  <section class="content-section" id="guides">
+    <h2>Guides</h2>
+    <ul class="plain-list">
+    {%- for guide in guides %}
+      <li><a href="/guides/{{ guide.slug }}">{{ guide.title }}</a></li>
+    {%- endfor %}
+    </ul>
+  </section>
   {{ cta_link() }}
 {% endblock %}

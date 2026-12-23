@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set page_path = "/guides/" ~ guide.slug %}
+{% from "partials/blocks.html" import intro, cta_link %}
+{% block title %}{{ guide.title }}{% endblock %}
+{% block description %}{{ guide.description }}{% endblock %}
+{% block content %}
+  {{ intro(guide.eyebrow, guide.heading, guide.answer) }}
+  {%- for section in guide.sections %}
+  <section class="content-section">
+    <h2>{{ section.heading }}</h2>
+    <p>{{ section.body }}</p>
+  </section>
+  {%- endfor %}
+  <section class="content-section">
+    <h2>Example</h2>
+    <code>{{ guide.yaml|replace("\n", "<br>")|safe }}</code>
+  </section>
+  <p><a href="/checks">Checks</a> &middot; <a href="/fix">Fix a failing job</a></p>
+  {{ cta_link() }}
+{% endblock %}
