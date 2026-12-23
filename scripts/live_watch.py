@@ -64,6 +64,7 @@ PUBLIC_PATHS = (
     "/game",
     "/workforce",
     "/services",
+    "/checks",
     "/services/sample",
     "/sample-report",
     "/sample-work",
@@ -607,7 +608,7 @@ def run(
                 number = _issue_number(item)
                 client.close_issue(
                     number,
-                    "The site answered for all public pages again at %s. Closing this issue."
+                    "The site answered again at %s. Closing this issue."
                     % page_time,
                 )
                 out("Closed issue #%s: all public pages answered again." % number)
