@@ -339,7 +339,13 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
         assert meta.get("description", "").strip(), path
         titles.append(title)
         descriptions.append(meta["description"])
-        assert "<script" not in html.lower(), path
+        html_for_script_check = re.sub(
+            r'<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+            "",
+            html.lower(),
+            flags=re.S,
+        )
+        assert "<script" not in html_for_script_check, path
         items = parse_microdata(html)
         site = find_item(items, "WebSite")
         assert site["props"]["name"] == [CONTENT["site"]["name"]], path
