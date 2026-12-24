@@ -1,5 +1,6 @@
 {% set site_data = structured_data(content) %}
 <header class="site-header">
+  <button type="button" class="theme-toggle" aria-label="Toggle color theme">Theme</button>
   <a class="site-name" href="/">{{ content.site.name }}</a>
   <nav aria-label="{{ content.site.nav_label }}"{% if not noindex %} itemscope itemtype="{{ site_data.website_type }}"{% endif %}>
 {% if not noindex %}

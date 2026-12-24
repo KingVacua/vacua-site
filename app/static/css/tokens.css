@@ -1,0 +1,54 @@
+/* Colors, spacing, font sizes, radii. */
+:root {
+  color-scheme: dark light;
+  /* color */
+  --ground: #0c0d10;
+  --text: #f2efe6;
+  --muted: #9aa0ad;
+  --accent: #e8563f;
+  --line: #262a33;
+  /* space */
+  --space-1: 0.5rem;
+  --space-2: 0.75rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+  --space-6: 3rem;
+  /* font-size */
+  --font-small: 16px;
+  --font-base: 17px;
+  --font-medium: 20px;
+  /* radius */
+  --page: 760px;
+  --measure: 65ch;
+  --radius: 4px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0c0d10;
+  --text: #f2efe6;
+  --muted: #9aa0ad;
+  --accent: #e8563f;
+  --line: #262a33;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --ground: #f7f4ec;
+    --text: #15171c;
+    --muted: #4a4f5c;
+    --accent: #a32612;
+    --line: #c9c5ba;
+  }
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f7f4ec;
+  --text: #15171c;
+  --muted: #4a4f5c;
+  --accent: #a32612;
+  --line: #c9c5ba;
+}

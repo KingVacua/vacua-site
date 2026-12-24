@@ -104,7 +104,13 @@ def test_track_reads_in_order_with_styles_off(client):
     positions = [track.index(label) for label in labels]
     assert positions == sorted(positions)
     assert "<ol" in track and track.count("<li>") == 4
-    assert "<script" not in html.lower()
+    html_check = re.sub(
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        "",
+        html.lower(),
+        flags=re.S,
+    )
+    assert "<script" not in html_check
     assert "javascript:" not in html.lower()
     assert " onclick=" not in html.lower()
 

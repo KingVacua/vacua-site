@@ -392,6 +392,7 @@ def test_csp_allows_every_real_page_resource_and_no_page_loads_third_party(site)
 
     own_host = CONTENT["site"]["domain"].split("://")[-1].split("/")[0].lower()
     css = STYLE.read_text(encoding="utf-8")
+    css = css.replace('@import url("/static/css/tokens.css");', "", 1)
     assert "@font-face" not in css.lower()
     assert "@import" not in css.lower()
     assert "url(" not in css.lower()

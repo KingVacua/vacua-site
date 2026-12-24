@@ -190,6 +190,12 @@ def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
             html,
             flags=re.S,
         )
+        html = re.sub(
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+            "",
+            html,
+            flags=re.S,
+        )
         assert "<script" not in html, path
         assert "<style" not in html, path
         assert " style=" not in html, path

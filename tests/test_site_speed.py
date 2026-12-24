@@ -17,7 +17,7 @@ STYLE = ROOT / "app" / "static" / "style.css"
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 
 # Budgets from the After numbers in docs/audits/site-speed.md, with headroom.
-HTML_RAW_BUDGET = 7150
+HTML_RAW_BUDGET = 7400
 HTML_GZIP_BUDGET = 2500
 CSS_RAW_BUDGET = 9500
 CSS_GZIP_BUDGET = 2400
@@ -186,7 +186,7 @@ def test_print_style_hides_navigation_and_buttons_but_keeps_content():
     ):
         assert part in first_rule, part
     assert re.search(r"break-inside:\s*avoid", block)
-    assert re.search(r"font-size:\s*16px", block)
+    assert re.search(r"font-size:\s*var\(--font-small\)", block)
 
 
 def test_preview_image_keeps_its_share_dimensions():

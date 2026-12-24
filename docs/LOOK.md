@@ -2,6 +2,8 @@
 
 The site uses one small set of named values for colour, space and text width. They sit at the top of `app/static/style.css` in the block that starts with `:root`. Every rule uses these names, so a change there changes every page.
 
+The colour, space, font-size and radius tokens now live in `app/static/css/tokens.css`, and the site header has a toggle that switches light and dark and saves the choice.
+
 ## Colour
 
 | Name | Value | Use | Why |
