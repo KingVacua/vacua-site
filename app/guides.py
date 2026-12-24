@@ -89,6 +89,15 @@ GUIDES = (
 )
 
 
+INDEX = {
+    "title": "GitHub Actions guides — VacuaInterval",
+    "description": "Short guides for GitHub Actions schedules, permissions and concurrency.",
+    "eyebrow": "Guides",
+    "heading": "GitHub Actions guides.",
+    "lead": "Short guides for the problems you search for at night. Pick one and read it in a minute.",
+}
+
+
 def page(slug: str):
     for item in GUIDES:
         if item["slug"] == slug:

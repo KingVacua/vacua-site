@@ -278,5 +278,20 @@
     "word": "workflow",
     "route": "/guides/workflow-concurrency",
     "reason": "A guide page uses this GitHub Actions term."
+  },
+  {
+    "word": "branch",
+    "route": "/guides",
+    "reason": "The guide index links to guide pages whose slugs use this GitHub Actions term."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides",
+    "reason": "The guide index links to guide pages whose slugs use this GitHub Actions term."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides",
+    "reason": "The guide index links to guide pages whose slugs use this GitHub Actions term."
   }
 ]

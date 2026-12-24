@@ -370,6 +370,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         pages["/fix/" + record["slug"]] = record
     for record in guides.GUIDES:
         pages["/guides/" + record["slug"]] = record
+    pages["/guides"] = guides.INDEX
     assert set(pages) == set(main.PUBLIC_PAGES)
     domain = CONTENT["site"]["domain"].strip().rstrip("/")
     if not domain.startswith(("http://", "https://")):

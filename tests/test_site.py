@@ -43,6 +43,8 @@ for _record in guides.GUIDES:
     _path = "/guides/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
     PUBLIC_DESCRIPTIONS[_path] = _record["description"]
+PUBLIC_TITLES["/guides"] = guides.INDEX["title"]
+PUBLIC_DESCRIPTIONS["/guides"] = guides.INDEX["description"]
 SITEMAP_NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
 
 
@@ -205,3 +207,12 @@ def test_robots_allows_exactly_the_public_pages_and_names_the_sitemap(client):
     sitemap_lines = [line for line in lines if line.startswith("Sitemap: ")]
     assert len(sitemap_lines) == 1
     assert sitemap_lines[0].endswith("/sitemap.xml")
+
+
+def test_guides_index_page_lists_all_three_guides_and_appears_in_sitemap(client):
+    answer = client.get("/guides")
+
+    assert answer.status_code == 200
+    for record in guides.GUIDES:
+        assert 'href="/guides/%s"' % record["slug"] in answer.text
+    assert "/guides" in client.get("/sitemap.xml").text
