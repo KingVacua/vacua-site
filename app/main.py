@@ -183,6 +183,7 @@ templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
 templates.env.globals["checks"] = checks_module.CHECKS
 templates.env.globals["guides"] = guides.GUIDES
+templates.env.globals["guides_index"] = guides.INDEX
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
@@ -210,7 +211,7 @@ PAGE_ROUTES = (
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
-) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES)
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -1530,6 +1531,14 @@ def llms_txt() -> str:
         elif path.startswith("/fix/"):
             slug = path[len("/fix/"):]
             page = fix_pages.page(slug)
+            title = page["title"]
+            desc = page["description"]
+        elif path == "/guides":
+            title = guides.INDEX["title"]
+            desc = guides.INDEX["description"]
+        elif path.startswith("/guides/"):
+            slug = path[len("/guides/"):]
+            page = guides.page(slug)
             title = page["title"]
             desc = page["description"]
         else:

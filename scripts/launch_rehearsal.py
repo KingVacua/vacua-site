@@ -71,6 +71,7 @@ PUBLIC_PATHS = (
     "/guides/scheduled-workflow-fails",
     "/guides/unused-workflow-permissions",
     "/guides/workflow-concurrency",
+    "/guides",
 )
 
 SECRET_KEY = "rehearsal-secret-key-0123456789abcdef"

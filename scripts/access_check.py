@@ -97,6 +97,7 @@ PUBLIC_PAGES = frozenset(
         "/fix/deploy-health-check-fails",
         "/fix/flaky-timeout",
         "/fix/cache-restore-miss",
+        "/guides",
         "/guides/scheduled-workflow-fails",
         "/guides/unused-workflow-permissions",
         "/guides/workflow-concurrency",
