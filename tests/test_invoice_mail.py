@@ -152,8 +152,8 @@ def test_digest_groups_by_status_and_marks_unpaid_three_day(site, monkeypatch):
     records = read_log(log_path)
     digest = next(r for r in records if r["to"] == OWNER)
     text = digest["text"]
-    assert "scanned" in text
-    assert "invoiced" in text
+    assert "Scanned" in text
+    assert "Invoiced" in text
     assert "needs a reminder" in text
 
 
