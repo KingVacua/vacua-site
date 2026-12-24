@@ -103,7 +103,7 @@ def test_services_page_shows_price_list_and_request_form(site):
 
     answer = client.get("/services")
 
-    assert CONTENT["pricing"]["price"] == "$19.77 a month for each repository"
+    assert CONTENT["pricing"]["price"] == "$9.77 a month for each repository"
     assert CONTENT["pricing"]["price"] in answer.text
     assert CONTENT["pricing"]["note"] in answer.text
     assert CONTENT["pricing"]["cta"] in answer.text
