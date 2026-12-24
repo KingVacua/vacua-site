@@ -63,7 +63,7 @@ def test_track_has_four_short_steps_in_order():
         assert text and text[0].isupper() and text.endswith("."), step
         assert text.count(".") == 1, step
         assert len(text.split()) <= 20, step
-        assert "$" not in text and "19.77" not in text, step
+        assert "$" not in text and "9.77" not in text, step
         assert "http" not in text and "@" not in text, step
 
 
@@ -177,7 +177,7 @@ def test_no_second_price_or_button_label_under_app(client):
         for line_no, line in enumerate(
             path.read_text(encoding="utf-8").splitlines(), 1
         ):
-            if "19.77" in line:
+            if "9.77" in line:
                 hits.append(
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
@@ -185,7 +185,7 @@ def test_no_second_price_or_button_label_under_app(client):
     assert len(hits) == 1, hits
     assert hits[0][0] == "app/content.py"
     for text in all_strings(CONTENT["first_visit"]):
-        assert "$" not in text and "19.77" not in text, text
+        assert "$" not in text and "9.77" not in text, text
 
     for path in ("/", "/services", "/sample-report", "/services/sample",
                  "/sample-work", "/faq"):
