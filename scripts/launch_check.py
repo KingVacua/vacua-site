@@ -17,6 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT_PATH = ROOT / "app" / "content.py"
+TRUSTED_PROXY_FAILURE = (
+    "settings",
+    "VACUA_TRUSTED_PROXY",
+    "value must be yes, no, or a proxy address",
+)
 SCRIPTS_DIR = ROOT / "scripts"
 
 for _path in (str(ROOT), str(SCRIPTS_DIR)):
@@ -295,11 +300,7 @@ def trusted_proxy_failure(value: str | None = None) -> tuple[str, str, str] | No
     try:
         parse_trusted_proxy(raw)
     except ValueError:
-        return (
-            "settings",
-            "VACUA_TRUSTED_PROXY",
-            "value must be yes, no, or a proxy address",
-        )
+        return TRUSTED_PROXY_FAILURE
     return None
 
 
@@ -348,9 +349,8 @@ def run(
     failures, marked, _rendered = collect_problems(
         content, source_text, allow_entries
     )
-    proxy_failure = trusted_proxy_failure(trusted_proxy)
-    if proxy_failure:
-        failures = [proxy_failure, *failures]
+    if trusted_proxy_failure(trusted_proxy):
+        failures = [TRUSTED_PROXY_FAILURE, *failures]
     try:
         render_text = launch_files.read_config(
             render_config_check.BLUEPRINT_PATH, "render.yaml"
