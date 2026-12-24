@@ -48,7 +48,12 @@ CHECK_ENV = {
 # The site has no outside web links today. Keep this set empty unless a later
 # change adds an approved outside address. The contact mailto address comes
 # from the site content, so no new address is added here.
-ALLOWED_EXTERNAL_URLS = frozenset()
+ALLOWED_EXTERNAL_URLS = frozenset(
+    {
+        "https://paypal.me/Jermontpowell",
+        "https://cash.app/$Jermontpowell6",
+    }
+)
 ALLOWED_EXTERNAL_HOSTS = frozenset()
 
 PUBLIC_SUPPORT_PATHS = frozenset(
