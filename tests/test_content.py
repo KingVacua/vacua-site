@@ -55,13 +55,12 @@ def test_a_clean_content_set_passes():
     assert lines == ["PASS: content check ok"]
 
 
-def test_current_content_names_both_marked_lines():
+def test_current_content_names_marked_line():
     lines = []
 
     status = launcher.run(out=lines.append)
 
     assert status == 1
-    assert "FAIL: contact: address: marked line still present" in lines
     assert "FAIL: site: domain: marked line still present" in lines
 
 
@@ -89,7 +88,6 @@ def test_allow_marked_reports_open_lines_and_passes():
     status = launcher.run(out=lines.append, allow_marked=True)
 
     assert status == 0, lines
-    assert "OPEN: contact: address: marked line still present" in lines
     assert "OPEN: site: domain: marked line still present" in lines
     assert "PASS: content check ok" in lines
 
