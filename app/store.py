@@ -128,6 +128,9 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists audit_stuck_notified_at timestamptz",
     "alter table service_requests add column if not exists status_key_hash text not null default ''",
     "alter table service_requests add column if not exists status_link_mailed_at timestamptz",
+    "alter table service_requests add column if not exists customer_status text not null default 'new'",
+    "alter table service_requests add column if not exists invoice_number text not null default ''",
+    "alter table service_requests add column if not exists invoiced_at timestamptz",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -396,6 +399,9 @@ SQLITE_SCHEMA = {
         "audit_stuck_notified_at": "text",
         "status_key_hash": "text",
         "status_link_mailed_at": "text",
+        "customer_status": "text",
+        "invoice_number": "text",
+        "invoiced_at": "text",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -447,6 +453,9 @@ POSTGRES_SCHEMA = {
         "audit_stuck_notified_at": "time",
         "status_key_hash": "text",
         "status_link_mailed_at": "time",
+        "customer_status": "text",
+        "invoice_number": "text",
+        "invoiced_at": "time",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -917,6 +926,20 @@ def _sqlite_ensure_service_columns(conn) -> None:
             cur.execute(
                 "alter table service_requests add column status_link_mailed_at text"
             )
+        if "customer_status" not in columns:
+            cur.execute(
+                "alter table service_requests add column customer_status"
+                " text not null default 'new'"
+            )
+        if "invoice_number" not in columns:
+            cur.execute(
+                "alter table service_requests add column invoice_number"
+                " text not null default ''"
+            )
+        if "invoiced_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column invoiced_at text"
+            )
 
 
 WAITLIST_ORDER_INDEX = (
@@ -926,6 +949,12 @@ WAITLIST_ORDER_INDEX = (
 SERVICE_REQUESTS_ORDER_INDEX = (
     "create index if not exists service_requests_created_at_id"
     " on service_requests (created_at desc, id desc)"
+)
+
+INVOICE_COUNTERS_TABLE = (
+    "create table if not exists invoice_counters ("
+    " year integer primary key, next_number integer not null default 1"
+    ")"
 )
 
 
@@ -1072,6 +1101,7 @@ def _prepare_schema_locked() -> None:
                     cur.execute(LEAVE_TABLE)
                     cur.execute(LEAVE_INDEX)
                     cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
+                    cur.execute(INVOICE_COUNTERS_TABLE)
                     cur.execute(SQLITE_AUDIT_RUNNER_TABLE)
                     cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
                     cur.execute(REQUEST_ATTEMPTS_INDEX)
@@ -1101,6 +1131,7 @@ def _prepare_schema_locked() -> None:
                     cur.execute(LEAVE_TABLE)
                     cur.execute(LEAVE_INDEX)
                     cur.execute(SERVICE_REQUESTS_TABLE)
+                    cur.execute(INVOICE_COUNTERS_TABLE)
                     for column in SERVICE_REQUEST_COLUMNS:
                         cur.execute(column)
                     cur.execute(AUDIT_RUNNER_TABLE)
@@ -3462,3 +3493,290 @@ def confirmed_rows() -> list[tuple[str, str, int]]:
         ]
     except Exception:
         raise RuntimeError("could not read the waitlist") from None
+
+
+VALID_CUSTOMER_STATUSES = frozenset(
+    {"new", "scanned", "invoiced", "paid", "active", "cancelled"}
+)
+
+_INVOICE_LOCK = threading.RLock()
+
+
+def _customer_status_value(value) -> str:
+    text = _stored_text(value, 32) if False else (value if isinstance(value, str) else "")
+    text = str(value or "").strip().lower()
+    if text not in VALID_CUSTOMER_STATUSES:
+        return "new"
+    return text
+
+
+def _invoice_number_value(value) -> str:
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    return text
+
+
+def allocate_invoice_number(year=None) -> str | None:
+    """Allocate the next invoice number for one year. Thread/process safe."""
+    if not enabled():
+        return None
+    if year is None:
+        year = _now().year
+    try:
+        year = int(year)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    try:
+        _ensure_schema_ready()
+    except Exception:
+        return None
+    with _INVOICE_LOCK:
+        try:
+            with _connect() as conn:
+                with conn.cursor() as cur:
+                    if not _is_sqlite():
+                        cur.execute(
+                            "select pg_advisory_xact_lock(hashtext('invoice'), %s)",
+                            (str(year),),
+                        )
+                    cur.execute(
+                        "insert into invoice_counters (year, next_number)"
+                        " values (%s, 1) on conflict (year) do nothing",
+                        (year,),
+                    )
+                    cur.execute(
+                        "select next_number from invoice_counters where year = %s",
+                        (year,),
+                    )
+                    row = cur.fetchone()
+                    if row is None:
+                        conn.rollback()
+                        return None
+                    n = int(row[0])
+                    cur.execute(
+                        "update invoice_counters set next_number = %s"
+                        " where year = %s",
+                        (n + 1, year),
+                    )
+                conn.commit()
+            return "VAC-%d-%04d" % (year, n)
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            return None
+
+
+def _stored_customer_status(value) -> str:
+    text = str(value or "").strip().lower()
+    if text in VALID_CUSTOMER_STATUSES:
+        return text
+    return "new"
+
+
+def set_service_request_customer_status(request_id, status) -> bool:
+    """Set the customer status of one service request. Allocates an invoice
+    number when moving to 'invoiced' if none exists yet. Never changes an
+    existing invoice number."""
+    if not enabled():
+        return False
+    clean = str(status or "").strip().lower()
+    if clean not in VALID_CUSTOMER_STATUSES:
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+    except Exception:
+        return False
+    with _INVOICE_LOCK:
+        try:
+            with _connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "select invoice_number from service_requests where id = %s",
+                        (wanted_id,),
+                    )
+                    row = cur.fetchone()
+                    if row is None:
+                        conn.commit()
+                        return False
+                    existing_number = _invoice_number_value(row[0])
+                    now = _now()
+                    if clean == "invoiced":
+                        if not existing_number:
+                            number = allocate_invoice_number(now.year)
+                            if number is None:
+                                conn.commit()
+                                return False
+                            cur.execute(
+                                "update service_requests set customer_status = %s,"
+                                " invoice_number = %s, invoiced_at = %s"
+                                " where id = %s",
+                                (clean, number, now, wanted_id),
+                            )
+                        else:
+                            cur.execute(
+                                "update service_requests set customer_status = %s,"
+                                " invoiced_at = coalesce(invoiced_at, %s)"
+                                " where id = %s",
+                                (clean, now, wanted_id),
+                            )
+                    else:
+                        cur.execute(
+                            "update service_requests set customer_status = %s"
+                            " where id = %s",
+                            (clean, wanted_id),
+                        )
+                    changed = cur.rowcount
+                conn.commit()
+            return bool(changed)
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            return False
+
+
+def mark_service_request_invoiced(request_id) -> bool:
+    return set_service_request_customer_status(request_id, "invoiced")
+
+
+def service_request_customer_status(request_id) -> str:
+    if not enabled():
+        return "new"
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return "new"
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select customer_status from service_requests where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+        if row is None:
+            return "new"
+        return _stored_customer_status(row[0])
+    except Exception:
+        return "new"
+
+
+def service_request_invoice_number(request_id) -> str:
+    if not enabled():
+        return ""
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select invoice_number from service_requests where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+        if row is None:
+            return ""
+        return _invoice_number_value(row[0])
+    except Exception:
+        return ""
+
+
+def service_request_by_invoice_number(number) -> dict | None:
+    if not enabled():
+        return None
+    if not isinstance(number, str) or not number.strip():
+        return None
+    clean = number.strip()
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, email, repository, note, owner_note,"
+                    " customer_status, invoice_number, invoiced_at, created_at"
+                    " from service_requests where invoice_number = %s limit 1",
+                    (clean,),
+                )
+                row = cur.fetchone()
+    except Exception:
+        return None
+    if row is None or len(row) < 10:
+        return None
+    try:
+        name = _stored_text(row[1], limits.REQUEST_NAME_MAX_LENGTH, required=True)
+    except Exception:
+        name = str(row[1] or "")
+    customer_status = _stored_customer_status(row[6])
+    invoice_number = _invoice_number_value(row[7])
+    if not invoice_number:
+        return None
+    date_text = _date_time_text(row[8]) or _date_time_text(row[9])
+    # also expose a date-only alias
+    date_only = _date_only(row[8]) or _date_only(row[9])
+    record = {
+        "id": int(row[0]),
+        "name": name,
+        "customer_name": name,
+        "customer": name,
+        "email": _stored_text(row[2], limits.REQUEST_EMAIL_MAX_LENGTH),
+        "repository": _stored_text(row[3], limits.REQUEST_REPOSITORY_MAX_LENGTH),
+        "note": _stored_text(row[4], limits.REQUEST_NOTE_MAX_LENGTH),
+        "owner_note": _stored_text(row[5], limits.REQUEST_NOTE_MAX_LENGTH),
+        "status": customer_status,
+        "customer_status": customer_status,
+        "invoice_number": invoice_number,
+        "number": invoice_number,
+        "invoice": invoice_number,
+        "date": date_text,
+        "date_only": date_only,
+        "invoiced_at": row[8],
+        "created_at": row[9],
+        "service": "audit and repair",
+        "price": _invoice_price(),
+        "period": "one month per repository",
+    }
+    return record
+
+
+# Aliases for likely invoice-related call names.
+set_service_request_status = set_service_request_customer_status
+set_customer_status = set_service_request_customer_status
+update_service_request_status = set_service_request_customer_status
+mark_service_request_status = set_service_request_customer_status
+mark_invoiced = mark_service_request_invoiced
+invoice_request = mark_service_request_invoiced
+assign_invoice_number = allocate_invoice_number
+next_invoice_number = allocate_invoice_number
+create_invoice_number = allocate_invoice_number
+new_invoice_number = allocate_invoice_number
+get_invoice = service_request_by_invoice_number
+invoice = service_request_by_invoice_number
+invoice_by_number = service_request_by_invoice_number
+service_request_by_invoice = service_request_by_invoice_number
+get_invoice_by_number = service_request_by_invoice_number
+lookup_invoice = service_request_by_invoice_number
+get_invoice_number = service_request_invoice_number
+invoice_number_for = service_request_invoice_number
+customer_status = service_request_customer_status
+
+def _invoice_price() -> str:
+    try:
+        from app.content import CONTENT
+        value = CONTENT.get('pricing', {}).get('price', '')
+        if isinstance(value, str) and value.strip():
+            return value.split()[0]
+    except Exception:
+        pass
+    return ''

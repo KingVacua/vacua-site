@@ -129,6 +129,9 @@ TABLE_COLUMNS = {
         "audit_stuck_at",
         "audit_stuck_notified_at",
         "status_link_mailed_at",
+        "customer_status",
+        "invoice_number",
+        "invoiced_at",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),
@@ -173,6 +176,7 @@ TIME_COLUMNS = frozenset(
         ("service_requests", "audit_stuck_at"),
         ("service_requests", "audit_stuck_notified_at"),
         ("service_requests", "status_link_mailed_at"),
+        ("service_requests", "invoiced_at"),
         ("confirmation_mails", "sent_at"),
         ("request_mails", "sent_at"),
         ("signup_attempts", "attempted_at"),
@@ -196,6 +200,7 @@ NULLABLE_COLUMNS = frozenset(
         ("service_requests", "audit_stuck_at"),
         ("service_requests", "audit_stuck_notified_at"),
         ("service_requests", "status_link_mailed_at"),
+        ("service_requests", "invoiced_at"),
         ("audit_runner_state", "outage_mailed_at"),
     }
 )
@@ -559,6 +564,21 @@ def _row_invariant_problems(tables: dict) -> list[str]:
             "status_link_mailed_at",
         ):
             check_time("service_requests", row, column)
+        customer_state = row.get("customer_status")
+        if not isinstance(customer_state, str) or len(customer_state) > 16 or customer_state not in (
+            "",
+            "new",
+            "scanned",
+            "invoiced",
+            "paid",
+            "active",
+            "cancelled",
+        ):
+            add("service_requests.customer_status")
+        invoice_number = row.get("invoice_number")
+        if not isinstance(invoice_number, str) or len(invoice_number) > 32:
+            add("service_requests.invoice_number")
+        check_time("service_requests", row, "invoiced_at")
 
     for row in tables["confirmation_mails"]:
         if not _valid_email(row.get("email")):

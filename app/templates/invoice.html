@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set noindex = true %}
+{% set page_path = "/invoice" %}
+{% block title %}Invoice {{ invoice.invoice_number }} — VacuaInterval{% endblock %}
+{% block content %}
+  <p class="eyebrow">Invoice</p>
+  <h1>{{ invoice.invoice_number }}</h1>
+  <p>Invoice number: {{ invoice.invoice_number }}</p>
+  <p>Date: {{ invoice.date }}</p>
+  <p>Customer: {{ invoice.customer_name }}</p>
+  <p>Service: {{ invoice.service }}</p>
+  <p>Price: {{ invoice.price }}</p>
+  <p>Period: {{ invoice.period }}</p>
+  <p>Status: {{ invoice.status }}</p>
+  <p>Payment is by <a href="https://paypal.me/Jermontpowell">PayPal</a> or <a href="https://cash.app/$Jermontpowell6">Cash App</a>.</p>
+{% endblock %}

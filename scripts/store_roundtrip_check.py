@@ -81,6 +81,9 @@ SAMPLE_ROWS = {
             "audit_stuck_notified_at": None,
             "status_key_hash": "roundtrip-secret-status-hash",
             "status_link_mailed_at": _stamp(2, 7),
+            "customer_status": "invoiced",
+            "invoice_number": "VAC-2026-0011",
+            "invoiced_at": _stamp(2, 7),
         }
     ],
     "confirmation_mails": [
@@ -167,6 +170,9 @@ COMPARE_COLUMNS = {
         "audit_stuck_at",
         "audit_stuck_notified_at",
         "status_link_mailed_at",
+        "customer_status",
+        "invoice_number",
+        "invoiced_at",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),
