@@ -17,6 +17,7 @@ PAGE_CONTENT = {
     "/game": "game",
     "/workforce": "workforce",
     "/services": "services",
+    "/report": "report",
     "/checks": "checks",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
@@ -264,3 +265,10 @@ def test_security_txt_uses_the_real_address(client):
     assert answer.status_code == 200
     assert "powellmonty13@gmail.com" in answer.text
     assert "example.com" not in answer.text
+
+
+def test_report_page_returns_200_with_one_time_price(client):
+    answer = client.get("/report")
+    assert answer.status_code == 200
+    assert "$7.77 one time" in answer.text
+    assert "$9.77" not in answer.text

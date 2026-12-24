@@ -204,6 +204,7 @@ PAGE_ROUTES = (
     ("/game", "game.html"),
     ("/workforce", "workforce.html"),
     ("/services", "services.html"),
+    ("/report", "report.html"),
     ("/checks", "checks.html"),
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),

@@ -36,6 +36,7 @@ CONTENT = {
     },
     "pricing": {
         "price": "$9.77 a month for each repository",
+        "one_time": "$7.77 one time",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",
@@ -185,6 +186,13 @@ CONTENT = {
         ),
         "closing": "The future of work is people and AI workers together, with people in charge.",
         "link": "Join the list for the first pages",
+    },
+    "report": {
+        "title": "One-time report — VacuaInterval",
+        "description": "One repository, one scan, one written report. {cancel}",
+        "eyebrow": "One-time report",
+        "heading": "One repository, one scan, one written report.",
+        "lead": "I scan one repository once and write a report that names each problem and the smallest fix for it.",
     },
     "services": {
         "title": "Services — VacuaInterval",
