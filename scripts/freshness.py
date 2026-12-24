@@ -358,11 +358,14 @@ def check_price(
     for label, text in _price_sources(content, sample_report, templates):
         for match in PRICE_RE.finditer(text):
             window = text[max(0, match.start() - 20) : match.end() + 50]
+            cadence = _cadence(window)
+            if cadence == "one time":
+                continue
             mentions.append(
                 (
                     label,
                     _normalize_amount(match.group(1)),
-                    _cadence(window),
+                    cadence,
                 )
             )
     for label, amount, cadence in mentions:
