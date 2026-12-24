@@ -1115,6 +1115,19 @@ def status_page(request: Request, key: str):
     )
 
 
+@app.get("/invoice/{number:path}", response_class=HTMLResponse, include_in_schema=False)
+def invoice_page(request: Request, number: str):
+    record = store.service_request_by_invoice_number(number)
+    if not record:
+        raise StarletteHTTPException(status_code=404)
+    return templates.TemplateResponse(
+        request,
+        "invoice.html",
+        {"invoice": record},
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
 def _start_audit_worker(
     request_id: int, name: str, email: str, repository: str
 ) -> None:
