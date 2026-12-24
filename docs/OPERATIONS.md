@@ -46,7 +46,9 @@ and calls the audit intake after the response; without both it says
 `The audit runner is not set up yet` and changes nothing. The polling
 workflow `.github/workflows/audit-poll.yml` runs every 15 minutes, saves the
 status, mails the customer report link once, and mails Jermont one plain
-failure with the reason and run link. The exact contract and settings are in
+failure with the reason and run link. The owner digest workflow
+`.github/workflows/owner-digest.yml` runs daily at 13:17 UTC and can still be
+run by hand. The exact contract and settings are in
 [docs/audits/audit-intake.md](audits/audit-intake.md).
 
 The private customer status page is at `GET /status/<key>`. Each accepted

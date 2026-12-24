@@ -16,8 +16,21 @@ from app import emailer, store
 
 
 def run(out=print) -> int:
+    if not store.enabled():
+        out("Owner digest is not set up yet.")
+        return 0
+    missing = emailer.missing_settings()
+    if missing:
+        out("Owner digest is not set up yet.")
+        return 0
     try:
-        status = emailer.send_owner_digest()
+        records = store.service_requests_for_invoice_digest()
+    except Exception as error:
+        reason = getattr(error, "message", None) or str(error) or error.__class__.__name__
+        out(emailer._scrub(reason))
+        return 0
+    try:
+        status = emailer.send_owner_digest(records=records)
     except Exception:
         out("Owner digest was not sent.")
         return 1
@@ -31,4 +44,3 @@ def main(argv=None, out=print) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-PY

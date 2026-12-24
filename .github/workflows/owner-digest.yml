@@ -1,0 +1,48 @@
+# Purpose: Send the daily owner digest by hand or on a schedule.
+# State: live
+name: owner digest
+
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-digest-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check launch values
+        id: launch_gate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VACUA_EMAIL_SENDER: ${{ secrets.VACUA_EMAIL_SENDER }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: python3 scripts/launch_gate.py "owner digest"
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        if: steps.launch_gate.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        if: steps.launch_gate.outputs.ready == 'true'
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements.txt
+      - name: Send owner digest
+        if: steps.launch_gate.outputs.ready == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VACUA_EMAIL_SENDER: ${{ secrets.VACUA_EMAIL_SENDER }}
+          VACUA_EMAIL_PROVIDER: resend
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: python scripts/owner_digest.py
