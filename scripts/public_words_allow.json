@@ -1,15 +1,5 @@
 [
   {
-    "word": "example.com",
-    "route": "/contact",
-    "reason": "Current contact address is the marked placeholder in app/content.py until launch."
-  },
-  {
-    "word": "example.com",
-    "route": "/.well-known/security.txt",
-    "reason": "Security contact uses the marked placeholder contact address until launch."
-  },
-  {
     "word": "workflow",
     "route": "/fix",
     "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."
