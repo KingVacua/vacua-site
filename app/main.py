@@ -204,6 +204,7 @@ PAGE_ROUTES = (
     ("/game", "game.html"),
     ("/workforce", "workforce.html"),
     ("/services", "services.html"),
+    ("/report", "report.html"),
     ("/checks", "checks.html"),
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),
@@ -496,7 +497,7 @@ for _path, _template in PAGE_ROUTES:
         _path,
         _page_view(
             _template,
-            "request" if _path == "/services" else "",
+            "request" if _path in ("/services", "/report") else "",
             _fix_slug,
             _guide_slug,
         ),
@@ -1217,6 +1218,13 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     email = raw["email"].strip().lower()
     repository = raw["repository"].strip()
     note = raw["note"].strip()
+    raw_plan = form.get("plan", "monthly")
+    if not isinstance(raw_plan, str):
+        _record_refusal("request")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    plan = raw_plan.strip().lower()
+    if plan not in ("monthly", "one_time"):
+        plan = "monthly"
     if any(
         ord(char) < 32 or ord(char) == 127
         for char in name + email + repository
@@ -1290,6 +1298,7 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
             verified=human_ok,
             mail_status="" if human_ok else "mail not sent",
             status_key_hash=status_key_hash,
+            plan=plan,
         )
     except Exception:
         status, request_id, status_key = "offline", None, ""
@@ -1531,6 +1540,7 @@ def llms_txt() -> str:
         "/game": "game",
         "/workforce": "workforce",
         "/services": "services",
+        "/report": "report",
         "/services/sample": "services_sample",
         "/sample-report": "sample_report",
         "/sample-work": "sample_work",

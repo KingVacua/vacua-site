@@ -17,6 +17,7 @@ PAGE_CONTENT = {
     "/game": "game",
     "/workforce": "workforce",
     "/services": "services",
+    "/report": "report",
     "/checks": "checks",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",

@@ -36,6 +36,7 @@ CONTENT = {
     },
     "pricing": {
         "price": "$9.77 a month for each repository",
+        "one_time": "$7.77 one time",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",
@@ -465,4 +466,20 @@ CONTENT = {
             "text": "Hello,\n\nThis is a test mail from the VacuaInterval site. Mail works.\n",
         },
     },
+}
+
+CONTENT["pricing"]["monthly"] = CONTENT["pricing"]["price"]
+CONTENT["pricing"]["monthly_price"] = CONTENT["pricing"]["price"]
+CONTENT["pricing"]["one_time_price"] = CONTENT["pricing"]["one_time"]
+CONTENT["report"] = {
+    "title": "One-time report — VacuaInterval",
+    "description": "One repository, one scan, one written report. No subscription, no watching.",
+    "eyebrow": "One-time report",
+    "heading": "One repository, one scan, one written report.",
+    "lead": "One repository, one scan, one written report that names the problems found and the smallest fix for each. No subscription, no watching.",
+    "price": CONTENT["pricing"]["one_time"],
+    "form": CONTENT["services"]["form"],
+    "sent": CONTENT["services"]["sent"],
+    "errors": CONTENT["services"]["errors"],
+    "back_link": "Back to services",
 }

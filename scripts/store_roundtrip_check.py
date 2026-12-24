@@ -86,6 +86,7 @@ SAMPLE_ROWS = {
             "invoiced_at": _stamp(2, 7),
             "invoice_mailed_at": _stamp(2, 8),
             "invoice_mail_status": "sent",
+            "plan": "monthly",
         }
     ],
     "confirmation_mails": [
@@ -154,6 +155,7 @@ COMPARE_COLUMNS = {
         "note",
         "owner_note",
         "address",
+        "plan",
         "handled_at",
         "created_at",
         "verified",

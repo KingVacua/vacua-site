@@ -111,6 +111,7 @@ TABLE_COLUMNS = {
         "note",
         "owner_note",
         "address",
+        "plan",
         "handled_at",
         "created_at",
         "verified",
@@ -585,6 +586,9 @@ def _row_invariant_problems(tables: dict) -> list[str]:
         if not isinstance(invoice_number, str) or len(invoice_number) > 32:
             add("service_requests.invoice_number")
         check_time("service_requests", row, "invoiced_at")
+        plan = row.get("plan")
+        if not isinstance(plan, str) or plan not in ("monthly", "one_time"):
+            add("service_requests.plan")
 
     for row in tables["confirmation_mails"]:
         if not _valid_email(row.get("email")):
