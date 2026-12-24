@@ -348,5 +348,10 @@
     "word": "token",
     "route": "/static/style.css",
     "reason": "The page stylesheet imports the shared theme token file by path."
+  },
+  {
+    "word": "workflow",
+    "route": "/pack",
+    "reason": "The pack lists guide pages whose names use the GitHub Actions workflow term."
   }
 ]

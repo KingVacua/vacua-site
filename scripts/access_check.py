@@ -77,6 +77,7 @@ PUBLIC_PAGES = frozenset(
         "/workforce",
         "/services",
         "/report",
+        "/pack",
         "/checks",
         "/services/sample",
         "/sample-report",
