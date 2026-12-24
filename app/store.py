@@ -133,6 +133,7 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists invoiced_at timestamptz",
     "alter table service_requests add column if not exists invoice_mailed_at timestamptz",
     "alter table service_requests add column if not exists invoice_mail_status text not null default ''",
+    "alter table service_requests add column if not exists plan text not null default 'monthly'",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -147,7 +148,8 @@ create table if not exists service_requests (
   handled_at text,
   created_at text not null default (datetime('now')),
   verified integer not null default 1,
-  mail_status text not null default ''
+  mail_status text not null default '',
+  plan text not null default 'monthly'
 )
 """
 
@@ -427,6 +429,7 @@ SQLITE_SCHEMA = {
         "invoiced_at": "text",
         "invoice_mailed_at": "text",
         "invoice_mail_status": "text",
+        "plan": "text",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -483,6 +486,7 @@ POSTGRES_SCHEMA = {
         "invoiced_at": "time",
         "invoice_mailed_at": "time",
         "invoice_mail_status": "text",
+        "plan": "text",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -975,6 +979,11 @@ def _sqlite_ensure_service_columns(conn) -> None:
             cur.execute(
                 "alter table service_requests add column invoice_mail_status"
                 " text not null default ''"
+            )
+        if "plan" not in columns:
+            cur.execute(
+                "alter table service_requests add column plan"
+                " text not null default 'monthly'"
             )
 
 
@@ -2711,6 +2720,7 @@ def add_service_request_with_id(
     verified: bool = True,
     mail_status: str = "",
     status_key_hash: str = "",
+    plan: str = "monthly",
 ) -> tuple[str, int | None]:
     """Save one service request and return its status and stored row id."""
     if not enabled():
@@ -2726,6 +2736,7 @@ def add_service_request_with_id(
         )
         or not _valid_text(mail_status, 100)
         or not _valid_text(status_key_hash, 64)
+        or not _valid_text(plan, 20)
         or (
             status_key_hash
             and (
@@ -2743,8 +2754,8 @@ def add_service_request_with_id(
                 cur.execute(
                     "insert into service_requests"
                     " (name, email, repository, note, created_at, verified,"
-                    " mail_status, status_key_hash)"
-                    " values (%s, %s, %s, %s, %s, %s, %s, %s)"
+                    " mail_status, status_key_hash, plan)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
                     " returning id",
                     (
                         name,
@@ -2755,6 +2766,7 @@ def add_service_request_with_id(
                         bool(verified),
                         mail_status,
                         status_key_hash,
+                        plan,
                     ),
                 )
                 row = cur.fetchone()
@@ -2774,6 +2786,7 @@ def add_service_request(
     verified: bool = True,
     mail_status: str = "",
     status_key_hash: str = "",
+    plan: str = "monthly",
 ) -> str:
     """Save one service request. Returns "ok" or "offline"."""
     status, _request_id = add_service_request_with_id(
@@ -2784,6 +2797,7 @@ def add_service_request(
         verified=verified,
         mail_status=mail_status,
         status_key_hash=status_key_hash,
+        plan=plan,
     )
     return status
 
@@ -3745,14 +3759,14 @@ def service_request_by_invoice_number(number) -> dict | None:
             with conn.cursor() as cur:
                 cur.execute(
                     "select id, name, email, repository, note, owner_note,"
-                    " customer_status, invoice_number, invoiced_at, created_at"
+                    " customer_status, invoice_number, invoiced_at, created_at, plan"
                     " from service_requests where invoice_number = %s limit 1",
                     (clean,),
                 )
                 row = cur.fetchone()
     except Exception:
         return None
-    if row is None or len(row) < 10:
+    if row is None or len(row) < 11:
         return None
     try:
         name = _stored_text(row[1], limits.REQUEST_NAME_MAX_LENGTH, required=True)
@@ -3760,6 +3774,7 @@ def service_request_by_invoice_number(number) -> dict | None:
         name = str(row[1] or "")
     customer_status = _stored_customer_status(row[6])
     invoice_number = _invoice_number_value(row[7])
+    plan = str(row[10] or "monthly").strip().lower()
     if not invoice_number:
         return None
     date_text = _date_time_text(row[8]) or _date_time_text(row[9])
@@ -3784,8 +3799,9 @@ def service_request_by_invoice_number(number) -> dict | None:
         "invoiced_at": row[8],
         "created_at": row[9],
         "service": "audit and repair",
-        "price": _invoice_price(),
-        "period": "one month per repository",
+        "price": _invoice_price(plan),
+        "period": "one time" if plan == "one_time" else "one month per repository",
+        "plan": plan,
     }
     return record
 
@@ -3904,7 +3920,7 @@ def service_requests_for_invoice_digest() -> list[dict]:
                 cur.execute(
                     "select id, name, email, repository, customer_status,"
                     " invoice_number, invoiced_at, created_at, invoice_mailed_at,"
-                    " invoice_mail_status, mail_status"
+                    " invoice_mail_status, mail_status, plan"
                     " from service_requests order by created_at desc, id desc"
                 )
                 rows = cur.fetchall()
@@ -3912,7 +3928,7 @@ def service_requests_for_invoice_digest() -> list[dict]:
         return []
     items = []
     for row in rows:
-        if row is None or len(row) < 11:
+        if row is None or len(row) < 12:
             continue
         try:
             record = {
@@ -3928,6 +3944,7 @@ def service_requests_for_invoice_digest() -> list[dict]:
                 "invoice_mailed_at": row[8],
                 "invoice_mail_status": str(row[9] or ""),
                 "mail_status": str(row[10] or ""),
+                "plan": str(row[11] or "monthly").strip().lower(),
             }
             items.append(record)
         except Exception:
@@ -3956,10 +3973,14 @@ get_invoice_number = service_request_invoice_number
 invoice_number_for = service_request_invoice_number
 customer_status = service_request_customer_status
 
-def _invoice_price() -> str:
+def _invoice_price(plan: str = "monthly") -> str:
     try:
         from app.content import CONTENT
-        value = CONTENT.get('pricing', {}).get('price', '')
+        pricing = CONTENT.get('pricing', {})
+        if plan == "one_time":
+            value = pricing.get('one_time', '')
+        else:
+            value = pricing.get('price', '')
         if isinstance(value, str) and value.strip():
             return value.split()[0]
     except Exception:

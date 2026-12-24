@@ -15,6 +15,18 @@ for _path in (str(ROOT), str(SCRIPTS)):
 from app import emailer, store
 
 
+def _record_value(record, *keys):
+    for key in keys:
+        if isinstance(record, dict):
+            if key in record and record.get(key) is not None:
+                return record.get(key)
+        else:
+            value = getattr(record, key, None)
+            if value is not None:
+                return value
+    return None
+
+
 def run(out=print, force=False) -> int:
     if not store.enabled():
         out("Owner digest is not set up yet.")
@@ -29,6 +41,19 @@ def run(out=print, force=False) -> int:
         reason = getattr(error, "message", None) or str(error) or error.__class__.__name__
         out(emailer._scrub(reason))
         return 0
+    one_time_records = [
+        record for record in records
+        if str(_record_value(record, "plan")).strip().lower() == "one_time"
+    ]
+    one_time_unpaid = [
+        record for record in one_time_records
+        if str(_record_value(record, "customer_status", "status") or "").strip().lower()
+        in ("new", "scanned", "invoiced")
+    ]
+    out(
+        "One-time reports: %d request(s), %d unpaid invoice(s)."
+        % (len(one_time_records), len(one_time_unpaid))
+    )
     try:
         status = emailer.send_owner_digest(records=records, force=force)
     except Exception:
