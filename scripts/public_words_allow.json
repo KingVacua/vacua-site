@@ -293,5 +293,20 @@
     "word": "workflow",
     "route": "/guides",
     "reason": "The guide index links to guide pages whose slugs use this GitHub Actions term."
+  },
+  {
+    "word": "Accepted",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "JSON-LD FAQPage uses the acceptedAnswer field name."
+  },
+  {
+    "word": "Accepted",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "JSON-LD FAQPage uses the acceptedAnswer field name."
+  },
+  {
+    "word": "Accepted",
+    "route": "/guides/workflow-concurrency",
+    "reason": "JSON-LD FAQPage uses the acceptedAnswer field name."
   }
 ]

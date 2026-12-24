@@ -5,6 +5,7 @@ security.txt and the 404 path. They use a temporary SQLite file and a fake
 clock. No database service, network, or real secrets are needed.
 """
 import importlib.util
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -182,6 +183,13 @@ def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
 
     for path in main.PUBLIC_PAGES:
         html = client.get(path).text.lower()
+        # JSON-LD blocks are the only allowed inline scripts.
+        html = re.sub(
+            r'<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+            "",
+            html,
+            flags=re.S,
+        )
         assert "<script" not in html, path
         assert "<style" not in html, path
         assert " style=" not in html, path

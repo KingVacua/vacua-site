@@ -216,3 +216,34 @@ def test_guides_index_page_lists_all_three_guides_and_appears_in_sitemap(client)
     for record in guides.GUIDES:
         assert 'href="/guides/%s"' % record["slug"] in answer.text
     assert "/guides" in client.get("/sitemap.xml").text
+
+
+def test_each_guide_page_has_one_article_and_one_faq_jsonld_block(client):
+    import json
+    import re
+
+    for record in guides.GUIDES:
+        html = client.get("/guides/" + record["slug"]).text
+        blocks = re.findall(
+            r'<script type="application/ld\+json">(.*?)</script>',
+            html,
+            re.S,
+        )
+        parsed = [json.loads(block) for block in blocks]
+        types = [item.get("@type") for item in parsed]
+
+        assert types.count("Article") == 1, (record["slug"], types)
+        assert types.count("FAQPage") == 1, (record["slug"], types)
+
+        article = next(item for item in parsed if item.get("@type") == "Article")
+        faq = next(item for item in parsed if item.get("@type") == "FAQPage")
+
+        assert article["headline"] == record["heading"]
+        assert article["description"] == record["description"]
+        assert article["mainEntityOfPage"].endswith(
+            "/guides/" + record["slug"]
+        )
+        assert len(faq["mainEntity"]) == len(record["sections"])
+        for question, section in zip(faq["mainEntity"], record["sections"]):
+            assert question["name"] == section["heading"]
+            assert question["acceptedAnswer"]["text"] == section["body"]

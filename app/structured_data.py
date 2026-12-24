@@ -57,3 +57,47 @@ def build(content: dict) -> dict:
         "service_type": SCHEMA + "Service",
         "offer_type": SCHEMA + "Offer",
     }
+
+
+def guide_article(guide: dict, content: dict) -> dict:
+    """Build one Article JSON-LD block from a guide record."""
+    site = (content or {}).get("site") or {}
+    domain = str(site.get("domain") or "")
+    root = site_root(domain)
+    page_url = root + "/guides/" + str(guide.get("slug") or "")
+    site_name = str(site.get("name") or "")
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": str(guide.get("heading") or ""),
+        "description": str(guide.get("description") or ""),
+        "mainEntityOfPage": page_url,
+        "publisher": {"@type": "Organization", "name": site_name},
+    }
+    for key in ("date", "dateModified", "datePublished"):
+        value = guide.get(key)
+        if isinstance(value, str) and value.strip():
+            data["dateModified"] = value.strip()
+            break
+    return data
+
+
+def guide_faq(guide: dict) -> dict:
+    """Build one FAQPage JSON-LD block from a guide's sections."""
+    main_entity = []
+    for section in (guide.get("sections") or ()):
+        main_entity.append(
+            {
+                "@type": "Question",
+                "name": str(section.get("heading") or ""),
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": str(section.get("body") or ""),
+                },
+            }
+        )
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": main_entity,
+    }
