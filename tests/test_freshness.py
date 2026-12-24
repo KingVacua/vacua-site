@@ -153,7 +153,7 @@ def test_price_that_disagrees_is_reported_with_both_lines():
 
     assert status == 1, lines
     assert lines == [
-        "Freshness: price ok; service name ok; promises ok; dated text fresh."
+        "Freshness: price disagrees; service name ok; promises ok; dated text fresh."
     ]
     body = github.issues[0]["body"]
     assert (
@@ -180,7 +180,7 @@ def test_service_name_that_disagrees_is_reported():
 
     assert status == 1, lines
     assert lines == [
-        "Freshness: price ok; service name ok; promises ok; dated text fresh."
+        "Freshness: price ok; service name disagrees; promises ok; dated text fresh."
     ]
     assert (
         "service name: disagrees - universe.title"
