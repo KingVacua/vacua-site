@@ -391,3 +391,13 @@ The file holds personal data because it lists people's email addresses, so keep 
    paying customer.
 2. Copy a canon entry into `app/data/canon_panel.json` once the Canon repo has
    an approved character.
+
+## Status snapshots
+
+`main` is protected. The heal workflow writes its cooldown status snapshot to
+the unprotected `status` branch, never to `main`:
+
+- [status/heal.json](https://raw.githubusercontent.com/KingVacua/vacua-site/status/status/heal.json)
+
+See also [status/README.md](status/README.md).
+
