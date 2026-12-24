@@ -55,14 +55,13 @@ def test_a_clean_content_set_passes():
     assert lines == ["PASS: content check ok"]
 
 
-def test_current_content_names_both_marked_lines():
+def test_current_content_has_no_marked_lines():
     lines = []
 
     status = launcher.run(out=lines.append)
 
-    assert status == 1
-    assert "FAIL: contact: address: marked line still present" in lines
-    assert "FAIL: site: domain: marked line still present" in lines
+    assert status == 0, lines
+    assert lines == ["PASS: content check ok"]
 
 
 def test_marked_line_fails():
@@ -83,15 +82,33 @@ def test_marked_line_fails():
     assert lines == ["FAIL: contact: address: marked line still present"]
 
 
-def test_allow_marked_reports_open_lines_and_passes():
+def marked_source():
+    text = CONTENT_PATH.read_text(encoding="utf-8")
+    return text.replace(
+        '        "address": "powellmonty13@gmail.com",',
+        '        "address": "contact@example.com",  # TODO: replace before launch\n',
+    )
+
+
+def marked_content():
+    content = clean_content()
+    content["contact"]["address"] = "contact@example.com"
+    return content
+
+
+def test_a_marked_placeholder_address_is_a_banned_word():
     lines = []
 
-    status = launcher.run(out=lines.append, allow_marked=True)
+    status = launcher.run(
+        content=marked_content(),
+        source_text=marked_source(),
+        out=lines.append,
+        allow_marked=True,
+    )
 
-    assert status == 0, lines
+    assert status == 1, lines
+    assert "FAIL: contact: address: banned word: example.com" in lines
     assert "OPEN: contact: address: marked line still present" in lines
-    assert "OPEN: site: domain: marked line still present" in lines
-    assert "PASS: content check ok" in lines
 
 
 def test_a_missing_key_fails():
@@ -187,13 +204,13 @@ def test_launch_check_refuses_unreadable_trusted_proxy(monkeypatch):
 
 
 def test_allow_marked_still_fails_on_another_problem():
-    content = clean_content()
+    content = marked_content()
     content["game"]["heading"] = "A workflow word."
     lines = []
 
     status = launcher.run(
         content=content,
-        source_text=CONTENT_PATH.read_text(encoding="utf-8"),
+        source_text=marked_source(),
         out=lines.append,
         allow_marked=True,
     )

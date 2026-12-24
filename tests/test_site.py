@@ -247,3 +247,20 @@ def test_each_guide_page_has_one_article_and_one_faq_jsonld_block(client):
         for question, section in zip(faq["mainEntity"], record["sections"]):
             assert question["name"] == section["heading"]
             assert question["acceptedAnswer"]["text"] == section["body"]
+
+
+def test_contact_page_shows_the_real_address(client):
+    answer = client.get("/contact")
+
+    assert answer.status_code == 200
+    assert CONTENT["contact"]["address"] == "powellmonty13@gmail.com"
+    assert "powellmonty13@gmail.com" in answer.text
+    assert "example.com" not in answer.text
+
+
+def test_security_txt_uses_the_real_address(client):
+    answer = client.get("/.well-known/security.txt")
+
+    assert answer.status_code == 200
+    assert "powellmonty13@gmail.com" in answer.text
+    assert "example.com" not in answer.text

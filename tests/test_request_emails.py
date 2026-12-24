@@ -23,7 +23,10 @@ OWNER = "owner@example.com"
 START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 REQUEST = {
     "name": "Sam Reader",
-    "email": "sam.reader@example.com",
+    # The owner mail repeats the customer address, so the address must not use a
+    # banned word such as example.com: the /contact allow entry is gone now that
+    # the placeholder no longer ships, and a real address is not our copy.
+    "email": "sam.reader@reader-inbox.test",
     "repository": "https://example.org/example-org/sample-app",
     "note": "The test check fails on some changes.",
 }
