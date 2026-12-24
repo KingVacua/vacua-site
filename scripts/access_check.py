@@ -76,6 +76,7 @@ PUBLIC_PAGES = frozenset(
         "/game",
         "/workforce",
         "/services",
+        "/report",
         "/checks",
         "/services/sample",
         "/sample-report",

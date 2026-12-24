@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set page_path = "/report" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.report.title }}{% endblock %}
+{% block description %}{{ content.report.description|facts }}{% endblock %}
+{% block content %}
+  {{ intro(content.report.eyebrow, content.report.heading, content.report.lead) }}
+  <p>One repository, one scan, one written report that names each problem found and the smallest fix for it.</p>
+  <p>No subscription. No watching.</p>
+  <p class="price">{{ content.pricing.one_time }}</p>
+{% endblock %}
