@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% set page_path = "/pack" %}
+
+{% block title %}Field guide pack — VacuaInterval{% endblock %}
+{% block description %}{{ content.pack.description|facts }}{% endblock %}
+{% block content %}
+  <section class="page-intro">
+    <p class="eyebrow">Field guide pack</p>
+    <h1>Field guide pack</h1>
+    <p class="lede">A small pack of our guides and ready-to-copy workflow files.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>What is in the pack</h2>
+    <ul>
+      <li>A scheduled workflow fails at night</li>
+      <li>Unused permissions in a workflow</li>
+      <li>Workflow concurrency</li>
+      <li>A workflow stays queued because of billing</li>
+    </ul>
+  </section>
+
+  <section class="content-section">
+    <h2>What you do with it</h2>
+    <p>Copy the workflow files into a repo and start green.</p>
+  </section>
+
+  <section class="content-section">
+    <p class="price">$5 one time</p>
+    <p>After the $5 is paid by PayPal or Cash App we send the pack to that email within one business day.</p>
+  </section>
+{% endblock %}

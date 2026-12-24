@@ -37,6 +37,7 @@ CONTENT = {
     "pricing": {
         "price": "$9.77 a month for each repository",
         "one_time": "$7.77 one time",
+        "pack": "$5 one time",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",
@@ -186,6 +187,13 @@ CONTENT = {
         ),
         "closing": "The future of work is people and AI workers together, with people in charge.",
         "link": "Join the list for the first pages",
+    },
+    "pack": {
+        "title": "Field guide pack — VacuaInterval",
+        "description": "A small pack of guides and ready-to-copy workflow files. {cancel}",
+        "eyebrow": "Field guide pack",
+        "heading": "Field guide pack",
+        "lead": "A small pack of our guides and ready-to-copy workflow files.",
     },
     "report": {
         "title": "One-time report — VacuaInterval",

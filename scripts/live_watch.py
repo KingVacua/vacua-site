@@ -65,6 +65,7 @@ PUBLIC_PATHS = (
     "/workforce",
     "/services",
     "/report",
+    "/pack",
     "/checks",
     "/services/sample",
     "/sample-report",
