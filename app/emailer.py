@@ -1019,7 +1019,7 @@ def send_invoice(to=None, record=None, **kwargs):
         or "audit and repair"
     ).strip()
     price = str(
-        kwargs.get("price") or _record_value(record, "price") or "$9.77"
+        kwargs.get("price") or _record_value(record, "price") or CONTENT["pricing"]["price"].split()[0]
     ).strip()
     period = str(
         kwargs.get("period") or _record_value(record, "period") or "one month per repository"
@@ -1161,7 +1161,7 @@ def send_owner_digest(records=None, to="powellmonty13@gmail.com", **kwargs):
             row = "- %s %s %s" % (name, email, repository)
             if status == "invoiced":
                 number = str(_record_value(record, "invoice_number", "number", "invoice") or "").strip()
-                amount = str(_record_value(record, "price", "amount") or "$9.77").strip()
+                amount = str(_record_value(record, "price", "amount") or CONTENT["pricing"]["price"].split()[0]).strip()
                 date_text = _as_text(
                     _record_value(record, "date", "date_only", "invoiced_at", "created_at")
                 )
