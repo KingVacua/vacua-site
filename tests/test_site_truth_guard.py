@@ -150,7 +150,7 @@ def test_one_price_and_cancel_edit_changes_every_public_page(client, monkeypatch
 
     for path in main.PUBLIC_PAGES:
         html = client.get(path).text
-        assert "19.77" not in html, path
+        assert "9.77" not in html, path
         assert "Cancel any time" not in html, path
         if path in pricing_paths:
             assert "$24.00 a month for each repository" in html, path
@@ -172,7 +172,7 @@ def test_price_and_cancel_each_have_one_source_in_app_code():
                 cancel_hits.append(
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
-            if "19.77" in line:
+            if "9.77" in line:
                 price_hits.append(
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )

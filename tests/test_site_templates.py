@@ -136,7 +136,7 @@ def test_the_price_number_appears_in_one_place_in_code():
         for line_no, line in enumerate(
             path.read_text(encoding="utf-8").splitlines(), 1
         ):
-            if "19.77" in line:
+            if "9.77" in line:
                 hits.append(
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
@@ -144,8 +144,8 @@ def test_the_price_number_appears_in_one_place_in_code():
     assert len(hits) == 1, hits
     path, _line_no, line = hits[0]
     assert path == "app/content.py"
-    assert line == '"price": "$19.77 a month for each repository",'
-    assert CONTENT["pricing"]["price"] == "$19.77 a month for each repository"
+    assert line == '"price": "$9.77 a month for each repository",'
+    assert CONTENT["pricing"]["price"] == "$9.77 a month for each repository"
 
 
 def test_every_price_appearance_uses_the_one_pricing_block(client):
@@ -172,7 +172,7 @@ def test_one_price_edit_changes_every_place(client, monkeypatch):
     for path in ("/", "/services", "/sample-report", "/sample-work"):
         html = client.get(path).text
         assert "$24.00 a month for each repository" in html, path
-        assert "19.77" not in html, path
+        assert "9.77" not in html, path
 
     offer = find_item(parse_microdata(client.get("/").text), "Offer")
     assert offer["props"]["price"] == ["24.00"]
@@ -359,7 +359,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
                 CONTENT["site"]["service_name"]
             ]
             assert service["props"]["offers"][0] is offer
-            assert offer["props"]["price"] == ["19.77"]
+            assert offer["props"]["price"] == ["9.77"]
             assert offer["props"]["priceCurrency"] == ["USD"]
             assert offer["props"]["url"] == ["HTTPS://vacuainterval.com/services"]
             assert offer["props"]["availability"] == [
@@ -371,9 +371,9 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
 
 def test_structured_data_price_comes_from_the_pricing_line():
     amount, currency = structured_data.price_parts(
-        "$19.77 a month for each repository"
+        "$9.77 a month for each repository"
     )
-    assert (amount, currency) == ("19.77", "USD")
+    assert (amount, currency) == ("9.77", "USD")
     assert structured_data.price_parts("no number here") == ("", "USD")
 
     data = structured_data.build(CONTENT)
@@ -381,7 +381,7 @@ def test_structured_data_price_comes_from_the_pricing_line():
     assert data["site_url"] == "https://vacuainterval.com/"
     assert data["service_name"] == CONTENT["site"]["service_name"]
     assert data["offer_url"] == "HTTPS://vacuainterval.com/services"
-    assert data["price"] == "19.77"
+    assert data["price"] == "9.77"
     assert data["price_currency"] == "USD"
     assert data["availability"] == "HTTPS://schema.org/InStock"
     assert data["website_type"] == "HTTPS://schema.org/WebSite"

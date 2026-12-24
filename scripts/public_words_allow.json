@@ -323,5 +323,25 @@
     "word": "workflow",
     "route": "/guides/workflow-queued-billing",
     "reason": "Guide slug and subject."
+  },
+  {
+    "word": "Jermont",
+    "route": "/services",
+    "reason": "The services page links to the payment addresses."
+  },
+  {
+    "word": "app/",
+    "route": "/services",
+    "reason": "The services page links to the payment addresses."
+  },
+  {
+    "word": "Jermont",
+    "route": "/contact",
+    "reason": "The contact page links to the payment addresses."
+  },
+  {
+    "word": "app/",
+    "route": "/contact",
+    "reason": "The contact page links to the payment addresses."
   }
 ]

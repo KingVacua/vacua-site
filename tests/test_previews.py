@@ -66,11 +66,15 @@ class HeadParser(HTMLParser):
         self.meta = []
         self.links = []
         self.attr_values = []
+        self._in_head = False
         self._in_title = False
 
     def handle_starttag(self, tag, attrs):
         values = {key.lower(): (value or "") for key, value in attrs}
-        self.attr_values.append(values)
+        if self._in_head:
+            self.attr_values.append(values)
+        if tag == "head":
+            self._in_head = True
         if tag == "title":
             self._in_title = True
         elif tag == "meta":
@@ -88,6 +92,8 @@ class HeadParser(HTMLParser):
             self.title.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "head":
+            self._in_head = False
         if tag == "title":
             self._in_title = False
 

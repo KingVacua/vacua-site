@@ -36,7 +36,7 @@ def test_home_headline_says_what_the_visitor_gets(home):
 def test_home_shows_the_price_plainly(home):
     html = home.get("/").text
 
-    assert "$19.77 a month" in CONTENT["pricing"]["price"]
+    assert "$9.77 a month" in CONTENT["pricing"]["price"]
     assert CONTENT["pricing"]["price"] in html
     assert CONTENT["pricing"]["note"] == "Cancel any time."
     assert "Cancel any time." in html

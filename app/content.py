@@ -35,7 +35,7 @@ CONTENT = {
         "person_check": "What color is the sky on a clear day?",
     },
     "pricing": {
-        "price": "$19.77 a month for each repository",
+        "price": "$9.77 a month for each repository",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",

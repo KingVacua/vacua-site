@@ -49,4 +49,4 @@ def test_checks_route_is_in_the_navigation(client):
 def test_checks_page_has_no_price(client):
     html = client.get("/checks").text
     assert CONTENT["pricing"]["price"] not in html
-    assert "19.77" not in html
+    assert "9.77" not in html
