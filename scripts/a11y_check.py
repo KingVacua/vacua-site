@@ -892,6 +892,8 @@ def _parse_css_variables(body: str) -> dict[str, str]:
 def read_style_themes(css: str | None = None) -> dict[str, dict[str, str]]:
     if css is None:
         css = TOKENS.read_text(encoding="utf-8")
+    if "--ground:" not in css and "--text:" not in css:
+        css = TOKENS.read_text(encoding="utf-8") + "\n" + css
     text = _strip_css_comments(css)
     themes: dict[str, dict[str, str]] = {"dark": {}, "light": {}}
     light_seen = False
@@ -1026,7 +1028,7 @@ def _required_ratio(size_px: float, weight: int) -> float:
 
 
 def _contrast_pairs(css: str):
-    themes = read_style_themes()
+    themes = read_style_themes(css)
     rules = list(_css_rules(css))
     pairs = []
     seen = set()
@@ -1147,7 +1149,7 @@ def check_css(css: str | None = None) -> list[str]:
     if not text.strip():
         return ["FAIL: stylesheet is empty"]
     findings = []
-    themes = read_style_themes()
+    themes = read_style_themes(css)
     for theme_name in ("dark", "light"):
         variables = themes.get(theme_name) or {}
         if not variables:
