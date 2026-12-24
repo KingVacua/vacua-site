@@ -15,7 +15,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
 from app import emailer, store
 
 
-def run(out=print) -> int:
+def run(out=print, force=False) -> int:
     if not store.enabled():
         out("Owner digest is not set up yet.")
         return 0
@@ -30,7 +30,7 @@ def run(out=print) -> int:
         out(emailer._scrub(reason))
         return 0
     try:
-        status = emailer.send_owner_digest(records=records)
+        status = emailer.send_owner_digest(records=records, force=force)
     except Exception:
         out("Owner digest was not sent.")
         return 1
@@ -39,7 +39,15 @@ def run(out=print) -> int:
 
 
 def main(argv=None, out=print) -> int:
-    return run(out=out)
+    args = list(sys.argv[1:] if argv is None else argv)
+    force = False
+    for arg in args:
+        if arg == "--force":
+            force = True
+        else:
+            out("Usage: owner_digest.py [--force]")
+            return 2
+    return run(out=out, force=force)
 
 
 if __name__ == "__main__":

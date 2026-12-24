@@ -286,6 +286,27 @@ create index if not exists confirmation_mails_email_time
   on confirmation_mails (email, sent_at)
 """
 
+OWNER_DIGEST_SENDS_TABLE = """
+create table if not exists owner_digest_sends (
+  id bigserial primary key,
+  sent_date text not null,
+  content_hash text not null
+)
+"""
+
+SQLITE_OWNER_DIGEST_SENDS_TABLE = """
+create table if not exists owner_digest_sends (
+  id integer primary key autoincrement,
+  sent_date text not null,
+  content_hash text not null
+)
+"""
+
+OWNER_DIGEST_SENDS_INDEX = """
+create index if not exists owner_digest_sends_date_hash
+  on owner_digest_sends (sent_date, content_hash)
+"""
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -1129,6 +1150,8 @@ def _prepare_schema_locked() -> None:
                     cur.execute(MAIL_SENDS_INDEX)
                     cur.execute(SQLITE_CONFIRMATION_MAILS_TABLE)
                     cur.execute(CONFIRMATION_MAILS_INDEX)
+                    cur.execute(SQLITE_OWNER_DIGEST_SENDS_TABLE)
+                    cur.execute(OWNER_DIGEST_SENDS_INDEX)
                 _sqlite_ensure_service_columns(conn)
                 with conn.cursor() as cur:
                     cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
@@ -1162,6 +1185,8 @@ def _prepare_schema_locked() -> None:
                     cur.execute(MAIL_SENDS_INDEX)
                     cur.execute(CONFIRMATION_MAILS_TABLE)
                     cur.execute(CONFIRMATION_MAILS_INDEX)
+                    cur.execute(OWNER_DIGEST_SENDS_TABLE)
+                    cur.execute(OWNER_DIGEST_SENDS_INDEX)
                 _validate_postgres_schema(conn)
                 conn.commit()
         key = _schema_cache_key()
@@ -3953,3 +3978,61 @@ unpaid_or_new_service_requests = service_requests_for_invoice_digest
 list_service_requests = service_requests_for_invoice_digest
 all_service_requests = service_requests_for_invoice_digest
 service_request_invoice_mail = service_request_invoice_mailed_at
+
+
+def owner_digest_sent_today(content_hash, now=None):
+    """Return True when a digest with this content was already sent today."""
+    if not enabled():
+        return False
+    try:
+        _ensure_schema_ready()
+    except Exception:
+        return False
+    if now is None:
+        now = _now()
+    if not isinstance(now, datetime):
+        try:
+            now = datetime.fromisoformat(str(now).replace("Z", "+00:00"))
+        except ValueError:
+            now = _now()
+    date_text = now.date().isoformat()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select 1 from owner_digest_sends "
+                    "where sent_date = %s and content_hash = %s",
+                    (date_text, str(content_hash or "")),
+                )
+                return cur.fetchone() is not None
+    except Exception:
+        return False
+
+
+def record_owner_digest_sent(content_hash, now=None):
+    """Record that a digest with this content was sent today."""
+    if not enabled():
+        return
+    try:
+        _ensure_schema_ready()
+    except Exception:
+        return
+    if now is None:
+        now = _now()
+    if not isinstance(now, datetime):
+        try:
+            now = datetime.fromisoformat(str(now).replace("Z", "+00:00"))
+        except ValueError:
+            now = _now()
+    date_text = now.date().isoformat()
+    try:
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into owner_digest_sends (sent_date, content_hash) "
+                    "values (%s, %s)",
+                    (date_text, str(content_hash or "")),
+                )
+            conn.commit()
+    except Exception:
+        return

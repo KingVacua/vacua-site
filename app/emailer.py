@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import sys
+import hashlib
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1130,8 +1131,9 @@ def _is_unpaid_status(status) -> bool:
     return str(status or "").strip().lower() in ("new", "scanned", "invoiced")
 
 
-def send_owner_digest(records=None, to="powellmonty13@gmail.com", **kwargs):
+def send_owner_digest(records=None, to="powellmonty13@gmail.com", force=False, **kwargs):
     """Send one owner digest email."""
+    force = bool(force or kwargs.pop("force_send", False) or kwargs.pop("forced", False))
     if records is None:
         try:
             records = store.service_requests_for_invoice_digest()
@@ -1151,9 +1153,15 @@ def send_owner_digest(records=None, to="powellmonty13@gmail.com", **kwargs):
         if status not in groups:
             status = "new"
         groups[status].append(record)
-    lines = ["Owner digest", ""]
+    waiting = sum(len(groups[status]) for status in ("new", "scanned", "invoiced"))
+    paid_count = len(groups["paid"])
+    lines = ["Owner digest", "", "%d waiting, %d paid" % (waiting, paid_count), ""]
     for status in statuses:
-        lines.append(status)
+        count = len(groups[status])
+        if count == 0:
+            lines.append("%s: 0, nothing waiting" % status.capitalize())
+        else:
+            lines.append("%s: %d" % (status.capitalize(), count))
         for record in groups[status]:
             name = str(_record_value(record, "name", "customer_name", "customer") or "").strip()
             email = str(_record_value(record, "email") or "").strip()
@@ -1187,7 +1195,12 @@ def send_owner_digest(records=None, to="powellmonty13@gmail.com", **kwargs):
     recipient = str(kwargs.get("to") or to or "powellmonty13@gmail.com").strip()
     if not recipient:
         recipient = "powellmonty13@gmail.com"
+    digest_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if not force and store.owner_digest_sent_today(digest_hash, now):
+        return "skipped"
     status, info = _deliver(recipient, message)
+    if status == "sent":
+        store.record_owner_digest_sent(digest_hash, now)
     return status
 
 
