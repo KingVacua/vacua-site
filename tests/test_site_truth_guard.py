@@ -32,6 +32,7 @@ PAGE_CONTENT_KEYS = {
     "/workforce": "workforce",
     "/services": "services",
     "/report": "report",
+    "/pack": "pack",
     "/checks": "checks",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
