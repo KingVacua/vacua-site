@@ -98,7 +98,7 @@ def test_visual_check_passes_on_clean_tree_and_saves_every_screenshot():
     assert "Traceback" not in combined
     lines = lines_of(answer)
     pass_lines = [line for line in lines if line.startswith("PASS ")]
-    assert len(pass_lines) == 96 + 1, (len(pass_lines), lines[-3:])
+    assert len(pass_lines) == 99 + 1, (len(pass_lines), lines[-3:])
     assert not any(line.startswith("FAIL") for line in lines), lines[-3:]
     assert lines[-1].startswith(
         "PASS visual check: 33 pages at 3 widths (99 views), screenshots in build/visual."
