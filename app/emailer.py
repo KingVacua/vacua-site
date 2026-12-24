@@ -909,7 +909,305 @@ def _send_log(to: str, message: dict) -> dict:
     return {"id": "log-%d" % len(LOG), "status_code": 200}
 
 
+def _record_value(record, *names, default=None):
+    if isinstance(record, dict):
+        for name in names:
+            if name in record and record.get(name) is not None:
+                return record.get(name)
+    return default
+
+
+def _as_text(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d")
+    text = str(value).strip()
+    if "T" in text:
+        return text.split("T", 1)[0]
+    return text
+
+
+from datetime import datetime
+
+
+def _invoice_number_from(record, kwargs) -> str:
+    value = kwargs.get("invoice_number")
+    if value is None:
+        value = kwargs.get("number")
+    if value is None:
+        value = kwargs.get("invoice")
+    if value is None:
+        value = _record_value(record, "invoice_number", "number", "invoice")
+    return str(value or "").strip()
+
+
+def _invoice_email_from(to, record, kwargs) -> str:
+    value = to
+    if value is None:
+        value = kwargs.get("to")
+    if value is None:
+        value = kwargs.get("email")
+    if value is None:
+        value = _record_value(record, "email", "customer_email")
+    if isinstance(value, str):
+        return value.strip()
+    return ""
+
+
+def _invoice_request_id(record, kwargs, number) -> int | None:
+    value = kwargs.get("request_id")
+    if value is None:
+        value = kwargs.get("id")
+    if value is None:
+        value = _record_value(record, "id", "request_id")
+    if value is None and number:
+        try:
+            found = store.service_request_by_invoice_number(number)
+            if isinstance(found, dict):
+                value = found.get("id")
+        except Exception:
+            value = None
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def send_invoice(to=None, record=None, **kwargs):
+    """Send one invoice mail. Return 'sent', 'skipped' or 'failed'."""
+    if isinstance(to, dict) and record is None:
+        record = to
+        to = None
+    if isinstance(record, dict) and to is None:
+        to = None
+    number = _invoice_number_from(record, kwargs)
+    email = _invoice_email_from(to, record, kwargs)
+    request_id = _invoice_request_id(record, kwargs, number)
+    if number:
+        try:
+            existing = store.service_request_by_invoice_number(number)
+            if isinstance(existing, dict) and request_id is None:
+                request_id = existing.get("id")
+        except Exception:
+            pass
+    if request_id is not None:
+        try:
+            if store.service_request_invoice_mailed_at(request_id) is not None:
+                return "skipped"
+        except Exception:
+            pass
+    if not email:
+        if request_id is not None:
+            try:
+                store.set_service_request_invoice_mail_status(
+                    request_id, "skipped: no email address"
+                )
+                store.set_service_request_mail_status(
+                    request_id, "skipped: no email address"
+                )
+            except Exception:
+                pass
+        return "skipped"
+    date_value = kwargs.get("date")
+    if date_value is None:
+        date_value = _record_value(record, "date", "date_only", "invoiced_at", "created_at")
+    date_text = _as_text(date_value)
+    service = str(
+        kwargs.get("service")
+        or _record_value(record, "service")
+        or "audit and repair"
+    ).strip()
+    price = str(
+        kwargs.get("price") or _record_value(record, "price") or "$9.77"
+    ).strip()
+    period = str(
+        kwargs.get("period") or _record_value(record, "period") or "one month per repository"
+    ).strip()
+    link = str(
+        kwargs.get("link") or _record_value(record, "link") or ""
+    ).strip()
+    if not link:
+        link = "https://vacuainterval.com/invoice/%s" % number
+    values = {
+        "number": number,
+        "invoice_number": number,
+        "date": date_text,
+        "service": service,
+        "price": price,
+        "period": period,
+        "link": link,
+    }
+    text = (
+        "Invoice {number}\n\n"
+        "Invoice number: {number}\n"
+        "Date: {date}\n"
+        "Service: {service}\n"
+        "Price: {price}\n"
+        "Period: {period}\n\n"
+        "View your invoice: {link}\n\n"
+        "Payment is by PayPal or Cash App at the links on your invoice page.\n"
+        "PayPal: https://paypal.me/Jermontpowell\n"
+        "Cash App: https://cash.app/$Jermontpowell6\n"
+    ).format(**values)
+    html = (
+        "<!doctype html>\n<html lang='en'>\n<body>\n"
+        "<p>Invoice {number}</p>\n"
+        "<p>Invoice number: {number}<br>Date: {date}<br>"
+        "Service: {service}<br>Price: {price}<br>Period: {period}</p>\n"
+        '<p><a href="{link}">View your invoice</a></p>\n'
+        "<p>Payment is by PayPal or Cash App at the links on your invoice page.</p>\n"
+        "</body>\n</html>\n"
+    ).format(**{k: html_lib.escape(str(v), quote=True) for k, v in values.items()})
+    message = {
+        "subject": "Invoice %s" % number,
+        "text": text,
+        "html": html,
+    }
+    status, info = _deliver(email, message)
+    if status == "sent":
+        if request_id is not None:
+            try:
+                store.mark_service_request_invoice_mailed(request_id)
+            except Exception:
+                pass
+    elif status == "failed":
+        if request_id is not None:
+            try:
+                store.set_service_request_invoice_mail_status(request_id, "mail failed")
+                store.set_service_request_mail_status(request_id, "mail failed")
+            except Exception:
+                pass
+    return status
+
+
+send_invoice_mail = send_invoice
+send_invoice_email = send_invoice
+invoice_mail = send_invoice
+invoice_email = send_invoice
+send_customer_invoice = send_invoice
+
+
+def _parse_time(value):
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+from datetime import timezone
+
+
+def _digest_age_days(record, now) -> int:
+    status = str(_record_value(record, "customer_status", "status") or "").strip().lower()
+    if status in ("invoiced",):
+        base = _record_value(record, "invoiced_at", "created_at")
+    else:
+        base = _record_value(record, "created_at", "invoiced_at")
+    parsed = _parse_time(base)
+    if parsed is None:
+        return 0
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    delta = now - parsed
+    return int(delta.total_seconds() // 86400)
+
+
+def _is_unpaid_status(status) -> bool:
+    return str(status or "").strip().lower() in ("new", "scanned", "invoiced")
+
+
+def send_owner_digest(records=None, to="powellmonty13@gmail.com", **kwargs):
+    """Send one owner digest email."""
+    if records is None:
+        try:
+            records = store.service_requests_for_invoice_digest()
+        except Exception:
+            records = []
+    if not isinstance(records, (list, tuple)):
+        records = []
+    now = store._now()
+    if not isinstance(now, datetime):
+        now = datetime.now(timezone.utc)
+    statuses = ("new", "scanned", "invoiced", "paid", "active", "cancelled")
+    groups = {status: [] for status in statuses}
+    for record in records:
+        status = str(
+            _record_value(record, "customer_status", "status") or "new"
+        ).strip().lower()
+        if status not in groups:
+            status = "new"
+        groups[status].append(record)
+    lines = ["Owner digest", ""]
+    for status in statuses:
+        lines.append(status)
+        for record in groups[status]:
+            name = str(_record_value(record, "name", "customer_name", "customer") or "").strip()
+            email = str(_record_value(record, "email") or "").strip()
+            repository = str(_record_value(record, "repository") or "").strip()
+            row = "- %s %s %s" % (name, email, repository)
+            if status == "invoiced":
+                number = str(_record_value(record, "invoice_number", "number", "invoice") or "").strip()
+                amount = str(_record_value(record, "price", "amount") or "$9.77").strip()
+                date_text = _as_text(
+                    _record_value(record, "date", "date_only", "invoiced_at", "created_at")
+                )
+                row += " | %s | %s | %s" % (number, amount, date_text)
+                mail_status = str(
+                    _record_value(record, "invoice_mail_status", "mail_status") or ""
+                ).strip().lower()
+                if mail_status == "mail failed" or _record_value(record, "invoice_mailed_at") is None and mail_status:
+                    row += " | mail failed"
+            if _is_unpaid_status(status):
+                age = _digest_age_days(record, now)
+                if age >= 3:
+                    row += " | needs a reminder"
+            lines.append(row)
+        lines.append("")
+    text = "\n".join(lines)
+    html = "<pre>" + html_lib.escape(text, quote=True) + "</pre>"
+    message = {
+        "subject": "Owner digest",
+        "text": text,
+        "html": html,
+    }
+    recipient = str(kwargs.get("to") or to or "powellmonty13@gmail.com").strip()
+    if not recipient:
+        recipient = "powellmonty13@gmail.com"
+    status, info = _deliver(recipient, message)
+    return status
+
+
+send_digest = send_owner_digest
+owner_digest = send_owner_digest
+daily_digest = send_owner_digest
+send_owner_email_digest = send_owner_digest
+
 SENDERS = {
     "resend": _send_resend,
     "log": _send_log,
 }
+
+# S54b aliases.
+send_invoice_message = send_invoice
+invoice_message = send_invoice
+invoice_messages = send_invoice
+build_invoice_message = send_invoice
+send_invoice_email_to_customer = send_invoice
+owner_digest = send_owner_digest
+digest = send_owner_digest
+daily_digest = send_owner_digest
+send_digest = send_owner_digest
