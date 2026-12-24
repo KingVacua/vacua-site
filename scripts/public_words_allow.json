@@ -308,5 +308,30 @@
     "word": "Accepted",
     "route": "/guides/workflow-concurrency",
     "reason": "JSON-LD FAQPage uses the acceptedAnswer field name."
+  },
+  {
+    "word": "private",
+    "route": "/guides",
+    "reason": "Guide index and new guide mention private repositories."
+  },
+  {
+    "word": "private",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "Guide topic is private repositories."
+  },
+  {
+    "word": "Accepted",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "JSON-LD FAQPage uses acceptedAnswer field."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "Existing guide word allow-list pattern."
+  },
+  {
+    "word": "workflow",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "Guide slug and subject."
   }
 ]

@@ -209,7 +209,7 @@ def test_robots_allows_exactly_the_public_pages_and_names_the_sitemap(client):
     assert sitemap_lines[0].endswith("/sitemap.xml")
 
 
-def test_guides_index_page_lists_all_three_guides_and_appears_in_sitemap(client):
+def test_guides_index_page_lists_all_guides_and_appears_in_sitemap(client):
     answer = client.get("/guides")
 
     assert answer.status_code == 200
