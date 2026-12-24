@@ -7,6 +7,7 @@ The site uses [Resend](https://resend.com) for mail.
 - Resend has a free tier: 3,000 mails a month and 100 mails a day. It needs no card.
 - One signup sends one confirmation mail. A service request sends one owner notice and one visitor receipt.
 - One email address may get one confirmation mail in 10 minutes. A faster resend gets a plain wait line and no mail.
+- The owner digest runs daily at 13:17 UTC via `.github/workflows/owner-digest.yml` and can still be run by hand.
 - The site sends no mail for a repeat service request with the same email and repository inside 10 minutes.
 - The app sends no more than `VACUA_MAIL_HOURLY_LIMIT` mails in one hour (default 20). When the cap is reached, the entry is saved and the owner page says `mail not sent`.
 
