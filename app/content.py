@@ -396,7 +396,7 @@ CONTENT = {
         "eyebrow": "Contact",
         "heading": "Contact",
         "address_label": "Contact address:",
-        "address": "contact@example.com",  # TODO: replace before launch with a real contact address
+        "address": "powellmonty13@gmail.com",
     },
     "not_found": {
         "title": "Page not found — VacuaInterval",
