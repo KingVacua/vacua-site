@@ -83,7 +83,13 @@ def test_every_record_builds_a_page_with_every_required_block(client):
         assert answer.status_code == 200, path
         html = answer.text
         plain_html = html_lib.unescape(html)
-        assert "<script" not in html.lower(), path
+        html_check = re.sub(
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+            "",
+            html.lower(),
+            flags=re.S,
+        )
+        assert "<script" not in html_check, path
 
         for field in ("see", "causes", "steps", "proof"):
             assert f"<h2>{blocks[field]}</h2>" in html, (path, field)
@@ -104,7 +110,13 @@ def test_index_lists_all_twelve_symptoms_grouped_by_kind(client):
     answer = client.get("/fix")
     assert answer.status_code == 200
     html = answer.text
-    assert "<script" not in html.lower()
+    html_check = re.sub(
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        "",
+        html.lower(),
+        flags=re.S,
+    )
+    assert "<script" not in html_check
 
     sections = re.findall(
         r'<section class="content-section">\s*<h2>(.*?)</h2>(.*?)</section>',

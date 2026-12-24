@@ -31,6 +31,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 import guard_files
 STYLE = ROOT / "app" / "static" / "style.css"
+TOKENS = ROOT / "app" / "static" / "css" / "tokens.css"
 
 CHECK_ENV = {
     "VACUA_SECRET_KEY": "public-words-check-key",
@@ -889,7 +890,11 @@ def _parse_css_variables(body: str) -> dict[str, str]:
 
 
 def read_style_themes(css: str | None = None) -> dict[str, dict[str, str]]:
-    text = _strip_css_comments(STYLE.read_text(encoding="utf-8") if css is None else css)
+    if css is None:
+        css = TOKENS.read_text(encoding="utf-8")
+    if "--ground:" not in css and "--text:" not in css:
+        css = TOKENS.read_text(encoding="utf-8") + "\n" + css
+    text = _strip_css_comments(css)
     themes: dict[str, dict[str, str]] = {"dark": {}, "light": {}}
     light_seen = False
     for prelude, body in _css_blocks(text):
@@ -1144,7 +1149,7 @@ def check_css(css: str | None = None) -> list[str]:
     if not text.strip():
         return ["FAIL: stylesheet is empty"]
     findings = []
-    themes = read_style_themes(text)
+    themes = read_style_themes(css)
     for theme_name in ("dark", "light"):
         variables = themes.get(theme_name) or {}
         if not variables:

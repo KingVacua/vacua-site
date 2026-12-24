@@ -343,5 +343,10 @@
     "word": "app/",
     "route": "/contact",
     "reason": "The contact page links to the payment addresses."
+  },
+  {
+    "word": "token",
+    "route": "/static/style.css",
+    "reason": "The page stylesheet imports the shared theme token file by path."
   }
 ]

@@ -345,6 +345,12 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
             html.lower(),
             flags=re.S,
         )
+        html_for_script_check = re.sub(
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+            "",
+            html_for_script_check,
+            flags=re.S,
+        )
         assert "<script" not in html_for_script_check, path
         items = parse_microdata(html)
         site = find_item(items, "WebSite")

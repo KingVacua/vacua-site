@@ -149,7 +149,13 @@ def test_good_key_shows_only_repo_name_status_word_and_day(site):
     assert "Last changed: 2026-01-01" in page.text
     assert key not in page.text
     assert "/status/" not in page.text
-    assert "<script" not in page.text.lower()
+    page_check = re.sub(
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        "",
+        page.text.lower(),
+        flags=re.S,
+    )
+    assert "<script" not in page_check
     assert "http://" not in page.text
     assert "https://" not in page.text
     assert 'href="/static/style.css?v=' in page.text

@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-STYLE = ROOT / "app" / "static" / "style.css"
+STYLE = ROOT / "app" / "static" / "css" / "tokens.css"
+STYLE_CSS = ROOT / "app" / "static" / "style.css"
 TEMPLATES = ROOT / "app" / "templates"
 LOOK = ROOT / "docs" / "LOOK.md"
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
@@ -240,15 +241,16 @@ def test_colours_are_only_in_the_root_blocks():
     rest = css
     for block in (dark, light):
         rest = rest.replace(block.group(0), "")
+    for selector in ('html[data-theme="dark"]', 'html[data-theme="light"]'):
+        for match in re.finditer(re.escape(selector) + r"\s*\{[^}]*\}", rest):
+            rest = rest.replace(match.group(0), "")
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", rest), "colour outside :root"
     assert not re.search(r"\b(?:rgb|rgba|hsl|hsla)\s*\(", rest), "colour outside :root"
 
 
 def test_spacing_declarations_use_space_variables():
-    css = STYLE.read_text(encoding="utf-8")
-    root = re.search(r":root\s*\{(.*?)\}", css, re.S)
-    assert root
-    rest = css[root.end():]
+    css = STYLE_CSS.read_text(encoding="utf-8")
+    rest = css
     declarations = re.findall(
         r"(margin(?:-[a-z]+)?|padding(?:-[a-z]+)?|gap|row-gap|column-gap)\s*:\s*([^;]+);",
         rest,

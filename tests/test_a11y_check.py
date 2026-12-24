@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "a11y_check.py"
 STYLE = ROOT / "app" / "static" / "style.css"
+TOKENS = ROOT / "app" / "static" / "css" / "tokens.css"
 
 
 def load_checker():
@@ -227,7 +228,7 @@ def test_status_page_without_live_region_fails():
 
 def test_low_contrast_css_pair_fails_and_real_css_passes():
     assert a11y_check.check_css() == []
-    css = STYLE.read_text(encoding="utf-8")
+    css = TOKENS.read_text(encoding="utf-8") + "\n" + STYLE.read_text(encoding="utf-8")
     broken = css.replace("--muted: #9aa0ad;", "--muted: #30343b;")
 
     found = a11y_check.check_css(broken)
@@ -335,7 +336,7 @@ def test_negative_tabindex_on_control_fails():
 
 
 def test_light_theme_reduced_motion_and_skip_focus_rules_fail():
-    css = STYLE.read_text(encoding="utf-8")
+    css = TOKENS.read_text(encoding="utf-8") + "\n" + STYLE.read_text(encoding="utf-8")
     no_light = css.replace("prefers-color-scheme: light", "prefers-color-scheme: dark")
     assert any("no light colour theme" in item for item in a11y_check.check_css(no_light))
     low_light = css.replace("--muted: #4a4f5c;", "--muted: #d0d0d0;")
