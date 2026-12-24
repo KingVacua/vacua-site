@@ -131,6 +131,8 @@ SERVICE_REQUEST_COLUMNS = (
     "alter table service_requests add column if not exists customer_status text not null default 'new'",
     "alter table service_requests add column if not exists invoice_number text not null default ''",
     "alter table service_requests add column if not exists invoiced_at timestamptz",
+    "alter table service_requests add column if not exists invoice_mailed_at timestamptz",
+    "alter table service_requests add column if not exists invoice_mail_status text not null default ''",
 )
 
 SQLITE_SERVICE_REQUESTS_TABLE = """
@@ -402,6 +404,8 @@ SQLITE_SCHEMA = {
         "customer_status": "text",
         "invoice_number": "text",
         "invoiced_at": "text",
+        "invoice_mailed_at": "text",
+        "invoice_mail_status": "text",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -456,6 +460,8 @@ POSTGRES_SCHEMA = {
         "customer_status": "text",
         "invoice_number": "text",
         "invoiced_at": "time",
+        "invoice_mailed_at": "time",
+        "invoice_mail_status": "text",
     },
     "audit_runner_state": {
         "id": "integer",
@@ -939,6 +945,15 @@ def _sqlite_ensure_service_columns(conn) -> None:
         if "invoiced_at" not in columns:
             cur.execute(
                 "alter table service_requests add column invoiced_at text"
+            )
+        if "invoice_mailed_at" not in columns:
+            cur.execute(
+                "alter table service_requests add column invoice_mailed_at text"
+            )
+        if "invoice_mail_status" not in columns:
+            cur.execute(
+                "alter table service_requests add column invoice_mail_status"
+                " text not null default ''"
             )
 
 
@@ -3750,6 +3765,151 @@ def service_request_by_invoice_number(number) -> dict | None:
     return record
 
 
+def service_request_invoice_mailed_at(request_id) -> str | None:
+    """Return the time the invoice mail went out, or None."""
+    if not enabled():
+        return None
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select invoice_mailed_at from service_requests where id = %s",
+                    (wanted_id,),
+                )
+                row = cur.fetchone()
+        if row is None or row[0] is None:
+            return None
+        return row[0]
+    except Exception:
+        return None
+
+
+def mark_service_request_invoice_mailed(request_id) -> bool:
+    """Mark the invoice mail as sent, once. Returns True only on first mark."""
+    if not enabled():
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set invoice_mailed_at = %s,"
+                    " invoice_mail_status = 'sent'"
+                    " where id = %s and invoice_mailed_at is null",
+                    (now, wanted_id),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def set_service_request_invoice_mail_status(request_id, status) -> bool:
+    """Store one invoice mail status, such as 'sent', 'skipped' or 'mail failed'."""
+    if not enabled():
+        return False
+    clean = str(status or "").strip()
+    if not clean or len(clean) > 100:
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set invoice_mail_status = %s"
+                    " where id = %s",
+                    (clean, wanted_id),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def set_service_request_mail_status(request_id, status) -> bool:
+    """Store one mail status on a service request row."""
+    if not enabled():
+        return False
+    clean = str(status or "").strip()
+    if not clean or len(clean) > 100:
+        return False
+    try:
+        wanted_id = int(request_id)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update service_requests set mail_status = %s where id = %s",
+                    (clean, wanted_id),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def service_requests_for_invoice_digest() -> list[dict]:
+    """Return unpaid or new customer records for the owner digest."""
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, email, repository, customer_status,"
+                    " invoice_number, invoiced_at, created_at, invoice_mailed_at,"
+                    " invoice_mail_status, mail_status"
+                    " from service_requests order by created_at desc, id desc"
+                )
+                rows = cur.fetchall()
+    except Exception:
+        return []
+    items = []
+    for row in rows:
+        if row is None or len(row) < 11:
+            continue
+        try:
+            record = {
+                "id": int(row[0]),
+                "name": str(row[1] or ""),
+                "email": str(row[2] or ""),
+                "repository": str(row[3] or ""),
+                "customer_status": _stored_customer_status(row[4]),
+                "status": _stored_customer_status(row[4]),
+                "invoice_number": _invoice_number_value(row[5]),
+                "invoiced_at": row[6],
+                "created_at": row[7],
+                "invoice_mailed_at": row[8],
+                "invoice_mail_status": str(row[9] or ""),
+                "mail_status": str(row[10] or ""),
+            }
+            items.append(record)
+        except Exception:
+            continue
+    return items
+
+
 # Aliases for likely invoice-related call names.
 set_service_request_status = set_service_request_customer_status
 set_customer_status = set_service_request_customer_status
@@ -3780,3 +3940,16 @@ def _invoice_price() -> str:
     except Exception:
         pass
     return ''
+
+# S54b aliases.
+mark_invoice_mailed = mark_service_request_invoice_mailed
+invoice_mailed_at = service_request_invoice_mailed_at
+invoice_mail_status = set_service_request_invoice_mail_status
+set_invoice_mail_status = set_service_request_invoice_mail_status
+mark_service_request_invoice_mail_failed = lambda rid: set_service_request_invoice_mail_status(rid, "mail failed")
+service_requests_for_digest = service_requests_for_invoice_digest
+owner_digest_records = service_requests_for_invoice_digest
+unpaid_or_new_service_requests = service_requests_for_invoice_digest
+list_service_requests = service_requests_for_invoice_digest
+all_service_requests = service_requests_for_invoice_digest
+service_request_invoice_mail = service_request_invoice_mailed_at

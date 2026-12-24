@@ -84,6 +84,8 @@ SAMPLE_ROWS = {
             "customer_status": "invoiced",
             "invoice_number": "VAC-2026-0011",
             "invoiced_at": _stamp(2, 7),
+            "invoice_mailed_at": _stamp(2, 8),
+            "invoice_mail_status": "sent",
         }
     ],
     "confirmation_mails": [
@@ -173,6 +175,8 @@ COMPARE_COLUMNS = {
         "customer_status",
         "invoice_number",
         "invoiced_at",
+        "invoice_mailed_at",
+        "invoice_mail_status",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),

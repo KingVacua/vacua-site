@@ -132,6 +132,8 @@ TABLE_COLUMNS = {
         "customer_status",
         "invoice_number",
         "invoiced_at",
+        "invoice_mailed_at",
+        "invoice_mail_status",
     ),
     "confirmation_mails": ("email", "sent_at"),
     "request_mails": ("email", "repository", "sent_at"),
@@ -177,6 +179,7 @@ TIME_COLUMNS = frozenset(
         ("service_requests", "audit_stuck_notified_at"),
         ("service_requests", "status_link_mailed_at"),
         ("service_requests", "invoiced_at"),
+        ("service_requests", "invoice_mailed_at"),
         ("confirmation_mails", "sent_at"),
         ("request_mails", "sent_at"),
         ("signup_attempts", "attempted_at"),
@@ -201,6 +204,7 @@ NULLABLE_COLUMNS = frozenset(
         ("service_requests", "audit_stuck_notified_at"),
         ("service_requests", "status_link_mailed_at"),
         ("service_requests", "invoiced_at"),
+        ("service_requests", "invoice_mailed_at"),
         ("audit_runner_state", "outage_mailed_at"),
     }
 )
@@ -517,6 +521,7 @@ def _row_invariant_problems(tables: dict) -> list[str]:
         ):
             add("service_requests.verified")
         check_text("service_requests", row, "mail_status", 100)
+        check_text("service_requests", row, "invoice_mail_status", 100)
         state = row.get("intake_state")
         if not isinstance(state, str) or len(state) > 16 or state not in (
             "",
@@ -562,6 +567,7 @@ def _row_invariant_problems(tables: dict) -> list[str]:
             "audit_stuck_at",
             "audit_stuck_notified_at",
             "status_link_mailed_at",
+            "invoice_mailed_at",
         ):
             check_time("service_requests", row, column)
         customer_state = row.get("customer_status")
