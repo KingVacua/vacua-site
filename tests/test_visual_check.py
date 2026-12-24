@@ -149,7 +149,7 @@ def test_break_wide_block_fails_overflow_then_removing_it_passes(tmp_path):
     fixed_lines = lines_of(fixed)
     assert not any(line.startswith("FAIL") for line in fixed_lines), fixed_lines[-3:]
     assert any(line.startswith("PASS / at 320px:") for line in fixed_lines)
-    assert fixed_lines[-1].startswith("PASS visual check: 33 pages at 3 widths")
+    assert fixed_lines[-1].startswith("PASS visual check: 34 pages at 3 widths")
 
 
 def test_bad_flag_unit():
