@@ -17,11 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CONTENT_PATH = ROOT / "app" / "content.py"
-TRUSTED_PROXY_FAILURE = (
-    "settings",
-    "VACUA_TRUSTED_PROXY",
-    "value must be yes, no, or a proxy address",
-)
 SCRIPTS_DIR = ROOT / "scripts"
 
 for _path in (str(ROOT), str(SCRIPTS_DIR)):
@@ -294,14 +289,14 @@ def collect_problems(
     return _unique(failures), _unique(marked), rendered
 
 
-def trusted_proxy_failure(value: str | None = None) -> tuple[str, str, str] | None:
-    """Return a failure line when the trusted proxy setting cannot be read."""
+def trusted_proxy_failure(value: str | None = None) -> bool:
+    """Return True when the trusted proxy setting cannot be read."""
     raw = trusted_proxy_value() if value is None else value
     try:
         parse_trusted_proxy(raw)
     except ValueError:
-        return TRUSTED_PROXY_FAILURE
-    return None
+        return True
+    return False
 
 
 def run(
@@ -349,8 +344,12 @@ def run(
     failures, marked, _rendered = collect_problems(
         content, source_text, allow_entries
     )
-    if trusted_proxy_failure(trusted_proxy):
-        failures = [TRUSTED_PROXY_FAILURE, *failures]
+    proxy_failed = trusted_proxy_failure(trusted_proxy)
+    if proxy_failed:
+        out(
+            "FAIL: settings: VACUA_TRUSTED_PROXY: "
+            "value must be yes, no, or a proxy address"
+        )
     try:
         render_text = launch_files.read_config(
             render_config_check.BLUEPRINT_PATH, "render.yaml"
@@ -367,11 +366,19 @@ def run(
             out("FAIL: %s: %s: %s" % (page, key, problem))
     for failure in render_failures:
         out(failure)
-    if not failures and not render_failures and (allow_marked or not marked):
+    if (
+        not failures
+        and not render_failures
+        and not proxy_failed
+        and (allow_marked or not marked)
+    ):
         out("PASS: content check ok")
     return (
         1
-        if failures or render_failures or (marked and not allow_marked)
+        if failures
+        or render_failures
+        or proxy_failed
+        or (marked and not allow_marked)
         else 0
     )
 
