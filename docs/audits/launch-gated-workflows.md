@@ -16,6 +16,7 @@ list. Every gated job calls this helper as its first step after checkout.
 | `domain cutover` | `.github/workflows/cutover.yml` | `cutover` | `VACUA_BASE_URL`, `VACUA_EMAIL_SENDER` | The live site and DNS apex pointing at Render. The `freshness` job in the same file needs no launch value and is not gated. |
 | `launch readiness` | `.github/workflows/launch-readiness.yml` | `readiness` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_EMAIL_SENDER` | The live site. Before all three are set, the gate summary names what is missing and the existing issue is left unchanged. |
 | `live watch` | `.github/workflows/live-watch.yml` | `watch` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site at `VACUA_BASE_URL`. |
+| `owner digest` | `.github/workflows/owner-digest.yml` | `digest` | `DATABASE_URL`, `VACUA_EMAIL_SENDER`, `RESEND_API_KEY` | The owner digest recipient is fixed in the digest code. |
 | `retention` | `.github/workflows/retention.yml` | `retention` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `DATABASE_URL` | The live store and today's backup artifact. |
 | `store backup` | `.github/workflows/store-backup.yml` | `backup` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site at `VACUA_BASE_URL`. |
 | `store integrity` | `.github/workflows/store-integrity.yml` | `live` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site. The `rehearsal` job in the same file uses a temporary database and is not gated. |

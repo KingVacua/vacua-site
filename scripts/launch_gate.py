@@ -57,6 +57,15 @@ WORKFLOW_SPECS = {
         "jobs": ("watch",),
         "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN"),
     },
+    "owner digest": {
+        "file": "owner-digest.yml",
+        "jobs": ("digest",),
+        "needs": (
+            "DATABASE_URL",
+            "VACUA_EMAIL_SENDER",
+            "RESEND_API_KEY",
+        ),
+    },
     "retention": {
         "file": "retention.yml",
         "jobs": ("retention",),
