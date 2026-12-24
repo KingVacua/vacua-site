@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set page_path = "/pack" %}
+{% from "partials/blocks.html" import intro, section_paragraph %}
+
+{% block title %}{{ content.pack.title }}{% endblock %}
+{% block description %}{{ content.pack.description|facts }}{% endblock %}
+{% block content %}
+  {{ intro(content.pack.eyebrow, content.pack.heading, content.pack.lead) }}
+
+  <section class="content-section">
+    <h2>{{ content.pack.what_heading }}</h2>
+    <ul>
+      {% for item in content.pack.what_items %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="content-section">
+    <h2>{{ content.pack.use_heading }}</h2>
+    <p>{{ content.pack.use_body }}</p>
+  </section>
+
+  <section class="content-section">
+    <p class="price">{{ content.pricing.pack }}</p>
+    <p>{{ content.pack.delivery_line }}</p>
+    <p>{{ content.pack.note_line }}</p>
+  </section>
+
+  <section class="join" id="request">
+    <h2>{{ content.pack.form.heading }}</h2>
+    <p>{{ content.pack.form.body }}</p>
+    <form class="stack" method="post" action="/services/request">
+      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
+      <input type="hidden" name="form_nonce" value="{{ form_nonce|default('') }}">
+      <input type="hidden" name="plan" value="pack">
+      <label for="email">{{ content.pack.form.email_label }}</label>
+      <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+      <label for="note">{{ content.pack.form.note_label }}</label>
+      <input id="note" name="note" type="text" maxlength="500">
+      <label for="person-check">{{ content.forms.person_check }}</label>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
+      <button type="submit">{{ content.pack.form.button }}</button>
+    </form>
+  </section>
+
+  <p><a href="/services">{{ content.pack.back_link }}</a></p>
+{% endblock %}

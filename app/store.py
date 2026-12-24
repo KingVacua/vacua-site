@@ -3800,7 +3800,7 @@ def service_request_by_invoice_number(number) -> dict | None:
         "created_at": row[9],
         "service": "audit and repair",
         "price": _invoice_price(plan),
-        "period": "one time" if plan == "one_time" else "one month per repository",
+        "period": "one time" if plan in ("one_time", "pack") else "one month per repository",
         "plan": plan,
     }
     return record
@@ -3979,6 +3979,8 @@ def _invoice_price(plan: str = "monthly") -> str:
         pricing = CONTENT.get('pricing', {})
         if plan == "one_time":
             value = pricing.get('one_time', '')
+        elif plan == "pack":
+            value = pricing.get('pack', '')
         else:
             value = pricing.get('price', '')
         if isinstance(value, str) and value.strip():

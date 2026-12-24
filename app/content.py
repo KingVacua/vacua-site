@@ -37,6 +37,7 @@ CONTENT = {
     "pricing": {
         "price": "$9.77 a month for each repository",
         "one_time": "$7.77 one time",
+        "pack": "$5 one time",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",
@@ -194,6 +195,27 @@ CONTENT = {
         "heading": "One repository, one scan, one written report.",
         "lead": "I scan one repository once and write a report that names each problem and the smallest fix for it.",
         "form": None,
+    },
+    "pack": {
+        "title": "Field guide pack — VacuaInterval",
+        "description": "A small pack of guides and ready-to-copy workflow files. {cancel}",
+        "eyebrow": "Field guide pack",
+        "heading": "A small pack of guides and workflow files.",
+        "lead": "Our guides and ready-to-copy workflow files in one small pack, for five dollars one time.",
+        "what_heading": "What is in the pack",
+        "what_items": (
+            "A scheduled workflow fails at night",
+            "Unused permissions in a workflow",
+            "Workflow concurrency",
+            "A workflow stays queued because of billing",
+        ),
+        "use_heading": "What you can do with it",
+        "use_body": "Copy the workflow files into a repository and start green.",
+        "price_line": "Five dollars, one time.",
+        "delivery_line": "We send the pack to the buyer's email within one business day after payment.",
+        "note_line": "A pack is a guide pack, not a promise of a fix.",
+        "form": None,
+        "back_link": "Back to services",
     },
     "services": {
         "title": "Services — VacuaInterval",
@@ -479,7 +501,11 @@ CONTENT = {
 CONTENT["pricing"]["monthly"] = CONTENT["pricing"]["price"]
 CONTENT["pricing"]["monthly_price"] = CONTENT["pricing"]["price"]
 CONTENT["pricing"]["one_time_price"] = CONTENT["pricing"]["one_time"]
+CONTENT["pricing"]["pack_price"] = CONTENT["pricing"]["pack"]
 CONTENT["report"]["form"] = CONTENT["services"]["form"]
 CONTENT["report"]["errors"] = CONTENT["services"]["errors"]
 CONTENT["report"]["sent"] = "We send a numbered invoice, and the $7.77 is paid once with PayPal or Cash App."
+CONTENT["pack"]["form"] = CONTENT["services"]["form"]
+CONTENT["pack"]["errors"] = CONTENT["services"]["errors"]
+CONTENT["pack"]["sent"] = "We send the invoice by mail, then the pack once the $5 is paid."
 CONTENT["report"]["back_link"] = "Back to services"

@@ -54,6 +54,19 @@ def run(out=print, force=False) -> int:
         "One-time reports: %d request(s), %d unpaid invoice(s)."
         % (len(one_time_records), len(one_time_unpaid))
     )
+    pack_records = [
+        record for record in records
+        if str(_record_value(record, "plan")).strip().lower() == "pack"
+    ]
+    pack_unpaid = [
+        record for record in pack_records
+        if str(_record_value(record, "customer_status", "status") or "").strip().lower()
+        in ("new", "scanned", "invoiced")
+    ]
+    out(
+        "Pack requests: %d request(s), %d unpaid invoice(s)."
+        % (len(pack_records), len(pack_unpaid))
+    )
     try:
         status = emailer.send_owner_digest(records=records, force=force)
     except Exception:
