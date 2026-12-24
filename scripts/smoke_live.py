@@ -117,6 +117,7 @@ PUBLIC_PATHS = (
     "/guides/scheduled-workflow-fails",
     "/guides/unused-workflow-permissions",
     "/guides/workflow-concurrency",
+    "/guides/workflow-queued-billing",
     "/guides",
 )
 
