@@ -26,7 +26,7 @@ CONTENT = {
         "footer_promise": "I repair and watch your automation.",
         "contact_href": "/contact",
         "contact_label": "Contact",
-        "domain": "vacuainterval.com",  # TODO: replace before launch with the real domain
+        "domain": "vacuainterval.com",
         "preview_image": "/static/preview.png",
         "preview_image_width": 1200,
         "preview_image_height": 630,
@@ -396,7 +396,7 @@ CONTENT = {
         "eyebrow": "Contact",
         "heading": "Contact",
         "address_label": "Contact address:",
-        "address": "contact@example.com",  # TODO: replace before launch with a real contact address
+        "address": "powellmonty13@gmail.com",
     },
     "not_found": {
         "title": "Page not found — VacuaInterval",
