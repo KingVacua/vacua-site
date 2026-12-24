@@ -1,11 +1,37 @@
 {% extends "base.html" %}
 {% set page_path = "/report" %}
-{% from "partials/blocks.html" import intro %}
+{% from "partials/blocks.html" import intro, section_paragraph %}
+
 {% block title %}{{ content.report.title }}{% endblock %}
 {% block description %}{{ content.report.description|facts }}{% endblock %}
 {% block content %}
   {{ intro(content.report.eyebrow, content.report.heading, content.report.lead) }}
-  <p>One repository, one scan, one written report that names each problem found and the smallest fix for it.</p>
-  <p>No subscription. No watching.</p>
-  <p class="price">{{ content.pricing.one_time }}</p>
+
+  <section class="content-section">
+    <p class="price">{{ content.pricing.one_time }}</p>
+    <p>{{ content.pricing.note }}</p>
+  </section>
+
+  <section class="join" id="request">
+    <h2>{{ content.report.form.heading }}</h2>
+    <p>{{ content.report.form.body }}</p>
+    <form class="stack" method="post" action="/services/request">
+      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
+      <input type="hidden" name="form_nonce" value="{{ form_nonce|default('') }}">
+      <input type="hidden" name="plan" value="one_time">
+      <label for="name">{{ content.report.form.name_label }}</label>
+      <input id="name" name="name" type="text" required maxlength="100" autocomplete="name">
+      <label for="email">{{ content.report.form.email_label }}</label>
+      <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+      <label for="repository">{{ content.report.form.repository_label }}</label>
+      <input id="repository" name="repository" type="text" required maxlength="300">
+      <label for="note">{{ content.report.form.note_label }}</label>
+      <input id="note" name="note" type="text" maxlength="500">
+      <label for="person-check">{{ content.forms.person_check }}</label>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
+      <button type="submit">{{ content.report.form.button }}</button>
+    </form>
+  </section>
+
+  <p><a href="/services">{{ content.report.back_link }}</a></p>
 {% endblock %}

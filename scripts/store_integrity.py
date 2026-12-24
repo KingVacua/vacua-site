@@ -115,6 +115,7 @@ TABLE_COLUMNS = {
         "created_at",
         "verified",
         "mail_status",
+        "plan",
         "intake_state",
         "intake_code",
         "intake_attempted_at",

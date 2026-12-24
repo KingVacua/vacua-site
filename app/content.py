@@ -193,6 +193,7 @@ CONTENT = {
         "eyebrow": "One-time report",
         "heading": "One repository, one scan, one written report.",
         "lead": "I scan one repository once and write a report that names each problem and the smallest fix for it.",
+        "form": None,
     },
     "services": {
         "title": "Services — VacuaInterval",
@@ -474,3 +475,11 @@ CONTENT = {
         },
     },
 }
+
+CONTENT["pricing"]["monthly"] = CONTENT["pricing"]["price"]
+CONTENT["pricing"]["monthly_price"] = CONTENT["pricing"]["price"]
+CONTENT["pricing"]["one_time_price"] = CONTENT["pricing"]["one_time"]
+CONTENT["report"]["form"] = CONTENT["services"]["form"]
+CONTENT["report"]["errors"] = CONTENT["services"]["errors"]
+CONTENT["report"]["sent"] = "We send a numbered invoice, and the $7.77 is paid once with PayPal or Cash App."
+CONTENT["report"]["back_link"] = "Back to services"
