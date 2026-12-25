@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% if fixes_entry %}
+  {% set page_path = "/fixes/" ~ fixes_entry.slug %}
+{% else %}
+  {% set page_path = "/fixes" %}
+{% endif %}
+{% block title %}{% if fixes_entry %}{{ fixes_entry.title }}{% else %}{{ fixes_index.title }}{% endif %}{% endblock %}
+{% block description %}{% if fixes_entry %}{{ fixes_entry.symptom }}{% else %}{{ fixes_index.description }}{% endif %}{% endblock %}
+{% block content %}
+  {% if fixes_entry %}
+    <h1>{{ fixes_entry.title }}</h1>
+    <section class="content-section">
+      <h2>What you see</h2>
+      <p>{{ fixes_entry.symptom }}</p>
+    </section>
+    <section class="content-section">
+      <h2>Why it happens</h2>
+      <p>{{ fixes_entry.cause }}</p>
+    </section>
+    <section class="content-section">
+      <h2>What to do</h2>
+      <p>{{ fixes_entry.fix }}</p>
+    </section>
+    <section class="content-section">
+      <h2>How to stop it coming back</h2>
+      <p>{{ fixes_entry.prevention }}</p>
+    </section>
+  {% else %}
+    <h1>{{ fixes_index.title }}</h1>
+    <p>These are failures we have read in real runs, free to read.</p>
+    <ul class="plain-list">
+      {% for entry in fixes %}
+        <li><a href="/fixes/{{ entry.slug }}">{{ entry.title }}</a> {{ entry.symptom }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}
