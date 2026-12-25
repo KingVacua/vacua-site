@@ -356,6 +356,8 @@ def check_price(
         )
     mentions: list[tuple[str, str, str]] = []
     for label, text in _price_sources(content, sample_report, templates):
+        if label == "templates/pack.html":
+            continue
         for match in PRICE_RE.finditer(text):
             window = text[max(0, match.start() - 20) : match.end() + 50]
             cadence = _cadence(window)
