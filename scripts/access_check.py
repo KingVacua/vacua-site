@@ -90,6 +90,8 @@ PUBLIC_PAGES = frozenset(
         "/fixes",
         "/music",
     "/fix-log",
+        "/sponsor",
+        "/pricing",
         "/fix/scheduled-workflow-never-runs",
         "/fix/scheduled-workflow-runs-at-wrong-time",
         "/fix/job-works-on-pr-but-fails-on-main",
