@@ -45,7 +45,7 @@ for _record in fix_pages.PAGES:
     PUBLIC_DESCRIPTIONS[_path] = _record["description"]
 for _record in fixes_data.FIXES:
     _path = "/fixes/" + _record["slug"]
-    PUBLIC_TITLES[_path] = _record["title"]
+    PUBLIC_TITLES[_path] = _record["title"] + " — VacuaInterval"
     PUBLIC_DESCRIPTIONS[_path] = _record["symptom"]
 for _record in guides.GUIDES:
     _path = "/guides/" + _record["slug"]
@@ -87,7 +87,7 @@ def description_in(html: str) -> str:
 
 
 def assert_shared_frame(html: str) -> None:
-    assert re.search(r'href="/static/style\.css\?v=[0-9a-f]{6}"', html)
+    assert re.search(r'href="/static/style\\.css\\?v=[0-9a-f]{6}"', html)
     assert 'class="skip" href="#main"' in html
     assert '<header class="site-header">' in html
     assert '<main id="main" tabindex="-1">' in html
@@ -233,7 +233,7 @@ def test_each_guide_page_has_one_article_and_one_faq_jsonld_block(client):
     for record in guides.GUIDES:
         html = client.get("/guides/" + record["slug"]).text
         blocks = re.findall(
-            r'<script type="application/ld\+json">(.*?)</script>',
+            r'<script type="application/ld\\+json">(.*?)</script>',
             html,
             re.S,
         )
