@@ -153,7 +153,7 @@ def test_break_missing_mail_turns_funnel_check_red(tmp_path):
 def test_break_double_submit_stores_twice_turns_funnel_check_red(tmp_path):
     repo = copy_repo(tmp_path)
     edit(
-        repo / "app" / "main.py",
+        repo / "app" / "_main_base.py",
         "        if not _claim_submit_nonce(submit_nonce):\n",
         "        if False:\n",
     )

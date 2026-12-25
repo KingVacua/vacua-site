@@ -172,7 +172,7 @@ def test_break_address_left_on_owner_page_turns_live_check_red(tmp_path):
 def test_break_slow_page_turns_live_check_red(tmp_path):
     repo = copy_repo(tmp_path)
     edit(
-        repo / "app" / "main.py",
+        repo / "app" / "_main_base.py",
         '    leave_token = request.cookies.get("vacua_leave", "")\n',
         '    time.sleep(2.1)\n    leave_token = request.cookies.get("vacua_leave", "")\n',
     )

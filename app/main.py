@@ -7,6 +7,7 @@ module so existing imports of ``app.main`` keep working.
 """
 from __future__ import annotations
 
+import logging as _logging
 import sys as _sys
 from xml.sax.saxutils import escape as _xml_escape
 
@@ -15,6 +16,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import _main_base as _base
 from app import sponsor as _sponsor
+
+_base.logger = _logging.getLogger("app.main")
 
 _EXTRA_ROUTES = (("/sponsor", "sponsor.html"), ("/pricing", "pricing.html"))
 
