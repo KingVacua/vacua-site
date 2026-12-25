@@ -373,5 +373,30 @@
     "word": "app/",
     "route": "/report",
     "reason": "The page links to the owner's Cash App payment page."
+  },
+  {
+    "word": "branch",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "commit",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "workflow",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
   }
 ]
