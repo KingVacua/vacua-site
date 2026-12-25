@@ -541,12 +541,12 @@ async def lifespan(app: FastAPI):
     logger.info(
         "boot settings=ok database=%s owner=%s base_url=%s email=%s intake=%s trusted_proxy=%s",
         database_state,
-        "enabled" if (os.environ.get("VACUA_OWNER_TOKEN") or "").strip() else "disabled",
-        "set" if (os.environ.get("VACUA_BASE_URL") or "").strip() else "default",
-        (os.environ.get("VACUA_EMAIL_PROVIDER") or "resend").strip() or "resend",
+        "enabled" if (os.environ.get("VACUA_OWNER_TOKEN", "") or "").strip() else "disabled",
+        "set" if (os.environ.get("VACUA_BASE_URL", "") or "").strip() else "default",
+        (os.environ.get("VACUA_EMAIL_PROVIDER", "resend") or "resend").strip() or "resend",
         "on"
-        if (os.environ.get("VACUA_INTAKE_URL") or "").strip()
-        and (os.environ.get("VACUA_INTAKE_TOKEN") or "").strip()
+        if (os.environ.get("VACUA_INTAKE_URL", "") or "").strip()
+        and (os.environ.get("VACUA_INTAKE_TOKEN", "") or "").strip()
         else "off",
         "on"
         if security.trusted_proxy_value().lower() not in ("", "no")
