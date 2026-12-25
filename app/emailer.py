@@ -1089,6 +1089,31 @@ invoice_email = send_invoice
 send_customer_invoice = send_invoice
 
 
+
+def send_fix_log(to: str, number: str, log_text: str, customer_email: str = "", page_url: str = "") -> str:
+    """Mail one pasted failing log to the owner with its invoice number."""
+    if not isinstance(log_text, str) or not log_text.strip():
+        return "failed"
+    text = (
+        "New broken build log.\n"
+        "Invoice: %s\n"
+        "Service: One broken build log, $5 one time\n"
+        "Customer email: %s\n"
+        "Page: %s\n"
+        "\n--- pasted log ---\n%s\n"
+    ) % (
+        str(number or ""),
+        customer_email or "not given",
+        page_url or "",
+        log_text[:18000],
+    )
+    if len(text) > MAX_TEXT_LENGTH:
+        text = text[: MAX_TEXT_LENGTH - 1]
+    message = {"subject": "Broken build log %s" % (str(number or "")[:60]), "text": text, "html": ""}
+    status, _info = _deliver(to, message)
+    return status
+
+
 def _parse_time(value):
     if value is None or isinstance(value, bool):
         return None

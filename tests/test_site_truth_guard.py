@@ -374,6 +374,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         pages["/fix/" + record["slug"]] = record
     pages["/fixes"] = fixes_data.INDEX
     pages["/music"] = {"title": "Music — VacuaInterval", "description": "Music by .WannaApocalypse."}
+    pages["/fix-log"] = {"title": "Fix log — VacuaInterval", "description": "Paste one failed GitHub Actions log."}
     for record in fixes_data.FIXES:
         pages["/fixes/" + record["slug"]] = record
     for record in guides.GUIDES:

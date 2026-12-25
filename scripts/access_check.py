@@ -89,6 +89,7 @@ PUBLIC_PAGES = frozenset(
         "/fix",
         "/fixes",
         "/music",
+    "/fix-log",
         "/fix/scheduled-workflow-never-runs",
         "/fix/scheduled-workflow-runs-at-wrong-time",
         "/fix/job-works-on-pr-but-fails-on-main",
@@ -129,7 +130,7 @@ PUBLIC_SUPPORT = frozenset(
         "/.well-known/security.txt",
     }
 )
-PUBLIC_FORMS = frozenset({"/join", "/services/request"})
+PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log"})
 TOKEN_LINKS = frozenset({"/confirm", "/leave"})
 PUBLIC_STATIC = frozenset({"/static"})
 OWNER_PAGES = frozenset({"/owner"})

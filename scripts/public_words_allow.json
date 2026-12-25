@@ -468,5 +468,15 @@
     "word": "token-shaped",
     "route": "/music",
     "reason": "The music page links to a Spotify track URL."
+  },
+  {
+    "word": "Jermont",
+    "route": "/fix-log",
+    "reason": "Payment link on the page."
+  },
+  {
+    "word": "app/",
+    "route": "/fix-log",
+    "reason": "Payment link on the page."
   }
 ]

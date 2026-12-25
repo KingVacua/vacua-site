@@ -220,6 +220,7 @@ PAGE_ROUTES = (
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
     ("/music", "music.html"),
+    ("/fix-log", "fix_log.html"),
 ) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
@@ -1406,6 +1407,105 @@ def owner_page(request: Request, done: str = ""):
         _set_owner_cookie(response, request, session_value)
     return response
 
+
+
+FIX_LOG_MAX_CHARS = 20000
+FIX_LOG_OWNER_EMAIL = "powellmonty13@gmail.com"
+FIX_LOG_EMPTY_LINE = "Paste the log and send it again."
+FIX_LOG_TOO_LONG_LINE = "That log is over 20000 characters. Send the first 20000."
+FIX_LOG_BAD_EMAIL_LINE = "That email does not look right. Fix it or leave it empty."
+FIX_LOG_BAD_FORM_LINE = "Send the form again from the page."
+
+
+@app.post("/fix-log", response_class=PlainTextResponse)
+async def fix_log_submit(request: Request):
+    if not _same_origin(request):
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=403)
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    try:
+        form = await request.form()
+    except Exception:
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    if _form_is_ambiguous(form):
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    raw_log = form.get("log", "")
+    raw_email = form.get("email", "")
+    if not isinstance(raw_log, str) or not isinstance(raw_email, str):
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    log_text = raw_log.strip()
+    email = raw_email.strip().lower()
+    if any(ord(ch) == 127 for ch in log_text + email):
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    if not log_text:
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_EMPTY_LINE, status_code=400)
+    if len(log_text) > FIX_LOG_MAX_CHARS:
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_TOO_LONG_LINE, status_code=400)
+    if email and not EMAIL_RE.match(email):
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_EMAIL_LINE, status_code=400)
+    address = security.client_address(request.scope)
+    try:
+        if not store.allow_request_address_attempt(
+            address, limits.REQUEST_ADDRESS_LIMIT, limits.REQUEST_ADDRESS_WINDOW_SECONDS
+        ):
+            _record_refusal("fix_log")
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(limits.REQUEST_ADDRESS_WINDOW_SECONDS)},
+            )
+    except Exception:
+        _record_refusal("fix_log")
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    status, request_id = store.add_service_request_with_id(
+        "Broken build log",
+        email or "no-reply@vacuainterval.com",
+        "broken-build-log",
+        note=log_text[: limits.REQUEST_NOTE_MAX_LENGTH],
+        verified=False,
+        mail_status="",
+        status_key_hash="",
+        plan="one_time",
+    )
+    if status != "ok" or request_id is None:
+        return PlainTextResponse(FIX_LOG_BAD_FORM_LINE, status_code=400)
+    number = ""
+    try:
+        store.mark_service_request_invoiced(request_id)
+        number = store.service_request_invoice_number(request_id) or ""
+    except Exception:
+        number = ""
+    if not number:
+        number = store.allocate_invoice_number() or ""
+    try:
+        mail_status = emailer.send_fix_log(
+            FIX_LOG_OWNER_EMAIL,
+            number,
+            log_text,
+            email,
+            str(request.url).split("?")[0],
+        )
+    except Exception:
+        mail_status = "failed"
+    try:
+        store.set_service_request_invoice_mail_status(request_id, mail_status)
+    except Exception:
+        pass
+    return PlainTextResponse(
+        "Thanks. Invoice %s. I read the log and reply in one business day." % number,
+        status_code=200,
+    )
 
 @app.get("/owner/export")
 def owner_export(request: Request):
