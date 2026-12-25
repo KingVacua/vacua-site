@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -172,6 +173,32 @@ def test_postgres_refusal_when_database_url_is_not_postgres(tmp_path):
         answer, "Postgres run not proven when DATABASE_URL is set:"
     )
     assert "not a Postgres address" in failure
+
+
+def test_database_error_is_reported_not_hidden(tmp_path):
+    funnel_check = load_funnel_check()
+    db_file = tmp_path / "empty.db"
+    sqlite3.connect(str(db_file)).close()
+    db = funnel_check._Db("sqlite", db_file, "")
+
+    rows = db.fetchall(
+        "select name from service_requests where email = ?", ("a@example.com",)
+    )
+    db.execute("delete from service_requests where email = ?", ("a@example.com",))
+
+    assert rows == []
+    assert any(line.startswith("the database read failed:") for line in db.errors)
+    assert any("service_requests" in line for line in db.errors)
+    assert any(line.startswith("the database write failed:") for line in db.errors)
+
+    lines: list[str] = []
+    status = funnel_check._emit_funnel(
+        lines.append, [], [], 0, "sqlite", db.errors
+    )
+    assert status == 1
+    assert any(line.startswith("FAIL the database read failed:") for line in lines)
+    assert any(line.startswith("FAIL the database write failed:") for line in lines)
+    assert lines[-1].startswith("FAIL funnel check:")
 
 
 def test_bad_flag_unit():
