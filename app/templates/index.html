@@ -5,80 +5,74 @@
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description|facts }}{% endblock %}
 {% block content %}
-  <section class="intro">
-    <p class="eyebrow">{{ content.home.eyebrow }}</p>
-    <h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
-    <p class="lede">{{ content.home.lead }}</p>
-    {{ first_visit(content.first_visit.heading, content.first_visit.steps, content.first_visit.anchor) }}
-    {% include "partials/pricing.html" %}
-    <p class="cta-note">{{ content.home.cta_note }} <a href="/faq">{{ content.home.faq_link }}</a> &middot; <a href="/fix">{{ content.home.fix_link }}</a> &middot; <a href="/guides">Guides</a> &middot; <a href="/report">One-time report</a></p>
-  </section>
-
-  <h2>{{ content.home.what_heading }}</h2>
-  <section class="cards">
-    {% for card in content.home.cards %}
-    <article>
-      <h2>{{ card.heading }}</h2>
-      <p>{{ card.body }}</p>
-    </article>
-    {% endfor %}
-  </section>
-
-  <h2>{{ content.home.who_heading }}</h2>
-  <p>{{ content.home.who }}</p>
-
-  {% if state in content.home.states %}
-  <section class="join done" role="status" aria-live="polite">
-    <h2>{{ content.home.states[state].heading }}</h2>
-    <p>{{ content.home.states[state].body }}</p>
-  </section>
-  {% else %}
-  <section class="join" id="signup">
-    <h2>{{ content.home.signup.heading }}</h2>
-    <p>{{ content.home.signup.body }}</p>
-    <form method="post" action="/join">
-      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
-      {% if error in content.home.errors %}
-      <p class="error" id="signup-error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
-      {% endif %}
-      <label for="email">{{ content.home.signup.email_label }}</label>
-      <p class="hint" id="email-hint">{{ content.home.signup.email_hint }}</p>
-      <div class="row">
-        <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby="email-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "bad" %} aria-invalid="true"{% endif %}>
-        <button type="submit">{{ content.home.signup.button }}</button>
-      </div>
-      <label for="person-check">{{ content.forms.person_check }}</label>
-      <p class="hint" id="person-check-hint">{{ content.home.signup.person_check_hint }}</p>
-      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off" aria-describedby="person-check-hint">
-      <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
-    </form>
-  </section>
-  {% endif %}
-
-  {% if panel %}
-  <section class="canon-panel">
-    <p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
-    <figure>
-      {% if panel.image and panel.image_alt %}
-      <img src="{{ panel.image }}" alt="{{ panel.image_alt }}" width="1200" height="675" loading="lazy" decoding="async">
-      {% else %}
-      <div class="slot">{{ content.home.canon.image_slot }}</div>
-      {% endif %}
-      {% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
-    </figure>
-    <h2>{{ panel.character }}</h2>
-    <p>{{ panel.action }}</p>
-    <p class="source">{{ content.home.canon.source_line }}</p>
-  </section>
-  {% endif %}
-
-  <section class="join next-step">
-    <h2>{{ content.home.next_heading }}</h2>
-    <p>{{ content.home.next_body }}</p>
-    {{ cta_link() }}
-  </section>
-
-  <p class="status">
-    {{ content.home.status }}{% if count %} {{ content.home.count_line.format(count=count) }}{% endif %}
-  </p>
+<section class="intro">
+<p class="eyebrow">{{ content.home.eyebrow }}</p>
+<h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
+<p class="lede">{{ content.home.lead }}</p>
+{{ first_visit(content.first_visit.heading, content.first_visit.steps, content.first_visit.anchor) }}
+{% include "partials/pricing.html" %}
+<p class="cta-note">{{ content.home.cta_note }} <a href="/faq">{{ content.home.faq_link }}</a> &middot; <a href="/fix">{{ content.home.fix_link }}</a> &middot; <a href="/guides">Guides</a> &middot; <a href="/report">One-time report</a></p>
+</section>
+<h2>{{ content.home.what_heading }}</h2>
+<section class="cards">
+{% for card in content.home.cards %}
+<article>
+<h2>{{ card.heading }}</h2>
+<p>{{ card.body }}</p>
+</article>
+{% endfor %}
+</section>
+<h2>{{ content.home.who_heading }}</h2>
+<p>{{ content.home.who }}</p>
+{% if state in content.home.states %}
+<section class="join done" role="status" aria-live="polite">
+<h2>{{ content.home.states[state].heading }}</h2>
+<p>{{ content.home.states[state].body }}</p>
+</section>
+{% else %}
+<section class="join" id="signup">
+<h2>{{ content.home.signup.heading }}</h2>
+<p>{{ content.home.signup.body }}</p>
+<form method="post" action="/join">
+<input type="hidden" name="form_started" value="{{ form_started|default('') }}">
+{% if error in content.home.errors %}
+<p class="error" id="signup-error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
+{% endif %}
+<label for="email">{{ content.home.signup.email_label }}</label>
+<p class="hint" id="email-hint">{{ content.home.signup.email_hint }}</p>
+<div class="row">
+<input id="email" name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby="email-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "bad" %} aria-invalid="true"{% endif %}>
+<button type="submit">{{ content.home.signup.button }}</button>
+</div>
+<label for="person-check">{{ content.forms.person_check }}</label>
+<p class="hint" id="person-check-hint">{{ content.home.signup.person_check_hint }}</p>
+<input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off" aria-describedby="person-check-hint">
+<p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
+</form>
+</section>
+{% endif %}
+{% if panel %}
+<section class="canon-panel">
+<p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
+<figure>
+{% if panel.image and panel.image_alt %}
+<img src="{{ panel.image }}" alt="{{ panel.image_alt }}" width="1200" height="675" loading="lazy" decoding="async">
+{% else %}
+<div class="slot">{{ content.home.canon.image_slot }}</div>
+{% endif %}
+{% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
+</figure>
+<h2>{{ panel.character }}</h2>
+<p>{{ panel.action }}</p>
+<p class="source">{{ content.home.canon.source_line }}</p>
+</section>
+{% endif %}
+<section class="join next-step">
+<h2>{{ content.home.next_heading }}</h2>
+<p>{{ content.home.next_body }}</p>
+{{ cta_link() }}
+</section>
+<p class="status">
+{{ content.home.status }}{% if count %} {{ content.home.count_line.format(count=count) }}{% endif %}
+</p>
 {% endblock %}

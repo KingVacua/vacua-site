@@ -8,7 +8,7 @@
     <meta itemprop="url" content="{{ site_data.site_url }}">
 {% endif %}
     {% for item in content.site.nav %}
-    <a href="{{ item.href }}">{{ item.label }}</a>
+    <a href="{{ item.href }}"{% if item.href == "/services" %} class="nav-primary"{% endif %}>{{ item.label }}</a>
     {% endfor %}
   </nav>
 </header>

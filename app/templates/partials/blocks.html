@@ -44,3 +44,21 @@
   <p>{{ content.first_visit.strip.lead }} <a href="{{ content.first_visit.strip.href }}">{{ content.first_visit.strip.label }}</a></p>
 </aside>
 {% endmacro %}
+
+{% macro sample_checks(results, checked) %}
+<ul class="plain-list">
+{% for item in results %}
+<li>{{ item.status }}: {{ item.check }}{% if item.line %} &mdash; {{ item.line }}{% endif %}</li>
+{% endfor %}
+<li>{{ checked }}</li>
+</ul>
+{% endmacro %}
+
+{% macro sample_findings(labels, findings) %}
+{% for finding in findings %}
+<article class="finding">
+<h3>{{ finding.level }}: {{ finding.title }}</h3>
+<p class="finding-meta">{{ labels.file_label }} {{ finding.file }}, {{ labels.line_label|lower }} {{ finding.line }}.</p>
+</article>
+{% endfor %}
+{% endmacro %}

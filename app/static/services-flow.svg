@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" width="640" height="180" role="img" aria-labelledby="flow-title flow-desc">
+<title id="flow-title">Scan, fix and watch</title>
+<desc id="flow-desc">Three steps: scan the repository, fix the problems you accept, then watch each month.</desc>
+<rect width="640" height="180" rx="8" fill="#0c0d10"/>
+<g fill="none" stroke="#e8563f" stroke-width="2">
+  <rect x="18" y="44" width="180" height="92" rx="8"/>
+  <rect x="230" y="44" width="180" height="92" rx="8"/>
+  <rect x="442" y="44" width="180" height="92" rx="8"/>
+  <path d="M202 90h24M414 90h24" stroke-linecap="round"/>
+  <path d="M218 84l8 6-8 6M430 84l8 6-8 6"/>
+</g>
+<g fill="#f2efe6" font-family="system-ui, sans-serif" text-anchor="middle">
+  <text x="108" y="82" font-size="20" font-weight="650">1. Scan</text>
+  <text x="108" y="110" font-size="14" fill="#9aa0ad">One repository</text>
+  <text x="320" y="82" font-size="20" font-weight="650">2. Fix</text>
+  <text x="320" y="110" font-size="14" fill="#9aa0ad">Changes you accept</text>
+  <text x="532" y="82" font-size="20" font-weight="650">3. Watch</text>
+  <text x="532" y="110" font-size="14" fill="#9aa0ad">Each month</text>
+</g>
+</svg>

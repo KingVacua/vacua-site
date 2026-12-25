@@ -5,5 +5,5 @@
 {% block description %}{{ content.not_found.description }}{% endblock %}
 {% block content %}
   {{ intro(content.not_found.eyebrow, content.not_found.heading, content.not_found.body) }}
-  <p><a href="/">{{ content.not_found.link }}</a></p>
+  <p><a href="/">{{ content.not_found.link }}</a> &middot; <a href="/services">{{ content.not_found.services_link }}</a> &middot; <a href="/checks">{{ content.not_found.checks_link }}</a></p>
 {% endblock %}

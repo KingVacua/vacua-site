@@ -12,5 +12,5 @@
   <p>Price: {{ invoice.price }}</p>
   <p>Period: {{ invoice.period }}</p>
   <p>Status: {{ invoice.status }}</p>
-  <p>Payment is by <a href="https://paypal.me/Jermontpowell">PayPal</a> or <a href="https://cash.app/$Jermontpowell6">Cash App</a>.</p>
+  <p>Payment is by <a href="{{ content.payments.paypal }}">PayPal</a> or <a href="{{ content.payments.cashapp }}">Cash App</a>.</p>
 {% endblock %}
