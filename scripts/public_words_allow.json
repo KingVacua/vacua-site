@@ -478,5 +478,15 @@
     "word": "app/",
     "route": "/fix-log",
     "reason": "Payment link on the page."
+  },
+  {
+    "word": "Jermont",
+    "route": "/sponsor",
+    "reason": "Payment link on the page."
+  },
+  {
+    "word": "app/",
+    "route": "/sponsor",
+    "reason": "Payment link on the page."
   }
 ]
