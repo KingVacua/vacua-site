@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, customers as customer_feed, dates, discovery, emailer, fix_pages, guides, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -183,6 +183,8 @@ templates.env.globals["last_updated"] = dates.LAST_UPDATED
 templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
 templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
+templates.env.globals["fixes"] = fixes_data.FIXES
+templates.env.globals["fixes_index"] = fixes_data.INDEX
 templates.env.globals["checks"] = checks_module.CHECKS
 templates.env.globals["guides"] = guides.GUIDES
 templates.env.globals["guides_index"] = guides.INDEX
@@ -215,7 +217,8 @@ PAGE_ROUTES = (
     ("/privacy", "privacy.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
-) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
+    ("/fixes", "fixes.html"),
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -472,7 +475,7 @@ app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
-def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", guide_slug: str = ""):
+def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", guide_slug: str = "", fixes_slug: str = ""):
     def view(request: Request) -> HTMLResponse:
         context = {}
         if form_scope:
@@ -483,6 +486,8 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["sample_report"] = sample_report.report()
         if template_name == "fix_page.html":
             context["fix_page"] = fix_pages.page(fix_slug)
+        if template_name == "fixes.html" and fixes_slug:
+            context["fixes_entry"] = fixes_data.page(fixes_slug)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
         return templates.TemplateResponse(request, template_name, context)
@@ -493,6 +498,7 @@ for _path, _template in PAGE_ROUTES:
     if _path == "/":
         continue
     _fix_slug = _path[len("/fix/"):] if _template == "fix_page.html" else ""
+    _fixes_slug = _path[len("/fixes/"):] if _template == "fixes.html" and _path != "/fixes" else ""
     _guide_slug = _path[len("/guides/"):] if _template == "guide.html" else ""
     app.add_api_route(
         _path,
@@ -501,6 +507,7 @@ for _path, _template in PAGE_ROUTES:
             "request" if _path in ("/services", "/report") else "",
             _fix_slug,
             _guide_slug,
+            _fixes_slug,
         ),
         methods=["GET"],
         response_class=HTMLResponse,
