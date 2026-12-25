@@ -1525,3 +1525,26 @@ def test_bad_sqlite_connection_close_in_durable_store(sqlite_store):
         with link.cursor() as cur:
             cur.execute("select 1")
             assert cur.fetchone() == (1,)
+
+
+def test_old_row_without_plan_reads_as_monthly(sqlite_store):
+    db_path = sqlite_store
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            "insert into service_requests "
+            "(name, email, repository, invoice_number, plan) "
+            "values (?, ?, ?, ?, ?)",
+            (
+                "Old Row",
+                "old@example.com",
+                "https://example.org/old/repo",
+                "INV-OLD-PLAN",
+                "",
+            ),
+        )
+        conn.commit()
+
+    record = store.service_request_by_invoice_number("INV-OLD-PLAN")
+    assert record is not None
+    assert record["plan"] == "monthly"
+    assert record["period"] == "one month per repository"

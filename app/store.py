@@ -2737,6 +2737,7 @@ def add_service_request_with_id(
         or not _valid_text(mail_status, 100)
         or not _valid_text(status_key_hash, 64)
         or not _valid_text(plan, 20)
+        or plan not in ("monthly", "one_time", "pack")
         or (
             status_key_hash
             and (
@@ -3800,7 +3801,7 @@ def service_request_by_invoice_number(number) -> dict | None:
         "created_at": row[9],
         "service": "audit and repair",
         "price": _invoice_price(plan),
-        "period": "one time" if plan == "one_time" else "one month per repository",
+        "period": "one time" if plan in ("one_time", "pack") else "one month per repository",
         "plan": plan,
     }
     return record
@@ -3977,7 +3978,9 @@ def _invoice_price(plan: str = "monthly") -> str:
     try:
         from app.content import CONTENT
         pricing = CONTENT.get('pricing', {})
-        if plan == "one_time":
+        if plan == "pack":
+            value = pricing.get('pack', '')
+        elif plan == "one_time":
             value = pricing.get('one_time', '')
         else:
             value = pricing.get('price', '')
