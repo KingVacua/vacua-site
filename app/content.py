@@ -217,6 +217,8 @@ CONTENT = {
         "stop_heading": "How it stops",
         "stop": "{cancel} Send a note and I stop the watch for that repository.",
         "sample_link": "See a sample report",
+        "limits_link": "Read the limits",
+        "flow_alt": "Three steps: scan the repository, fix the problems you accept, then watch each month.",
         "sent": "Thank you. Your request is saved. I reply by email with the next step.",
         "errors": {
             "name": "Add your name and try again.",
@@ -392,6 +394,8 @@ CONTENT = {
         "heading": "Privacy",
         "lead": "The site has no accounts to create and no sign-in. It takes no payments and does not collect card or bank details on the site.",
         "what_happens": "The site keeps what you send through the waitlist or service request form, plus the network address used for rate limits and form refusal counts. When you join the waitlist, the site keeps your email address and sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
+        "service_form": "The service request form keeps your name, email, repository address and optional line so I can reply and run the service. It also keeps the network address used for rate limits.",
+        "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details, and it adds no third-party tracker.",
         "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
     },
     "contact": {
@@ -399,8 +403,14 @@ CONTENT = {
         "description": "How to contact VacuaInterval.",
         "eyebrow": "Contact",
         "heading": "Contact",
+        "lead": "Ask a question about the service, a sample report or a fix. I reply by email.",
         "address_label": "Contact address:",
         "address": "powellmonty13@gmail.com",
+        "what_heading": "What to write",
+        "what": "Tell me which page or service you mean, and the repository address if it is about a paid scan. Do not send secrets or access details.",
+        "paid_heading": "For paid work",
+        "paid_body": "Send the request form to start a scan or a monthly watch.",
+        "request_link": "Go to the request form",
     },
     "not_found": {
         "title": "Page not found — VacuaInterval",
@@ -409,6 +419,8 @@ CONTENT = {
         "heading": "Page not found.",
         "body": "That page does not exist.",
         "link": "Go to the home page",
+        "services_link": "Go to the services page",
+        "checks_link": "See what I check",
     },
     "signup_link": {
         "title": "VacuaInterval — check your email",

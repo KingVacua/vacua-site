@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set page_path = "/sample-report" %}
-{% from "partials/blocks.html" import intro %}
+{% from "partials/blocks.html" import intro, sample_checks, sample_findings %}
 {% block title %}{{ content.sample_report.title }}{% endblock %}
 {% block description %}{{ content.sample_report.description }}{% endblock %}
 {% block content %}
@@ -11,12 +11,7 @@
   <div class="sample-report">
     <section>
       <h2>{{ content.sample_report.checked_heading }}</h2>
-      <ul class="plain-list">
-        {% for item in sample_report.check_results %}
-        <li>{{ item.status }}: {{ item.check }}{% if item.line %} &mdash; {{ item.line }}{% endif %}</li>
-        {% endfor %}
-        <li>{{ sample_report.checked }}</li>
-      </ul>
+      {{ sample_checks(sample_report.check_results, sample_report.checked) }}
     </section>
 
     <section>
@@ -30,12 +25,7 @@
 
     <section>
       <h2>{{ content.sample_report.findings_heading }}</h2>
-      {% for finding in sample_report.findings %}
-      <article class="finding">
-        <h3>{{ finding.level }}: {{ finding.title }}</h3>
-        <p class="finding-meta">{{ content.sample_report.file_label }} {{ finding.file }}, {{ content.sample_report.line_label|lower }} {{ finding.line }}.</p>
-      </article>
-      {% endfor %}
+      {{ sample_findings(content.sample_report, sample_report.findings) }}
     </section>
 
     <section>

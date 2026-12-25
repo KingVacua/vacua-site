@@ -1,0 +1,39 @@
+# Content map and edit guide
+
+All public words live in `app/content.py`. This is the site's simple content system (CMS). One source feeds every page, so a price or promise change reaches every place that uses it.
+
+## Find the words
+
+| Page or block | Content key | Template |
+| --- | --- | --- |
+| Home | `home` | `index.html` |
+| Services and request form | `services` | `services.html` |
+| Pricing block | `pricing` | `partials/pricing.html` |
+| Sample report | `sample_report` | `sample_report.html` |
+| What a customer gets | `sample_work` | `sample_work.html` |
+| Sample monthly report | `services_sample` | `services_sample.html` |
+| FAQ | `faq` | `faq.html` |
+| Limits | `limits` | `limits.html` |
+| Contact | `contact` | `contact.html` |
+| Privacy | `privacy` | `privacy.html` |
+| 404 page | `not_found` | `404.html` |
+| One-time report | `report` | `report.html` |
+| Field guide pack | `pack` | `pack.html` |
+| Fixes and guides | `fix_pages.py`, `fixes_data.py`, `guides.py` | `fix_*.html`, `guide*.html` |
+| Payment links | `payments` | `partials/payment.html` |
+
+Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page.
+
+## Edit loop
+
+1. Change one string in `app/content.py`. Keep one price in `pricing.price` and one cancel line in `pricing.note`.
+2. Run `python scripts/site_check.py` to check words, links, accessibility, phone layout, private access, the store round trip, settings, launch checks and tests.
+3. Run `python scripts/freshness.py` and `python scripts/truth_guard.py` when the change touches claims, dates or money.
+4. Open a pull request. Merge only when every job passes.
+
+## Guardrails
+
+- Do not add a new public promise in a template. Add it to `app/content.py` and back it in `app/limits.py`, `app/sample_report.py` or the service code.
+- Do not copy a price, payment link or button label into a second place.
+- Never need a setting value in public words. Keep secrets out of content, templates and commits.
+- Update `app/dates.py` when a dated page changes in a real way.

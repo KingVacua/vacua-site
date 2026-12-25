@@ -8,6 +8,8 @@ No accounts and no payments yet. This is the first slice.
 
 ## Edit the words
 
+The working method is in [docs/METHOD.md](docs/METHOD.md). Where every public word lives and how to change it is in [docs/CONTENT.md](docs/CONTENT.md).
+
 To edit public words, change the text in `app/content.py`, grouped by page.
 Run `python scripts/launch_check.py` to find lines marked TODO before launch.
 Run `python scripts/public_words_check.py` to check public words. Any

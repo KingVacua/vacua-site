@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% set page_path = "/contact" %}
-{% from "partials/blocks.html" import intro %}
+{% from "partials/blocks.html" import intro, section_paragraph %}
 {% block title %}{{ content.contact.title }}{% endblock %}
 {% block description %}{{ content.contact.description }}{% endblock %}
 {% block content %}
-  {{ intro(content.contact.eyebrow, content.contact.heading) }}
+  {{ intro(content.contact.eyebrow, content.contact.heading, content.contact.lead) }}
   <p class="contact-line">{{ content.contact.address_label }} <a href="mailto:{{ content.contact.address }}">{{ content.contact.address }}</a></p>
-
+  {{ section_paragraph(content.contact.what_heading, content.contact.what) }}
   <section class="content-section">
-    <h2>How to pay</h2>
-    <p><a href="https://paypal.me/Jermontpowell">PayPal</a> <a href="https://cash.app/$Jermontpowell6">Cash App</a></p>
-    <p>An invoice comes before any charge.</p>
+    <h2>{{ content.contact.paid_heading }}</h2>
+    <p>{{ content.contact.paid_body }} <a href="/services#request">{{ content.contact.request_link }}</a></p>
   </section>
+  {% include "partials/payment.html" %}
 {% endblock %}

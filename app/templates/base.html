@@ -11,34 +11,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title }}</title>
-  <meta name="description" content="{{ page_description }}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }}</title>
+<meta name="description" content="{{ page_description }}">
 {% if noindex %}
-  <meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="noindex, nofollow">
 {% else %}
-  <link rel="canonical" href="{{ page_url }}">
-  <link rel="image_src" href="{{ preview_url }}">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="{{ content.site.name }}">
-  <meta property="og:title" content="{{ page_title }}">
-  <meta property="og:description" content="{{ page_description }}">
-  <meta property="og:url" content="{{ page_url }}">
-  <meta property="og:image" content="{{ preview_url }}">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="{{ content.site.preview_image_width }}">
-  <meta property="og:image:height" content="{{ content.site.preview_image_height }}">
-  <meta property="og:image:alt" content="{{ content.site.default_description }}">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{{ page_title }}">
-  <meta name="twitter:description" content="{{ page_description }}">
-  <meta name="twitter:image" content="{{ preview_url }}">
-  <meta name="twitter:image:alt" content="{{ content.site.default_description }}">
+<link rel="canonical" href="{{ page_url }}">
+<link rel="image_src" href="{{ preview_url }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ content.site.name }}">
+<meta property="og:title" content="{{ page_title }}">
+<meta property="og:description" content="{{ page_description }}">
+<meta property="og:url" content="{{ page_url }}">
+<meta property="og:image" content="{{ preview_url }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="{{ content.site.preview_image_width }}">
+<meta property="og:image:height" content="{{ content.site.preview_image_height }}">
+<meta property="og:image:alt" content="{{ content.site.default_description }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ page_title }}">
+<meta name="twitter:description" content="{{ page_description }}">
+<meta name="twitter:image" content="{{ preview_url }}">
+<meta name="twitter:image:alt" content="{{ content.site.default_description }}">
 {% endif %}
-  <script src="{{ asset_url('theme.js') }}"></script>
-  <link rel="stylesheet" href="{{ asset_url('style.css') }}">
-  <link rel="alternate" type="application/ld+json" href="/structured-data.json">
+<script src="{{ asset_url('theme.js') }}"></script>
+<link rel="stylesheet" href="{{ asset_url('style.css') }}">
+<link rel="alternate" type="application/ld+json" href="/structured-data.json">
+<link rel="alternate" type="application/atom+xml" title="VacuaInterval updates" href="/feed.xml">
 </head>
 <body>
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>

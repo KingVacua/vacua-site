@@ -1,17 +1,16 @@
 {% extends "base.html" %}
 {% set page_path = "/services" %}
-{% from "partials/blocks.html" import intro, section_paragraph, section_list %}
+{% from "partials/blocks.html" import intro, section_paragraph, section_list, cta_link %}
 {% block title %}{{ content.services.title }}{% endblock %}
 {% block description %}{{ content.services.description|facts }}{% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
+  {{ cta_link() }}
+  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}" alt="{{ content.services.flow_alt }}" width="640" height="180" loading="lazy" decoding="async">
   {% include "partials/pricing.html" %}
+  <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
 
-  <section class="content-section">
-    <h2>How to pay</h2>
-    <p><a href="https://paypal.me/Jermontpowell">PayPal</a> <a href="https://cash.app/$Jermontpowell6">Cash App</a></p>
-    <p>An invoice comes before any charge.</p>
-  </section>
+  {% include "partials/payment.html" %}
 
   {{ section_list(content.services.what_heading, content.services.what) }}
 
@@ -37,8 +36,6 @@
 
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
   {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
-  <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
-  <p><a href="/report">One-time report</a></p>
-  <p><a href="/fix-log">Broken build mail ($5 one time)</a></p>
-  <p><a href="/checks">See what I check</a></p>
+  <p><a href="/report">One-time report</a> &middot; <a href="/fix-log">Broken build mail ($5 one time)</a> &middot; <a href="/checks">See what I check</a> &middot; <a href="/limits">{{ content.services.limits_link }}</a></p>
+  {{ cta_link() }}
 {% endblock %}
