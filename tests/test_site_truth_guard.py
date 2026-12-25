@@ -29,7 +29,6 @@ PAGE_CONTENT_KEYS = {
     "/universe": "universe",
     "/novel": "novel",
     "/game": "game",
-    "/workforce": "workforce",
     "/services": "services",
     "/report": "report",
     "/pack": "pack",

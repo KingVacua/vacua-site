@@ -15,7 +15,6 @@ PAGE_CONTENT = {
     "/universe": "universe",
     "/novel": "novel",
     "/game": "game",
-    "/workforce": "workforce",
     "/services": "services",
     "/report": "report",
     "/pack": "pack",
@@ -171,24 +170,15 @@ def test_signup_and_leave_pages_use_the_shared_layout(client):
             assert client.get(target).status_code == 200, href
 
 
-def test_workforce_page_renders_and_is_linked_in_nav(client):
+def test_workforce_page_is_hidden_from_the_public_site(client):
     answer = client.get("/workforce")
 
-    assert answer.status_code == 200
-    assert CONTENT["workforce"]["heading"] in answer.text
-    assert CONTENT["workforce"]["lead"] in answer.text
-    assert 'href="/workforce"' in answer.text
+    assert answer.status_code == 404
+    assert "workforce" not in CONTENT
     for path in main.PUBLIC_PAGES:
-        assert 'href="/workforce"' in client.get(path).text, path
-    assert "/workforce" in client.get("/sitemap.xml").text
-    assert "Allow: /workforce" in client.get("/robots.txt").text
-
-
-def test_workforce_page_has_no_internal_tool_names(client):
-    html = client.get("/workforce").text.lower()
-
-    for word in ("buffy", "freebuff", "github", "kingvacua", "vacua-site"):
-        assert word not in html, word
+        assert 'href="/workforce"' not in client.get(path).text, path
+    for path in ("/sitemap.xml", "/robots.txt", "/llms.txt"):
+        assert "/workforce" not in client.get(path).text, path
 
 
 def test_unknown_path_answers_404_with_the_404_page(client):

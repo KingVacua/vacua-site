@@ -502,7 +502,7 @@ def test_broken_page_recovers_and_closes_the_issue(fake_server):
 
 
 def test_a_single_page_failure_is_confirmed_before_it_opens_an_issue(fake_server):
-    fake_server.fail_once.add("/workforce")
+    fake_server.fail_once.add("/novel")
     lines = []
 
     status = watch.run(
@@ -512,7 +512,7 @@ def test_a_single_page_failure_is_confirmed_before_it_opens_an_issue(fake_server
     )
 
     assert status == 0, lines
-    assert fake_server.page_requests.count("/workforce") == 2
+    assert fake_server.page_requests.count("/novel") == 2
     assert fake_server.issues == []
 
 

@@ -161,6 +161,96 @@ def _install_access_log_filter() -> None:
 
 _install_access_log_filter()
 
+REQUEST_LOGGER_NAME = "site.request"
+request_logger = logging.getLogger(REQUEST_LOGGER_NAME)
+
+APP_LOG_FORMAT = "%(asctime)sZ %(levelname)s %(name)s %(message)s"
+APP_LOG_DATEFMT = "%Y-%m-%dT%H:%M:%S"
+
+
+def configure_app_logging() -> None:
+    """Send app logs to stderr with one line per event, in UTC.
+
+    The stream handler is added once. Every log line shows a level, a logger
+    and plain fields. No log line shows a setting value, a token or an email.
+    """
+    app_logger = logging.getLogger("app")
+    handler = next(
+        (
+            item
+            for item in app_logger.handlers
+            if getattr(item, "_vacua_app_log", False)
+        ),
+        None,
+    )
+    if handler is None:
+        handler = logging.StreamHandler(sys.stderr)
+        handler._vacua_app_log = True
+        formatter = logging.Formatter(APP_LOG_FORMAT, datefmt=APP_LOG_DATEFMT)
+        formatter.converter = time.gmtime
+        handler.setFormatter(formatter)
+        handler.addFilter(SafeAccessLogFilter())
+        app_logger.addHandler(handler)
+    if app_logger.level == logging.NOTSET or app_logger.level > logging.INFO:
+        app_logger.setLevel(logging.INFO)
+    request_logger = logging.getLogger(REQUEST_LOGGER_NAME)
+    if handler not in request_logger.handlers:
+        request_logger.addHandler(handler)
+    request_logger.setLevel(logging.INFO)
+
+
+configure_app_logging()
+
+
+class RequestLogMiddleware:
+    """Log one safe line for each request with an id, a status and a time."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        request_id = secrets.token_hex(3) + "-" + secrets.token_hex(3)
+        started = time.perf_counter()
+        method = str(scope.get("method") or "GET").upper()[:16]
+        path = scrub_access_line(str(scope.get("path") or "/"))[:512]
+        seen = {"status": 0}
+
+        async def send_with_id(message):
+            if message.get("type") == "http.response.start":
+                seen["status"] = int(message.get("status") or 0)
+                headers = list(message.get("headers") or [])
+                headers.append((b"x-request-id", request_id.encode("ascii")))
+                message["headers"] = headers
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        except Exception as error:
+            elapsed = (time.perf_counter() - started) * 1000.0
+            request_logger.error(
+                "request id=%s method=%s path=%s status=500 duration_ms=%.1f error=%s",
+                request_id,
+                method,
+                path,
+                elapsed,
+                type(error).__name__,
+            )
+            raise
+        elapsed = (time.perf_counter() - started) * 1000.0
+        status = seen["status"]
+        line = (
+            "request id=%s method=%s path=%s status=%s duration_ms=%.1f"
+        )
+        fields = (request_id, method, path, status, elapsed)
+        if status >= 500 or elapsed >= 1000.0:
+            request_logger.warning(line, *fields)
+        else:
+            request_logger.info(line, *fields)
+
+
 @pass_context
 def _fact_text(context, text):
     if not isinstance(text, str):
@@ -205,7 +295,6 @@ PAGE_ROUTES = (
     ("/universe", "universe.html"),
     ("/novel", "novel.html"),
     ("/game", "game.html"),
-    ("/workforce", "workforce.html"),
     ("/services", "services.html"),
     ("/report", "report.html"),
     ("/pack", "pack.html"),
@@ -450,7 +539,9 @@ def check_settings() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     check_settings()
+    database_state = "ready"
     if not store.startup_database_ready():
+        database_state = "not_ready"
         logger.warning("startup: database not ready")
     else:
         try:
@@ -458,7 +549,22 @@ async def lifespan(app: FastAPI):
         except RuntimeError as error:
             if str(error) == store.STORE_SCHEMA_ERROR:
                 raise
+            database_state = "not_ready"
             logger.warning("startup: database not ready")
+    logger.info(
+        "boot settings=ok database=%s owner=%s base_url=%s email=%s intake=%s trusted_proxy=%s",
+        database_state,
+        "enabled" if (os.environ.get("VACUA_OWNER_TOKEN", "") or "").strip() else "disabled",
+        "set" if (os.environ.get("VACUA_BASE_URL", "") or "").strip() else "default",
+        (os.environ.get("VACUA_EMAIL_PROVIDER", "resend") or "resend").strip() or "resend",
+        "on"
+        if (os.environ.get("VACUA_INTAKE_URL", "") or "").strip()
+        and (os.environ.get("VACUA_INTAKE_TOKEN", "") or "").strip()
+        else "off",
+        "on"
+        if security.trusted_proxy_value().lower() not in ("", "no")
+        else "off",
+    )
     yield
 
 
@@ -475,6 +581,7 @@ app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
+app.add_middleware(RequestLogMiddleware)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
@@ -1657,7 +1764,6 @@ def llms_txt() -> str:
         "/universe": "universe",
         "/novel": "novel",
         "/game": "game",
-        "/workforce": "workforce",
         "/services": "services",
         "/services/sample": "services_sample",
         "/sample-report": "sample_report",

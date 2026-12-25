@@ -22,7 +22,6 @@ PAGE_CONTENT = {
     "/universe": "universe",
     "/novel": "novel",
     "/game": "game",
-    "/workforce": "workforce",
     "/services": "services",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
