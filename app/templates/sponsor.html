@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set page_path = "/sponsor" %}
+{% block title %}Sponsor spots — VacuaInterval{% endblock %}
+{% block description %}Sponsor spots on VacuaInterval public pages: one header spot and one footer spot. No third-party ads and no tracking.{% endblock %}
+{% block content %}
+{% set rates = sponsor_rates() %}
+<div class="page-intro">
+  <p class="eyebrow">Sponsor</p>
+  <h1>Sponsor spots.</h1>
+  <p class="lede">Two plain text spots on the public pages of VacuaInterval. One sponsor for each spot.</p>
+</div>
+<section class="content-section">
+  <h2>The two spots</h2>
+  {% if rates.header or rates.footer %}
+  <ul class="plain-list">
+    {% if rates.header %}<li><strong>Header spot:</strong> {{ rates.header }}. One line under the header on every public page.</li>{% endif %}
+    {% if rates.footer %}<li><strong>Footer spot:</strong> {{ rates.footer }}. One line near the footer on every public page.</li>{% endif %}
+  </ul>
+  {% endif %}
+</section>
+<section class="content-section">
+  <h2>Traffic</h2>
+  <p>Traffic numbers: not measured yet.</p>
+</section>
+<section class="content-section">
+  <h2>How to book</h2>
+  <p>Use the link to pay for a spot. Send a note from the contact page with the spot you want and the start date.</p>
+  <p><a href="https://paypal.me/Jermontpowell">paypal.me/Jermontpowell</a></p>
+  <p><a href="https://cash.app/$Jermontpowell6">Cash App: $Jermontpowell6</a></p>
+</section>
+<section class="content-section">
+  <h2>No ads and no tracking</h2>
+  <p>There are no third-party ads, no third-party scripts, no iframes and no tracking pixels. No data leaves the page.</p>
+</section>
+{% endblock %}
