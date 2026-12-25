@@ -29,4 +29,21 @@
     <p class="price">$5 one time</p>
     <p>After the $5 is paid by PayPal or Cash App we send the pack to that email within one business day.</p>
   </section>
+
+  <section class="join" id="request">
+    <h2>{{ content.pack.form.heading }}</h2>
+    <p>{{ content.pack.form.body }}</p>
+    <form class="stack" method="post" action="/services/request">
+      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
+      <input type="hidden" name="form_nonce" value="{{ form_nonce|default('') }}">
+      <input type="hidden" name="plan" value="pack">
+      <label for="email">{{ content.pack.form.email_label }}</label>
+      <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
+      <label for="note">{{ content.pack.form.note_label }}</label>
+      <input id="note" name="note" type="text" maxlength="500">
+      <label for="person-check">{{ content.forms.person_check }}</label>
+      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
+      <button type="submit">{{ content.pack.form.button }}</button>
+    </form>
+  </section>
 {% endblock %}

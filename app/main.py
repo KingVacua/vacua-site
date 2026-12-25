@@ -1224,8 +1224,13 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     plan = raw_plan.strip().lower()
-    if plan not in ("monthly", "one_time"):
+    if plan not in ("monthly", "one_time", "pack"):
         plan = "monthly"
+    if plan == "pack":
+        if not name:
+            name = "Pack request"
+        if not repository:
+            repository = "field-guide-pack/pack"
     if any(
         ord(char) < 32 or ord(char) == 127
         for char in name + email + repository
@@ -1341,6 +1346,8 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
             note,
             request_id,
         )
+    if plan == "pack":
+        return PlainTextResponse(CONTENT["pack"]["sent"], status_code=200)
     if plan == "one_time":
         return PlainTextResponse(CONTENT["report"]["sent"], status_code=200)
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
