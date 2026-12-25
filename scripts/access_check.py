@@ -74,7 +74,6 @@ PUBLIC_PAGES = frozenset(
         "/universe",
         "/novel",
         "/game",
-        "/workforce",
         "/services",
         "/report",
         "/pack",

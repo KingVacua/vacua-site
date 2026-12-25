@@ -422,3 +422,35 @@ names and the plain output tail. Later failures add a comment to the same open
 issue. When a later run passes, it closes the issue. Run the command locally,
 read the named check, fix it, and push the fix.
 
+## Site logs
+
+The app prints one log line per event to standard error (the Render service
+logs show it with the uvicorn lines). Each line starts with a UTC time, a
+level and the logger name, then plain `name=value` fields:
+
+```
+2026-12-25T20:10:00Z INFO app._main_base boot settings=ok database=ready owner=enabled base_url=set email=resend intake=off trusted_proxy=off
+2026-12-25T20:10:01Z INFO app._main_base request id=ab12cd-34ef56 method=GET path=/ status=200 duration_ms=4.2
+```
+
+- The boot line is written when start-up finishes its setting and database
+  checks. It shows only words: `ready` or `not_ready`, `enabled` or `disabled`,
+  `set` or `default`, the mail provider name, `on` or `off` and the proxy mode.
+  It never shows a setting value. A bad required setting still stops start-up
+  before the port opens, with the `STARTUP SETTING ERROR` marker and one plain
+  `Error:` line.
+- Each request line has a 12-character request id in two groups (for example
+  `ab12cd-34ef56`), the method, the path, the
+  HTTP status and the time in milliseconds. The same id is in the response
+  header `X-Request-ID`, so one log line can be matched to one answer.
+- A 5xx answer or a request over 1000 ms is logged at `WARNING`. An unexpected
+  error logs one `ERROR` line with the error class name only, never the message.
+- Query strings are not logged. Paths are scrubbed: a `/status/<key>` path
+  shows `/status/[redacted]`, an email shows `[address]`, a database address
+  shows `[database]`, and a repo name shows `[repo]`. The same filter scrubs
+  uvicorn access lines.
+
+The log tests are in `tests/test_site_logs.py`; the real-server secret scan is
+in `tests/test_startup_hardening.py`. Keep every new log line free of tokens,
+email addresses, repository names and setting values.
+

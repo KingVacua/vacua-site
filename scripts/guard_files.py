@@ -38,7 +38,6 @@ EXPECTED_TEMPLATE_FILES = (
     "services_sample.html",
     "signup_link.html",
     "universe.html",
-    "workforce.html",
 )
 EXPECTED_STATIC_FILES = ("preview.png", "style.css")
 STATIC_SUFFIXES = frozenset(

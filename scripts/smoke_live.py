@@ -84,6 +84,8 @@ EXPECTED_SECURITY_HEADERS = {
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
     "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
 }
 
 PUBLIC_PATHS = (
@@ -91,7 +93,6 @@ PUBLIC_PATHS = (
     "/universe",
     "/novel",
     "/game",
-    "/workforce",
     "/services",
     "/report",
     "/pack",
