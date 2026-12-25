@@ -279,3 +279,25 @@ def test_pack_page_returns_ok_and_price(client):
     response = client.get("/pack")
     assert response.status_code == 200
     assert "$5 one time" in response.text
+
+
+def test_report_page_has_payment_links(client):
+    answer = client.get("/report")
+    assert answer.status_code == 200
+    assert "$7.77 one time" in answer.text
+    assert "https://paypal.me/Jermontpowell" in answer.text
+    assert "https://cash.app/$Jermontpowell6" in answer.text
+    assert "credit" not in answer.text.lower()
+    assert "debit" not in answer.text.lower()
+    assert "cvv" not in answer.text.lower()
+
+
+def test_pack_page_has_payment_links(client):
+    response = client.get("/pack")
+    assert response.status_code == 200
+    assert "$5 one time" in response.text
+    assert "https://paypal.me/Jermontpowell" in response.text
+    assert "https://cash.app/$Jermontpowell6" in response.text
+    assert "credit" not in response.text.lower()
+    assert "debit" not in response.text.lower()
+    assert "cvv" not in response.text.lower()

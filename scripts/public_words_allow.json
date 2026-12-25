@@ -353,5 +353,25 @@
     "word": "workflow",
     "route": "/pack",
     "reason": "The pack lists guide pages whose names use the GitHub Actions workflow term."
+  },
+  {
+    "word": "Jermont",
+    "route": "/pack",
+    "reason": "The page links to the owner's PayPal payment page."
+  },
+  {
+    "word": "app/",
+    "route": "/pack",
+    "reason": "The page links to the owner's Cash App payment page."
+  },
+  {
+    "word": "Jermont",
+    "route": "/report",
+    "reason": "The page links to the owner's PayPal payment page."
+  },
+  {
+    "word": "app/",
+    "route": "/report",
+    "reason": "The page links to the owner's Cash App payment page."
   }
 ]

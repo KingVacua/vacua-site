@@ -34,6 +34,10 @@ CONTENT = {
     "forms": {
         "person_check": "What color is the sky on a clear day?",
     },
+    "payments": {
+        "paypal": "https://paypal.me/Jermontpowell",
+        "cashapp": "https://cash.app/$Jermontpowell6",
+    },
     "pricing": {
         "price": "$9.77 a month for each repository",
         "one_time": "$7.77 one time",
