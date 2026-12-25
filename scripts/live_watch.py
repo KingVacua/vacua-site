@@ -77,6 +77,7 @@ PUBLIC_PATHS = (
     "/fix",
     "/fixes",
     "/music",
+    "/fix-log",
     "/fix/scheduled-workflow-never-runs",
     "/fix/scheduled-workflow-runs-at-wrong-time",
     "/fix/job-works-on-pr-but-fails-on-main",
