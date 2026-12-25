@@ -200,7 +200,7 @@ def test_canon_keeps_story_text_unchanged_and_returns_clean_order(tmp_path):
     assert list(result["source"]) == ["repo", "file", "commit"]
 
 
-def test_canon_free_text_is_html_escaped_on_the_public_page(
+def test_hostile_canon_text_is_not_rendered_on_the_under_construction_page(
     monkeypatch, tmp_path, caplog
 ):
     path = write_panel(
@@ -219,13 +219,17 @@ def test_canon_free_text_is_html_escaped_on_the_public_page(
     answer = TestClient(main.app).get("/")
 
     assert answer.status_code == 200
-    assert "<script>alert(1)</script>" not in answer.text
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in answer.text
-    assert '<img src=x onerror="alert(2)">' not in answer.text
-    assert "&lt;img src=x onerror=" in answer.text
-    assert "<b>caption</b>" not in answer.text
-    assert "&lt;b&gt;caption&lt;/b&gt;" in answer.text
-    assert 'onerror="alert(3)' not in answer.text
+    assert "canon-panel" not in answer.text
+    for text in (
+        "<script>alert(1)</script>",
+        "&lt;script&gt;alert(1)&lt;/script&gt;",
+        '<img src=x onerror="alert(2)">',
+        "&lt;img src=x onerror=",
+        "<b>caption</b>",
+        "&lt;b&gt;caption&lt;/b&gt;",
+        'onerror="alert(3)',
+    ):
+        assert text not in answer.text, text
 
 
 def test_canon_page_with_bad_file_still_loads_with_plain_log(
@@ -706,7 +710,7 @@ def test_public_words_command_names_page_and_leak():
     assert lines and all(line.startswith("FAIL: page: sample report:") for line in lines), lines
 
 
-def test_public_words_render_includes_real_canon_panel_when_present(
+def test_public_words_render_keeps_the_real_canon_panel_off_the_home_page(
     monkeypatch, tmp_path
 ):
     path = write_panel(
@@ -717,18 +721,11 @@ def test_public_words_render_includes_real_canon_panel_when_present(
     monkeypatch.setattr(canon, "PANEL", path)
 
     pages = dict(checker.render_public_pages(strict=True))
-
-    leaking = [
-        name
-        for name, html in pages.items()
-        if "canon panel" in name and "Leak" in html
-    ]
-    assert leaking, list(pages)
-    for name in leaking:
-        assert any(
-            item.startswith(name + ": ") and "github.com" in item.lower()
-            for item in checker.scan([(name, pages[name])])
-        )
+    panel_page = pages["page: canon panel"]
+    assert "Leak" not in panel_page
+    assert "canon-panel" not in panel_page
+    assert "github.com" not in panel_page.lower()
+    assert checker.scan([("page: canon panel", panel_page)]) == []
 
 
 def test_corrupt_canon_file_fails_public_words_check_and_names_page(

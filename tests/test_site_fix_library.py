@@ -140,8 +140,10 @@ def test_index_lists_all_twelve_symptoms_grouped_by_kind(client):
         total_links += len(links)
     assert total_links == 12
 
-    homes = parsed_links(client.get("/").text).links
-    assert "/fix" in homes
+    home = client.get("/").text
+    assert CONTENT["home"]["heading"] in home
+    guides = parsed_links(client.get("/guides").text).links
+    assert "/fix" in guides
     faqs = parsed_links(client.get("/faq").text).links
     assert "/fix" in faqs
 

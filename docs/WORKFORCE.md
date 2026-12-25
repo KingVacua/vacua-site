@@ -16,6 +16,7 @@ the work a person must repeat. The working method is in `docs/METHOD.md`.
 | Offer Keeper | Make the offer clear: value proposition, calls to action, price, payment path and plain next steps. Keep one price and one action on every selling page. | `app/content.py` offer sections, `partials/pricing.html`, `partials/payment.html`, proof pages |
 | Signal Keeper | Keep the site fast and easy to find: page speed, byte budgets, analytics, search and AI discovery. Watch the scorecard numbers. | HTML and CSS budgets, request log measures, discovery routes, feed and sitemap |
 | Trust Keeper | Keep trust earned: accessibility, fresh content, plain limits, credible proof and security signals. Check that every claim matches code. | Accessibility and freshness checks, `app/dates.py`, limits and proof pages |
+| World Keeper | Build and guard the browser social world: avatars, shared areas, play-earned unlocks, safety rules, and the boundary between cash and game currency. Keep the public page true about what is live. Cash prices, payment providers and refunds stay with the owner and Offer Keeper. | `docs/WORLD.md`, future game interface, economy rules and catalog data |
 
 ## Rules for each worker
 

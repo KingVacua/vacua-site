@@ -1,36 +1,22 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
 {% set home_page = true %}
-{% from "partials/blocks.html" import first_visit, cta_link %}
 {% block title %}{{ content.home.title }}{% endblock %}
-{% block description %}{{ content.home.description|facts }}{% endblock %}
+{% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>
-<h1>{{ content.home.headline_line_one }}<br>{{ content.home.headline_line_two }}</h1>
+<img class="flow-img" src="{{ asset_url('logo.svg') }}" alt="{{ content.home.logo_alt }}" width="1600" height="528" loading="lazy" decoding="async">
+<h1>{{ content.home.heading }}</h1>
 <p class="lede">{{ content.home.lead }}</p>
-{{ first_visit(content.first_visit.heading, content.first_visit.steps, content.first_visit.anchor) }}
-{% include "partials/pricing.html" %}
-<p class="cta-note">{{ content.home.cta_note }} <a href="/faq">{{ content.home.faq_link }}</a> &middot; <a href="/fix">{{ content.home.fix_link }}</a> &middot; <a href="/guides">Guides</a> &middot; <a href="/report">One-time report</a></p>
+<p class="cta"><a class="button" href="/services">{{ content.home.services_link }}</a></p>
+<p class="cta-note"><a href="/checks">{{ content.home.checks_link }}</a></p>
 </section>
-<h2>{{ content.home.what_heading }}</h2>
-<section class="cards">
-{% for card in content.home.cards %}
-<article>
-<h2>{{ card.heading }}</h2>
-<p>{{ card.body }}</p>
-</article>
-{% endfor %}
-</section>
-<h2>{{ content.home.who_heading }}</h2>
-<p>{{ content.home.who }}</p>
+<section class="join{% if state in content.home.states %} done{% endif %}" id="signup"{% if state in content.home.states %} role="status" aria-live="polite"{% endif %}>
 {% if state in content.home.states %}
-<section class="join done" role="status" aria-live="polite">
 <h2>{{ content.home.states[state].heading }}</h2>
 <p>{{ content.home.states[state].body }}</p>
-</section>
 {% else %}
-<section class="join" id="signup">
 <h2>{{ content.home.signup.heading }}</h2>
 <p>{{ content.home.signup.body }}</p>
 <form method="post" action="/join">
@@ -49,28 +35,7 @@
 <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off" aria-describedby="person-check-hint">
 <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
 </form>
-</section>
 {% endif %}
-{% if panel %}
-<section class="canon-panel">
-<p class="eyebrow">{{ content.home.canon.eyebrow }}</p>
-<figure>
-{% if panel.image and panel.image_alt %}
-<img src="{{ panel.image }}" alt="{{ panel.image_alt }}" width="1200" height="675" loading="lazy" decoding="async">
-{% else %}
-<div class="slot">{{ content.home.canon.image_slot }}</div>
-{% endif %}
-{% if panel.caption %}<figcaption>{{ panel.caption }}</figcaption>{% endif %}
-</figure>
-<h2>{{ panel.character }}</h2>
-<p>{{ panel.action }}</p>
-<p class="source">{{ content.home.canon.source_line }}</p>
-</section>
-{% endif %}
-<section class="join next-step">
-<h2>{{ content.home.next_heading }}</h2>
-<p>{{ content.home.next_body }}</p>
-{{ cta_link() }}
 </section>
 <p class="status">
 {{ content.home.status }}{% if count %} {{ content.home.count_line.format(count=count) }}{% endif %}

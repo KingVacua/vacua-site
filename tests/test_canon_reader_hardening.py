@@ -275,7 +275,8 @@ def test_reader_has_no_write_path_and_locked_source_is_unchanged(
         answer = page_client(monkeypatch).get("/")
 
     assert answer.status_code == 200
-    assert "Locked Name" in answer.text
+    assert "canon-panel" not in answer.text
+    assert "Locked Name" not in answer.text
     assert source is not None
     assert source["sections"][0]["status"] == "LOCKED"
     assert panel is not None
@@ -306,7 +307,8 @@ def test_only_locked_sections_are_settled_and_open_patch_is_not_shown(
     assert panel["character"] == "Locked Name"
     assert panel["action"] == "Locked action."
     assert answer.status_code == 200
-    assert "Locked Name" in answer.text
+    assert "canon-panel" not in answer.text
+    assert "Locked Name" not in answer.text
     assert "Open Patch Name" not in answer.text
     assert "Open patch action." not in answer.text
 
@@ -411,7 +413,8 @@ def test_markdown_shared_source_is_read_and_only_locked_is_settled(
     assert panel["character"] == "Locked Name"
     assert panel["action"] == "Locked action."
     assert answer.status_code == 200
-    assert "Locked Name" in answer.text
+    assert "canon-panel" not in answer.text
+    assert "Locked Name" not in answer.text
     assert "Open Markdown Name" not in answer.text
 
 
@@ -511,5 +514,5 @@ def test_same_source_gives_same_page_bytes_on_every_read(
     assert first_panel == second_panel
     assert first_panel is not None
     assert first_panel["character"] == "Locked Alpha"
-    assert b"Locked Alpha" in first_bytes
+    assert b"Locked Alpha" not in first_bytes
     assert b"Locked Beta" not in first_bytes

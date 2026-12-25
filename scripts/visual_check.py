@@ -75,7 +75,7 @@ CHROME_CANDIDATES = (
 
 # Pages that include the shared pricing block and its primary action.
 PRICE_PAGES = frozenset(
-    {"/", "/services", "/sample-report", "/services/sample", "/sample-work", "/faq"}
+    {"/services", "/sample-report", "/services/sample", "/sample-work", "/faq"}
 )
 
 LAYOUT_JS = r"""

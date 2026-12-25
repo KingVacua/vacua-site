@@ -143,7 +143,6 @@ def test_one_price_and_cancel_edit_changes_every_public_page(client, monkeypatch
     changed["pricing"]["note"] = "Stop any time."
     monkeypatch.setitem(main.templates.env.globals, "content", changed)
     pricing_paths = {
-        "/",
         "/services",
         "/sample-report",
         "/services/sample",

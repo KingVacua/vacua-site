@@ -155,7 +155,7 @@ def test_every_price_appearance_uses_the_one_pricing_block(client):
     href = CONTENT["pricing"]["cta_href"]
     link = '<a class="button" href="%s">%s</a>' % (href, cta)
 
-    for path in ("/", "/services", "/sample-report", "/services/sample",
+    for path in ("/services", "/sample-report", "/services/sample",
                  "/sample-work", "/faq"):
         html = client.get(path).text
         assert 'class="pricing"' in html, path
@@ -169,12 +169,12 @@ def test_one_price_edit_changes_every_place(client, monkeypatch):
     changed["pricing"]["price"] = "$24.00 a month for each repository"
     monkeypatch.setitem(main.templates.env.globals, "content", changed)
 
-    for path in ("/", "/services", "/sample-report", "/sample-work"):
+    for path in ("/services", "/sample-report", "/sample-work"):
         html = client.get(path).text
         assert "$24.00 a month for each repository" in html, path
         assert "9.77" not in html, path
 
-    offer = find_item(parse_microdata(client.get("/").text), "Offer")
+    offer = find_item(parse_microdata(client.get("/services").text), "Offer")
     assert offer["props"]["price"] == ["24.00"]
 
 
@@ -356,7 +356,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
         site = find_item(items, "WebSite")
         assert site["props"]["name"] == [CONTENT["site"]["name"]], path
         assert site["props"]["url"] == ["https://vacuainterval.com/"], path
-        if path in ("/", "/services", "/sample-report", "/services/sample",
+        if path in ("/services", "/sample-report", "/services/sample",
                     "/sample-work", "/faq"):
             service = find_item(items, "Service")
             offer = find_item(items, "Offer")

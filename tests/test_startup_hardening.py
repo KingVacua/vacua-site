@@ -492,7 +492,7 @@ def test_cold_database_start_is_bounded_and_public_pages_still_work(
                 home_answer = client.get("/")
                 assert home_answer.status_code == 200
                 home = home_answer.text
-                assert CONTENT["home"]["headline_line_one"] in home
+                assert CONTENT["home"]["heading"] in home
                 assert client.get("/services").status_code == 200
                 health = client.get("/healthz")
                 assert health.status_code == 503
@@ -533,7 +533,7 @@ def test_app_started_from_temp_folder_finds_templates_and_static(tmp_path):
     try:
         status, _, home = http_request(port, "GET", "/")
         assert status == 200
-        assert CONTENT["home"]["headline_line_one"] in home
+        assert CONTENT["home"]["heading"] in home
         assert 'href="/static/style.css?v=' in home
         status, headers, css = http_request(port, "GET", "/static/style.css")
         assert status == 200
@@ -544,7 +544,7 @@ def test_app_started_from_temp_folder_finds_templates_and_static(tmp_path):
         assert CONTENT["services_sample"]["repository"] in report
         status, _, canon = http_request(port, "GET", "/")
         assert status == 200
-        assert "canon-panel" in canon or "canon" in canon.lower()
+        assert CONTENT["home"]["heading"] in canon
     finally:
         stop_server(proc)
 
@@ -641,7 +641,7 @@ def test_unexpected_extra_vacua_setting_is_ignored_and_not_echoed(tmp_path):
     try:
         status, _, home = http_request(port, "GET", "/")
         assert status == 200
-        assert CONTENT["home"]["headline_line_one"] in home
+        assert CONTENT["home"]["heading"] in home
         status, _, health = http_request(port, "GET", "/healthz")
         assert status == 200
         output = stop_server(proc)

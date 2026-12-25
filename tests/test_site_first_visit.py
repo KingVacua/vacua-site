@@ -1,11 +1,11 @@
-"""Tests for the guided first-visit path on the site."""
+"""Tests for the start strip and the under-construction home page."""
 from __future__ import annotations
 
 import importlib.util
 import re
+from html import unescape
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -13,14 +13,7 @@ from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
-STEP_LABELS = (
-    "What this is",
-    "Who it is for",
-    "What you get",
-    "Price and how to start",
-)
 STRIP_RE = re.compile(r'<aside class="start-strip".*?</aside>', re.S)
-TRACK_RE = re.compile(r'<section class="first-visit".*?</section>', re.S)
 
 
 def load_checker():
@@ -35,8 +28,7 @@ def load_checker():
 checker = load_checker()
 
 
-@pytest.fixture
-def client(monkeypatch):
+def client_fixture(monkeypatch):
     monkeypatch.setattr(main.store, "count_confirmed", lambda: None)
     monkeypatch.setattr(main.store, "ping", lambda: True)
     return TestClient(main.app)
@@ -53,57 +45,28 @@ def all_strings(value):
             yield from all_strings(item)
 
 
-def test_track_has_four_short_steps_in_order():
-    steps = CONTENT["first_visit"]["steps"]
-
-    assert len(steps) == 4
-    assert tuple(step["label"] for step in steps) == STEP_LABELS
-    for step in steps:
-        text = step["text"]
-        assert text and text[0].isupper() and text.endswith("."), step
-        assert text.count(".") == 1, step
-        assert len(text.split()) <= 20, step
-        assert "$" not in text and "9.77" not in text, step
-        assert "http" not in text and "@" not in text, step
-
-
-def check_track(html, heading, steps):
-    track = TRACK_RE.search(html)
-    assert track, "home has no first-visit track"
-    text = track.group(0)
-    assert heading in text
-    items = re.findall(r"<li>(.*?)</li>", text, re.S)
-    assert len(items) == 4
-    assert len(items) == len(STEP_LABELS)
-    assert tuple(step["label"] for step in steps) == STEP_LABELS
-    for step, item in zip(steps, items):
-        assert step["label"] in item
-        assert step["text"] in item
-    return text
-
-
-def test_home_shows_the_track_under_the_headline(client):
+def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
+    client = client_fixture(monkeypatch)
     html = client.get("/").text
-    first_visit = CONTENT["first_visit"]
-    check_track(html, first_visit["heading"], first_visit["steps"])
 
-    assert html.count('class="first-visit"') == 1
-    assert html.count('id="start-here"') == 1
-    assert html.index("<h1>") < html.index('class="first-visit"')
-    assert html.index('class="first-visit"') < html.index(
-        CONTENT["home"]["cards"][0]["heading"]
-    )
+    assert CONTENT["home"]["heading"] == "Under construction."
+    assert "<h1>Under construction.</h1>" in html
+    assert html.count("<h1>") == 1
+    assert 'src="/static/logo.svg?v=' in html
+    assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
+    assert '<a class="button" href="/services">%s</a>' % (
+        CONTENT["home"]["services_link"]
+    ) in html
+    assert 'class="pricing"' not in html
+    assert CONTENT["pricing"]["price"] not in html
+    assert 'class="first-visit"' not in html
+    assert 'id="start-here"' not in html
     assert 'class="start-strip"' not in html
 
 
-def test_track_reads_in_order_with_styles_off(client):
+def test_home_uses_no_script_for_its_message(monkeypatch):
+    client = client_fixture(monkeypatch)
     html = client.get("/").text
-    track = TRACK_RE.search(html).group(0)
-    labels = [step["label"] for step in CONTENT["first_visit"]["steps"]]
-
-    positions = [track.index(label) for label in labels]
-    assert positions == sorted(positions)
-    assert "<ol" in track and track.count("<li>") == 4
     html_check = re.sub(
         r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
         "",
@@ -115,22 +78,8 @@ def test_track_reads_in_order_with_styles_off(client):
     assert " onclick=" not in html.lower()
 
 
-def test_dropping_a_step_fails_the_track_check(client, monkeypatch):
-    changed = dict(CONTENT)
-    changed["first_visit"] = dict(CONTENT["first_visit"])
-    changed["first_visit"]["steps"] = CONTENT["first_visit"]["steps"][:-1]
-    monkeypatch.setitem(main.templates.env.globals, "content", changed)
-    html = client.get("/").text
-
-    with pytest.raises(AssertionError):
-        check_track(
-            html,
-            changed["first_visit"]["heading"],
-            changed["first_visit"]["steps"],
-        )
-
-
-def test_every_public_page_but_home_has_the_start_here_strip(client):
+def test_every_public_page_but_home_has_the_start_here_strip(monkeypatch):
+    client = client_fixture(monkeypatch)
     strip = CONTENT["first_visit"]["strip"]
     link = '<a href="%s">%s</a>' % (strip["href"], strip["label"])
     blocks = set()
@@ -167,13 +116,14 @@ def test_every_rendered_public_page_state_has_or_skips_the_strip():
         html = pages[label]
         if template_name == "index.html":
             assert 'class="start-strip"' not in html, label
-            assert 'class="first-visit"' in html, label
+            assert 'class="first-visit"' not in html, label
         else:
             assert html.count('class="start-strip"') == 1, label
             assert html.count(link) == 1, label
 
 
-def test_no_second_price_or_button_label_under_app(client):
+def test_no_second_price_or_button_label_under_app(monkeypatch):
+    client = client_fixture(monkeypatch)
     hits = []
     for path in sorted((ROOT / "app").rglob("*")):
         if path.suffix not in (".py", ".html", ".css", ".js"):
@@ -193,7 +143,7 @@ def test_no_second_price_or_button_label_under_app(client):
     for text in all_strings(CONTENT["first_visit"]):
         assert "$" not in text and "9.77" not in text, text
 
-    for path in ("/", "/services", "/sample-report", "/services/sample",
+    for path in ("/services", "/sample-report", "/services/sample",
                  "/sample-work", "/faq"):
         html = client.get(path).text
         assert html.count(CONTENT["pricing"]["price"]) == 1, path
@@ -202,9 +152,11 @@ def test_no_second_price_or_button_label_under_app(client):
             r'<a class="button" href="[^"]+">([^<]+)</a>', html
         )
         assert set(labels) == {CONTENT["pricing"]["cta"]}, path
-    html = client.get("/").text
-    track = TRACK_RE.search(html).group(0)
-    assert 'class="button"' not in track
+    home = client.get("/").text
+    assert home.count(CONTENT["pricing"]["price"]) == 0
+    assert 'class="pricing"' not in home
+    labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', home)
+    assert labels == [CONTENT["home"]["services_link"]]
     for html in (client.get("/services").text, client.get("/universe").text):
         assert 'class="button"' not in STRIP_RE.search(html).group(0)
 

@@ -6,7 +6,9 @@ All public words live in `app/content.py`. This is the site's simple content sys
 
 | Page or block | Content key | Template |
 | --- | --- | --- |
-| Home | `home` | `index.html` |
+| Home (under construction, logo and waitlist) | `home` | `index.html` |
+| Universe, novel and game notices | `universe`, `novel`, `game` | `universe.html`, `novel.html`, `game.html` |
+| Start strip | `first_visit.strip` | `partials/blocks.html` |
 | Services and request form | `services` | `services.html` |
 | Pricing block | `pricing` | `partials/pricing.html` |
 | Sample report | `sample_report` | `sample_report.html` |
@@ -22,7 +24,7 @@ All public words live in `app/content.py`. This is the site's simple content sys
 | Fixes and guides | `fix_pages.py`, `fixes_data.py`, `guides.py` | `fix_*.html`, `guide*.html` |
 | Payment links | `payments` | `partials/payment.html` |
 
-Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page.
+Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page. The logo image is `app/static/logo.svg`; its alt text is `home.logo_alt`.
 
 ## Edit loop
 
@@ -37,3 +39,4 @@ Shared blocks live in `app/templates/partials/`. Change a shared block once inst
 - Do not copy a price, payment link or button label into a second place.
 - Never need a setting value in public words. Keep secrets out of content, templates and commits.
 - Update `app/dates.py` when a dated page changes in a real way.
+- Keep cash and game currency separate. The rules and build order are in `docs/WORLD.md`. Do not add a game price, wallet or purchase link without an owner decision and an update to that file.

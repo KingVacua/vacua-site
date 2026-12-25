@@ -10,7 +10,7 @@ The site address comes from `VACUA_BASE_URL` and the owner token from
 SKIP line and exits 0. It makes no browser call and no network call.
 
 On a live site the script uses a test address at the fixture domain
-`example.com`. It opens /, follows the one request call to action to the form,
+`example.com`. It opens /services, follows the one request call to action to the form,
 signs up with the test address through the real signup form, proves the test
 address appears on /owner with the owner token, uses the removal link once,
 and proves the address is gone from /owner. No test address is left behind.
@@ -204,15 +204,15 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
             page.on("response", on_response)
             try:
                 response, _body, _seconds = _navigate(
-                    page, base_url, "/", faults
+                    page, base_url, "/services", faults
                 )
                 if response is not None and response.status != 200:
                     _add_fault(
                         faults,
-                        "any page threw a 500: GET / answered HTTP %d"
+                        "any page threw a 500: GET /services answered HTTP %d"
                         % response.status
                         if response.status >= 500
-                        else "live entry page did not answer 200: GET / answered HTTP %d"
+                        else "live entry page did not answer 200: GET /services answered HTTP %d"
                         % response.status,
                     )
                 else:
@@ -220,7 +220,7 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
                     if cta_node is None:
                         _add_fault(
                             faults,
-                            "missing call to action: / has no visible '%s' link to '%s'"
+                            "missing call to action: /services has no visible '%s' link to '%s'"
                             % (cta, cta_href),
                         )
                     else:
@@ -253,11 +253,11 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
                         ):
                             _add_fault(
                                 faults,
-                                "live entry / did not reach the visible request form at /services#request",
+                                "live entry /services did not reach the visible request form at /services#request",
                             )
                         else:
                             proofs.append(
-                                "PASS live entry /: the one call to action led to /services#request and the request form is visible"
+                                "PASS live entry /services: the one call to action led to /services#request and the request form is visible"
                             )
 
                 setup = _signup_setup(
