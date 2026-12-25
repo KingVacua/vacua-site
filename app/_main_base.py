@@ -161,6 +161,9 @@ def _install_access_log_filter() -> None:
 
 _install_access_log_filter()
 
+REQUEST_LOGGER_NAME = "site.request"
+request_logger = logging.getLogger(REQUEST_LOGGER_NAME)
+
 APP_LOG_FORMAT = "%(asctime)sZ %(levelname)s %(name)s %(message)s"
 APP_LOG_DATEFMT = "%Y-%m-%dT%H:%M:%S"
 
@@ -172,9 +175,15 @@ def configure_app_logging() -> None:
     and plain fields. No log line shows a setting value, a token or an email.
     """
     app_logger = logging.getLogger("app")
-    if not any(
-        getattr(handler, "_vacua_app_log", False) for handler in app_logger.handlers
-    ):
+    handler = next(
+        (
+            item
+            for item in app_logger.handlers
+            if getattr(item, "_vacua_app_log", False)
+        ),
+        None,
+    )
+    if handler is None:
         handler = logging.StreamHandler(sys.stderr)
         handler._vacua_app_log = True
         formatter = logging.Formatter(APP_LOG_FORMAT, datefmt=APP_LOG_DATEFMT)
@@ -184,6 +193,10 @@ def configure_app_logging() -> None:
         app_logger.addHandler(handler)
     if app_logger.level == logging.NOTSET or app_logger.level > logging.INFO:
         app_logger.setLevel(logging.INFO)
+    request_logger = logging.getLogger(REQUEST_LOGGER_NAME)
+    if handler not in request_logger.handlers:
+        request_logger.addHandler(handler)
+    request_logger.setLevel(logging.INFO)
 
 
 configure_app_logging()
@@ -217,7 +230,7 @@ class RequestLogMiddleware:
             await self.app(scope, receive, send_with_id)
         except Exception as error:
             elapsed = (time.perf_counter() - started) * 1000.0
-            logger.error(
+            request_logger.error(
                 "request id=%s method=%s path=%s status=500 duration_ms=%.1f error=%s",
                 request_id,
                 method,
@@ -233,9 +246,9 @@ class RequestLogMiddleware:
         )
         fields = (request_id, method, path, status, elapsed)
         if status >= 500 or elapsed >= 1000.0:
-            logger.warning(line, *fields)
+            request_logger.warning(line, *fields)
         else:
-            logger.info(line, *fields)
+            request_logger.info(line, *fields)
 
 
 @pass_context

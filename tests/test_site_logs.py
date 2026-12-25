@@ -38,6 +38,14 @@ def app_lines(caplog):
     ]
 
 
+def request_lines(caplog):
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "site.request"
+    ]
+
+
 def test_boot_log_names_state_and_never_a_value(site_env, caplog):
     with caplog.at_level(logging.INFO, logger="app"):
         with TestClient(main.app) as client:
@@ -53,12 +61,12 @@ def test_boot_log_names_state_and_never_a_value(site_env, caplog):
 
 
 def test_request_log_has_one_line_with_id_status_and_time(site_env, caplog):
-    with caplog.at_level(logging.INFO, logger="app"):
+    with caplog.at_level(logging.INFO, logger="site.request"):
         with TestClient(main.app) as client:
             store.ensure_table()
             answer = client.get("/universe")
     assert answer.status_code == 200
-    lines = [line for line in app_lines(caplog) if line.startswith("request ")]
+    lines = [line for line in request_lines(caplog) if line.startswith("request ")]
     assert len(lines) == 1, lines
     match = REQUEST_LINE.match(lines[0])
     assert match is not None, lines[0]
@@ -69,12 +77,12 @@ def test_request_log_has_one_line_with_id_status_and_time(site_env, caplog):
 def test_request_log_never_shows_a_token_key_or_email(site_env, caplog):
     secret = "status-key-SUPER-SECRET-0123456789"
     query_secret = "confirm-token-SUPER-SECRET-0123456789"
-    with caplog.at_level(logging.INFO, logger="app"):
+    with caplog.at_level(logging.INFO, logger="site.request"):
         with TestClient(main.app) as client:
             store.ensure_table()
             client.get("/status/" + secret)
             client.get("/confirm?token=" + query_secret)
-    lines = [line for line in app_lines(caplog) if line.startswith("request ")]
+    lines = [line for line in request_lines(caplog) if line.startswith("request ")]
     text = "\n".join(lines)
     assert secret not in text
     assert query_secret not in text

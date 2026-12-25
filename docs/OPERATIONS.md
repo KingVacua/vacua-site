@@ -429,8 +429,8 @@ logs show it with the uvicorn lines). Each line starts with a UTC time, a
 level and the logger name, then plain `name=value` fields:
 
 ```
-2026-12-25T20:10:00Z INFO app._main_base boot settings=ok database=ready owner=enabled base_url=set email=resend intake=off trusted_proxy=off
-2026-12-25T20:10:01Z INFO app._main_base request id=ab12cd-34ef56 method=GET path=/ status=200 duration_ms=4.2
+2026-12-25T20:10:00Z INFO app.main boot settings=ok database=ready owner=enabled base_url=set email=resend intake=off trusted_proxy=off
+2026-12-25T20:10:01Z INFO site.request request id=ab12cd-34ef56 method=GET path=/ status=200 duration_ms=4.2
 ```
 
 - The boot line is written when start-up finishes its setting and database
