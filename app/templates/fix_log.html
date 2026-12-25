@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set page_path = "/fix-log" %}
+{% block title %}Fix log — VacuaInterval{% endblock %}
+{% block description %}Paste one failed GitHub Actions log.{% endblock %}
+{% block content %}
+<h1>Broken build mail</h1>
+<section class="content-section">
+  <p>One failing run. $5 one time. I read it and reply in one business day.</p>
+  <p>I send an invoice before any charge. There is no charge if I cannot find the cause.</p>
+  <p>Price: $5 one time</p>
+  <p><a href="https://paypal.me/Jermontpowell">PayPal</a> <a href="https://cash.app/$Jermontpowell6">Cash App</a></p>
+  <p><a href="/fixes">See what a fix looks like</a></p>
+</section>
+<section class="content-section">
+  <form class="stack" method="post" action="/fix-log">
+    <label for="log">Paste the log</label>
+    <textarea id="log" name="log" rows="12" maxlength="20000" required></textarea>
+    <label for="email">Email (optional)</label>
+    <input id="email" name="email" type="email" maxlength="254" autocomplete="email">
+    <button type="submit">Send the log</button>
+  </form>
+</section>
+{% endblock %}
