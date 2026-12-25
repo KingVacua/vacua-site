@@ -323,11 +323,11 @@ def test_staleness_fails_when_a_fix_page_has_a_newer_date():
         "<p>Changed December 30, 2026.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 22), date(2026, 12, 22)
+        pages, date(2026, 12, 23), date(2026, 12, 23)
     )
 
     assert failures == [
-        "FAIL: /fix/flaky-timeout: content date 2026-12-30 is newer than Last updated 2026-12-22"
+        "FAIL: /fix/flaky-timeout: content date 2026-12-30 is newer than Last updated 2026-12-23"
     ], failures
 
 
@@ -338,12 +338,12 @@ def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
         "<p>Changed December 30, 2026.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 22), date(2026, 12, 22)
+        pages, date(2026, 12, 23), date(2026, 12, 23)
     )
 
     assert len(failures) == 1, failures
     assert failures[0] == (
-        "FAIL: /faq: content date 2026-12-30 is newer than Last updated 2026-12-22"
+        "FAIL: /faq: content date 2026-12-30 is newer than Last updated 2026-12-23"
     )
 
 
@@ -353,7 +353,7 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     status = truth_guard.run(
         out=lines.append,
         pages=pages,
-        shown_date=date(2026, 12, 22),
+        shown_date=date(2026, 12, 23),
         today=date(2027, 2, 10),
     )
 
@@ -362,7 +362,7 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     warnings = [line for line in lines if line.startswith("WARN: ")]
     assert warnings
     assert any(
-        "/faq" in line and "2026-12-22" in line and "45 days" in line
+        "/faq" in line and "2026-12-23" in line and "45 days" in line
         for line in warnings
     ), warnings
 
@@ -373,6 +373,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     for record in fix_pages.PAGES:
         pages["/fix/" + record["slug"]] = record
     pages["/fixes"] = fixes_data.INDEX
+    pages["/music"] = {"title": "Music — VacuaInterval", "description": "Music by .WannaApocalypse."}
     for record in fixes_data.FIXES:
         pages["/fixes/" + record["slug"]] = record
     for record in guides.GUIDES:

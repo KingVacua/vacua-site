@@ -463,5 +463,10 @@
     "word": "workflow",
     "route": "/fixes/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/music",
+    "reason": "The music page links to a Spotify track URL."
   }
 ]

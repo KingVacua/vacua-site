@@ -98,10 +98,10 @@ def test_visual_check_passes_on_clean_tree_and_saves_every_screenshot():
     assert "Traceback" not in combined
     lines = lines_of(answer)
     pass_lines = [line for line in lines if line.startswith("PASS ")]
-    assert len(pass_lines) == 135 + 1, (len(pass_lines), lines[-3:])
+    assert len(pass_lines) == 138 + 1, (len(pass_lines), lines[-3:])
     assert not any(line.startswith("FAIL") for line in lines), lines[-3:]
     assert lines[-1].startswith(
-        "PASS visual check: 45 pages at 3 widths (135 views), screenshots in build/visual."
+        "PASS visual check: 46 pages at 3 widths (138 views), screenshots in build/visual."
     ), lines[-1]
     for width in (320, 768, 1280):
         for route in ("/", "/services", "/fix/flaky-timeout", "/contact", "/privacy"):
@@ -149,7 +149,7 @@ def test_break_wide_block_fails_overflow_then_removing_it_passes(tmp_path):
     fixed_lines = lines_of(fixed)
     assert not any(line.startswith("FAIL") for line in fixed_lines), fixed_lines[-3:]
     assert any(line.startswith("PASS / at 320px:") for line in fixed_lines)
-    assert fixed_lines[-1].startswith("PASS visual check: 45 pages at 3 widths")
+    assert fixed_lines[-1].startswith("PASS visual check: 46 pages at 3 widths")
 
 
 def test_bad_flag_unit():
