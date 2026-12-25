@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 528" width="1600" height="528" role="img" aria-labelledby="logo-title">
+<title id="logo-title">VacuaInterval logo</title>
+<defs>
+  <radialGradient id="bg" cx="50%" cy="50%" r="78%">
+    <stop offset="0" stop-color="#1b1308"/>
+    <stop offset=".55" stop-color="#07080b"/>
+    <stop offset="1" stop-color="rgb(3,4,5)"/>
+  </radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#f9e7b0"/>
+    <stop offset=".3" stop-color="#e2b054"/>
+    <stop offset=".55" stop-color="#9d6724"/>
+    <stop offset=".8" stop-color="#f1cc7c"/>
+    <stop offset="1" stop-color="#b87b29"/>
+  </linearGradient>
+  <linearGradient id="gold2" x1="0" y1="1" x2="1" y2="0">
+    <stop offset="0" stop-color="#7d4f1a"/>
+    <stop offset=".5" stop-color="#f8e1a0"/>
+    <stop offset="1" stop-color="#c9913c"/>
+  </linearGradient>
+  <radialGradient id="core" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#f7d27f" stop-opacity=".45"/>
+    <stop offset=".6" stop-color="#b97825" stop-opacity=".12"/>
+    <stop offset="1" stop-color="black" stop-opacity="0"/>
+  </radialGradient>
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/>
+    <feBlend in="SourceGraphic" in2="b" mode="screen"/>
+  </filter>
+  <filter id="soft" x="-20%" y="-40%" width="140%" height="180%">
+    <feGaussianBlur stdDeviation="24"/>
+  </filter>
+  <pattern id="grid" width="96" height="96" patternUnits="userSpaceOnUse">
+    <path d="M 96 0 H 0 V 96" fill="none" stroke="#b98432" stroke-opacity=".15" stroke-width="1"/>
+  </pattern>
+</defs>
+<rect width="1600" height="528" fill="url(#bg)"/>
+<rect width="1600" height="528" fill="url(#grid)"/>
+<g filter="url(#soft)" opacity=".6">
+  <path d="M -50 380 C 170 240 280 500 510 380 S 1000 150 1260 260 s 200 20 400 -90" fill="none" stroke="#c97e22" stroke-width="48"/>
+  <path d="M 1120 -40 c 150 170 290 80 460 250" fill="none" stroke="#a35c14" stroke-width="38"/>
+  <path d="M -30 240 c 180 50 310 -70 490 -10" fill="none" stroke="#e0a23d" stroke-width="12"/>
+  <path d="M 610 470 c 190 -80 340 40 560 -70" fill="none" stroke="#edb75a" stroke-width="10"/>
+</g>
+<g fill="#f4cf7d">
+  <circle cx="120" cy="70" r="1.6" opacity=".6"/><circle cx="820" cy="58" r="1.4" opacity=".5"/>
+  <circle cx="960" cy="140" r="1.2" opacity=".5"/><circle cx="1430" cy="70" r="1.8" opacity=".6"/>
+  <circle cx="1300" cy="430" r="1.5" opacity=".5"/><circle cx="690" cy="450" r="1.5" opacity=".55"/>
+  <circle cx="220" cy="470" r="1.4" opacity=".45"/><circle cx="1510" cy="290" r="1.2" opacity=".55"/>
+</g>
+<ellipse cx="350" cy="305" rx="318" ry="242" fill="none" stroke="#c2903f" stroke-opacity=".22"/>
+<ellipse cx="350" cy="305" rx="282" ry="212" fill="none" stroke="#c2903f" stroke-opacity=".16"/>
+<ellipse cx="350" cy="310" rx="170" ry="160" fill="url(#core)"/>
+<g filter="url(#glow)">
+  <ellipse cx="350" cy="76" rx="150" ry="25" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M 350 34 l 7 15 l 15 2 l -11 11 l 3 15 l -14 -8 l -14 8 l 3 -15 l -11 -11 l 15 -2 z" fill="#fbe7b2"/>
+  <circle cx="218" cy="82" r="4" fill="#f9dc9a"/><circle cx="482" cy="82" r="4" fill="#f9dc9a"/>
+</g>
+<g filter="url(#glow)">
+  <g>
+    <path d="M 250 156 C 190 140 116 158 72 208 C 122 188 168 196 192 218 C 138 218 94 246 64 296 C 116 264 164 268 196 292 C 154 302 116 334 94 380 C 144 346 190 344 228 362 C 198 382 176 414 170 452 C 220 404 276 400 306 422 L 306 190 Z" fill="url(#gold2)" stroke="#e6b75b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 196 184 C 160 186 126 202 102 234 M 206 228 C 168 234 134 254 110 286 M 216 274 C 182 284 154 304 136 334 M 232 324 C 204 336 182 356 168 386" fill="none" stroke="#3a2308" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(700 0) scale(-1 1)">
+    <path d="M 250 156 C 190 140 116 158 72 208 C 122 188 168 196 192 218 C 138 218 94 246 64 296 C 116 264 164 268 196 292 C 154 302 116 334 94 380 C 144 346 190 344 228 362 C 198 382 176 414 170 452 C 220 404 276 400 306 422 L 306 190 Z" fill="url(#gold2)" stroke="#e6b75b" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M 196 184 C 160 186 126 202 102 234 M 206 228 C 168 234 134 254 110 286 M 216 274 C 182 284 154 304 136 334 M 232 324 C 204 336 182 356 168 386" fill="none" stroke="#3a2308" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</g>
+<g filter="url(#glow)">
+  <path d="M 350 100 C 312 128 268 148 212 152 C 214 252 244 368 350 480 C 456 368 486 252 488 152 C 432 148 388 128 350 100 Z" fill="#0a0a0c" stroke="url(#gold)" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M 350 122 C 318 142 282 156 236 160 C 240 246 266 346 350 448 C 434 346 460 246 464 160 C 418 156 382 142 350 122 Z" fill="none" stroke="#d6a145" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M 212 164 C 178 172 158 198 172 226 C 186 248 220 244 222 218 C 224 202 208 192 194 198 M 488 164 C 522 172 542 198 528 226 C 514 248 480 244 478 218 C 476 202 492 192 506 198" fill="none" stroke="url(#gold2)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 280 142 C 292 118 318 110 334 122 M 420 142 C 408 118 382 110 366 122 M 334 122 C 340 108 360 108 366 122" fill="none" stroke="url(#gold2)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="350" cy="305" r="98" fill="none" stroke="#c48a32" stroke-opacity=".34" stroke-width="2"/>
+  <circle cx="350" cy="305" r="72" fill="none" stroke="#c48a32" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="4 7"/>
+  <path d="M 272 305 a 78 78 0 0 1 156 0" fill="none" stroke="#e5b45a" stroke-opacity=".45" stroke-width="3" stroke-linecap="round"/>
+  <g fill="url(#gold)">
+    <rect x="318" y="250" width="9" height="126" rx="4.5"/>
+    <rect x="345.5" y="220" width="9" height="156" rx="4.5"/>
+    <rect x="373" y="250" width="9" height="126" rx="4.5"/>
+  </g>
+  <g fill="#fbe7b2">
+    <circle cx="322.5" cy="244" r="10"/><circle cx="350" cy="214" r="11"/><circle cx="377.5" cy="244" r="10"/>
+  </g>
+  <path d="M 300 392 h 100 M 350 392 v 38" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+  <g fill="url(#gold2)">
+    <rect x="258" y="162" width="3" height="20" rx="1.5"/><rect x="265" y="168" width="3" height="14" rx="1.5"/>
+    <rect x="272" y="154" width="3" height="28" rx="1.5"/><rect x="279" y="162" width="3" height="20" rx="1.5"/>
+    <rect x="286" y="150" width="3" height="32" rx="1.5"/><rect x="293" y="160" width="3" height="22" rx="1.5"/>
+    <rect x="300" y="166" width="3" height="16" rx="1.5"/>
+  </g>
+  <path d="M 402 160 l 34 -12 l 22 26 l -28 8 z M 414 174 l 18 20 M 428 158 l 6 26" fill="none" stroke="#e4b35a" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="none" stroke="#d6a145" stroke-opacity=".8" stroke-width="2" stroke-linecap="round">
+    <path d="M 306 406 l 16 12 v 16 M 350 432 v 20 M 394 406 l -16 12 v 16 M 324 448 h 52 M 286 390 l 12 10 M 414 390 l -12 10"/>
+  </g>
+  <g fill="#f6d58e">
+    <circle cx="286" cy="390" r="3"/><circle cx="414" cy="390" r="3"/><circle cx="324" cy="434" r="3"/>
+    <circle cx="376" cy="434" r="3"/><circle cx="306" cy="418" r="2.5"/><circle cx="394" cy="418" r="2.5"/>
+  </g>
+  <path d="M 350 458 l 9 11 l -9 13 l -9 -13 z" fill="#f9e1a4"/>
+</g>
+<text x="1090" y="268" text-anchor="middle" fill="url(#gold)" font-family="Georgia, 'Times New Roman', serif" font-size="96" letter-spacing="5" textLength="880" lengthAdjust="spacing">VACUAINTERVAL</text>
+<path d="M 662 314 h 426 M 1098 314 h 432" stroke="url(#gold)" stroke-width="2" fill="none"/>
+<path d="M 1094 302 l 12 12 l -12 12 l -12 -12 z" fill="#fbe7b2"/>
+<circle cx="682" cy="314" r="3" fill="#f6d58e"/><circle cx="1510" cy="314" r="3" fill="#f6d58e"/>
+<text x="1095" y="372" text-anchor="middle" fill="#e4b45e" font-family="Georgia, 'Times New Roman', serif" font-size="29" letter-spacing="4" textLength="560" lengthAdjust="spacing">It's a living world online</text>
+<text x="1095" y="434" text-anchor="middle" fill="#d9a94e" font-family="Georgia, 'Times New Roman', serif" font-size="29" letter-spacing="3">#VacuaInterval</text>
+</svg>

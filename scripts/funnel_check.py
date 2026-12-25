@@ -62,7 +62,7 @@ SENT_LINE = ""
 
 ENTRY_POINTS = (
     (
-        "/",
+        "/services",
         "Funnel Buyer One",
         "funnel-one@" + OWNED_DOMAIN,
         "https://" + OWNED_DOMAIN + "/funnel-one/app",

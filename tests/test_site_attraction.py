@@ -1,7 +1,8 @@
-"""Tests for the selling home page and versioned static asset URLs."""
+"""Tests for the under-construction home page and versioned static asset URLs."""
 from __future__ import annotations
 
 import re
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -21,39 +22,46 @@ def home(monkeypatch):
     return TestClient(main.app)
 
 
-def test_home_headline_says_what_the_visitor_gets(home):
+def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     html = home.get("/").text
 
-    assert CONTENT["home"]["headline_line_one"] == "GitHub Actions that keep working."
-    assert CONTENT["home"]["headline_line_two"] == "Fixed for you, watched every month."
-    assert "<h1>%s<br>%s</h1>" % (
-        CONTENT["home"]["headline_line_one"],
-        CONTENT["home"]["headline_line_two"],
-    ) in html
+    assert CONTENT["home"]["heading"] == "Under construction."
+    assert "<h1>Under construction.</h1>" in html
     assert html.count("<h1>") == 1
+    assert 'src="/static/logo.svg?v=' in html
+    assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
+    assert 'width="1600" height="528"' in html
+    assert 'loading="lazy"' in html and 'decoding="async"' in html
+    assert 'class="pricing"' not in html
+    assert CONTENT["pricing"]["price"] not in html
 
 
-def test_home_shows_the_price_plainly(home):
-    html = home.get("/").text
+def test_service_pages_show_the_price_plainly(home):
+    html = home.get("/services").text
 
     assert "$9.77 a month" in CONTENT["pricing"]["price"]
     assert CONTENT["pricing"]["price"] in html
     assert CONTENT["pricing"]["note"] == "Cancel any time."
-    assert "Cancel any time." in html
+    assert CONTENT["pricing"]["note"] in html
     assert 'class="price"' in html
 
 
-def test_home_repeats_one_clear_call_to_action_top_and_bottom(home):
+def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
     html = home.get("/").text
-    link = '<a class="button" href="/services#request">Request a scan</a>'
+    link = '<a class="button" href="/services">%s</a>' % (
+        CONTENT["home"]["services_link"]
+    )
 
+    assert CONTENT["home"]["services_link"] == "See the service pages"
+    assert html.count(link) == 1
+    assert html.count('class="button"') == 1
+    assert 'href="/checks"' in html
+    services = home.get("/services").text
+    cta = '<a class="button" href="%s">%s</a>' % (
+        CONTENT["pricing"]["cta_href"], CONTENT["pricing"]["cta"]
+    )
     assert CONTENT["pricing"]["cta"] == "Request a scan"
-    assert html.count(link) == 2
-    first = html.index(link)
-    second = html.index(link, first + 1)
-    assert first < html.index(CONTENT["home"]["cards"][0]["heading"])
-    assert second > html.index(CONTENT["home"]["who"])
-    assert '<section class="join next-step">' in html
+    assert services.count(cta) >= 2
 
 
 def test_home_keeps_the_waitlist_form_and_status(home):

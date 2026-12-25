@@ -11,5 +11,6 @@
 - Keep public words in `app/content.py` and use `docs/CONTENT.md` to find them.
   Change a shared block once; do not copy a price, link or action into pages.
 - Keep secrets out of logs, answers, commits and chat. Never write a setting value.
+- Keep cash and game currency separate: follow `docs/WORLD.md`. Cash must never become game currency, game currency must never become cash, and areas unlock through play, not payment.
 - Update `docs/OPERATIONS.md` when a site job or setting changes.
 - Reassign or retire a temporary tool or branch when its job is done.

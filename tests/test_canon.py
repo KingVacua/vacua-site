@@ -41,29 +41,27 @@ def test_the_panel_is_hidden_without_a_file(monkeypatch, tmp_path):
     assert 'action="/join"' in answer.text
 
 
-def test_the_panel_shows_when_the_file_is_complete(monkeypatch, tmp_path):
+def test_the_panel_stays_hidden_on_the_under_construction_home(monkeypatch, tmp_path):
     monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
     monkeypatch.setattr(canon, "PANEL", write_panel(tmp_path))
     answer = page(monkeypatch)
-    assert "canon-panel" in answer.text
-    assert "Test Name" in answer.text
-    assert "walks to the door" in answer.text
-    assert CONTENT["home"]["canon"]["source_line"] in answer.text
-    assert CONTENT["home"]["canon"]["image_slot"] in answer.text
+    assert answer.status_code == 200
+    assert "canon-panel" not in answer.text
+    assert CONTENT["home"]["heading"] in answer.text
+    assert "Test Name" not in answer.text
+    assert "walks to the door" not in answer.text
     assert "characters/CHR-001.md" not in answer.text
     assert "KingVacua" not in answer.text
     assert "aaaaaaa" not in answer.text
     assert "github.com" not in answer.text
 
 
-def test_the_panel_shows_an_image_when_given(monkeypatch, tmp_path):
+def test_the_panel_reader_keeps_an_image_when_given(tmp_path):
     path = write_panel(tmp_path, image="/static/canon/name.png", image_alt="A doorway")
-    monkeypatch.setattr(canon, "CANON_DIR", tmp_path)
-    monkeypatch.setattr(canon, "PANEL", path)
-    answer = page(monkeypatch)
-    assert 'src="/static/canon/name.png"' in answer.text
-    assert 'alt="A doorway"' in answer.text
-    assert CONTENT["home"]["canon"]["image_slot"] not in answer.text
+    panel = canon.panel(path, root=tmp_path)
+    assert panel is not None
+    assert panel["image"] == "/static/canon/name.png"
+    assert panel["image_alt"] == "A doorway"
 
 
 def test_an_incomplete_file_is_hidden(monkeypatch, tmp_path):

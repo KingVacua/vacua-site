@@ -100,7 +100,7 @@ def test_live_passes_against_a_local_site(tmp_path):
     assert "Traceback" not in combined
     assert token not in combined
     lines = lines_of(answer)
-    assert any(line.startswith("PASS live entry /:") for line in lines), lines
+    assert any(line.startswith("PASS live entry /services:") for line in lines), lines
     assert any(line.startswith("PASS live signup:") for line in lines), lines
     assert any(line.startswith("PASS live removal link:") for line in lines), lines
     assert lines[-1].startswith("PASS funnel live:"), lines[-1]

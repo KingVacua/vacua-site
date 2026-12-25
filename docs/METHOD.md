@@ -27,6 +27,7 @@ A job is not done because code shipped. It is done when it is proved, written do
 | Wording on an existing public page | Yes, if it keeps one price and the truth guard passes | A new public promise or service |
 | Layout, links, navigation order and calls to action | Yes, if accessibility, phone and byte budgets pass | Removing a public page |
 | Price, discount, refund or payment path | No | Always |
+| Cash prices, game-currency earn rules and the boundary between them | No; may apply the rules in `docs/WORLD.md` | Always if cash buys something new or the boundary changes |
 | New setting, workflow or outside service | No | Always |
 | Bug fix inside one worker's files | Yes, with a test or check | A change to a security guard |
 | Branch and temporary tool cleanup | Yes, after merge and proof | Deleting unmerged work |
@@ -38,7 +39,7 @@ Each area has one worker, one place where it lives and one way to see whether it
 
 | Area | What good looks like | Where it lives now | Proof or measure | Worker |
 | --- | --- | --- | --- | --- |
-| Value proposition | A visitor sees the result, the buyer and the price on the first screen. | Home, services and pricing copy in `app/content.py` | Home and pricing checks pass | Offer Keeper |
+| Value proposition | A visitor sees where things stand and reaches the live offer in one click. | Under-construction home, services and pricing copy in `app/content.py` | Home, service and pricing checks pass | Offer Keeper |
 | Calls to action | One clear action repeats on every selling page and at the end of proof pages. | Shared pricing block, request form and link rows | Every selling page has the one price and button | Offer Keeper |
 | Navigation | A visitor reaches services, proof and contact in one or two clicks. | Shared header, footer and start strip | Public link check passes | Site Specification Keeper |
 | Technical performance | Pages are small, cached and compressed; no outside assets load. | GZip middleware, static cache headers, one stylesheet, one small script | Page budgets and load test pass | Signal Keeper |
@@ -48,9 +49,10 @@ Each area has one worker, one place where it lives and one way to see whether it
 | CMS | A person can find and edit any public word in one place, then prove it. | `app/content.py`, `docs/CONTENT.md`, shared templates | Content, words and truth checks pass | Site Specification Keeper |
 | Analytics and tracking | We know which pages and actions work without tracking people. | Server request log with no cookies, plus owner counts | Request log and owner counts are readable | Signal Keeper |
 | Trust and credibility | Claims match code; limits, sample work and contact path are plain. | Truth guard, limits page, sample report, security.txt | Truth and claim-backing checks pass | Trust Keeper |
-| Context mastery | Each page states what it is, who it is for and what happens next. | First-visit track, page intros, FAQ and guides | Content and freshness checks pass | Site Specification Keeper |
+| Context mastery | Each page states what it is, what is live and what happens next. | Under-construction notices, page intros, FAQ and guides | Content and freshness checks pass | Site Specification Keeper |
 | Images | Images help explain the offer, load late and have alt text and size. | Share preview and service flow image | Image size, alt and budget checks pass | Signal Keeper |
 | Community | People can join, leave and reach a person without an account. | Waitlist, removal link, contact page and email replies | Signup and contact checks pass | Offer Keeper |
+| World and economy | Avatars meet in shared areas; areas unlock through play; cash and game currency stay in separate loops. | `docs/WORLD.md`, future world code and catalogs; logo and under-construction home now | Economy boundary checks for each world change; home and logo checks now | World Keeper |
 | Customisation | The owner can change copy, theme and shared blocks without forking pages. | One content file, theme tokens, shared macros | One edit reaches every page that shares it | Site Specification Keeper |
 | Communication | Every request gets a plain reply and clear next step. | Request form, receipt mail, contact page and FAQ | Request and mail checks pass | Offer Keeper |
 | Connection | Pages link to the right proof, guide or fix in context. | Footer, link rows, fix library and guides | Public link check passes | Site Specification Keeper |

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main, security
+from app import assets, main, security
 
 ROOT = Path(__file__).resolve().parent.parent
 STYLE = ROOT / "app" / "static" / "style.css"
@@ -245,8 +245,8 @@ def test_every_error_and_result_area_has_role_and_live_setting():
     assert error_count > 0 and result_count > 0
 
 
-def test_canon_image_has_fixed_size_and_loads_lazily():
-    state = dict(all_pages())["page: canon panel"]
+def test_logo_image_has_fixed_size_and_loads_lazily():
+    state = dict(all_pages())["page: form"]
     images = nodes(state, "img")
     assert len(images) == 1
     image = images[0]
@@ -255,7 +255,7 @@ def test_canon_image_has_fixed_size_and_loads_lazily():
     width = image.attrs.get("width", "")
     height = image.attrs.get("height", "")
     assert width.isdigit() and height.isdigit(), image.attrs
-    assert int(width) * 9 == int(height) * 16, image.attrs
+    assert int(width) * 33 == int(height) * 100, image.attrs
 
 
 def resource_requests(html):
@@ -303,12 +303,12 @@ def test_first_screen_asks_for_one_extra_file_at_most():
         assert len(eager) == 2, (label, eager)
         assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), (label, eager)
         assert eager[1] == stylesheets[0], (label, eager)
-    stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: canon panel"])
+    stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: form"])
     assert_versioned_stylesheet(stylesheets)
     assert len(eager) == 2, eager
     assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), eager
     assert eager[1] == stylesheets[0], eager
-    assert lazy == ["/static/panel.png"]
+    assert lazy == [assets.asset_url("logo.svg")]
 
 
 def max_age(header):

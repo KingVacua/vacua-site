@@ -1,5 +1,7 @@
 """Tests for the landing page and the waitlist routes. No network, no database."""
 
+from html import unescape
+
 from fastapi.testclient import TestClient
 
 from app import main, store
@@ -40,12 +42,14 @@ def test_health_down_says_one_plain_line_without_internal_words(monkeypatch):
     assert "postgres" not in r.text.lower()
 
 
-def test_page_shows_the_promise(monkeypatch):
+def test_page_shows_under_construction_and_signup(monkeypatch):
     c, _ = client(monkeypatch)
     r = c.get("/")
     assert r.status_code == 200
-    assert CONTENT["home"]["headline_line_one"] in r.text
-    assert CONTENT["home"]["cards"][1]["heading"] in r.text
+    assert CONTENT["home"]["heading"] in r.text
+    assert 'src="/static/logo.svg?v=' in r.text
+    assert CONTENT["home"]["logo_alt"] in unescape(r.text)
+    assert 'href="/services"' in r.text
     assert 'action="/join"' in r.text
 
 

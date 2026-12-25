@@ -114,7 +114,7 @@ def test_funnel_check_passes_on_clean_tree():
     assert "Traceback" not in combined
     lines = lines_of(answer)
     for prefix in (
-        "PASS entry /:",
+        "PASS entry /services:",
         "PASS entry /sample-report:",
         "PASS entry /fix/actions-billing-limit:",
         "PASS empty fields:",

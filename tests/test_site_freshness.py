@@ -312,12 +312,14 @@ def test_sample_work_names_a_sample_repository_and_shows_pass_and_fail(client):
         assert item["status"] in html
 
 
-def test_faq_is_linked_from_the_footer_and_near_the_home_price(client):
+def test_faq_is_linked_from_the_footer_and_near_the_service_price(client):
     home = client.get("/").text
-    price_at = home.index(CONTENT["pricing"]["price"])
-    faq_at = home.index('href="/faq"')
-    cards_at = home.index(CONTENT["home"]["cards"][0]["heading"])
-    assert price_at < faq_at < cards_at
+    assert CONTENT["home"]["heading"] in home
+    assert CONTENT["pricing"]["price"] not in home
+    services = client.get("/services").text
+    price_at = services.index(CONTENT["pricing"]["price"])
+    faq_at = services.index('href="/faq"')
+    assert price_at < faq_at
     for path in main.PUBLIC_PAGES:
         html = client.get(path).text
         footer = html.split("<footer>", 1)[1]

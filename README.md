@@ -1,10 +1,12 @@
 # VacuaInterval site
 
-The public page for the VacuaInterval universe: the graphic novel and the co-op
-game, Unacceptable Online. It has one job: collect emails for the first pages and the
-first playtest.
+The public site for VacuaInterval. The main page is under construction and shows
+the official logo, a short notice, a link to the live service pages and the
+waitlist form. The service pages sell the GitHub Actions audit and repair
+service. The browser social world, avatars, areas and the boundary between cash
+and game currency are described in [docs/WORLD.md](docs/WORLD.md).
 
-No accounts and no payments yet. This is the first slice.
+No game accounts, avatars or game purchases yet. The service pages are live.
 
 ## Edit the words
 
