@@ -310,4 +310,4 @@ def test_pack_page_has_payment_links(client):
     assert "https://cash.app/$Jermontpowell6" in response.text
     assert "credit" not in response.text.lower()
     assert "debit" not in response.text.lower()
-    assert "cvv" not in answer.text.lower()
+    assert "cvv" not in response.text.lower()
