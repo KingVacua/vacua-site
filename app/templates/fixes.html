@@ -4,7 +4,7 @@
 {% else %}
   {% set page_path = "/fixes" %}
 {% endif %}
-{% block title %}{% if fixes_entry %}{{ fixes_entry.title }}{% else %}{{ fixes_index.title }}{% endif %}{% endblock %}
+{% block title %}{% if fixes_entry %}{{ fixes_entry.title }} — VacuaInterval{% else %}{{ fixes_index.title }}{% endif %}{% endblock %}
 {% block description %}{% if fixes_entry %}{{ fixes_entry.symptom }}{% else %}{{ fixes_index.description }}{% endif %}{% endblock %}
 {% block content %}
   {% if fixes_entry %}
