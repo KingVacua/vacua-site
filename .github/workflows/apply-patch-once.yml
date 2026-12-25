@@ -30,7 +30,7 @@ jobs:
             exit 0
           fi
           cat apply/parts/part[0-9][0-9] > /tmp/site.patch.xz.b64
-          echo "2d48a8d4d5fc66ffae159a5b275342798df3fbf67bba80d28bae98a87d0183af  /tmp/site.patch.xz.b64" | sha256sum -c -
+          echo "9b80fcedeeab689f31b39a920507aed8d632f568870062e850d3ebf04069cb03  /tmp/site.patch.xz.b64" | sha256sum -c -
           tr -d ' \n\r' < /tmp/site.patch.xz.b64 | base64 -d | xz -dc > /tmp/site.patch
           echo "886102a9d0743d25bb4ce2849faf43df91b37c75ee645fd4f2d9ff004f23ec97  /tmp/site.patch" | sha256sum -c -
           git apply --check /tmp/site.patch
