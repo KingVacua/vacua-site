@@ -41,6 +41,8 @@ PUBLIC_TITLES["/fixes"] = fixes_data.INDEX["title"]
 PUBLIC_DESCRIPTIONS["/fixes"] = fixes_data.INDEX["description"]
 PUBLIC_TITLES["/music"] = "Music — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/music"] = "Music by .WannaApocalypse."
+PUBLIC_TITLES["/fix-log"] = "Fix log — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed GitHub Actions log."
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
@@ -308,4 +310,4 @@ def test_pack_page_has_payment_links(client):
     assert "https://cash.app/$Jermontpowell6" in response.text
     assert "credit" not in response.text.lower()
     assert "debit" not in response.text.lower()
-    assert "cvv" not in response.text.lower()
+    assert "cvv" not in answer.text.lower()
