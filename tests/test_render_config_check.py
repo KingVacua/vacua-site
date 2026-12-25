@@ -224,14 +224,16 @@ def test_required_keys_match_the_site_start_command_and_health_path():
     assert start == "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     assert "app.main:app" in start
     main_source = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    assert "app = FastAPI(" in main_source
+    base_source = (ROOT / "app" / "_main_base.py").read_text(encoding="utf-8")
+    combined_source = main_source + base_source
+    assert "app = FastAPI(" in combined_source
     assert 'uvicorn app.main:app --host 0.0.0.0 --port $PORT' in (
         ROOT / "Dockerfile"
     ).read_text(encoding="utf-8")
 
     health_path = service["healthCheckPath"]
     assert health_path == "/healthz"
-    assert '@app.get("/healthz"' in main_source
+    assert '@app.get("/healthz"' in combined_source
 
     assert service["buildCommand"] == "pip install -r requirements.txt"
     assert (ROOT / "requirements.txt").is_file()

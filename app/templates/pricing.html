@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% set page_path = "/pricing" %}
+{% block title %}Pricing — VacuaInterval{% endblock %}
+{% block description %}The VacuaInterval audit price and what it covers.{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <p class="eyebrow">Pricing</p>
+  <h1>Pricing.</h1>
+  <p class="lede">The monthly audit price for one repository.</p>
+</div>
+<section class="content-section">
+  {% include "partials/pricing.html" %}
+</section>
+<section class="content-section">
+  <h2>What it includes</h2>
+  <p>Each month, the audit checks one repository and sends a report. Fixes are sent as small changes you review and accept.</p>
+</section>
+{% endblock %}

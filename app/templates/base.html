@@ -42,13 +42,13 @@
 </head>
 <body>
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
-{% include "partials/header.html" %}
+{% include "partials/header.html" %}{% if not noindex %}{% set sponsor = sponsor_slot("header") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}
 <main id="main" tabindex="-1">
 {% if not noindex and not home_page %}
 {{ start_strip() }}
 {% endif %}
 {% block content %}{% endblock %}
 </main>
-{% include "partials/footer.html" %}
+{% if not noindex %}{% set sponsor = sponsor_slot("footer") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}{% include "partials/footer.html" %}
 </body>
 </html>

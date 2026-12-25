@@ -43,6 +43,13 @@ PUBLIC_TITLES["/music"] = "Music — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/music"] = "Music by .WannaApocalypse."
 PUBLIC_TITLES["/fix-log"] = "Fix log — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed GitHub Actions log."
+PUBLIC_TITLES["/sponsor"] = "Sponsor spots — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/sponsor"] = (
+    "Sponsor spots on VacuaInterval public pages: one header spot and one footer spot. "
+    "No third-party ads and no tracking."
+)
+PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
