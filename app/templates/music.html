@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set page_path = "/music" %}
+{% block title %}Music — VacuaInterval{% endblock %}
+{% block description %}Music by .WannaApocalypse.{% endblock %}
+{% block content %}
+<h1>.WannaApocalypse.</h1>
+<section class="content-section">
+  {% for release in music %}
+  <h2>{{ release.title }}</h2>
+  <p>{{ release.kind }} · {{ release.release_date }}</p>
+  <p>{{ release.note }}</p>
+  <p><a href="{{ release.links['Spotify'] }}">Listen on Spotify</a></p>
+  {% endfor %}
+  <p>More releases will be listed here as they come out.</p>
+</section>
+{% endblock %}
