@@ -18,6 +18,7 @@ PAGE_CONTENT = {
     "/workforce": "workforce",
     "/services": "services",
     "/report": "report",
+    "/pack": "pack",
     "/checks": "checks",
     "/services/sample": "services_sample",
     "/sample-report": "sample_report",
@@ -272,3 +273,9 @@ def test_report_page_returns_200_with_one_time_price(client):
     assert answer.status_code == 200
     assert "$7.77 one time" in answer.text
     assert "$9.77" not in answer.text
+
+
+def test_pack_page_returns_ok_and_price(client):
+    response = client.get("/pack")
+    assert response.status_code == 200
+    assert "$5 one time" in response.text
