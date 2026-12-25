@@ -148,17 +148,31 @@ def _postgres_ready(url: str) -> tuple[bool, str]:
         with psycopg.connect(url, connect_timeout=10):
             pass
         return True, ""
-    except Exception:
-        return False, "the Postgres database named by DATABASE_URL did not answer"
+    except Exception as error:
+        return (
+            False,
+            "the Postgres database named by DATABASE_URL did not answer: %s"
+            % _plain(error, 160),
+        )
 
 
 class _Db:
-    """Small read/write helper for the temporary SQLite file or Postgres."""
+    """Small read/write helper for the temporary SQLite file or Postgres.
+
+    Every failed read or write is kept in ``errors`` as one plain fault line so
+    the funnel report shows the database error instead of hiding it.
+    """
 
     def __init__(self, mode: str, sqlite_path: Path | None, postgres_url: str):
         self.mode = mode
         self.sqlite_path = sqlite_path
         self.postgres_url = postgres_url
+        self.errors: list[str] = []
+
+    def _record_error(self, action: str, error: Exception) -> None:
+        line = "the database %s failed: %s" % (action, _plain(error, 200))
+        if line not in self.errors:
+            self.errors.append(line)
 
     def _sql(self, sql: str) -> str:
         if self.mode == "postgres":
@@ -182,7 +196,8 @@ class _Db:
                 return []
             with sqlite3.connect(str(self.sqlite_path)) as conn:
                 return list(conn.execute(sql, params).fetchall())
-        except Exception:
+        except Exception as error:
+            self._record_error("read", error)
             return []
 
     def count(self, sql: str, params: tuple = ()) -> int:
@@ -207,8 +222,8 @@ class _Db:
             elif self.sqlite_path is not None and self.sqlite_path.exists():
                 with sqlite3.connect(str(self.sqlite_path)) as conn:
                     conn.execute(sql, params)
-        except Exception:
-            pass
+        except Exception as error:
+            self._record_error("write", error)
 
 
 _ACTIVE_DB: _Db | None = None
@@ -488,7 +503,16 @@ def _check_mail(
     return ok
 
 
-def _emit_funnel(out, faults: list[str], proofs: list[str], entry_count: int, mode: str) -> int:
+def _emit_funnel(
+    out,
+    faults: list[str],
+    proofs: list[str],
+    entry_count: int,
+    mode: str,
+    db_errors: list[str] | tuple = (),
+) -> int:
+    for line in db_errors:
+        _add_fault(faults, str(line))
     if faults:
         for fault in faults:
             out("FAIL %s" % fault)
@@ -684,6 +708,7 @@ def _run_funnel(root: Path, out) -> int:
         base = "http://127.0.0.1:%d" % port
         env = _server_env(base, tmp, postgres_url if mode == "postgres" else "")
         proc = None
+        fatal = ""
         try:
             proc = visual_check._start_server(root, base, env, tmp)
             with sync_playwright() as playwright:
@@ -1298,7 +1323,6 @@ def _run_funnel(root: Path, out) -> int:
                     context.close()
                     browser.close()
 
-            return _emit_funnel(out, faults, proofs, len(entry_results), mode)
         except visual_check.VisualFailure as error:
             if mode == "postgres":
                 _add_fault(
@@ -1306,9 +1330,8 @@ def _run_funnel(root: Path, out) -> int:
                     "Postgres run not proven when DATABASE_URL is set: %s"
                     % _plain(error),
                 )
-                return _emit_funnel(out, faults, proofs, len(entry_results), mode)
-            out("FAIL funnel check: %s" % _plain(error))
-            return 1
+            else:
+                fatal = _plain(error)
         finally:
             visual_check._stop_server(proc)
             _cleanup_database(
@@ -1317,6 +1340,14 @@ def _run_funnel(root: Path, out) -> int:
                 + [SIGNUP_EMAIL, SHARED_EMAIL, "funnel-probe@" + OWNED_DOMAIN],
             )
             _ACTIVE_DB = None
+        if fatal:
+            out("FAIL funnel check: %s" % fatal)
+            for line in db.errors:
+                out("FAIL %s" % line)
+            return 1
+        return _emit_funnel(
+            out, faults, proofs, len(entry_results), mode, db.errors
+        )
 
 
 def run(out=print, root: Path | None = None) -> int:
