@@ -398,5 +398,70 @@
     "word": "workflow",
     "route": "/fixes",
     "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token",
+    "route": "/fixes/dead-model-id",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "Render",
+    "route": "/fixes/empty-table-regression",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fixes/empty-table-regression",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "commit",
+    "route": "/fixes/flaky-network-step",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token",
+    "route": "/fixes/missing-permission",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "workflow",
+    "route": "/fixes/missing-permission",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fixes/one-timeout-in-a-large-suite",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "branch",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "commit",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "pull request",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "workflow",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "The fix library lists failure titles that name these common terms."
   }
 ]

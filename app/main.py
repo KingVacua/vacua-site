@@ -218,7 +218,7 @@ PAGE_ROUTES = (
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
-) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -498,6 +498,7 @@ for _path, _template in PAGE_ROUTES:
     if _path == "/":
         continue
     _fix_slug = _path[len("/fix/"):] if _template == "fix_page.html" else ""
+    _fixes_slug = _path[len("/fixes/"):] if _template == "fixes.html" and _path != "/fixes" else ""
     _guide_slug = _path[len("/guides/"):] if _template == "guide.html" else ""
     app.add_api_route(
         _path,
@@ -506,21 +507,11 @@ for _path, _template in PAGE_ROUTES:
             "request" if _path in ("/services", "/report") else "",
             _fix_slug,
             _guide_slug,
+            _fixes_slug,
         ),
         methods=["GET"],
         response_class=HTMLResponse,
         name="page_" + _path.strip("/").replace("/", "_"),
-    )
-
-
-for _entry in fixes_data.FIXES:
-    _path = "/fixes/" + _entry["slug"]
-    app.add_api_route(
-        _path,
-        _page_view("fixes.html", "", "", "", _entry["slug"]),
-        methods=["GET"],
-        response_class=HTMLResponse,
-        name="page_fixes_" + _entry["slug"].replace("-", "_"),
     )
 
 

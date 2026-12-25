@@ -43,6 +43,10 @@ for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
     PUBLIC_DESCRIPTIONS[_path] = _record["description"]
+for _record in fixes_data.FIXES:
+    _path = "/fixes/" + _record["slug"]
+    PUBLIC_TITLES[_path] = _record["title"]
+    PUBLIC_DESCRIPTIONS[_path] = _record["symptom"]
 for _record in guides.GUIDES:
     _path = "/guides/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
