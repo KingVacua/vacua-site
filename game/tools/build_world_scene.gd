@@ -46,6 +46,7 @@ func _build() -> int:
 	_build_columns()
 	_build_lanterns()
 	_build_gate()
+	_build_houses()
 	_build_garden()
 	_build_pylons()
 	_build_residents()
@@ -109,6 +110,10 @@ func _gold_glow() -> StandardMaterial3D:
 
 func _teal_glow() -> StandardMaterial3D:
 	return _mat("teal_glow", Color(0.3, 0.88, 0.8), 0.2, 0.35, Color(0.22, 0.82, 0.78), 2.1)
+
+
+func _door_wood() -> StandardMaterial3D:
+	return _mat("door_wood", Color(0.24, 0.15, 0.09), 0.15, 0.7)
 
 
 func _add_environment() -> void:
@@ -430,15 +435,25 @@ func _build_gate() -> void:
 	_box(gate, "Lintel", Vector3(8.2, 0.72, 1.0), Vector3(0, 4.3, 0), _stone_mid(), Vector3.ZERO, "gate_lintel", true)
 	_box(gate, "LintelTrim", Vector3(8.4, 0.16, 1.14), Vector3(0, 4.72, 0), _gold(), Vector3.ZERO, "gate_trim", true)
 
-	var barrier_mat := _mat("barrier", Color(1.0, 0.72, 0.3, 0.24), 0.0, 0.2, Color(1.0, 0.68, 0.25), 1.3, true, true)
-	barrier_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var barrier := _box(gate, "Barrier", Vector3(4.8, 3.3, 0.16), Vector3(0, 1.7, 0), barrier_mat, Vector3.ZERO, "", false)
-	barrier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var leaf_mat := _door_wood()
+	for side in [-1.0, 1.0]:
+		var label := "L" if side < 0.0 else "R"
+		var hinge := Node3D.new()
+		hinge.name = "HingeLeft" if side < 0.0 else "HingeRight"
+		hinge.position = Vector3(side * 2.4, 0, 0)
+		gate.add_child(hinge)
+		var leaf_center_x := -float(side) * 1.16
+		_box(hinge, "Leaf" + label, Vector3(2.32, 3.7, 0.16), Vector3(leaf_center_x, 1.9, 0), leaf_mat, Vector3.ZERO, "gate_leaf", true)
+		_box(hinge, "BandTop" + label, Vector3(2.16, 0.16, 0.2), Vector3(leaf_center_x, 2.8, 0), _gold(), Vector3.ZERO, "gate_leaf_band", true)
+		_box(hinge, "BandBottom" + label, Vector3(2.16, 0.16, 0.2), Vector3(leaf_center_x, 1.0, 0), _gold(), Vector3.ZERO, "gate_leaf_band", true)
 
-	var barrier_body := StaticBody3D.new()
-	barrier_body.name = "BarrierBody"
-	gate.add_child(barrier_body)
-	_add_collision_box(barrier_body, "CollisionShape3D", Vector3(4.8, 3.4, 0.4), Vector3(0, 1.7, 0))
+	var doorway_body := StaticBody3D.new()
+	doorway_body.name = "DoorwayBody"
+	gate.add_child(doorway_body)
+	_add_collision_box(doorway_body, "CollisionShape3D", Vector3(4.8, 3.8, 0.34), Vector3(0, 1.9, 0))
+
+	var gate_lamp := _sphere(gate, "DoorLamp", 0.17, Vector3(0, 4.02, 0.62), _gold_glow(), 10, 5, "gate_lamp", false)
+	gate_lamp.material_override = _gold_glow()
 
 	var sign_label := Label3D.new()
 	sign_label.name = "Label"
@@ -450,6 +465,93 @@ func _build_gate() -> void:
 	sign_label.outline_size = 12
 	sign_label.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
 	gate.add_child(sign_label)
+
+
+func _build_houses() -> void:
+	_build_house("DawnHouse", "DawnHouseDoor", "dawn_house", "Dawn House", Vector3(-20.8, 0, 4.0), -1.0)
+	_build_house("DuskHouse", "DuskHouseDoor", "dusk_house", "Dusk House", Vector3(20.8, 0, 4.0), 1.0)
+
+
+func _build_house(house_name: String, door_name: String, door_id: String, display_name: String, pos: Vector3, plaza_sign: float) -> void:
+	var house := Node3D.new()
+	house.name = house_name
+	house.position = pos
+	_root.add_child(house)
+
+	# plaza_sign is -1 for the west house and +1 for the east house. The front
+	# wall faces the plaza and the room sits behind it in the same scene.
+	var front_x := -plaza_sign * 2.8
+	var back_x := plaza_sign * 2.8
+	var outward_x := -plaza_sign
+	var wall_mat := _stone_mid()
+	var trim_mat := _gold()
+	var floor_mat := _mat("house_floor", Color(0.1, 0.11, 0.14), 0.1, 0.85)
+	var window_mat := _mat("window_warm", Color(0.95, 0.68, 0.32), 0.0, 0.4, Color(1.0, 0.63, 0.25), 0.9)
+
+	_box(house, "Floor", Vector3(5.6, 0.03, 6.0), Vector3(0, 0.015, 0), floor_mat, Vector3.ZERO, "house_floor", false)
+	_box(house, "Path", Vector3(4.0, 0.03, 2.0), Vector3(-plaza_sign * 4.9, 0.03, 0), _stone_light(), Vector3.ZERO, "house_path", false)
+
+	_box(house, "FrontWallL", Vector3(0.25, 3.2, 2.25), Vector3(front_x, 1.6, 1.875), wall_mat, Vector3.ZERO, "house_wall_front", true)
+	_box(house, "FrontWallR", Vector3(0.25, 3.2, 2.25), Vector3(front_x, 1.6, -1.875), wall_mat, Vector3.ZERO, "house_wall_front", true)
+	_box(house, "DoorLintel", Vector3(0.25, 0.85, 1.5), Vector3(front_x, 2.775, 0), wall_mat, Vector3.ZERO, "house_lintel", true)
+	_box(house, "BackWall", Vector3(0.25, 3.2, 6.0), Vector3(back_x, 1.6, 0), wall_mat, Vector3.ZERO, "house_wall_back", true)
+	for side in [-1.0, 1.0]:
+		var label := "L" if side < 0.0 else "R"
+		_box(house, "SideWall" + label, Vector3(5.6, 3.2, 0.25), Vector3(0, 1.6, side * 3.0), wall_mat, Vector3.ZERO, "house_wall_side", true)
+	_add_collision_box(_terrain, "", Vector3(0.3, 3.2, 2.25), Vector3(pos.x + front_x, 1.6, pos.z + 1.875))
+	_add_collision_box(_terrain, "", Vector3(0.3, 3.2, 2.25), Vector3(pos.x + front_x, 1.6, pos.z - 1.875))
+	_add_collision_box(_terrain, "", Vector3(0.3, 3.2, 6.0), Vector3(pos.x + back_x, 1.6, pos.z))
+	_add_collision_box(_terrain, "", Vector3(5.6, 3.2, 0.3), Vector3(pos.x, 1.6, pos.z + 3.0))
+	_add_collision_box(_terrain, "", Vector3(5.6, 3.2, 0.3), Vector3(pos.x, 1.6, pos.z - 3.0))
+
+	_box(house, "Roof", Vector3(6.3, 0.22, 6.5), Vector3(0, 3.31, 0), _stone_dark(), Vector3.ZERO, "house_roof", true)
+	_box(house, "FrontTrim", Vector3(0.32, 0.14, 6.2), Vector3(front_x, 3.18, 0), trim_mat, Vector3.ZERO, "house_front_trim", true)
+	for side in [-1.0, 1.0]:
+		var label := "L" if side < 0.0 else "R"
+		_box(house, "Window" + label, Vector3(0.08, 1.0, 0.85), Vector3(front_x + outward_x * 0.14, 1.75, side * 1.875), window_mat, Vector3.ZERO, "house_window", false)
+	_box(house, "Bench", Vector3(0.7, 0.9, 2.4), Vector3(back_x - plaza_sign * 0.65, 0.55, 0), _stone_dark(), Vector3.ZERO, "house_bench", true)
+	_box(house, "InnerLamp", Vector3(0.08, 0.35, 0.7), Vector3(back_x + outward_x * 0.16, 2.2, 0), window_mat, Vector3.ZERO, "house_inner_lamp", false)
+
+	var door := Node3D.new()
+	door.name = door_name
+	door.position = Vector3(front_x, 0, 0)
+	door.rotation_degrees = Vector3(0, -plaza_sign * 90.0, 0)
+	door.set_script(load("res://scripts/door.gd"))
+	door.set("door_id", door_id)
+	door.set("display_name", display_name)
+	house.add_child(door)
+
+	_box(door, "FrameLeft", Vector3(0.14, 2.5, 0.3), Vector3(-0.79, 1.25, 0.06), trim_mat, Vector3.ZERO, "house_door_frame_side", true)
+	_box(door, "FrameRight", Vector3(0.14, 2.5, 0.3), Vector3(0.79, 1.25, 0.06), trim_mat, Vector3.ZERO, "house_door_frame_side", true)
+	_box(door, "FrameTop", Vector3(1.72, 0.16, 0.32), Vector3(0, 2.58, 0.06), trim_mat, Vector3.ZERO, "house_door_frame_top", true)
+
+	var hinge := Node3D.new()
+	hinge.name = "HingeLeft"
+	hinge.position = Vector3(-0.72, 0, 0)
+	door.add_child(hinge)
+	_box(hinge, "Leaf", Vector3(1.42, 2.4, 0.14), Vector3(0.71, 1.2, 0), _door_wood(), Vector3.ZERO, "house_leaf", true)
+	_box(hinge, "BandTop", Vector3(1.28, 0.14, 0.18), Vector3(0.71, 1.95, 0), trim_mat, Vector3.ZERO, "house_leaf_band", true)
+	_box(hinge, "BandBottom", Vector3(1.28, 0.14, 0.18), Vector3(0.71, 0.48, 0), trim_mat, Vector3.ZERO, "house_leaf_band", true)
+
+	var doorway_body := StaticBody3D.new()
+	doorway_body.name = "DoorwayBody"
+	door.add_child(doorway_body)
+	_add_collision_box(doorway_body, "CollisionShape3D", Vector3(1.5, 2.4, 0.22), Vector3(0, 1.2, 0))
+
+	var door_lamp := _sphere(door, "DoorLamp", 0.13, Vector3(0, 2.95, 0.24), _gold_glow(), 10, 5, "house_door_lamp", false)
+	door_lamp.material_override = _gold_glow()
+
+	var sign_label := Label3D.new()
+	sign_label.name = "Label"
+	sign_label.text = display_name.to_upper()
+	sign_label.position = Vector3(0, 3.36, 0.3)
+	sign_label.font_size = 44
+	sign_label.pixel_size = 0.005
+	sign_label.modulate = Color(1.0, 0.86, 0.56)
+	sign_label.outline_size = 10
+	sign_label.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
+	sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	door.add_child(sign_label)
 
 
 func _build_garden() -> void:

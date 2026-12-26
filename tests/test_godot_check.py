@@ -92,3 +92,17 @@ def test_script_error_markers_are_detected():
     assert godot_check._check_script_errors("Parse Error: nope") != ""
     assert godot_check._check_script_errors("ERROR: Failed to load script") != ""
     assert godot_check._check_script_errors("GODOT TESTS PASS (113)\n") == ""
+
+
+def test_static_checks_reject_scene_changing_door(monkeypatch, tmp_path):
+    import shutil
+
+    game_copy = tmp_path / "game"
+    shutil.copytree(godot_check.GAME_DIR, game_copy)
+    door = game_copy / "scripts" / "door.gd"
+    door.write_text(door.read_text(encoding="utf-8") + "\nfunc _leave() -> void:\n\tget_tree().change_scene_to_file(\"res://x\")\n", encoding="utf-8")
+    monkeypatch.setattr(godot_check, "GAME_DIR", game_copy)
+
+    failures, _checks = godot_check._static_checks()
+
+    assert any("doors must stay in one world with no loading screen" in line for line in failures)

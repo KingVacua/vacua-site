@@ -377,5 +377,13 @@ func toggle_accessory(item_id: String) -> Dictionary:
 	return {"ok": bool(equipped.get("ok", false)), "reason": str(equipped.get("reason", "")), "equipped": bool(equipped.get("ok", false))}
 
 
+func set_door_open(door_id: String, open: bool) -> Dictionary:
+	var result: Dictionary = state.set_door_open(door_id, open)
+	if bool(result.get("ok", false)):
+		save_state()
+		state_changed.emit()
+	return result
+
+
 func notify(text: String) -> void:
 	notice.emit(text)

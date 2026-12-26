@@ -123,6 +123,7 @@ func _test_save_shapes() -> void:
 	state.meet_resident("nia")
 	state.buy_item(WorldState.ITEM_HALO)
 	state.equip_item(WorldState.ITEM_HALO)
+	state.set_door_open("dawn_house", true)
 	var text := JSON.stringify(state.to_save_dict())
 	var parsed = JSON.parse_string(text)
 	var loaded := WorldState.from_save_dict(parsed)
@@ -130,19 +131,26 @@ func _test_save_shapes() -> void:
 	_check(loaded.activated_pylons.size() == 3, "save round trip keeps pylons")
 	_check(loaded.met_residents.size() == 2, "save round trip keeps residents")
 	_check(loaded.is_area_unlocked(WorldState.AREA_GARDENS), "save round trip keeps unlocked area")
+	_check(loaded.is_door_open(WorldState.DOOR_GATE), "save round trip keeps unlocked gate open")
+	_check(loaded.is_door_open("dawn_house") and not loaded.is_door_open("dusk_house"), "save round trip keeps each house door")
 	_check(loaded.owns_item(WorldState.ITEM_HALO), "save round trip keeps owned item")
 	_check(loaded.equipped_accessory == WorldState.ITEM_HALO, "save round trip keeps equipped item")
 	var before := loaded.sparks
 	_check(not bool(loaded.activate_pylon("dawn")["ok"]) and loaded.sparks == before, "loaded pylon stays idempotent")
+	_check(not bool(loaded.set_door_open("missing_door", true)["ok"]), "unknown door is refused")
 
-	var tampered = JSON.parse_string("{\"version\":1,\"sparks\":-50,\"activated_pylons\":[\"dawn\",\"fake\"],\"met_residents\":\"bad\",\"unlocked_areas\":[\"glass_gardens\"],\"owned_items\":[\"gilded_halo\",\"fake\"],\"equipped_accessory\":\"gilded_halo\"}")
+	var tampered = JSON.parse_string("{\"version\":1,\"sparks\":-50,\"activated_pylons\":[\"dawn\",\"fake\"],\"met_residents\":\"bad\",\"unlocked_areas\":[\"glass_gardens\"],\"open_doors\":[\"north_gate\",\"fake\"],\"owned_items\":[\"gilded_halo\",\"fake\"],\"equipped_accessory\":\"gilded_halo\"}")
 	var clean := WorldState.from_save_dict(tampered)
 	_check(clean.sparks == 0, "negative saved sparks clamp to zero")
 	_check(clean.activated_pylons == ["dawn"], "unknown saved pylon is dropped")
 	_check(clean.met_residents.is_empty(), "bad saved resident list is dropped")
 	_check(not clean.is_area_unlocked(WorldState.AREA_GARDENS), "save cannot unlock gardens without all pylons")
+	_check(clean.open_doors.is_empty(), "save cannot open the gate or unknown doors early")
+	_check(not bool(clean.set_door_open(WorldState.DOOR_GATE, true)["ok"]), "locked gate refuses door state change")
 	_check(WorldState.from_save_dict({"version": 99}).sparks == 0, "wrong save version resets safely")
 	_check(WorldState.from_save_dict("not a dictionary").sparks == 0, "bad save shape resets safely")
+	var legacy_open = {"version": 1, "sparks": 55, "activated_pylons": ["dawn", "noon", "dusk"]}
+	_check(WorldState.from_save_dict(legacy_open).is_door_open(WorldState.DOOR_GATE), "older unlocked save opens its gate")
 
 
 func _test_save_security() -> void:
@@ -154,6 +162,7 @@ func _test_save_security() -> void:
 	full.meet_resident("nia")
 	full.buy_item(WorldState.ITEM_HALO)
 	full.equip_item(WorldState.ITEM_HALO)
+	full.set_door_open("dawn_house", true)
 	full.record_character(Vector3(4.0, 0.1, -16.0), 1.2, 0.6)
 	full.play_seconds = 123.5
 	full.save_sequence = 7
@@ -164,6 +173,7 @@ func _test_save_security() -> void:
 	_check(is_equal_approx(loaded.character_yaw, 1.2), "save round trip keeps facing")
 	_check(absf(loaded.character_elevation - 0.6) < 0.01, "save round trip keeps camera angle")
 	_check(loaded.area_id() == WorldState.AREA_GARDENS, "save round trip keeps current area")
+	_check(loaded.is_door_open(WorldState.DOOR_GATE) and loaded.is_door_open("dawn_house"), "save round trip keeps open doors")
 	_check(absf(loaded.play_seconds - 123.5) < 0.01, "save round trip keeps play time")
 	_check(loaded.save_sequence == 7 and loaded.last_saved_unix == 1234567890, "save round trip keeps session record")
 	_check(loaded.ledger.size() == full.ledger.size(), "valid ledger is kept on load")
@@ -178,6 +188,7 @@ func _test_save_security() -> void:
 	var locked := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(teleport)))
 	_check(locked.character_position.z > -13.0, "save cannot place the character behind the locked gate")
 	_check(not locked.is_area_unlocked(WorldState.AREA_GARDENS), "save still keeps the gardens locked")
+	_check(not locked.is_door_open(WorldState.DOOR_GATE), "save cannot keep the gate open without its area")
 
 	var bounds = teleport.duplicate(true)
 	bounds["character"]["position"] = [200.0, 0.1, 0.0]
@@ -226,6 +237,7 @@ func _test_game_state_persistence() -> void:
 	GameState.meet_resident("ari")
 	GameState.buy_item(WorldState.ITEM_HALO)
 	GameState.toggle_accessory(WorldState.ITEM_HALO)
+	GameState.set_door_open("dawn_house", true)
 	GameState.record_character_state(Vector3(4.0, 0.1, -16.0), 1.25, 0.6)
 	_check(GameState.autosave_tick(3.1), "session autosave writes after the interval")
 	_check(FileAccess.file_exists(path), "game state writes a save file")
@@ -236,6 +248,7 @@ func _test_game_state_persistence() -> void:
 	_check(GameState.state.sparks == 40, "autoload load restores sparks")
 	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "autoload load restores gardens unlock")
 	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO, "autoload load restores equipped halo")
+	_check(GameState.state.is_door_open("dawn_house") and GameState.state.is_door_open(WorldState.DOOR_GATE), "autoload load restores door states")
 	_check(GameState.state.character_position.distance_to(Vector3(4.0, 0.1, -16.0)) < 0.05, "autoload load restores position")
 	_check(absf(GameState.state.character_yaw - 1.25) < 0.01, "autoload load restores facing")
 	_check(absf(GameState.state.character_elevation - 0.6) < 0.01, "autoload load restores camera angle")
@@ -367,7 +380,7 @@ func _test_scene_and_play() -> void:
 	_check(hud.help_panel != null and not hud.help_panel.visible, "help starts closed")
 
 	var interactables := get_tree().get_nodes_in_group("interactable")
-	_check(interactables.size() == 7, "world has three pylons, two residents, gate and tailor")
+	_check(interactables.size() == 9, "world has three pylons, two residents, gate, two house doors and tailor")
 
 	# Movement: push test input north and check the character moves.
 	var start: Vector3 = player.global_position
@@ -381,10 +394,10 @@ func _test_scene_and_play() -> void:
 
 	# Locked gate gives a plain notice and keeps its collider.
 	var gate := world.get_node("Gate")
-	var barrier := gate.get_node("Barrier") as MeshInstance3D
-	var barrier_shape := gate.get_node("BarrierBody/CollisionShape3D") as CollisionShape3D
-	_check(not gate.is_open() and barrier.visible, "gate starts locked and visible")
-	_check(not barrier_shape.disabled, "locked gate collider is active")
+	var gate_shape := gate.get_node("DoorwayBody/CollisionShape3D") as CollisionShape3D
+	var gate_left := gate.get_node("HingeLeft") as Node3D
+	_check(not gate.is_open() and absf(gate_left.rotation.y) < 0.01, "gate starts locked and closed")
+	_check(not gate_shape.disabled, "locked gate collider is active")
 	gate.interact(player)
 	_check(hud.toast_label.text.contains("sealed") or hud.toast_label.text.contains("pylons"), "locked gate explains the requirement")
 	player.global_position = Vector3(0, 0.1, -10.3)
@@ -416,9 +429,12 @@ func _test_scene_and_play() -> void:
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "scene unlocks Glass Gardens after three pylons")
-	_check(gate.is_open() and not barrier.visible, "gate opens and barrier hides")
-	_check(barrier_shape.disabled, "open gate disables its collider")
+	await _wait_frames(40)
+	_check(gate.is_open(), "gate opens when the gardens unlock")
+	_check(gate_shape.disabled, "open gate disables its collider")
+	_check(gate_left.rotation.y > 1.2, "gate doors swing open in the same scene")
 	_check(hud.objective_label.text.contains("Lumen Tailor"), "objective points to the tailor")
+	await _test_doors(player, world, hud)
 
 	# Residents.
 	var ari := world.get_node("ResidentAri")
@@ -476,6 +492,103 @@ func _test_scene_and_play() -> void:
 	_main = null
 	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
+
+
+func _wait_frames(count: int) -> void:
+	for _i in range(count):
+		await get_tree().physics_frame
+
+
+func _wait_process_frames(count: int) -> void:
+	for _i in range(count):
+		await get_tree().process_frame
+
+
+func _test_doors(player: Node3D, world: Node3D, _hud: Node) -> void:
+	# The unlocked gate can be closed and opened by the player.
+	var gate := world.get_node("Gate")
+	var gate_shape := gate.get_node("DoorwayBody/CollisionShape3D") as CollisionShape3D
+	var gate_left := gate.get_node("HingeLeft") as Node3D
+	player.global_position = Vector3(0, 0.1, -10.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	GameState.set_door_open(WorldState.DOOR_GATE, false)
+	_check(not gate.is_open(), "player can close the unlocked gate")
+	_check(gate.get_prompt() == "Open Glass Gardens gate", "closed gate offers to open again")
+	await _wait_frames(40)
+	_check(not gate_shape.disabled and absf(gate_left.rotation.y) < 0.05, "closed gate collider and leaves return")
+	gate.interact(player)
+	_check(gate.is_open(), "player can open the unlocked gate again")
+	await _wait_frames(40)
+	_check(gate_shape.disabled and gate_left.rotation.y > 1.2, "reopened gate clears the way")
+
+	# Dawn House door: blocks when closed, swings open, and lets the player walk in.
+	var dawn_door := world.get_node("DawnHouse/DawnHouseDoor")
+	var dawn_hinge := dawn_door.get_node("HingeLeft") as Node3D
+	var dawn_shape := dawn_door.get_node("DoorwayBody/CollisionShape3D") as CollisionShape3D
+	GameState.set_door_open("dawn_house", false)
+	await _wait_frames(2)
+	_check(not dawn_shape.disabled, "closed house door collider is active")
+	var blocked := await _probe_push(player, Vector3(-16.4, 0.1, 4.0), Vector2(-1, 0))
+	_check(blocked.x > -17.95 and blocked.x < -17.1 and absf(blocked.z - 4.0) < 0.3, "closed house door blocks the player")
+	player.global_position = Vector3(-16.5, 0.1, 4.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	player.refresh_interaction()
+	_check(player.get_current_prompt() == "Open Dawn House", "house door prompt appears in range")
+	player.try_interact()
+	await _wait_frames(2)
+	_check(GameState.state.is_door_open("dawn_house") and dawn_shape.disabled, "interacting opens the house door and clears its collider")
+	_check(player.get_current_prompt() == "Close Dawn House", "open house door offers to close")
+	await _wait_frames(40)
+	_check(dawn_door.open_fraction() >= 0.99 and dawn_hinge.rotation.y > 1.4, "house door leaf swings open")
+	_check(get_tree().get_first_node_in_group("world") == world and world.is_inside_tree(), "opening a door stays in the same world scene")
+	var entered := await _probe_push(player, Vector3(-16.4, 0.1, 4.0), Vector2(-1, 0), 44)
+	_check(entered.x < -18.5 and absf(entered.z - 4.0) < 0.6, "player walks through the open door into the room")
+
+	# A closed door waits for the player to step out of the doorway.
+	player.global_position = Vector3(-18.0, 0.1, 4.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	dawn_door.interact(player)
+	_check(not GameState.state.is_door_open("dawn_house"), "house door closes from the doorway")
+	await _wait_frames(40)
+	_check(dawn_shape.disabled, "closed door keeps its collider off while the player blocks it")
+	player.global_position = Vector3(-20.0, 0.1, 4.0)
+	player.velocity = Vector3.ZERO
+	await _wait_process_frames(3)
+	_check(not dawn_shape.disabled, "closed door collider returns after the doorway is clear")
+	await get_tree().physics_frame
+	player.refresh_interaction()
+	_check(player.get_current_prompt() == "Open Dawn House", "house door can be opened from inside")
+	player.try_interact()
+	await _wait_frames(40)
+	_check(GameState.state.is_door_open("dawn_house") and dawn_shape.disabled and dawn_hinge.rotation.y > 1.4, "inside door opens without a loading screen")
+
+	# Dusk House door works on the other side of the plaza.
+	var dusk_door := world.get_node("DuskHouse/DuskHouseDoor")
+	var dusk_hinge := dusk_door.get_node("HingeLeft") as Node3D
+	var dusk_shape := dusk_door.get_node("DoorwayBody/CollisionShape3D") as CollisionShape3D
+	GameState.set_door_open("dusk_house", false)
+	await _wait_frames(2)
+	player.global_position = Vector3(16.5, 0.1, 4.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	player.refresh_interaction()
+	_check(player.get_current_prompt() == "Open Dusk House", "second house door prompt appears in range")
+	player.try_interact()
+	await _wait_frames(40)
+	_check(GameState.state.is_door_open("dusk_house") and dusk_shape.disabled and dusk_hinge.rotation.y > 1.4, "second house door opens and swings")
+
+	# Door lamps follow the same day and night cycle as the world.
+	world.set_cycle_time(0.0)
+	await _wait_process_frames(2)
+	var day_lamp := float(dawn_door.lamp_energy())
+	world.set_cycle_time(world.DAY_SECONDS + world.DUSK_SECONDS + 5.0)
+	await _wait_process_frames(2)
+	var night_lamp := float(dawn_door.lamp_energy())
+	_check(day_lamp > 0.0 and night_lamp > day_lamp * 2.0, "door lamp brightens with the night")
+	world.set_cycle_time(world.DEFAULT_START_TIME)
 
 
 func _test_day_night(world: Node, sun: DirectionalLight3D) -> void:
@@ -629,13 +742,13 @@ func _test_world_solids(player: Node3D, world: Node3D) -> void:
 	_check(hit.z > 5.72 and hit.z < 6.1, "resident blocks the player")
 
 	# Only the intended play objects are interactable.
-	var expected := ["Gate", "PylonDawn", "PylonDusk", "PylonNoon", "ResidentAri", "ResidentNia", "TailorKiosk"]
+	var expected := ["DawnHouseDoor", "DuskHouseDoor", "Gate", "PylonDawn", "PylonDusk", "PylonNoon", "ResidentAri", "ResidentNia", "TailorKiosk"]
 	expected.sort()
 	var found: Array = []
 	for node in get_tree().get_nodes_in_group("interactable"):
 		found.append(str(node.name))
 	found.sort()
-	_check(found == expected, "only the seven play objects are interactable")
+	_check(found == expected, "only the nine play objects are interactable")
 	for path in ["Beacon", "ColumnBases", "LanternPosts", "Spire0", "GlassGardens/GlassTree"]:
 		var node := world.get_node_or_null(path)
 		_check(node != null and not node.is_in_group("interactable") and not node.has_method("interact"), "noninteractive part cannot be used: " + path)
