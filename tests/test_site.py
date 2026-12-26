@@ -100,7 +100,7 @@ def assert_shared_frame(html: str) -> None:
     assert re.search(r'href="/static/style\.css\?v=[0-9a-f]{6}"', html)
     assert 'class="skip" href="#main"' in html
     assert '<header class="site-header">' in html
-    assert '<main id="main" tabindex="-1">' in html
+    assert re.search(r'<main id="main" tabindex="-1"(?: class="game-frame")?>', html)
     assert "<footer>" in html
     assert html.count("<header") == 1
     assert html.count("<footer>") == 1
