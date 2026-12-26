@@ -19,7 +19,16 @@ EMAIL = "reader@example.com"
 def wire(monkeypatch, begin_status="new", confirm_status="ok"):
     calls = {"begin": [], "confirm": [], "forget": [], "mail": []}
 
-    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True, address=""):
+    def fake_begin(
+        email,
+        token_hash="",
+        expires_at=None,
+        source="landing",
+        verified=True,
+        address="",
+        found_via="",
+        age=0,
+    ):
         calls["begin"].append(
             {
                 "email": email,
@@ -27,6 +36,8 @@ def wire(monkeypatch, begin_status="new", confirm_status="ok"):
                 "expires": expires_at,
                 "source": source,
                 "verified": verified,
+                "found_via": found_via,
+                "age": age,
             }
         )
         return begin_status

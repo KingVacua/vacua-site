@@ -152,8 +152,9 @@ checks these rules on every public page state, form answer and the owner page.
   the same. Over 5 requests per email or per client address in 10 minutes, a
   body over 2048 bytes, more than 10 stored requests per address or email, or
   100 stored requests in total is refused with a plain line.
-- `POST /join` — checks the email, saves it **unconfirmed**, and sends one mail
-  with one signed link.
+- `POST /join` — checks the email, the "how did you find the site" choice, the
+  age from 1 to 120, and the human check; saves one **unconfirmed** row with
+  those answers; and sends one mail with one signed link.
 - `GET /confirm?token=…` — checks the link and marks the address confirmed.
 - `GET /leave?token=…` — removes that address and shows "You are off the list." A bad or used link shows "That link is not valid." and changes nothing.
 - `GET /healthz` — answers 200 with `ok` when the app is up and the database
@@ -165,16 +166,18 @@ checks these rules on every public page state, form answer and the owner page.
 Security protections and where to change each limit are in
 [docs/SECURITY.md](docs/SECURITY.md).
 
-One waitlist table: `waitlist(id, email unique, source, created_at, confirmed_at,
-token_hash, token_expires_at, token_sent_at)`. The app makes it on first use,
-adds missing columns to an older table, and gives older rows an id. It also
+One waitlist table: `waitlist(id, email unique, source, found_via, age, created_at,
+confirmed_at, token_hash, token_expires_at, token_sent_at)`. The join form asks
+how the visitor found the site, their age, and a click-to-confirm "I am human"
+check. The app makes the table on first use, adds missing columns to an older
+table, and gives older rows an id. It also
 makes small tables for signup attempts, removal tokens, service requests,
 request attempts, address attempts, form refusals, mail sends and confirmation
 mail sends. Waitlist and service request rows store the client address used for
 stored-count caps.
 
 Each public form keeps its own hourly and daily post count for each client
-address in the database. A simple person question and a signed form-open time
+address in the database. A person check and a signed form-open time
 mark doubtful posts unverified and send no mail. The app also caps mails per
 hour. The owner page shows plain counts of refused posts and unverified
 entries, and notes `mail not sent` when the cap stops a mail.

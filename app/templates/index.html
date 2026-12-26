@@ -26,13 +26,24 @@
 {% endif %}
 <label for="email">{{ content.home.signup.email_label }}</label>
 <p class="hint" id="email-hint">{{ content.home.signup.email_hint }}</p>
-<div class="row">
 <input id="email" name="email" type="email" required maxlength="254" autocomplete="email" aria-describedby="email-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "bad" %} aria-invalid="true"{% endif %}>
-<button type="submit">{{ content.home.signup.button }}</button>
+<label for="found-via">{{ content.home.signup.found_label }}</label>
+<p class="hint" id="found-hint">{{ content.home.signup.found_hint }}</p>
+<select id="found-via" name="found_via" required aria-describedby="found-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "found" %} aria-invalid="true"{% endif %}>
+<option value="" disabled selected>Pick one</option>
+{% for option in content.home.signup.found_options %}
+<option value="{{ option }}">{{ option }}</option>
+{% endfor %}
+</select>
+<label for="age">{{ content.home.signup.age_label }}</label>
+<p class="hint" id="age-hint">{{ content.home.signup.age_hint }}</p>
+<input id="age" name="age" type="number" required min="1" max="120" step="1" inputmode="numeric" autocomplete="off" aria-describedby="age-hint{% if error in content.home.errors %} signup-error{% endif %}"{% if error == "age" %} aria-invalid="true"{% endif %}>
+<div class="check-row">
+<input id="person-check" name="person_check" type="checkbox" value="yes" required aria-describedby="person-check-hint{% if error in content.home.errors %} signup-error{% endif %}">
+<label for="person-check">{{ content.home.signup.person_check }}</label>
 </div>
-<label for="person-check">{{ content.forms.person_check }}</label>
 <p class="hint" id="person-check-hint">{{ content.home.signup.person_check_hint }}</p>
-<input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off" aria-describedby="person-check-hint">
+<button type="submit">{{ content.home.signup.button }}</button>
 <p class="form-message" id="signup-message" role="status" aria-live="polite" aria-atomic="true"></p>
 </form>
 {% endif %}

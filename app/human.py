@@ -1,6 +1,6 @@
 """Simple person check for the two public forms.
 
-Each form carries one signed open time and one question. A post without a
+Each form carries one signed open time and one answer. A post without a
 good answer, or one sent too soon after the form opened, is doubtful. The
 caller keeps a doubtful entry, marks it unverified, and sends no mail.
 """
@@ -18,6 +18,9 @@ from app import limits, store, tokens
 
 PURPOSE = "form"
 ANSWER = "blue"
+SCOPE_ANSWERS = {
+    "waitlist": frozenset({"yes", "on", "true", "blue"}),
+}
 MAX_SCOPE_LENGTH = 32
 SCOPE_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 MAX_FORM_TOKEN_LENGTH = 4096
@@ -142,7 +145,8 @@ def is_human(scope: str, form) -> bool:
     if not isinstance(answer, str) or len(answer) > MAX_ANSWER_LENGTH:
         logger.warning("form check failed: bad answer")
         return False
-    if answer.strip().lower() != ANSWER:
+    allowed = SCOPE_ANSWERS.get(scope, frozenset({ANSWER}))
+    if answer.strip().lower() not in allowed:
         logger.warning("form check failed: bad answer")
         return False
     opened = _opened_at(raw_token, scope)

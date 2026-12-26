@@ -963,7 +963,9 @@ def _run_funnel(root: Path, out) -> int:
                     removal_href = ""
                     try:
                         page.fill('#signup input[name="email"]', SIGNUP_EMAIL)
-                        page.fill('#signup input[name="person_check"]', PERSON_ANSWER)
+                        page.select_option('#signup select[name="found_via"]', "Search engine")
+                        page.fill('#signup input[name="age"]', "30")
+                        page.check('#signup input[name="person_check"]')
                         time.sleep(2.3)
                         signup_start = time.perf_counter()
                         with page.expect_navigation(wait_until="load", timeout=20000) as signup_nav:

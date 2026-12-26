@@ -104,7 +104,9 @@ def _signup_setup(
     try:
         _navigate(page, base, "/", faults)
         page.fill('#signup input[name="email"]', test_address)
-        page.fill('#signup input[name="person_check"]', PERSON_ANSWER)
+        page.select_option('#signup select[name="found_via"]', "Search engine")
+        page.fill('#signup input[name="age"]', "30")
+        page.check('#signup input[name="person_check"]')
         time.sleep(2.4)
         start = time.perf_counter()
         with page.expect_navigation(wait_until="load", timeout=20000) as nav:

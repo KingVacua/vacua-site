@@ -8,6 +8,12 @@ from app.content import CONTENT
 SIGNUP_LIMIT = 5
 SIGNUP_WINDOW_SECONDS = 10 * 60
 
+# Signup answers: how the visitor found the site and their age.
+FOUND_OPTIONS = CONTENT["home"]["signup"]["found_options"]
+FOUND_MAX_LENGTH = 80
+SIGNUP_AGE_MIN = 1
+SIGNUP_AGE_MAX = 120
+
 # One signup POST body may be this many bytes.
 MAX_SIGNUP_BODY_BYTES = 4096
 

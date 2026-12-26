@@ -998,7 +998,15 @@ def test_filtering_exports_and_owner_page_with_two_people_and_extra_tables(tmp_p
     waitlist = store.owner_waitlist(100)
     assert {row["email"] for row in waitlist} == {email_a, email_b}
     for row in waitlist:
-        assert set(row) == {"email", "date", "confirmed", "verified", "mail_status"}
+        assert set(row) == {
+            "email",
+            "date",
+            "confirmed",
+            "verified",
+            "mail_status",
+            "found_via",
+            "age",
+        }
         assert leaver not in str(row)
         assert request_email_a not in str(row)
         assert request_email_b not in str(row)
