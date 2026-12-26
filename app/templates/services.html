@@ -37,6 +37,6 @@
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
   {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
   <p><a href="/report">One-time report</a> &middot; <a href="/checks">See what I check</a> &middot; <a href="/limits">{{ content.services.limits_link }}</a></p>
-  <p><a href="/fix-log">Broken build mail ($5 one time)</a></p>
+  <p><a href="/fix-log">Broken build mail ({{ content.pricing.fix_log }})</a></p>
   {{ cta_link() }}
 {% endblock %}

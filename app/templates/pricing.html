@@ -9,7 +9,16 @@
   <p class="lede">The monthly audit price for one repository.</p>
 </div>
 <section class="content-section">
+  <h2>Audit and repair</h2>
   {% include "partials/pricing.html" %}
+</section>
+<section class="content-section">
+  <h2>Other prices</h2>
+  <ul class="plain-list">
+    <li><strong>One-off report:</strong> {{ content.pricing.one_time }}</li>
+    <li><strong>Guide pack:</strong> {{ content.pricing.pack }}</li>
+    <li><strong>Broken build mail:</strong> {{ content.pricing.fix_log }}</li>
+  </ul>
 </section>
 <section class="content-section">
   <h2>What it includes</h2>
