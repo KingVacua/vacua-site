@@ -62,7 +62,7 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     loader = client.get("/game/play/")
     assert loader.status_code == 200
     assert loader.headers["content-type"].startswith("text/html")
-    assert "<title>Unacceptable Online — Loading</title>" in loader.text
+    assert "<title>Unacceptable Online — Loading — VacuaInterval</title>" in loader.text
     assert "browser loading page" in loader.text
     assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
     assert "wasm-unsafe-eval" not in loader.headers["content-security-policy"]

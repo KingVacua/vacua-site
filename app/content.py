@@ -143,7 +143,7 @@ CONTENT = {
         "link": "Join the list for news",
     },
     "game_loader": {
-        "title": "Unacceptable Online — Loading",
+        "title": "Unacceptable Online — Loading — VacuaInterval",
         "description": "The browser loading page for Unacceptable Online. Join the list for news.",
         "eyebrow": "Unacceptable Online",
         "heading": "The game is being rebuilt.",
