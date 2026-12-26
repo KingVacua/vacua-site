@@ -6,7 +6,7 @@ import copy
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import fixes_data, fix_pages, guides, main
 from app.content import CONTENT
 
 
@@ -64,3 +64,42 @@ def test_pricing_page_takes_all_prices_from_the_content_source(client, monkeypat
 def test_pricing_page_is_listed_in_sitemap_and_llms(client):
     assert "/pricing</loc>" in client.get("/sitemap.xml").text
     assert "(/pricing)" in client.get("/llms.txt").text
+
+
+def test_pricing_page_lists_each_service_with_features_and_next_step(client):
+    html = client.get("/pricing").text
+
+    assert CONTENT["service_catalog"]["heading"] in html
+    assert CONTENT["service_catalog"]["lead"] in html
+    for item in CONTENT["service_catalog"]["items"]:
+        assert item["name"] in html, item["name"]
+        assert item["summary"] in html, item["name"]
+        assert CONTENT["pricing"][item["price_key"]] in html, item["name"]
+        assert 'href="%s"' % item["link"] in html, item["name"]
+        assert item["link_label"] in html, item["name"]
+        for trait in item["traits"]:
+            assert trait in html, trait
+    assert CONTENT["pricing"]["note"] in html
+
+
+def test_footer_links_to_pricing_and_the_guides_link_goes_to_guides(client):
+    for path in ("/", "/services", "/guides", "/fixes", "/pricing"):
+        footer = client.get(path).text.split("<footer>", 1)[1]
+        assert 'href="/pricing">Pricing</a>' in footer, path
+        assert 'href="/guides">Guides</a>' in footer, path
+        assert 'href="/checks">Guides</a>' not in footer, path
+
+
+def test_guides_and_fix_pages_offer_the_scan_and_show_pricing(client):
+    paths = ["/guides", "/fixes", "/fix"]
+    paths += ["/guides/" + guide["slug"] for guide in guides.GUIDES]
+    paths += ["/fixes/" + fix["slug"] for fix in fixes_data.FIXES]
+    paths += ["/fix/" + fix["slug"] for fix in fix_pages.PAGES]
+    link = '<a class="button" href="%s">%s</a>' % (
+        CONTENT["pricing"]["cta_href"], CONTENT["pricing"]["cta"]
+    )
+
+    for path in paths:
+        html = client.get(path).text
+        assert link in html, path
+        assert 'href="/pricing"' in html, path

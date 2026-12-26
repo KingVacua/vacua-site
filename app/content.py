@@ -44,6 +44,61 @@ CONTENT = {
         "cta": "Request a scan",
         "cta_href": "/services#request",
     },
+    "service_catalog": {
+        "lede": "Plain prices for each service. Pick the smallest one that fits.",
+        "heading": "Services and features.",
+        "lead": "A plain price and a clear next step for each service.",
+        "items": (
+            {
+                "name": "Monthly audit and repair",
+                "price_key": "price",
+                "summary": "One repository, scanned each month. Fixes arrive as small changes you review and accept.",
+                "traits": (
+                    "One repository",
+                    "Six checks each month",
+                    "Small changes you review and accept",
+                ),
+                "link": "/services#request",
+                "link_label": "Request a scan",
+            },
+            {
+                "name": "One-off report",
+                "price_key": "one_time",
+                "summary": "One repository, one scan, one written report.",
+                "traits": (
+                    "One repository",
+                    "A written report with the smallest fix for each finding",
+                    "Pay once",
+                ),
+                "link": "/report",
+                "link_label": "Order a report",
+            },
+            {
+                "name": "Guide pack",
+                "price_key": "pack",
+                "summary": "A small pack of guides and ready-to-copy files.",
+                "traits": (
+                    "Plain guides",
+                    "Ready-to-copy files",
+                    "Sent by email",
+                ),
+                "link": "/pack",
+                "link_label": "Get the pack",
+            },
+            {
+                "name": "Broken build mail",
+                "price_key": "fix_log",
+                "summary": "Paste one failed log. Get a plain reply in one business day.",
+                "traits": (
+                    "One failing run",
+                    "Reply in one business day",
+                    "No charge when the cause is not found",
+                ),
+                "link": "/fix-log",
+                "link_label": "Send a log",
+            },
+        ),
+    },
     "first_visit": {
         "strip": {
             "label": "Start here",

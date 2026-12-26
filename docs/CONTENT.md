@@ -11,6 +11,7 @@ All public words live in `app/content.py`. This is the site's simple content sys
 | Start strip | `first_visit.strip` | `partials/blocks.html` |
 | Services and request form | `services` | `services.html` |
 | Pricing block | `pricing` | `partials/pricing.html` |
+| Service features on the pricing page | `service_catalog` | `pricing.html` |
 | Sample report | `sample_report` | `sample_report.html` |
 | What a customer gets | `sample_work` | `sample_work.html` |
 | Sample monthly report | `services_sample` | `services_sample.html` |
