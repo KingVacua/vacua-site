@@ -1,0 +1,42 @@
+name: apply logo patch
+
+on:
+  push:
+    branches: [staging/logo-theme]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-logo-patch
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Apply the logo patch and push site-logo-theme
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cat apply/part00 apply/part01 apply/part02 apply/part03 apply/part04 > /tmp/logo.patch.xz.b64
+          echo "e19caf4ce2cee88b5b751d6c232ec3daace54c6d7b4f74853465afe015bb8dff  /tmp/logo.patch.xz.b64" | sha256sum -c -
+          tr -d ' \n\r' < /tmp/logo.patch.xz.b64 | base64 -d | xz -dc > /tmp/logo.patch
+          echo "e7282aebd4eca5a6bb87ba5ab0b89d900b1bb41e5c5013e8d6a7382159207557  /tmp/logo.patch" | sha256sum -c -
+          git apply --check /tmp/logo.patch
+          git apply --index /tmp/logo.patch
+          rm -rf apply .github/workflows/apply-logo-patch.yml
+          git config user.name "KingVacua"
+          git config user.email "powellmonty13@gmail.com"
+          git add -A
+          git commit -q -m "Add clickable Unacceptable Online logo and themed page frames"
+          git config --local http.https://github.com/.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git push --quiet origin "HEAD:refs/heads/site-logo-theme"
+          git config --local --unset http.https://github.com/.extraheader
