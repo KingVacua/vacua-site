@@ -161,8 +161,8 @@ def test_break_wrong_person_check_answer_fails_request(tmp_path):
     repo = copy_repo(tmp_path)
     edit(
         repo / "app" / "human.py",
-        "    if answer.strip().lower() != ANSWER:\n",
-        "    if answer.strip().lower() != ANSWER or scope == \"request\":\n",
+        "    allowed = SCOPE_ANSWERS.get(scope, frozenset({ANSWER}))\n",
+        "    allowed = SCOPE_ANSWERS[scope] if scope in SCOPE_ANSWERS else frozenset()\n",
     )
 
     answer = run_rehearsal(repo, local_only_env())

@@ -574,7 +574,9 @@ def _step_signup(base: str, mail_log: Path, db_path: Path, minimum: int, mails: 
         {
             "email": SIGNUP_EMAIL,
             "form_started": token,
-            "person_check": PERSON_CHECK_ANSWER,
+            "found_via": "Search engine",
+            "age": "30",
+            "person_check": "yes",
         },
         client_address,
     )
@@ -682,7 +684,9 @@ def _create_owner_signup(base: str, minimum: int):
         {
             "email": OWNER_SIGNUP_EMAIL,
             "form_started": token,
-            "person_check": PERSON_CHECK_ANSWER,
+            "found_via": "Search engine",
+            "age": "30",
+            "person_check": "yes",
         },
         client_address,
     )

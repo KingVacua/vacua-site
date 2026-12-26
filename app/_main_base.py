@@ -1067,21 +1067,49 @@ def _join_submit(request: Request, form):
 
     raw_email = form.get("email", "")
     raw_source = form.get("source", "landing")
-    if not isinstance(raw_email, str) or not isinstance(raw_source, str):
+    raw_found = form.get("found_via", "")
+    raw_age = form.get("age", "")
+    if (
+        not isinstance(raw_email, str)
+        or not isinstance(raw_source, str)
+        or not isinstance(raw_found, str)
+        or not isinstance(raw_age, str)
+    ):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
 
     email = raw_email.strip().lower()
     source = raw_source.strip() or "landing"
+    found_via = raw_found.strip()
+    age_text = raw_age.strip()
     if (
         len(email) > limits.EMAIL_MAX_LENGTH
         or len(source) > limits.SIGNUP_SOURCE_MAX_LENGTH
+        or len(found_via) > limits.FOUND_MAX_LENGTH
     ):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.TOO_LONG_LINE, status_code=400)
     if not EMAIL_RE.match(email):
         _record_refusal("waitlist")
         return RedirectResponse("/?error=bad", status_code=303)
+    raw_check = form.get("person_check", "")
+    checked_human = raw_check.strip().lower() if isinstance(raw_check, str) else ""
+    if checked_human in ("yes", "on", "true"):
+        if not found_via:
+            return RedirectResponse("/?error=found", status_code=303)
+        if not age_text:
+            return RedirectResponse("/?error=age", status_code=303)
+    if found_via and found_via not in limits.FOUND_OPTIONS:
+        return RedirectResponse("/?error=found", status_code=303)
+    if age_text and (
+        not age_text.isascii()
+        or not age_text.isdigit()
+        or len(age_text) > 3
+    ):
+        return RedirectResponse("/?error=age", status_code=303)
+    age = int(age_text) if age_text else 0
+    if age_text and (age < limits.SIGNUP_AGE_MIN or age > limits.SIGNUP_AGE_MAX):
+        return RedirectResponse("/?error=age", status_code=303)
 
     if not store.allow_signup_attempt(
         email, limits.SIGNUP_LIMIT, limits.SIGNUP_WINDOW_SECONDS
@@ -1133,6 +1161,8 @@ def _join_submit(request: Request, form):
         source,
         verified=human_ok,
         address=address,
+        found_via=found_via,
+        age=age,
     )
 
     if status in ("offline", "bad"):

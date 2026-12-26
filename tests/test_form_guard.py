@@ -247,7 +247,11 @@ def test_too_fast_or_wrong_answer_is_kept_unverified_without_mail(guard_site):
 def test_real_waitlist_post_uses_the_form_and_is_unchanged(guard_site):
     client, db_path, log_path, clock = guard_site
     page = client.get("/")
-    assert CONTENT["forms"]["person_check"] in page.text
+    assert CONTENT["home"]["signup"]["person_check"] in page.text
+    assert CONTENT["home"]["signup"]["found_label"] in page.text
+    assert CONTENT["home"]["signup"]["age_label"] in page.text
+    for option in CONTENT["home"]["signup"]["found_options"]:
+        assert option in page.text
     match = re.search(r'name="form_started" value="([^"]+)"', page.text)
     assert match
 
@@ -257,7 +261,9 @@ def test_real_waitlist_post_uses_the_form_and_is_unchanged(guard_site):
         data={
             "email": "reader@example.com",
             "form_started": match.group(1),
-            "person_check": "blue",
+            "found_via": "Search engine",
+            "age": "30",
+            "person_check": "yes",
         },
         follow_redirects=False,
     )

@@ -97,6 +97,8 @@ TABLE_COLUMNS = {
         "id",
         "email",
         "source",
+        "found_via",
+        "age",
         "address",
         "created_at",
         "confirmed_at",
@@ -155,6 +157,7 @@ TABLE_COLUMNS = {
 INTEGER_COLUMNS = frozenset(
     {
         ("waitlist", "id"),
+        ("waitlist", "age"),
         ("service_requests", "id"),
         ("form_refusals", "id"),
         ("mail_sends", "id"),
@@ -473,6 +476,15 @@ def _row_invariant_problems(tables: dict) -> list[str]:
                 add("waitlist.email duplicate")
             waitlist_emails.add(folded)
         check_text("waitlist", row, "source", limits.SIGNUP_SOURCE_MAX_LENGTH)
+        check_text("waitlist", row, "found_via", limits.FOUND_MAX_LENGTH)
+        age_value = row.get("age")
+        if (
+            isinstance(age_value, bool)
+            or not isinstance(age_value, int)
+            or age_value < 0
+            or age_value > limits.SIGNUP_AGE_MAX
+        ):
+            add("waitlist.age")
         check_text("waitlist", row, "address", 128)
         check_time("waitlist", row, "created_at")
         check_time("waitlist", row, "confirmed_at")

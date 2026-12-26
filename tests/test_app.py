@@ -12,7 +12,16 @@ from form_helpers import with_form
 def client(monkeypatch, saved=None, offline=False, begin_status=None):
     calls = []
 
-    def fake_begin(email, token_hash="", expires_at=None, source="landing", verified=True, address=""):
+    def fake_begin(
+        email,
+        token_hash="",
+        expires_at=None,
+        source="landing",
+        verified=True,
+        address="",
+        found_via="",
+        age=0,
+    ):
         calls.append((email, source))
         return "offline" if offline else (begin_status or "new")
 
@@ -51,6 +60,14 @@ def test_page_shows_under_construction_and_signup(monkeypatch):
     assert CONTENT["home"]["logo_alt"] in unescape(r.text)
     assert 'href="/services"' in r.text
     assert 'action="/join"' in r.text
+    assert CONTENT["home"]["signup"]["found_label"] in r.text
+    for option in CONTENT["home"]["signup"]["found_options"]:
+        assert option in r.text
+    assert CONTENT["home"]["signup"]["age_label"] in r.text
+    assert 'name="age"' in r.text
+    assert CONTENT["home"]["signup"]["person_check"] in r.text
+    assert 'name="person_check" type="checkbox"' in r.text
+    assert CONTENT["forms"]["person_check"] not in r.text
 
 
 def test_bad_email_is_refused(monkeypatch):
@@ -58,6 +75,25 @@ def test_bad_email_is_refused(monkeypatch):
     r = c.post("/join", data={"email": "not-an-email"}, follow_redirects=False)
     assert r.status_code == 303
     assert r.headers["location"] == "/?error=bad"
+    assert calls == []
+
+
+def test_join_rejects_bad_found_and_age(monkeypatch):
+    c, calls = client(monkeypatch)
+    for field, value, error in (
+        ("found_via", "", "found"),
+        ("found_via", "A place that is not an option", "found"),
+        ("age", "", "age"),
+        ("age", "0", "age"),
+        ("age", "121", "age"),
+        ("age", "abc", "age"),
+        ("age", "-3", "age"),
+    ):
+        data = with_form({"email": "reader@example.com"}, "waitlist")
+        data[field] = value
+        r = c.post("/join", data=data, follow_redirects=False)
+        assert r.status_code == 303, (field, value)
+        assert r.headers["location"] == "/?error=" + error, (field, value)
     assert calls == []
 
 

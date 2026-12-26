@@ -29,7 +29,7 @@
     {% if waitlist %}
     <ul class="plain-list">
       {% for item in waitlist %}
-      <li>{{ item.email }} — {{ item.date }} — {% if not item.verified %}Unverified{% elif item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}{% if item.mail_status %} — {{ item.mail_status }}{% endif %}</li>
+      <li>{{ item.email }} — {{ item.date }} — {% if not item.verified %}Unverified{% elif item.confirmed %}Confirmed{% else %}Not confirmed{% endif %}{% if item.age %} — Age {{ item.age }}{% endif %}{% if item.found_via %} — Found: {{ item.found_via }}{% endif %}{% if item.mail_status %} — {{ item.mail_status }}{% endif %}</li>
       {% endfor %}
     </ul>
     {% else %}

@@ -75,6 +75,23 @@ def test_valid_signup_stores_a_row_and_shows_success(site):
     assert "/confirm?token=" in sent[0][1]
 
 
+def test_signup_stores_found_via_and_age(site):
+    client, db_path, _sent = site
+    data = with_form({"email": EMAIL}, "waitlist")
+    data.update({"found_via": "Social media", "age": "27", "person_check": "yes"})
+
+    answer = client.post("/join", data=data, follow_redirects=False)
+
+    assert answer.status_code == 303
+    assert answer.headers["location"] == "/?joined=1&mail=sent"
+    with sqlite3.connect(db_path) as conn:
+        stored = conn.execute(
+            "select found_via, age, verified from waitlist where email = ?",
+            (EMAIL,),
+        ).fetchone()
+    assert stored == ("Social media", 27, 1)
+
+
 def test_duplicate_email_keeps_one_row_and_shows_pending(site):
     client, db_path, sent = site
 

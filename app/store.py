@@ -30,6 +30,8 @@ create table if not exists waitlist (
   id bigserial primary key,
   email text not null unique,
   source text not null default 'landing',
+  found_via text not null default '',
+  age integer not null default 0,
   address text not null default '',
   created_at timestamptz not null default now()
 )
@@ -44,6 +46,8 @@ COLUMNS = (
     "alter table waitlist add column if not exists address text not null default ''",
     "alter table waitlist add column if not exists verified boolean not null default true",
     "alter table waitlist add column if not exists mail_status text not null default ''",
+    "alter table waitlist add column if not exists found_via text not null default ''",
+    "alter table waitlist add column if not exists age integer not null default 0",
 )
 
 SQLITE_TABLE = """
@@ -51,6 +55,8 @@ create table if not exists waitlist (
   id integer primary key autoincrement,
   email text not null unique,
   source text not null default 'landing',
+  found_via text not null default '',
+  age integer not null default 0,
   address text not null default '',
   created_at text not null default (datetime('now')),
   confirmed_at text,
@@ -388,6 +394,8 @@ SQLITE_SCHEMA = {
         "id": "integer",
         "email": "text",
         "source": "text",
+        "found_via": "text",
+        "age": "integer",
         "address": "text",
         "created_at": "text",
         "confirmed_at": "text",
@@ -445,6 +453,8 @@ POSTGRES_SCHEMA = {
         "id": "integer",
         "email": "text",
         "source": "text",
+        "found_via": "text",
+        "age": "integer",
         "address": "text",
         "created_at": "time",
         "confirmed_at": "time",
@@ -860,6 +870,16 @@ def _sqlite_ensure_waitlist_columns(conn) -> None:
                 "alter table waitlist add column address"
                 " text not null default ''"
             )
+        if "found_via" not in columns:
+            cur.execute(
+                "alter table waitlist add column found_via"
+                " text not null default ''"
+            )
+        if "age" not in columns:
+            cur.execute(
+                "alter table waitlist add column age"
+                " integer not null default 0"
+            )
 
 
 def _sqlite_ensure_service_columns(conn) -> None:
@@ -1272,6 +1292,8 @@ def begin(
     source: str = "landing",
     verified: bool = True,
     address: str = "",
+    found_via: str = "",
+    age: int = 0,
 ) -> str:
     """Save the address as unconfirmed and store the new token.
 
@@ -1291,6 +1313,11 @@ def begin(
     if (
         not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True)
         or not _valid_text(source, limits.SIGNUP_SOURCE_MAX_LENGTH)
+        or not _valid_text(found_via, limits.FOUND_MAX_LENGTH)
+        or isinstance(age, bool)
+        or not isinstance(age, int)
+        or age < 0
+        or age > limits.SIGNUP_AGE_MAX
         or not _valid_text(token_hash, 512)
         or (expires_at is not None and not isinstance(expires_at, (datetime, str)))
     ):
@@ -1313,12 +1340,21 @@ def begin(
                         if verified:
                             cur.execute(
                                 "insert into waitlist"
-                                " (email, source, address, token_hash,"
-                                " token_expires_at, token_sent_at, verified,"
-                                " mail_status)"
-                                " values (%s, %s, %s, %s, %s, now(), true, '')"
+                                " (email, source, found_via, age, address,"
+                                " token_hash, token_expires_at, token_sent_at,"
+                                " verified, mail_status)"
+                                " values (%s, %s, %s, %s, %s, %s, %s, now(),"
+                                " true, '')"
                                 " on conflict (email) do nothing",
-                                (email, source, address_value, token_hash, expires_at),
+                                (
+                                    email,
+                                    source,
+                                    found_via,
+                                    age,
+                                    address_value,
+                                    token_hash,
+                                    expires_at,
+                                ),
                             )
                             if cur.rowcount:
                                 status = "new"
@@ -1326,13 +1362,13 @@ def begin(
                         else:
                             cur.execute(
                                 "insert into waitlist"
-                                " (email, source, address, token_hash,"
-                                " token_expires_at, token_sent_at, verified,"
-                                " mail_status)"
-                                " values (%s, %s, %s, '', null, null, false,"
-                                " 'mail not sent')"
+                                " (email, source, found_via, age, address,"
+                                " token_hash, token_expires_at, token_sent_at,"
+                                " verified, mail_status)"
+                                " values (%s, %s, %s, %s, %s, '', null, null,"
+                                " false, 'mail not sent')"
                                 " on conflict (email) do nothing",
-                                (email, source, address_value),
+                                (email, source, found_via, age, address_value),
                             )
                             if cur.rowcount:
                                 status = "unverified"
@@ -1352,11 +1388,22 @@ def begin(
                             "update waitlist set token_hash = %s,"
                             " token_expires_at = %s, token_sent_at = now(),"
                             " verified = true, mail_status = '',"
+                            " found_via = coalesce(nullif(%s, ''), found_via),"
+                            " age = case when %s > 0 then %s else age end,"
                             " address = coalesce(nullif(%s, ''), address)"
                             " where email = %s and confirmed_at is null"
                             " and (token_expires_at is null"
                             " or token_expires_at <= %s)",
-                            (token_hash, expires_at, address_value, email, now),
+                            (
+                                token_hash,
+                                expires_at,
+                                found_via,
+                                age,
+                                age,
+                                address_value,
+                                email,
+                                now,
+                            ),
                         )
                         if cur.rowcount:
                             status = "resent"
@@ -1366,11 +1413,13 @@ def begin(
                             "update waitlist set token_hash = '',"
                             " token_expires_at = null, token_sent_at = null,"
                             " verified = false, mail_status = 'mail not sent',"
+                            " found_via = coalesce(nullif(%s, ''), found_via),"
+                            " age = case when %s > 0 then %s else age end,"
                             " address = coalesce(nullif(%s, ''), address)"
                             " where email = %s and confirmed_at is null"
                             " and (token_expires_at is null"
                             " or token_expires_at <= %s)",
-                            (address_value, email, now),
+                            (found_via, age, age, address_value, email, now),
                         )
                         if cur.rowcount:
                             status = "unverified"
@@ -1866,7 +1915,8 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
         with _connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select email, created_at, confirmed_at, verified, mail_status"
+                    "select email, created_at, confirmed_at, verified,"
+                    " mail_status, found_via, age"
                     " from waitlist order by created_at desc, id desc limit %s",
                     (page_limit,),
                 )
@@ -1877,7 +1927,15 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
         raise RuntimeError(STORE_READ_ERROR) from None
     items = []
     for row in rows:
-        if row is None or len(row) < 5:
+        if row is None or len(row) < 7:
+            raise RuntimeError("a stored record could not be read")
+        age_value = row[6]
+        if (
+            isinstance(age_value, bool)
+            or not isinstance(age_value, int)
+            or age_value < 0
+            or age_value > limits.SIGNUP_AGE_MAX
+        ):
             raise RuntimeError("a stored record could not be read")
         items.append(
             {
@@ -1888,6 +1946,8 @@ def owner_waitlist(limit: int = 100) -> list[dict]:
                 "confirmed": bool(row[2]),
                 "verified": _stored_flag(row[3]),
                 "mail_status": _stored_text(row[4], 100),
+                "found_via": _stored_text(row[5], limits.FOUND_MAX_LENGTH),
+                "age": age_value if age_value > 0 else "",
             }
         )
     return items

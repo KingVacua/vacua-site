@@ -376,10 +376,19 @@ def test_signup_form_has_hints_linked_error_and_live_message_area():
     assert len(forms) == 1
     form = forms[0]
     fields = [
-        node for node in form.find_all("input")
-        if node.attrs.get("type", "text").lower() != "hidden"
+        node for node in form.find_all()
+        if node.tag == "select"
+        or (
+            node.tag == "input"
+            and node.attrs.get("type", "text").lower() != "hidden"
+        )
     ]
-    assert {field.attrs.get("id") for field in fields} == {"email", "person-check"}
+    assert {field.attrs.get("id") for field in fields} == {
+        "email",
+        "found-via",
+        "age",
+        "person-check",
+    }
     label_targets = {
         node.attrs.get("for")
         for node in form.find_all("label")
