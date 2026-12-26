@@ -37,6 +37,46 @@ def _load_workflow(name: str) -> dict:
     return yaml.load((WORKFLOWS / name).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
 
+GIT_ID_RE = re.compile(
+    r"(?<![\w-])git\s+(?:commit\b|rebase\b|pull\b[^\n]*--rebase\b)"
+)
+GIT_IDENTITY_KEYS = (
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+)
+
+
+def _commit_steps_without_identity(text: str) -> list[str]:
+    """Mirror P45 K-37: a git commit/rebase step needs identity in the same step."""
+    data = yaml.load(text, Loader=yaml.BaseLoader)
+    missing = []
+    for job_name, job in (data.get("jobs") or {}).items():
+        for step in job.get("steps") or []:
+            run = step.get("run") or ""
+            command = GIT_ID_RE.search(run)
+            if command is None:
+                continue
+            env = {}
+            for source in (data.get("env"), job.get("env"), step.get("env")):
+                if isinstance(source, dict):
+                    env.update(source)
+            if all(str(env.get(key, "")).strip() for key in GIT_IDENTITY_KEYS):
+                continue
+            prefix = run[: command.start()]
+            has_name = re.search(
+                r"git\s+config\s+(?:--local\s+)?user\.name\b", prefix
+            )
+            has_email = re.search(
+                r"git\s+config\s+(?:--local\s+)?user\.email\b", prefix
+            )
+            if has_name and has_email:
+                continue
+            missing.append("%s:%s" % (job_name, step.get("name") or "unnamed step"))
+    return missing
+
+
 def _fixture_notes() -> str:
     """Base notes with one rule removed, one fix changed and one rule added."""
     text = builder.MARKDOWN.read_text(encoding="utf-8")
@@ -369,3 +409,39 @@ def test_fix_sync_workflows_are_daily_pinned_and_never_force_push():
     assert "rm -" not in sync_text
     assert "Fix library behind the notes" in sync_text
     assert "Fix library behind the notes" in stale_text
+
+
+def test_sync_commit_step_sets_identity_and_guard_catches_missing_identity():
+    path = WORKFLOWS / "fix-library-sync.yml"
+    text = path.read_text(encoding="utf-8")
+    assert _commit_steps_without_identity(text) == []
+
+    data = _load_workflow("fix-library-sync.yml")
+    steps = data["jobs"]["sync"]["steps"]
+    compare = next(
+        step for step in steps if step.get("name") == "Compare and update the copy"
+    )
+    run = compare["run"]
+    assert 'git config user.name "fix-library-sync"' in run
+    assert 'git config user.email "fix-library-sync@invalid"' in run
+    commit_at = run.index("git commit")
+    assert run.index('git config user.name "fix-library-sync"') < commit_at
+    assert run.index('git config user.email "fix-library-sync@invalid"') < commit_at
+
+    broken = text.replace(
+        "      - name: Compare and update the copy\n"
+        "        shell: bash\n"
+        "        run: |\n"
+        "          set -Eeuo pipefail\n"
+        "          git config user.name \"fix-library-sync\"\n"
+        "          git config user.email \"fix-library-sync@invalid\"\n",
+        "      - name: Compare and update the copy\n"
+        "        shell: bash\n"
+        "        run: |\n"
+        "          set -Eeuo pipefail\n",
+        1,
+    )
+    assert broken != text
+    assert _commit_steps_without_identity(broken) == [
+        "sync:Compare and update the copy"
+    ]

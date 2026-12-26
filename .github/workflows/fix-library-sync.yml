@@ -68,6 +68,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          git config user.name "fix-library-sync"
+          git config user.email "fix-library-sync@invalid"
           python3 scripts/fix_library_sync.py \
             --source "$RUNNER_TEMP/ci-causes.md" \
             --dates app/dates.py \
