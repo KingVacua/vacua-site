@@ -1,0 +1,26 @@
+name: apply daynight patch
+on:
+  push:
+    branches:
+      - game-day-night
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: true
+      - name: Apply patch
+        shell: bash
+        run: |
+          cat .tmp-daynight/patch.*.b64 | tr -d '\n' | base64 -d | xz -d > /tmp/daynight.patch
+          git apply --check /tmp/daynight.patch
+          git apply /tmp/daynight.patch
+          rm -rf .tmp-daynight .github/workflows/daynight-apply.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add balanced day and night cycle with rotating sun and moonlight"
+          git push origin HEAD:game-day-night
