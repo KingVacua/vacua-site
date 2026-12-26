@@ -34,6 +34,9 @@ not live to the public.
   kiosk equips or removes it after purchase.
 - Keyboard and mouse controls, touch joystick and touch look, an Interact
   button and a Help panel. `H` opens help.
+- Solid walls, outer limits, scenery and residents block movement. Only the
+  three signal pylons, two residents, the gate and Lumen Tailor can be
+  interacted with.
 - Local save at `user://save.json` (the browser build stores it in the
   browser's local storage for its origin).
 
@@ -81,7 +84,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, scene interaction, gate, tailor, HUD, quality levels and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, HUD, quality levels and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -104,8 +107,8 @@ shadow distance 45, motes on), Balanced (render scale 0.85, shadows on, shadow
 distance 30) and Low (render scale 0.7, shadows off, shadow distance 20, motes
 off).
 
-The headless test run on 2026-12-25 reported 113 passing checks, 14,430
-triangles, 98 mesh instances, 6 multimeshes, 172 world nodes, 1 directional
+The headless test run on 2026-12-26 reported 137 passing checks, 14,430
+triangles, 98 mesh instances, 6 multimeshes, 210 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. A local web export
 built on the same day produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB
 total, all inside budget. The export loaded through the site app at
