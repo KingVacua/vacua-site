@@ -104,6 +104,7 @@ def test_default_checks_run_every_site_check_in_order_and_include_tests():
 
     assert [item.name for item in checks] == [
         "foundation_check",
+        "ci_fixes_check",
         "public_words_check",
         "name_check",
             "link_check",
