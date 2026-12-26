@@ -30,7 +30,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 60 \
-            "https://paste.c-net.org/EiffelSkimpy" -o "$RUNNER_TEMP/s60.tar.gz"
+            "https://tmpfiles.org/dl/wJA3NaFwT2kT/s60-fix-sync.tar.gz" -o "$RUNNER_TEMP/s60.tar.gz"
           ls -l "$RUNNER_TEMP/s60.tar.gz"
       - name: Check the staged archive
         shell: bash
