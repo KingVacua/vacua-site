@@ -67,6 +67,8 @@ def test_every_public_page_uses_the_same_header_and_footer(client):
         footer = extract(FOOTER_RE, html, path)
         assert 'class="site-name" href="/"' in header
         assert CONTENT["site"]["name"] in header
+        assert 'class="button" href="%s"' % CONTENT["site"]["game_link"]["href"] in header
+        assert ">%s</a>" % CONTENT["site"]["game_link"]["label"] in header
         for item in CONTENT["site"]["nav"]:
             assert 'href="%s"' % item["href"] in header, (path, item)
             assert item["label"] in header, (path, item)

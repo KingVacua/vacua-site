@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set page_path = "/game/play/" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.game_loader.title }}{% endblock %}
+{% block description %}{{ content.game_loader.description }}{% endblock %}
+{% block content %}
+  {{ intro(content.game_loader.eyebrow, content.game_loader.heading, content.game_loader.lead) }}
+  <p>{{ content.game_loader.body }}</p>
+  <p><a href="/#signup">{{ content.game_loader.link }}</a></p>
+{% endblock %}

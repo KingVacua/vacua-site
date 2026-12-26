@@ -100,6 +100,6 @@ _replace_get_route("/llms.txt", llms_txt, PlainTextResponse)
 _base.sitemap = sitemap
 _base.llms_txt = llms_txt
 
-_game_web.install(_base.app)
+_game_web.install(_base.app, _base.templates)
 
 _sys.modules[__name__] = _base

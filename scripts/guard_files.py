@@ -22,6 +22,7 @@ EXPECTED_TEMPLATE_FILES = (
     "fix_index.html",
     "fix_page.html",
     "game.html",
+    "game_loader.html",
     "index.html",
     "leave_result.html",
     "limits.html",

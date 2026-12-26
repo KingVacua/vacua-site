@@ -52,9 +52,11 @@ def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
         CONTENT["home"]["services_link"]
     )
 
+    main = re.search(r"<main\b.*?</main>", html, re.S).group(0)
+
     assert CONTENT["home"]["services_link"] == "See the service pages"
     assert html.count(link) == 1
-    assert html.count('class="button"') == 1
+    assert main.count('class="button"') == 1
     assert 'href="/checks"' in html
     services = home.get("/services").text
     cta = '<a class="button" href="%s">%s</a>' % (

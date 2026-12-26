@@ -129,6 +129,7 @@ PUBLIC_SUPPORT = frozenset(
         "/llms.txt",
         "/feed.xml",
         "/.well-known/security.txt",
+        "/game/play/",
     }
 )
 PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log"})

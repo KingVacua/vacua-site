@@ -54,7 +54,22 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     assert "The game is being rebuilt." in page.text
     assert page.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
 
-    for path in ("/game/play", "/game/play/", "/game/play/index.html", "/game/play/index.wasm"):
+    redirect = client.get("/game/play", follow_redirects=False)
+    assert redirect.status_code == 308
+    assert redirect.headers["location"] == "/game/play/"
+    assert redirect.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+
+    loader = client.get("/game/play/")
+    assert loader.status_code == 200
+    assert loader.headers["content-type"].startswith("text/html")
+    assert "<title>Unacceptable Online — Loading — VacuaInterval</title>" in loader.text
+    assert "browser loading page" in loader.text
+    assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "wasm-unsafe-eval" not in loader.headers["content-security-policy"]
+    assert loader.headers["x-frame-options"] == "DENY"
+    assert len(loader.content) <= 7400
+
+    for path in ("/game/play/index.html", "/game/play/index.wasm", "/game/play/missing.js"):
         answer = client.get(path)
         assert answer.status_code == 404, path
         assert answer.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
@@ -147,11 +162,13 @@ def test_incomplete_or_unsafe_export_files_are_never_served(site, tmp_path):
 
     (web_dir / "index.pck").unlink()
     assert not game_web.export_ready()
-    assert client.get("/game/play/").status_code == 404
+    loader = client.get("/game/play/")
+    assert loader.status_code == 200
+    assert '<canvas id="canvas">' not in loader.text
+    assert "browser loading page" in loader.text
+    assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
     assert client.get("/game/play/index.wasm").status_code == 404
-    assert client.get("/game/play", follow_redirects=False).status_code == 404
-    answer = client.get("/game/play/")
-    assert answer.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert client.get("/game/play", follow_redirects=False).status_code == 308
 
 
 def test_export_ready_rejects_empty_required_files(site):
