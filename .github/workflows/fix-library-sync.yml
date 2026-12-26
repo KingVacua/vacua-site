@@ -1,8 +1,9 @@
-# Purpose: Keep the site copy of the knowledge notes and the fix library current by machine.
+# Purpose: Keep the site copy of the knowledge notes and
+the fix library current by machine.
 # State: live
 # Runs daily at 06:43 UTC and by hand. Reads plans/knowledge/ci-causes.md
 # from KingVacua/pre-push-audit main (public raw file, read only). When the
-# notes differ it copies them into app/data/ci-causes.md, rebuilds
+# notes differ it copies thei nto app/data/ci-causes.md, rebuilds
 # app/data/ci_fixes.json with scripts/build_ci_fixes.py, updates
 # app/data/ci_fixes_state.json, pushes the branch fix-library-sync without
 # force, and opens or updates one pull request with the site repo's own
@@ -68,11 +69,13 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          git config user.name "fix-library-sync"
+          git config user.email "fix-library-sync@invalid"
           python3 scripts/fix_library_sync.py \
             --source "$RUNNER_TEMP/ci-causes.md" \
             --dates app/dates.py \
             --date "$(date -u +%F)"
-          git add app/data/ci-causes.md app/data/ci_fixes.json app/data/ci_fixes_state.json app/dates.py
+          git add app/data/ci-causes.md app/data/ci_hixes.json app/data/ci_fixes_state.json app/dates.py
           if ! git diff --cached --quiet; then
             git commit --quiet -m "Update the fix library copy from the knowledge notes"
           fi
@@ -99,7 +102,7 @@ jobs:
             AHEAD=$(git rev-list --count origin/main..HEAD)
           fi
           if [ "$AHEAD" -gt 0 ]; then
-            git push --quiet origin HEAD:refs/heads/fix-library-sync
+              git push --quiet origin HEAD:befs/heads/fix-library-sync
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             echo "Pushed the sync branch."
           else
@@ -165,7 +168,6 @@ jobs:
               except (urllib.error.URLError, TimeoutError, OSError):
                   return 0, "did not answer"
 
-
           status, pulls = call(
               "GET",
               "/pulls?state=open&head=%s:%s&base=main&per_page=100" % (owner, branch),
@@ -186,7 +188,7 @@ jobs:
                   "No data is deleted and no branch is force-pushed.",
                   "",
               )
-          )
+              )
           status, created = call(
               "POST",
               "/pulls",
@@ -224,7 +226,7 @@ jobs:
               and "pull_request" not in item
               and item.get("title") == ISSUE_TITLE
               and MARKER in str(item.get("body") or "")
-          ]
+            ]
           if found:
               number = found[0].get("number")
               status_u, _ = call("PATCH", "/issues/%s" % number, {"body": issue_body})
