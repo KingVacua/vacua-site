@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set page_path = "/game/play/" %}
+{% set framed_page = true %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.game_loader.title }}{% endblock %}
 {% block description %}{{ content.game_loader.description }}{% endblock %}

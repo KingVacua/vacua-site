@@ -56,8 +56,9 @@ def test_page_shows_under_construction_and_signup(monkeypatch):
     r = c.get("/")
     assert r.status_code == 200
     assert CONTENT["home"]["heading"] in r.text
-    assert 'src="/static/logo.svg?v=' in r.text
+    assert 'src="/static/uo-logo.svg?v=' in r.text
     assert CONTENT["home"]["logo_alt"] in unescape(r.text)
+    assert 'href="/game/play/"' in r.text
     assert 'href="/services"' in r.text
     assert 'action="/join"' in r.text
     assert CONTENT["home"]["signup"]["found_label"] in r.text

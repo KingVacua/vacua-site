@@ -28,9 +28,12 @@ def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     assert CONTENT["home"]["heading"] == "Under construction."
     assert "<h1>Under construction.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/logo.svg?v=' in html
+    assert 'src="/static/uo-logo.svg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert 'width="1600" height="528"' in html
+    assert 'width="1024" height="1024"' in html
+    assert 'class="game-logo-link" href="/game/play/"' in html
+    assert 'aria-label="%s"' % CONTENT["home"]["logo_link_label"] in html
+    assert 'class="game-frame"' in html
     assert 'loading="lazy"' in html and 'decoding="async"' in html
     assert 'class="pricing"' not in html
     assert CONTENT["pricing"]["price"] not in html
@@ -64,6 +67,14 @@ def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
     )
     assert CONTENT["pricing"]["cta"] == "Request a scan"
     assert services.count(cta) >= 2
+
+
+def test_game_loader_shares_the_game_theme_frame(home):
+    html = home.get("/game/play/").text
+
+    assert '<main id="main" tabindex="-1" class="game-frame">' in html
+    assert 'class="game-logo-link"' not in html
+    assert 'class="game-logo"' not in html
 
 
 def test_home_keeps_the_waitlist_form_and_status(home):

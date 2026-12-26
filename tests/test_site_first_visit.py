@@ -52,7 +52,7 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     assert CONTENT["home"]["heading"] == "Under construction."
     assert "<h1>Under construction.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/logo.svg?v=' in html
+    assert 'src="/static/uo-logo.svg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
     assert '<a class="button" href="/services">%s</a>' % (
         CONTENT["home"]["services_link"]

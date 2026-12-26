@@ -44,7 +44,7 @@
 <body>
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
 {% include "partials/header.html" %}{% if not noindex %}{% set sponsor = sponsor_slot("header") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}
-<main id="main" tabindex="-1">
+<main id="main" tabindex="-1"{% if framed_page|default(false) %} class="game-frame"{% endif %}>
 {% if not noindex and not home_page %}
 {{ start_strip() }}
 {% endif %}
