@@ -165,6 +165,26 @@ name, exits non-zero until both records are right, and reads the Render target
 from `DEPLOY.md`. Add `--json` for a machine copy. See
 [docs/audits/dns-guide.md](audits/dns-guide.md) for the DNS guide audit.
 
+## Fix library sync
+
+The public `/fixes` library copies the knowledge notes and must not fall behind
+by hand. `.github/workflows/fix-library-sync.yml` runs daily at 06:43 UTC and
+reads `plans/knowledge/ci-causes.md` from `KingVacua/pre-push-audit` `main` as
+a public read-only file. When the notes differ it updates
+`app/data/ci-causes.md`, rebuilds `app/data/ci_fixes.json` with
+`python scripts/build_ci_fixes.py`, updates `app/data/ci_fixes_state.json`
+with the copy date and rule ids, pushes the branch `fix-library-sync` without
+force, and opens or updates one pull request with the built-in token. If the
+built-in token cannot open pull requests here, the workflow uses the issue
+route the other site workflows use: it updates the issue
+`Fix library behind the notes` with the branch and a compare link.
+`.github/workflows/fix-library-stale.yml` runs daily at 06:47 UTC, fails when
+the copy is more than one day behind, opens or updates that same issue while
+the sync pull request waits, and closes it when the sync lands.
+`scripts/ci_fixes_check.py` still guards the page build and now also fails
+when the state file rule ids do not match the notes. See the README section
+`Fix library sync` and `docs/audits/site-fix-library.md`.
+
 ## Launch-gated workflows
 
 Cause and prevention: a scheduled workflow that needs a launch value must not

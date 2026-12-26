@@ -48,6 +48,7 @@
 {% else %}
   {{ intro(fixes_index.eyebrow, fixes_index.heading, fixes_index.lead) }}
   <p class="fix-nav">From a real branch, commit, workflow or token failure.</p>
+  <p class="fix-nav">{{ fixes_index.last_checked }}: {{ fixes_last_checked.rule_count }} {{ fixes_index.rules_label }}{% if fixes_last_checked.date_label %}, {{ fixes_index.synced_label }} {{ fixes_last_checked.date_label }}{% endif %}.</p>
   <section class="content-section">
     <h2>{{ fixes_index.families_heading }}</h2>
     <ul class="plain-list fix-families">

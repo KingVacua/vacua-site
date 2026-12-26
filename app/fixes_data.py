@@ -105,6 +105,9 @@ INDEX = {
     "lead": "Pick the family that fits your failure. Each entry shows the symptom in plain words, the cause and the fix.",
     "families_heading": "Families",
     "short_heading": "Short fixes",
+    "last_checked": "Last checked",
+    "rules_label": "rules",
+    "synced_label": "synced on",
     "entry_labels": {
         "symptom": "Symptom",
         "cause": "Cause",

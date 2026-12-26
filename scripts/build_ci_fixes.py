@@ -18,6 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MARKDOWN = ROOT / "app" / "data" / "ci-causes.md"
 OUTPUT = ROOT / "app" / "data" / "ci_fixes.json"
+STATE = ROOT / "app" / "data" / "ci_fixes_state.json"
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 FAMILIES = (
     ("checkout", "Checkout"),
     ("caching", "Caching"),
@@ -401,6 +403,20 @@ def build(markdown_path: Path = MARKDOWN, output_path: Path = OUTPUT) -> str:
     return text
 
 
+def rule_ids(markdown: str) -> list[str]:
+    """Return the rule ids in the notes, in number order."""
+    return [record["id"] for record in parse_markdown(markdown)]
+
+
+def state_document(markdown: str, copy_date: str) -> dict:
+    """Return the small state record with the copy date and rule ids."""
+    return {"copy_date": copy_date, "rule_ids": rule_ids(markdown)}
+
+
+def dump_state(document: dict) -> str:
+    return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+
+
 def check(markdown_path: Path = MARKDOWN, output_path: Path = OUTPUT) -> list[str]:
     """Return plain problem lines when the JSON and Markdown disagree."""
     if not markdown_path.is_file():
@@ -414,6 +430,37 @@ def check(markdown_path: Path = MARKDOWN, output_path: Path = OUTPUT) -> list[st
         return [
             "%s does not match %s; run python scripts/build_ci_fixes.py"
             % (output_path.name, markdown_path.name)
+        ]
+    return []
+
+
+def check_state(markdown_path: Path = MARKDOWN, state_path: Path = STATE) -> list[str]:
+    """Return plain problem lines when the copy state record is missing or old."""
+    if not markdown_path.is_file():
+        return []
+    if not state_path.is_file():
+        return ["the fix state file is missing: %s" % state_path.name]
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ["%s is not valid JSON" % state_path.name]
+    if not isinstance(state, dict):
+        return ["%s is not a state record" % state_path.name]
+    copy_date = state.get("copy_date")
+    if not isinstance(copy_date, str) or not DATE_RE.fullmatch(copy_date):
+        return ["%s: copy_date is missing or not a date" % state_path.name]
+    try:
+        from datetime import date as _date
+
+        _date.fromisoformat(copy_date)
+    except ValueError:
+        return ["%s: copy_date is not a real date" % state_path.name]
+    expected_ids = rule_ids(markdown_path.read_text(encoding="utf-8"))
+    actual_ids = state.get("rule_ids")
+    if actual_ids != expected_ids:
+        return [
+            "%s rule ids do not match %s; run python scripts/build_ci_fixes.py or the sync script"
+            % (state_path.name, markdown_path.name)
         ]
     return []
 

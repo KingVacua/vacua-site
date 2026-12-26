@@ -7,9 +7,11 @@ loads it and groups entries for the ``/fixes`` pages.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "ci_fixes.json"
+STATE_PATH = Path(__file__).resolve().parent / "data" / "ci_fixes_state.json"
 ENTRIES_PER_PAGE = 2
 
 
@@ -18,12 +20,35 @@ def _load() -> dict:
         return json.load(handle)
 
 
+def _load_state() -> dict:
+    try:
+        with STATE_PATH.open(encoding="utf-8") as handle:
+            state = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def _date_label(value) -> str:
+    try:
+        day = datetime.strptime(str(value), "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return ""
+    return "%d %s %d" % (day.day, day.strftime("%B"), day.year)
+
+
 _DOCUMENT = _load()
+_STATE = _load_state()
 FAMILIES = tuple((item["key"], item["label"]) for item in _DOCUMENT["families"])
 ENTRIES = tuple(_DOCUMENT["entries"])
 BY_ID = {entry["id"]: entry for entry in ENTRIES}
 BY_ANCHOR = {entry["anchor"]: entry for entry in ENTRIES}
 FAMILY_LABELS = dict(FAMILIES)
+LAST_CHECKED = {
+    "rule_count": len(ENTRIES),
+    "copy_date": str(_STATE.get("copy_date") or ""),
+    "date_label": _date_label(_STATE.get("copy_date")),
+}
 
 
 def _family_entries(key: str) -> tuple[dict, ...]:

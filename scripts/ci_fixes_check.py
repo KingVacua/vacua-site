@@ -11,7 +11,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from build_ci_fixes import check  # noqa: E402
+from build_ci_fixes import check, check_state  # noqa: E402
 
 
 def main(argv=None, out=print) -> int:
@@ -19,7 +19,7 @@ def main(argv=None, out=print) -> int:
     if args:
         out("Error: ci_fixes_check takes no arguments")
         return 1
-    problems = check()
+    problems = check() + check_state()
     if problems:
         for problem in problems:
             out("FAIL: " + problem)

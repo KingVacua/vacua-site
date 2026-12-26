@@ -276,6 +276,7 @@ templates.env.globals["fix_groups"] = fix_pages.grouped()
 templates.env.globals["fixes"] = fixes_data.FIXES
 templates.env.globals["fixes_index"] = fixes_data.INDEX
 templates.env.globals["fixes_families"] = ci_fixes.grouped()
+templates.env.globals["fixes_last_checked"] = ci_fixes.LAST_CHECKED
 templates.env.globals["music"] = music_data.RELEASES
 templates.env.globals["checks"] = checks_module.CHECKS
 templates.env.globals["guides"] = guides.GUIDES
