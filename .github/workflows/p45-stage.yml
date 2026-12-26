@@ -1,0 +1,122 @@
+# Purpose: Temporary staging helper for the P45 fix. Removed before the pull request.
+# State: temporary
+name: p45 stage
+
+on:
+  push:
+    branches: [p45-fix-library-sync]
+
+permissions: {}
+
+concurrency:
+  group: p45-stage-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Stage the P45 test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Write the test file and push
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          base64 -d <<'B64' | gzip -d > tests/test_fix_library_sync.py
+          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
+          B64
+          git config user.name "p45-stage"
+          git config user.email "p45-stage@invalid"
+          git add tests/test_fix_library_sync.py
+          if ! git diff --cached --quiet; then
+            git config --local http.https://github.com/.extraheader \
+              "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git commit --quiet -m "Stage the P45 workflow identity test"
+            git push --quiet origin HEAD:refs/heads/p45-fix-library-sync
+            git config --local --unset http.https://github.com/.extraheader
+          fi
