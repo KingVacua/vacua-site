@@ -570,6 +570,17 @@ def test_other_workflows_have_no_write_permissions():
         "contents": "write",
         "issues": "write",
     }
+    fix_library_permissions = {
+        "fix-library-stale.yml": {
+            "contents": "read",
+            "issues": "write",
+        },
+        "fix-library-sync.yml": {
+            "contents": "write",
+            "issues": "write",
+            "pull-requests": "write",
+        },
+    }
     for path in paths:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         permissions = data.get("permissions") or {}
@@ -579,6 +590,13 @@ def test_other_workflows_have_no_write_permissions():
             job_permissions = job.get("permissions") or {}
             if path.name == "heal-schedules.yml" and job_name == "heal":
                 assert job_permissions == heal_permissions, (
+                    path.name,
+                    job_name,
+                    job_permissions,
+                )
+                continue
+            if path.name in fix_library_permissions:
+                assert job_permissions == fix_library_permissions[path.name], (
                     path.name,
                     job_name,
                     job_permissions,
