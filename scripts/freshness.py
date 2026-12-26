@@ -57,7 +57,7 @@ CADENCE_PATTERNS = (
         "week",
         re.compile(r"\b(?:per|a|each|every)\s+week\b|\bweekly\b|/\s*week\b", re.I),
     ),
-    ("one time", re.compile(r"\b(?:one[- ]time|once)\b", re.I)),
+    ("one time", re.compile(r"\b(?:one[- ]time|once|a log)\b", re.I)),
 )
 CADENCE_PHRASE = {
     "month": "a month",

@@ -46,6 +46,7 @@ def test_page_returns_200_with_price(site):
     assert answer.status_code == 200
     assert "$5" in answer.text
     assert "$5 a log" in answer.text
+    assert "$5 a log, paid once" not in answer.text
 
 
 def test_empty_log_refused_400(site):

@@ -36,9 +36,11 @@ def test_pricing_page_shows_every_live_price_from_content(client):
     assert "Broken build mail" in html
     for key in ("price", "one_time", "pack", "fix_log"):
         assert CONTENT["pricing"][key] in html, key
+    assert CONTENT["pricing"]["fix_log"] == "$5 a log"
     assert "$9.77 a month" in html
     assert "$7.77" in html
     assert "$5 a log" in html
+    assert "$5 a log, paid once" not in html
 
 
 def test_pricing_page_takes_all_prices_from_the_content_source(client, monkeypatch):
