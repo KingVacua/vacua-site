@@ -1,0 +1,42 @@
+name: apply exact logo
+
+on:
+  push:
+    branches: [site-logo-original-image]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-logo-exact-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Apply the logo patch and fetch the exact image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test -f .logo-exact.patch.xz.b64
+          tr -d ' \n\r' < .logo-exact.patch.xz.b64 | base64 -d | xz -dc > /tmp/logo-exact.patch
+          echo "6a24aebf059cd5cbd75e28078e0c2fe75478841cfabdcb6f578a83ec2ff6e993  /tmp/logo-exact.patch" | sha256sum -c -
+          git apply --check /tmp/logo-exact.patch
+          git apply --index /tmp/logo-exact.patch
+          curl -fsSL --retry 3 --retry-delay 2 --max-time 90 'https://6e5a40dd9362fb315de7ecbaad2ca12b.r2.cloudflarestorage.com/freebuff-cloud-prod/artifacts/9f6731b852089c28a6d0e81ab17ea9e45ad42fafd0d15cbd25c5c4c29dd891d5/01a2b225-d889-749d-805a-a57d0731a59e/assets/0ed08d56f491531dbdba502babee21c4967b98faeb3495a958c985154b0ab9ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Credential=6e87359b587aa6153ddb49aab6a54cf0%2F20261226%2Fauto%2Fs3%2Faws4_request&X-Amz-Date=20261226T114411Z&X-Amz-Expires=600&X-Amz-Signature=9e6f633e3b1fdb71ffa8a1e311edb0b0e4ac7d3280c3c45f541f226e8d66d672&X-Amz-SignedHeaders=host&x-id=GetObject' -o app/static/uo-logo.jpg
+          echo "0ed08d56f491531dbdba502babee21c4967b98faeb3495a958c985154b0ab9ab  app/static/uo-logo.jpg" | sha256sum -c -
+          rm -rf .logo-exact.patch.xz.b64 .github/workflows/apply-logo-exact.yml
+          git config user.name "KingVacua"
+          git config user.email "powellmonty13@gmail.com"
+          git add -A
+          git commit -q -m "Use the original Unacceptable Online logo image"
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git push --quiet origin "HEAD:refs/heads/site-logo-original-image"
+          git config --local --unset http.https://github.com/.extraheader
