@@ -218,6 +218,15 @@ func _test_scene_and_play() -> void:
 	_check(not barrier_shape.disabled, "locked gate collider is active")
 	gate.interact(player)
 	_check(hud.toast_label.text.contains("sealed") or hud.toast_label.text.contains("pylons"), "locked gate explains the requirement")
+	player.global_position = Vector3(0, 0.1, -10.3)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	player.test_input = Vector2(0, -1)
+	for _i in range(36):
+		await get_tree().physics_frame
+	player.test_input = Vector2.ZERO
+	var locked_pos: Vector3 = player.global_position
+	_check(locked_pos.z > -12.15 and locked_pos.z < -11.4, "locked gate blocks the player")
 
 	# Pylon interaction through player proximity and prompt.
 	var pylon_dawn := world.get_node("PylonDawn")
@@ -275,6 +284,7 @@ func _test_scene_and_play() -> void:
 	_check(hud.help_panel.visible, "help panel opens")
 	hud.toggle_help(false)
 	_check(not hud.help_panel.visible, "help panel closes")
+	await _test_world_solids(player, world)
 	player.global_position = Vector3(0, 0.1, -14.5)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -296,6 +306,79 @@ func _test_scene_and_play() -> void:
 	_main = null
 	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
+
+
+func _probe_push(player: Node3D, start: Vector3, push: Vector2, frames: int = 36) -> Vector3:
+	player.test_input = Vector2.ZERO
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	player.global_position = start
+	player.test_input = push
+	await get_tree().physics_frame
+	for _i in range(frames):
+		await get_tree().physics_frame
+	player.test_input = Vector2.ZERO
+	player.velocity = Vector3.ZERO
+	return player.global_position
+
+
+func _test_world_solids(player: Node3D, world: Node3D) -> void:
+	# Garden walls block movement on all sides.
+	var hit := await _probe_push(player, Vector3(-6.85, 0.1, -10.8), Vector2(0, -1))
+	_check(hit.z > -12.75 and hit.z < -11.9, "south garden wall left blocks the player")
+	hit = await _probe_push(player, Vector3(6.85, 0.1, -10.8), Vector2(0, -1))
+	_check(hit.z > -12.75 and hit.z < -11.9, "south garden wall right blocks the player")
+	hit = await _probe_push(player, Vector3(8.8, 0.1, -21.8), Vector2(1, 0))
+	_check(hit.x < 10.75 and hit.x > 9.9, "east garden wall blocks the player")
+	hit = await _probe_push(player, Vector3(-8.8, 0.1, -21.8), Vector2(-1, 0))
+	_check(hit.x > -10.75 and hit.x < -9.9, "west garden wall blocks the player")
+	hit = await _probe_push(player, Vector3(0, 0.1, -28.0), Vector2(0, -1))
+	_check(hit.z > -29.95 and hit.z < -29.1, "north garden wall blocks the player")
+
+	# Passive outer limits block movement on all four sides.
+	hit = await _probe_push(player, Vector3(20, 0.1, -45.6), Vector2(0, -1))
+	_check(hit.z > -47.55 and hit.z < -46.8, "north outer boundary blocks the player")
+	hit = await _probe_push(player, Vector3(20, 0.1, 45.6), Vector2(0, 1))
+	_check(hit.z < 47.55 and hit.z > 46.8, "south outer boundary blocks the player")
+	hit = await _probe_push(player, Vector3(45.6, 0.1, 20), Vector2(1, 0))
+	_check(hit.x < 47.55 and hit.x > 46.8, "east outer boundary blocks the player")
+	hit = await _probe_push(player, Vector3(-45.6, 0.1, 20), Vector2(-1, 0))
+	_check(hit.x > -47.55 and hit.x < -46.8, "west outer boundary blocks the player")
+
+	# Solid scenery and residents block movement.
+	hit = await _probe_push(player, Vector3(0, 0.1, 4.4), Vector2(0, -1))
+	_check(hit.z > 2.75 and hit.z < 3.2, "beacon blocks the player")
+	hit = await _probe_push(player, Vector3(5.816788, 0.1, 16.6), Vector2(0, -1))
+	_check(hit.z > 14.85 and hit.z < 15.3, "column blocks the player")
+	hit = await _probe_push(player, Vector3(2.976, 0.1, 13.3), Vector2(0, -1))
+	_check(hit.z > 11.6 and hit.z < 12.1, "lantern post blocks the player")
+	hit = await _probe_push(player, Vector3(0, 0.1, -21.65), Vector2(0, -1))
+	_check(hit.z > -23.5 and hit.z < -22.9, "glass tree blocks the player")
+	hit = await _probe_push(player, Vector3(4.593, 0.1, 36.3), Vector2(0, -1))
+	_check(hit.z > 34.5 and hit.z < 35.0, "skyline spire blocks the player")
+	hit = await _probe_push(player, Vector3(3.4, 0.1, 7.45), Vector2(0, -1))
+	_check(hit.z > 5.72 and hit.z < 6.1, "resident blocks the player")
+
+	# Only the intended play objects are interactable.
+	var expected := ["Gate", "PylonDawn", "PylonDusk", "PylonNoon", "ResidentAri", "ResidentNia", "TailorKiosk"]
+	expected.sort()
+	var found: Array = []
+	for node in get_tree().get_nodes_in_group("interactable"):
+		found.append(str(node.name))
+	found.sort()
+	_check(found == expected, "only the seven play objects are interactable")
+	for path in ["Beacon", "ColumnBases", "LanternPosts", "Spire0", "GlassGardens/GlassTree"]:
+		var node := world.get_node_or_null(path)
+		_check(node != null and not node.is_in_group("interactable") and not node.has_method("interact"), "noninteractive part cannot be used: " + path)
+	player.global_position = Vector3(0, 0.1, 3.0)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	player.refresh_interaction()
+	_check(player.get_current_prompt() == "", "solid scenery gives no interaction prompt")
+	var sparks_before := GameState.state.sparks
+	player.try_interact()
+	await get_tree().process_frame
+	_check(GameState.state.sparks == sparks_before, "solid scenery cannot be interacted with")
 
 
 func _count_nodes(root: Node) -> int:

@@ -404,10 +404,12 @@ func _build_lanterns() -> void:
 		var z := cos(angle) * 11.5
 		post_transforms.append(Transform3D(Basis.IDENTITY, Vector3(x, 0.58, z)))
 		orb_transforms.append(Transform3D(Basis.IDENTITY, Vector3(x, 1.3, z)))
+		_add_collision_cylinder(_terrain, "", 0.2, 1.5, Vector3(x, 0.75, z))
 	for z in [-15.2, -17.8, -20.4, -23.0]:
 		for side in [-1.0, 1.0]:
 			post_transforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 2.2, 0.58, z)))
 			orb_transforms.append(Transform3D(Basis.IDENTITY, Vector3(side * 2.2, 1.3, z)))
+			_add_collision_cylinder(_terrain, "", 0.2, 1.5, Vector3(side * 2.2, 0.75, z))
 	_multimesh(_root, "LanternPosts", post_mesh, post_transforms, true)
 	_multimesh(_root, "LanternGlobes", orb_mesh, orb_transforms, false)
 
@@ -612,6 +614,11 @@ func _build_residents() -> void:
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		resident.add_child(label)
 
+		var body := StaticBody3D.new()
+		body.name = "Body"
+		resident.add_child(body)
+		_add_collision_cylinder(body, "CollisionShape3D", 0.45, 1.8, Vector3(0, 0.9, 0))
+
 
 func _build_tailor() -> void:
 	var kiosk := Node3D.new()
@@ -684,7 +691,9 @@ func _build_skyline() -> void:
 		var x := sin(angle) * radius
 		var z := cos(angle) * radius
 		var variant := index % 3
-		_add_mi(_root, "Spire%d" % index, meshes[variant], Vector3(x, heights[variant] * 0.5 - 0.02, z), Vector3.ZERO, false)
+		var spire_height := float(heights[variant])
+		_add_mi(_root, "Spire%d" % index, meshes[variant], Vector3(x, spire_height * 0.5 - 0.02, z), Vector3.ZERO, false)
+		_add_collision_cylinder(_terrain, "", float(radii[variant]), spire_height, Vector3(x, spire_height * 0.5 - 0.02, z))
 
 
 func _build_motes() -> void:
