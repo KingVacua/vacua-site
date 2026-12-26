@@ -45,6 +45,7 @@ def test_page_returns_200_with_price(site):
     answer = client.get("/fix-log")
     assert answer.status_code == 200
     assert "$5" in answer.text
+    assert "$5 a log" in answer.text
 
 
 def test_empty_log_refused_400(site):
@@ -68,9 +69,7 @@ def test_bad_email_refused_400(site):
 def test_good_submit_returns_invoice_stores_one_and_mails_log(site):
     client, db_path, log_path = site
     log_text = "ERROR: build failed\nline 2"
-    answer = client.post(
-        "/fix-log", data={"log": log_text, "email": "sam@example.com"}
-    )
+    answer = client.post("/fix-log", data={"log": log_text, "email": "sam@example.com"})
     assert answer.status_code == 200
     match = re.search(r"VAC-\d{4}-\d{4}", answer.text)
     assert match

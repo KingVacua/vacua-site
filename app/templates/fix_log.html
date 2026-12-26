@@ -5,9 +5,9 @@
 {% block content %}
 <h1>Broken build mail</h1>
 <section class="content-section">
-  <p>One failing run. $5 one time. I read it and reply in one business day.</p>
+  <p>One failing run. {{ content.pricing.fix_log }}. I read it and reply in one business day.</p>
   <p>I send an invoice before any charge. There is no charge if I cannot find the cause.</p>
-  <p>Price: $5 one time</p>
+  <p>Price: {{ content.pricing.fix_log }}</p>
   <p><a href="{{ content.payments.paypal }}">PayPal</a> <a href="{{ content.payments.cashapp }}">Cash App</a></p>
   <p><a href="/fixes">See what a fix looks like</a></p>
 </section>

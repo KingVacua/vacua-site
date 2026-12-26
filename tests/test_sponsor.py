@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -207,6 +208,21 @@ def test_sponsor_page_lists_rates_booking_and_safety(client):
     assert "no third-party ads" in html
     assert "No data leaves the page" in html
     assert "Sponsored" not in html
+
+
+def test_sponsor_page_shows_both_payment_names_and_has_no_third_party_script(client):
+    html = client.get("/sponsor").text
+
+    assert "@Jermontpowell" in html
+    assert "paypal.me/Jermontpowell" in html
+    assert "$Jermontpowell6" in html
+    assert "cash.app/$Jermontpowell6" in html
+    assert 'href="https://paypal.me/Jermontpowell"' in html
+    assert 'href="https://cash.app/$Jermontpowell6"' in html
+    for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', html, re.I):
+        assert src.startswith("/"), src
+    assert not re.search(r'<iframe\b', html, re.I)
+    assert not re.search(r'<img[^>]+src=["\']https?://', html, re.I)
 
 
 def test_sponsor_page_is_linked_and_listed(client):
