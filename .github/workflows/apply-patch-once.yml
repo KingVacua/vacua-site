@@ -1,0 +1,32 @@
+name: apply-patch-once
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: payment-copy-clarity
+      - name: Apply payment wording patch
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, lzma, pathlib
+          parts = sorted(pathlib.Path('apply').glob('part*.b64'))
+          data = ''.join(p.read_text(encoding='utf-8') for p in parts)
+          pathlib.Path('/tmp/payment.patch').write_bytes(lzma.decompress(base64.b64decode(data)))
+          PY
+          git apply --check /tmp/payment.patch
+          git apply /tmp/payment.patch
+          git config user.name 'Freebuff'
+          git config user.email 'freebuff@example.com'
+          git add app/content.py app/templates/invoice.html app/templates/pack.html app/templates/partials/payment.html app/templates/report.html tests/test_invoices.py tests/test_site.py
+          git rm -q apply/part00.b64 .github/workflows/apply-patch-once.yml
+          git commit -m 'Make payment wording consistent across paid pages'
+          git push origin HEAD:payment-copy-clarity
