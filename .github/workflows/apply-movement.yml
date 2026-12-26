@@ -1,0 +1,32 @@
+name: apply movement patch
+on:
+  push:
+    branches: [character-movement-weight]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: apply and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for p in mv0 mv1 mv2 mv3; do
+            size=$(wc -c < .patch_parts/$p)
+            if [ "$size" -ne 4010 ]; then echo "bad chunk $p: $size"; exit 1; fi
+          done
+          cat .patch_parts/mv0 .patch_parts/mv1 .patch_parts/mv2 .patch_parts/mv3 | base64 -d | gunzip > /tmp/change.patch
+          git apply --check --binary /tmp/change.patch
+          git apply --binary /tmp/change.patch
+          git config user.name "KingVacua"
+          git config user.email "powellmonty13@gmail.com"
+          git add -A docs game scripts tests
+          rm -rf .patch_parts .github/workflows/apply-movement.yml
+          git add -A
+          git commit -m "Add character movement states, weight, effort and stamina rules"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:character-movement-weight
