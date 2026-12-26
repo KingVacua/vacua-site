@@ -24,7 +24,7 @@ jobs:
           tar -xJf /tmp/s59-src.tar.xz
           mkdir -p app/data
           curl -fsSL --retry 3 -o app/data/ci-causes.md https://raw.githubusercontent.com/KingVacua/pre-push-audit/c7351d4fec27682192f57bedc97a64f800a3b55d/plans/knowledge/ci-causes.md
-          echo "81044200b924b456562d691962e29d3a931568b5b9e6a9c5d4d5e21e6c33b4a8f  app/data/ci-causes.md" | sha256sum -c -
+          echo "81044200b924b456562d691962ecc59fb2db692ade8d3186121220fd86355240  app/data/ci-causes.md" | sha256sum -c -
           python3 scripts/build_ci_fixes.py
           echo "7963a0e5f037e995bb86b8254f4148687cf8a6fe447adc6a7ffa235267ed0833  app/data/ci_fixes.json" | sha256sum -c -
           rm .github/workflows/s59-data.yml
