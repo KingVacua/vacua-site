@@ -1,4 +1,4 @@
-# Temporary S60 staging workflow. Removed by its own run.
+# Temporary S60 staging workflow. Removed after the staged files land.
 name: s60 stage
 
 on:
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 60 \
-            "https://pomf2.lain.la/f/s6aysb12.tar.gz" -o "$RUNNER_TEMP/s60.tar.gz"
+            "https://pomf2.lain.la/f/k4nr3f38.tar.gz" -o "$RUNNER_TEMP/s60.tar.gz"
           ls -l "$RUNNER_TEMP/s60.tar.gz"
       - name: Check the staged archive
         shell: bash
@@ -42,7 +42,6 @@ jobs:
         run: |
           set -Eeuo pipefail
           tar -xzf "$RUNNER_TEMP/s60.tar.gz" -C .
-          rm -f .github/workflows/s60-stage.yml
           git config user.name "freebuff-s60"
           git config user.email "freebuff@example.com"
           git add -A
@@ -50,7 +49,7 @@ jobs:
             echo "No staged changes."
             exit 0
           fi
-          git commit --quiet -m "Apply S60 fix library sync"
+          git commit --quiet -m "Apply S60 fix library sync files"
           git status --short
       - name: Push the staged branch
         shell: bash
