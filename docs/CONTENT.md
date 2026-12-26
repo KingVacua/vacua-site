@@ -24,7 +24,7 @@ All public words live in `app/content.py`. This is the site's simple content sys
 | Fixes and guides | `fix_pages.py`, `fixes_data.py`, `guides.py` | `fix_*.html`, `guide*.html` |
 | Payment links | `payments` | `partials/payment.html` |
 
-Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page. The logo image is `app/static/logo.svg`; its alt text is `home.logo_alt`.
+Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page. The home logo image is `app/static/uo-logo.jpg`; its alt text is `home.logo_alt`.
 
 ## Edit loop
 
