@@ -12,8 +12,8 @@ not live to the public.
 - `game/scenes/world.tscn` — the generated world scene. `game/tools/build_world_scene.gd`
   builds it from code; regenerate it with the command below after geometry
   changes.
-- `game/scenes/main.tscn` — main scene. It wires the world, player, HUD and
-  quality governor.
+- `game/scenes/main.tscn` — main scene. It wires the world, player, HUD,
+  character menu and quality governor.
 - `game/config/toolchain.json` — pinned Godot version, download URL and
   SHA256.
 - `game/config/performance_budget.json` — static and web export limits.
@@ -26,6 +26,25 @@ not live to the public.
 
 "VacuaInterval - First Light" is a local single-player 3D prototype:
 
+- Character selection opens at game start with one character slot. There is
+  no real login yet; when login is added, call `CharacterMenu.open_for_state()`
+  after login succeeds. A new save opens the creator. A save with a character
+  opens its saved slot and offers Enter World or Change Appearance. A second
+  character cannot be created while the one slot is in use.
+- Character generation uses six presets and bounded option lists, not sliders.
+  Head options cover eyes, eye color, brows, mouth, cheeks, jaw line, head
+  width and head height. Body options cover sex, torso build/shape, leg length
+  and shape, and arm width and shape. Style options cover skin tone, hair style
+  and hair color. A live 3D preview shows the chosen look. The rules live in
+  `CharacterProfile` (`game/scripts/character_profile.gd`).
+- All body choices stay inside natural human ranges. Combat growth adds only
+  muscle width (arms, chest, shoulders and legs) and never changes the face,
+  height or limb length. Men reach their growth cap at 300 combat hours. Women
+  reach the same hour cap at about half the growth: no waist or hip width and
+  smaller shoulder, chest, arm and leg growth. Growth stops at the cap. The
+  game state keeps combat seconds and derives the look, so a save cannot grant
+  extra growth beyond the cap. `GameState.record_combat_hours()` is ready for
+  the combat system; no combat action exists in this slice yet.
 - Arrival Plaza with a beacon, lanterns, a colonnade and three signal pylons.
 - A repeating 100-second day and night cycle: 50 seconds of day, 6 seconds of
   dusk, 38 seconds of night and 6 seconds of dawn. One directional light orbits
@@ -58,7 +77,9 @@ not live to the public.
   the newest intact save, falls back to the backup or temp file if the main
   file is damaged, and repairs the main file. Saved Sparks, items and unlocked
   areas are checked against earned progress, and a save cannot place the
-  character behind a locked gate.
+  character behind a locked gate. The one character's look and combat seconds
+  also save and are checked on load; older saves without character data keep
+  the default existing character.
 
 Sparks are game currency only. They are earned by play, cannot be bought and
 have no cash value. One cosmetic price lives in `WorldState.ITEMS`. There are
@@ -104,7 +125,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, operable house doors, doorway safety, door lamps, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, character presets and natural proportions, one character slot, male/female combat growth caps, 3D avatar parts, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, operable house doors, doorway safety, door lamps, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -137,10 +158,10 @@ every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
 a 12-second idle heartbeat; progress changes save at once. Benchmark mode
 turns autosave off so disk writes do not affect measurements.
 
-The headless test run on 2026-12-26 reported 239 passing checks, 15,330
+The headless test run on 2026-12-26 reported 664 passing checks, 15,330
 triangles, 146 mesh instances, 6 multimeshes, 282 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
-passed 38 checks with 239 tests. A local web export built on the same day
+passed 41 checks with 664 tests. A local web export built on the same day
 produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
 The export loaded through the site app at `/game/play/` in headless Chromium
 with software WebGL and showed the plaza and HUD; that software run showed

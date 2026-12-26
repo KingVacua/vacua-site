@@ -106,3 +106,17 @@ def test_static_checks_reject_scene_changing_door(monkeypatch, tmp_path):
     failures, _checks = godot_check._static_checks()
 
     assert any("doors must stay in one world with no loading screen" in line for line in failures)
+
+
+def test_static_checks_reject_missing_character_rules(monkeypatch, tmp_path):
+    import shutil
+
+    game_copy = tmp_path / "game"
+    shutil.copytree(godot_check.GAME_DIR, game_copy)
+    profile = game_copy / "scripts" / "character_profile.gd"
+    profile.write_text(profile.read_text(encoding="utf-8").replace("COMBAT_HOURS_CAP", "UNUSED_CAP"), encoding="utf-8")
+    monkeypatch.setattr(godot_check, "GAME_DIR", game_copy)
+
+    failures, _checks = godot_check._static_checks()
+
+    assert any("character choices or combat growth rules are missing" in line for line in failures)

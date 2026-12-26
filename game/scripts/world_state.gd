@@ -18,6 +18,7 @@ const WALLET_GAME := "game"
 const MAX_LEDGER := 200
 const MAX_SPARKS := 999999
 const MAX_PLAY_SECONDS := 31536000.0
+const MAX_COMBAT_SECONDS := 31536000.0
 const MAX_SAVE_SEQUENCE := 1000000000
 const WORLD_XY_LIMIT := 46.0
 const MIN_POSITION_Y := -0.5
@@ -58,6 +59,9 @@ var open_doors: Array = []
 var owned_items: Array = []
 var equipped_accessory := ""
 var ledger: Array = []
+var has_character := false
+var character_profile: Dictionary = {}
+var combat_seconds := 0.0
 var character_position := Vector3(0.0, 0.06, 11.5)
 var character_yaw := 0.0
 var character_elevation := 0.38
@@ -104,6 +108,56 @@ func set_door_open(door_id: String, open: bool) -> Dictionary:
 	else:
 		open_doors.erase(door_id)
 	return {"ok": true, "reason": "", "open": open}
+
+
+func create_character(profile) -> Dictionary:
+	## One character slot only. A second creation is refused.
+	if has_character:
+		return {"ok": false, "reason": "slot_full"}
+	if not (profile is Dictionary):
+		return {"ok": false, "reason": "bad_profile"}
+	has_character = true
+	character_profile = CharacterProfile.sanitize(profile)
+	combat_seconds = 0.0
+	return {"ok": true, "reason": ""}
+
+
+func update_character(profile) -> Dictionary:
+	## Changes the look of the one saved character. Progress stays.
+	if not has_character:
+		return {"ok": false, "reason": "no_character"}
+	if not (profile is Dictionary):
+		return {"ok": false, "reason": "bad_profile"}
+	character_profile = CharacterProfile.sanitize(profile)
+	return {"ok": true, "reason": ""}
+
+
+func record_combat(seconds: float) -> Dictionary:
+	## Adds combat time for the saved character. Growth itself is derived and
+	## always stops at the CharacterProfile cap, even if more hours are earned.
+	if not has_character:
+		return {"ok": false, "reason": "no_character", "added": 0.0, "combat_seconds": combat_seconds}
+	if not is_finite(seconds) or seconds <= 0.0:
+		return {"ok": false, "reason": "bad_amount", "added": 0.0, "combat_seconds": combat_seconds}
+	var added := minf(seconds, MAX_COMBAT_SECONDS - combat_seconds)
+	if added <= 0.0:
+		return {"ok": false, "reason": "cap", "added": 0.0, "combat_seconds": combat_seconds}
+	combat_seconds += added
+	return {"ok": true, "reason": "", "added": added, "combat_seconds": combat_seconds}
+
+
+func record_combat_hours(hours: float) -> Dictionary:
+	if not is_finite(hours):
+		return {"ok": false, "reason": "bad_amount", "added": 0.0, "combat_seconds": combat_seconds}
+	return record_combat(hours * 3600.0)
+
+
+func combat_hours() -> float:
+	return combat_seconds / 3600.0
+
+
+func combat_hours_to_growth_cap() -> float:
+	return maxf(0.0, CharacterProfile.COMBAT_HOURS_CAP - combat_hours())
 
 
 func owns_item(item_id: String) -> bool:
@@ -213,6 +267,11 @@ func to_save_dict() -> Dictionary:
 		"owned_items": owned_items.duplicate(),
 		"equipped_accessory": equipped_accessory,
 		"ledger": ledger.duplicate(true),
+		"avatar": {
+			"exists": has_character,
+			"profile": character_profile.duplicate(true),
+			"combat_seconds": combat_seconds,
+		},
 		"character": {
 			"position": [character_position.x, character_position.y, character_position.z],
 			"yaw": character_yaw,
@@ -320,6 +379,24 @@ static func from_save_dict(data) -> WorldState:
 			ledger_sum += amount
 	if ledger_sum == state.sparks:
 		state.ledger = sanitized_ledger
+
+	# One character slot. A save without avatar data is from the older single
+	# fixed avatar and keeps that character with the default look.
+	var saved_avatar = data.get("avatar", null)
+	if saved_avatar is Dictionary:
+		var exists_value = saved_avatar.get("exists", false)
+		if typeof(exists_value) == TYPE_BOOL and bool(exists_value):
+			state.has_character = true
+			state.character_profile = CharacterProfile.sanitize(saved_avatar.get("profile", {}))
+			state.combat_seconds = clampf(_safe_number(saved_avatar.get("combat_seconds", 0.0), 0.0), 0.0, MAX_COMBAT_SECONDS)
+		else:
+			state.has_character = false
+			state.character_profile = {}
+			state.combat_seconds = 0.0
+	else:
+		state.has_character = true
+		state.character_profile = CharacterProfile.default_profile()
+		state.combat_seconds = 0.0
 
 	var saved_character = data.get("character", {})
 	if saved_character is Dictionary:

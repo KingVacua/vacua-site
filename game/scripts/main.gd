@@ -6,6 +6,7 @@ extends Node3D
 @onready var world: Node3D = get_node_or_null("World")
 @onready var player: CharacterBody3D = get_node_or_null("Player")
 @onready var hud: CanvasLayer = get_node_or_null("HUD")
+@onready var character_menu: CanvasLayer = get_node_or_null("CharacterMenu")
 @onready var quality: Node = get_node_or_null("QualityGovernor")
 
 var _area_name := "Arrival Plaza"
@@ -37,6 +38,57 @@ func _ready() -> void:
 		GameState.autosave_enabled = false
 		if quality != null:
 			quality.auto_adapt = false
+		if player != null:
+			player.set_controls_locked(false)
+	else:
+		_open_character_menu()
+
+
+func _open_character_menu() -> void:
+	if character_menu == null:
+		return
+	if not character_menu.create_requested.is_connected(_on_character_create_requested):
+		character_menu.create_requested.connect(_on_character_create_requested)
+	if not character_menu.update_requested.is_connected(_on_character_update_requested):
+		character_menu.update_requested.connect(_on_character_update_requested)
+	if not character_menu.enter_requested.is_connected(_on_character_enter_requested):
+		character_menu.enter_requested.connect(_on_character_enter_requested)
+	character_menu.open_for_state()
+	if player != null:
+		player.set_controls_locked(true)
+	if hud != null:
+		hud.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_character_create_requested(profile: Dictionary) -> void:
+	var result: Dictionary = GameState.create_character(profile)
+	if bool(result.get("ok", false)):
+		_finish_character_menu()
+	else:
+		character_menu.show_error("Could not create the character. Only one character slot exists.")
+
+
+func _on_character_update_requested(profile: Dictionary) -> void:
+	var result: Dictionary = GameState.update_character(profile)
+	if bool(result.get("ok", false)):
+		_finish_character_menu()
+	else:
+		character_menu.show_error("Could not save the character appearance.")
+
+
+func _on_character_enter_requested() -> void:
+	_finish_character_menu()
+
+
+func _finish_character_menu() -> void:
+	if character_menu != null:
+		character_menu.close_menu()
+	if player != null:
+		player.set_controls_locked(false)
+		player.refresh_character_from_state(true)
+	if hud != null:
+		hud.visible = true
 
 
 func _process(delta: float) -> void:

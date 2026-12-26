@@ -24,10 +24,13 @@ const SESSION_SYNC_INTERVAL := 0.25
 var yaw := 0.0
 var elevation := 0.38
 var test_input := Vector2.ZERO
+var controls_locked := false
 
 var camera: Camera3D
+var _avatar: Node3D = null
 var _parts: Dictionary = {}
 var _accessory_anchor: Node3D
+var _character_signature := ""
 var _hud: Node = null
 var _current_interactable: Node3D = null
 var _prompt_text := ""
@@ -45,14 +48,7 @@ func _ready() -> void:
 		avatar = Node3D.new()
 		avatar.name = "Avatar"
 		add_child(avatar)
-	_parts = AvatarFactory.build(avatar, {
-		"primary": Color(0.12, 0.17, 0.3),
-		"secondary": Color(0.06, 0.08, 0.13),
-		"accent": Color(0.88, 0.68, 0.32),
-		"skin": Color(0.7, 0.57, 0.48),
-		"visor": Color(0.38, 0.95, 0.92),
-	})
-	_accessory_anchor = _parts.get("accessory_anchor") as Node3D
+	_avatar = avatar
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
 	camera.fov = 62.0
@@ -63,9 +59,9 @@ func _ready() -> void:
 	camera.current = true
 	global_position = spawn_point
 	_restore_session_snapshot()
-	if not GameState.state_changed.is_connected(_sync_accessory):
-		GameState.state_changed.connect(_sync_accessory)
-	_sync_accessory()
+	refresh_character_from_state(true)
+	if not GameState.state_changed.is_connected(_on_game_state_changed):
+		GameState.state_changed.connect(_on_game_state_changed)
 
 
 func bind_hud(hud: Node) -> void:
@@ -120,6 +116,9 @@ func _restore_session_snapshot() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if controls_locked:
+		velocity = Vector3.ZERO
+		return
 	var move_input := _read_move_input()
 	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
@@ -266,6 +265,52 @@ func _animate_avatar(delta: float, speed: float, direction: Vector3) -> void:
 			arm_r.rotation.x = lerpf(arm_r.rotation.x, 0.0, settle)
 		if model != null:
 			model.position.y = lerpf(model.position.y, 0.0, settle)
+
+
+func set_controls_locked(locked: bool) -> void:
+	controls_locked = locked
+	if locked:
+		velocity = Vector3.ZERO
+		test_input = Vector2.ZERO
+		if _prompt_text != "":
+			_prompt_text = ""
+			prompt_changed.emit("")
+			if _hud != null and _hud.has_method("set_prompt"):
+				_hud.set_prompt("")
+
+
+func _current_character_source() -> Dictionary:
+	if GameState.state != null and GameState.state.has_character:
+		return {
+			"profile": GameState.state.character_profile,
+			"combat_seconds": GameState.state.combat_seconds,
+		}
+	return {"profile": CharacterProfile.default_profile(), "combat_seconds": 0.0}
+
+
+func refresh_character_from_state(force: bool = false) -> void:
+	var source := _current_character_source()
+	var profile := CharacterProfile.sanitize(source.get("profile", {}))
+	var combat := float(source.get("combat_seconds", 0.0))
+	var signature := CharacterProfile.avatar_signature(profile, combat)
+	if not force and signature == _character_signature:
+		_sync_accessory()
+		return
+	_character_signature = signature
+	if _avatar == null:
+		return
+	var old_model := _avatar.get_node_or_null("Model")
+	if old_model != null:
+		_avatar.remove_child(old_model)
+		old_model.queue_free()
+	_parts = AvatarFactory.build(_avatar, AvatarFactory.player_palette(), profile, combat)
+	_accessory_anchor = _parts.get("accessory_anchor") as Node3D
+	_sync_accessory()
+
+
+func _on_game_state_changed() -> void:
+	_sync_accessory()
+	refresh_character_from_state()
 
 
 func _sync_accessory() -> void:

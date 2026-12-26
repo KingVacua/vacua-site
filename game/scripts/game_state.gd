@@ -385,5 +385,37 @@ func set_door_open(door_id: String, open: bool) -> Dictionary:
 	return result
 
 
+func create_character(profile: Dictionary) -> Dictionary:
+	var result: Dictionary = state.create_character(profile)
+	if bool(result.get("ok", false)):
+		save_state()
+		state_changed.emit()
+	return result
+
+
+func update_character(profile: Dictionary) -> Dictionary:
+	var result: Dictionary = state.update_character(profile)
+	if bool(result.get("ok", false)):
+		save_state()
+		state_changed.emit()
+	return result
+
+
+func record_combat_seconds(seconds: float) -> Dictionary:
+	var result: Dictionary = state.record_combat(seconds)
+	if bool(result.get("ok", false)):
+		save_state()
+		state_changed.emit()
+	return result
+
+
+func record_combat_hours(hours: float) -> Dictionary:
+	var result: Dictionary = state.record_combat_hours(hours)
+	if bool(result.get("ok", false)):
+		save_state()
+		state_changed.emit()
+	return result
+
+
 func notify(text: String) -> void:
 	notice.emit(text)
