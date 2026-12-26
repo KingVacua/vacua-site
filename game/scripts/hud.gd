@@ -12,6 +12,7 @@ const DIM_TEXT := Color(0.72, 0.74, 0.8)
 var joystick: Control
 var area_label: Label
 var objective_label: Label
+var movement_label: Label
 var sparks_label: Label
 var currency_label: Label
 var fps_label: Label
@@ -26,6 +27,7 @@ var help_panel: PanelContainer
 
 var _toast_time := 0.0
 var _fps_timer := 0.0
+var _status_timer := 0.0
 var _interact_requested := false
 var _help_open := false
 var _player: Node = null
@@ -48,6 +50,16 @@ func bind_player(player: Node) -> void:
 			player.prompt_changed.connect(set_prompt)
 		if player.has_method("get_current_prompt"):
 			set_prompt(str(player.get_current_prompt()))
+	update_movement_status()
+
+
+func update_movement_status() -> void:
+	if movement_label == null:
+		return
+	if _player != null and _player.has_method("get_movement_status_text"):
+		movement_label.text = str(_player.get_movement_status_text())
+	else:
+		movement_label.text = ""
 
 
 func get_move_vector() -> Vector2:
@@ -110,8 +122,10 @@ func _process(delta: float) -> void:
 		if fps_label != null:
 			var fps := roundi(Engine.get_frames_per_second())
 			fps_label.text = "FPS: %d" % fps
-		if _player != null and objective_label != null:
-			pass
+	_status_timer += delta
+	if _status_timer >= 0.15:
+		_status_timer = 0.0
+		update_movement_status()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -129,6 +143,7 @@ func _refresh() -> void:
 		sparks_label.text = "Sparks: %d" % GameState.state.sparks
 	if objective_label != null:
 		objective_label.text = _objective_text()
+	update_movement_status()
 
 
 func _objective_text() -> String:
@@ -179,6 +194,20 @@ func _build_ui() -> void:
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_style_label(objective_label, 16, TEXT, 5)
 	root.add_child(objective_label)
+
+	movement_label = Label.new()
+	movement_label.name = "MovementLabel"
+	movement_label.anchor_left = 0.0
+	movement_label.anchor_right = 0.58
+	movement_label.anchor_top = 0.0
+	movement_label.anchor_bottom = 0.0
+	movement_label.offset_left = 24
+	movement_label.offset_top = 152
+	movement_label.offset_right = 0
+	movement_label.offset_bottom = 210
+	movement_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_label(movement_label, 14, SOFT_GOLD, 4)
+	root.add_child(movement_label)
 
 	sparks_label = Label.new()
 	sparks_label.name = "SparksLabel"
@@ -353,8 +382,10 @@ func _build_ui() -> void:
 	help_text.name = "HelpText"
 	help_text.text = (
 		"Move: WASD or arrow keys, or the left stick.\n" +
+		"Run: hold Shift while moving.\n" +
 		"Look: move the mouse, drag on screen, or drag the open view.\n" +
 		"Interact: E, or the Interact button.\n" +
+		"Stamina: moving spends stamina. Body weight and equipped gear raise effort, drain stamina faster and slow you down. Stand still to recover.\n" +
 		"Doors: press Interact near a door to open or close it. Doors stay in the same world with no loading screen.\n\n" +
 		"Wake the three signal pylons to open the Glass Gardens. Meet residents and explore to earn Sparks. Sparks are game currency earned by taking part. They cannot be bought or turned into cash.\n\n" +
 		"This is a first 3D prototype. Online play, accounts and more areas are still being built."

@@ -60,11 +60,11 @@ not live to the public.
   A closed door waits to re-enable its collider while the player stands in the
   doorway. Door state saves with the game, and each door lamp brightens at
   night with the day and night cycle.
-- Residents Ari and Nia can each be met once for 5 Sparks.
+- Movement has idle, active and winded states. Idle shows a gentle breathing and arm sway; active movement swings the legs and arms with a step bob and a small lean that follow speed and load. Hold Shift while moving to run. Moving spends stamina, standing still recovers it, and empty stamina drops the character to a slow winded walk until some stamina returns. `CharacterMovement` (`game/scripts/character_movement.gd`) estimates body weight from the character's resolved body measures, adds the listed weight of equipped gear, and uses both to set effort, stamina drain, speed and rest recovery. Heavier builds and gear raise effort and slow the character; the HUD shows state, stamina, effort and load (body plus gear). Stamina is live session state and starts full on load.
 - Lumen Tailor sells one cosmetic, the Gilded Halo, for 20 Sparks. The same
   kiosk equips or removes it after purchase.
 - Keyboard and mouse controls, touch joystick and touch look, an Interact
-  button and a Help panel. `H` opens help.
+  button and a Help panel. `H` opens help. Hold `Shift` while moving to run.
 - Solid walls, outer limits, scenery and residents block movement. Only the
   three signal pylons, two residents, the gate, the two house doors and Lumen
   Tailor can be interacted with.
@@ -125,7 +125,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, character presets and natural proportions, one character slot, male/female combat growth caps, 3D avatar parts, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, operable house doors, doorway safety, door lamps, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, character presets and natural proportions, one character slot, male/female combat growth caps, 3D avatar parts, movement states, body and gear weight, effort, stamina drain and recovery, idle and active animation, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, operable house doors, doorway safety, door lamps, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -158,10 +158,10 @@ every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
 a 12-second idle heartbeat; progress changes save at once. Benchmark mode
 turns autosave off so disk writes do not affect measurements.
 
-The headless test run on 2026-12-26 reported 664 passing checks, 15,330
+The headless test run on 2026-12-26 reported 727 passing checks, 15,330
 triangles, 146 mesh instances, 6 multimeshes, 282 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
-passed 41 checks with 664 tests. A local web export built on the same day
+passed 43 checks with 727 tests. A local web export built on the same day
 produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
 The export loaded through the site app at `/game/play/` in headless Chromium
 with software WebGL and showed the plaza and HUD; that software run showed

@@ -120,3 +120,17 @@ def test_static_checks_reject_missing_character_rules(monkeypatch, tmp_path):
     failures, _checks = godot_check._static_checks()
 
     assert any("character choices or combat growth rules are missing" in line for line in failures)
+
+
+def test_static_checks_reject_missing_movement_rules(monkeypatch, tmp_path):
+    import shutil
+
+    game_copy = tmp_path / "game"
+    shutil.copytree(godot_check.GAME_DIR, game_copy)
+    movement = game_copy / "scripts" / "character_movement.gd"
+    movement.write_text(movement.read_text(encoding="utf-8").replace("STAMINA_RECOVER_EXIT", "UNUSED_STAMINA"), encoding="utf-8")
+    monkeypatch.setattr(godot_check, "GAME_DIR", game_copy)
+
+    failures, _checks = godot_check._static_checks()
+
+    assert any("movement, stamina or weight rules are missing" in line for line in failures)

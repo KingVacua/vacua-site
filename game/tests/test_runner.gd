@@ -24,6 +24,7 @@ func _run_all() -> void:
 	_test_economy()
 	_test_boundaries()
 	_test_characters()
+	_test_movement_rules()
 	_test_save_shapes()
 	_test_save_security()
 	await _test_game_state_persistence()
@@ -358,6 +359,116 @@ func _test_characters() -> void:
 		holder.queue_free()
 
 
+func _test_movement_rules() -> void:
+	var base := CharacterProfile.default_profile()
+	var base_rules := CharacterMovement.rules_for(base, 0.0, 0.0)
+	var base_weight := float(base_rules["body_weight_kg"])
+	_check(base_weight >= 55.0 and base_weight <= 95.0, "base character body weight stays human sized")
+	_check(is_equal_approx(float(base_rules["equipment_weight_kg"]), 0.0), "no gear means no added gear weight")
+	_check(is_equal_approx(float(base_rules["load_kg"]), base_weight), "unloaded weight is body weight")
+	_check(float(base_rules["stamina_max"]) >= 80.0 and float(base_rules["stamina_max"]) <= 130.0, "stamina pool stays inside a fair range")
+	_check(float(base_rules["walk_speed"]) > 4.0 and float(base_rules["run_speed"]) > float(base_rules["walk_speed"]), "walk and run speeds stay useful")
+
+	var heavy := CharacterProfile.default_profile()
+	heavy["sex"] = "male"
+	heavy["build"] = "broad"
+	heavy["leg_length"] = "long"
+	heavy["leg_shape"] = "sturdy"
+	heavy["arm_width"] = "strong"
+	heavy["arm_shape"] = "muscular"
+	heavy["head_width"] = "broad"
+	heavy["head_height"] = "tall"
+	var slim := CharacterProfile.default_profile()
+	slim["sex"] = "male"
+	slim["build"] = "lean"
+	slim["leg_length"] = "short"
+	slim["leg_shape"] = "slender"
+	slim["arm_width"] = "slim"
+	slim["arm_shape"] = "tapered"
+	slim["head_width"] = "narrow"
+	slim["head_height"] = "short"
+	var heavy_rules := CharacterMovement.rules_for(heavy, 0.0, 0.0)
+	var slim_rules := CharacterMovement.rules_for(slim, 0.0, 0.0)
+	_check(float(heavy_rules["body_weight_kg"]) > float(slim_rules["body_weight_kg"]) * 1.12, "heavier body build weighs more than a slim build")
+	_check(float(heavy_rules["walk_effort"]) > float(slim_rules["walk_effort"]), "heavier body raises walking effort")
+	_check(float(heavy_rules["run_effort"]) > float(slim_rules["run_effort"]), "heavier body raises running effort")
+	_check(float(heavy_rules["walk_speed"]) < float(slim_rules["walk_speed"]), "heavier body walks slower")
+	_check(float(heavy_rules["idle_recovery"]) < float(slim_rules["idle_recovery"]), "heavier body recovers slower while resting")
+
+	var soft := CharacterProfile.default_profile()
+	soft["sex"] = "female"
+	soft["build"] = "soft"
+	var athletic := CharacterProfile.default_profile()
+	athletic["sex"] = "female"
+	athletic["build"] = "athletic"
+	var soft_rules := CharacterMovement.rules_for(soft, 0.0, 0.0)
+	var athletic_rules := CharacterMovement.rules_for(athletic, 0.0, 0.0)
+	_check(float(soft_rules["stamina_max"]) < float(athletic_rules["stamina_max"]), "athletic build has more stamina than a soft build")
+	_check(float(soft_rules["walk_effort"]) > float(athletic_rules["walk_effort"]), "soft build spends more effort than an athletic build")
+	_check(float(soft_rules["idle_recovery"]) < float(athletic_rules["idle_recovery"]), "athletic build recovers faster than a soft build")
+
+	var gear_rules := CharacterMovement.rules_for(base, 0.0, 10.0)
+	_check(is_equal_approx(float(gear_rules["equipment_weight_kg"]), 10.0), "gear weight is carried")
+	_check(is_equal_approx(float(gear_rules["load_kg"]), base_weight + 10.0), "total load adds gear to body weight")
+	_check(float(gear_rules["walk_effort"]) > float(base_rules["walk_effort"]), "gear raises walking effort")
+	_check(float(gear_rules["run_effort"]) > float(base_rules["run_effort"]), "gear raises running effort")
+	_check(float(gear_rules["walk_speed"]) < float(base_rules["walk_speed"]), "gear slows walking")
+	_check(float(gear_rules["idle_recovery"]) < float(base_rules["idle_recovery"]), "gear slows rest recovery")
+	_check(float(gear_rules["stamina_max"]) == float(base_rules["stamina_max"]), "gear changes effort and recovery but not stamina capacity")
+	_check(is_equal_approx(float(CharacterMovement.rules_for(base, 0.0, -5.0)["equipment_weight_kg"]), 0.0), "negative gear weight clamps to zero")
+	_check(is_equal_approx(float(CharacterMovement.rules_for(base, 0.0, NAN)["equipment_weight_kg"]), 0.0), "non-finite gear weight counts as zero")
+
+	var grown_rules := CharacterMovement.rules_for(base, CharacterProfile.COMBAT_HOURS_CAP * 3600.0, 0.0)
+	_check(float(grown_rules["body_weight_kg"]) > base_weight, "combat muscle growth adds a little body weight")
+	_check(float(grown_rules["stamina_max"]) >= float(base_rules["stamina_max"]), "combat growth does not reduce stamina")
+
+	var move := CharacterMovement.new()
+	move.configure(base, 0.0, 0.0)
+	_check(move.state == CharacterMovement.STATE_IDLE and move.gait == CharacterMovement.GAIT_IDLE, "movement starts idle")
+	_check(is_equal_approx(move.stamina, move.stamina_max) and is_equal_approx(move.stamina_percent(), 100.0), "movement starts with full stamina")
+	_check(is_equal_approx(move.current_speed(), 0.0), "idle movement has no speed")
+	move.step(1.0, true, false)
+	_check(move.state == CharacterMovement.STATE_ACTIVE and move.gait == CharacterMovement.GAIT_WALK, "walking switches to active movement")
+	_check(move.stamina < move.stamina_max and move.stamina > 0.0, "walking spends stamina")
+	_check(is_equal_approx(move.effort_rate, float(base_rules["walk_effort"])), "walk effort matches body and gear rules")
+	_check(move.current_speed() > 0.0 and move.current_speed() <= CharacterMovement.WALK_SPEED + 0.15, "walking uses the load-adjusted walk speed")
+	var after_walk := move.stamina
+	move.step(1.0, true, true)
+	_check(move.state == CharacterMovement.STATE_ACTIVE and move.gait == CharacterMovement.GAIT_RUN, "sprint input switches to running")
+	_check(after_walk - move.stamina > float(base_rules["walk_effort"]) * 2.0, "running spends stamina faster than walking")
+	_check(is_equal_approx(move.effort_rate, float(base_rules["run_effort"])), "run effort matches body and gear rules")
+	_check(move.current_speed() > float(base_rules["walk_speed"]), "running is faster than walking")
+	move.step(20.0, true, true)
+	_check(move.stamina == 0.0 and move.state == CharacterMovement.STATE_WINDED and move.gait == CharacterMovement.GAIT_WALK, "empty stamina drops to a winded walk")
+	_check(move.current_speed() < float(base_rules["walk_speed"]), "winded walking is slower")
+	_check(is_equal_approx(move.effort_rate, 0.0), "winded walking cannot spend more stamina")
+	move.step(0.5, true, true)
+	_check(move.state == CharacterMovement.STATE_WINDED and move.stamina == 0.0 and move.gait == CharacterMovement.GAIT_WALK, "sprint stays locked while winded and moving")
+	move.step(1.0, false, false)
+	_check(move.gait == CharacterMovement.GAIT_IDLE and move.stamina > 0.0, "standing still recovers stamina")
+	_check(move.state == CharacterMovement.STATE_WINDED and move.stamina < move.stamina_max * CharacterMovement.STAMINA_RECOVER_EXIT, "winded rest must recover before active again")
+	move.step(100.0, false, false)
+	_check(move.stamina == move.stamina_max and move.state == CharacterMovement.STATE_IDLE and not move.winded, "full rest clears winded and refills stamina")
+	move.step(1.0, true, true)
+	_check(move.gait == CharacterMovement.GAIT_RUN, "sprint works again after a full recovery")
+
+	var gear_state := WorldState.new()
+	gear_state.activate_pylon("dawn")
+	gear_state.activate_pylon("noon")
+	gear_state.activate_pylon("dusk")
+	_check(is_equal_approx(gear_state.equipment_weight_kg(), 0.0), "unequipped character carries no gear weight")
+	gear_state.buy_item(WorldState.ITEM_HALO)
+	gear_state.equip_item(WorldState.ITEM_HALO)
+	var halo_weight := float(WorldState.ITEMS[WorldState.ITEM_HALO]["weight_kg"])
+	_check(halo_weight > 0.0 and is_equal_approx(gear_state.equipment_weight_kg(), halo_weight), "equipped halo adds its listed weight")
+	_check(is_equal_approx(WorldState.item_weight_kg("missing_item"), 0.0), "unknown gear has zero weight")
+	var halo_rules := CharacterMovement.rules_for(base, 0.0, gear_state.equipment_weight_kg())
+	_check(float(halo_rules["walk_effort"]) > float(base_rules["walk_effort"]), "halo weight raises walking effort")
+	_check(float(halo_rules["walk_speed"]) < float(base_rules["walk_speed"]), "halo weight slightly slows walking")
+	gear_state.unequip_item()
+	_check(is_equal_approx(gear_state.equipment_weight_kg(), 0.0), "removing gear clears its weight")
+
+
 func _test_save_shapes() -> void:
 	var state := WorldState.new()
 	state.activate_pylon("dawn")
@@ -657,19 +768,54 @@ func _test_scene_and_play() -> void:
 	_check(hud.area_label != null and hud.area_label.text == "Arrival Plaza", "hud starts in Arrival Plaza")
 	_check(hud.joystick != null and hud.interact_button != null, "touch controls exist")
 	_check(hud.help_panel != null and not hud.help_panel.visible, "help starts closed")
+	_check(hud.movement_label != null and hud.movement_label.text.contains("Stamina") and hud.movement_label.text.contains("Load"), "hud shows stamina and weight load")
 
 	var interactables := get_tree().get_nodes_in_group("interactable")
 	_check(interactables.size() == 9, "world has three pylons, two residents, gate, two house doors and tailor")
 
-	# Movement: push test input north and check the character moves.
+	# Movement: idle breathing, active walking, stamina use and rest recovery.
+	await _wait_frames(8)
+	var arm_l := player._parts.get("arm_l") as Node3D
+	_check(player.get_movement_state() == CharacterMovement.STATE_IDLE, "player starts in idle state")
+	_check(arm_l != null and absf(arm_l.rotation.x) > 0.005, "idle animation moves the arms")
+	var leg_l := player._parts.get("leg_l") as Node3D
+	var stamina_start: float = player.get_stamina()
 	var start: Vector3 = player.global_position
 	player.test_input = Vector2(0, -1)
+	var max_leg_swing := 0.0
 	for _i in range(24):
 		await get_tree().physics_frame
+		if leg_l != null:
+			max_leg_swing = maxf(max_leg_swing, absf(leg_l.rotation.x))
+	_check(player.get_movement_state() == CharacterMovement.STATE_ACTIVE and player.get_gait() == CharacterMovement.GAIT_WALK, "walking input switches the character to active")
+	_check(max_leg_swing > 0.02, "active animation swings the legs")
+	_check(player.get_stamina() < stamina_start, "walking spends stamina")
+	hud.update_movement_status()
+	_check(hud.movement_label.text.begins_with("Walking") and hud.movement_label.text.contains("Stamina"), "hud shows active walking and stamina")
 	player.test_input = Vector2.ZERO
 	_check(player.global_position.z < start.z - 0.5, "player moves with input")
 	await get_tree().process_frame
 	_check(player.camera.global_position.distance_to(player.global_position) > 2.0, "camera follows player")
+	var stamina_after_walk: float = player.get_stamina()
+	await _wait_frames(20)
+	_check(player.get_stamina() > stamina_after_walk, "standing still recovers stamina")
+	_check(player.get_movement_state() == CharacterMovement.STATE_IDLE, "resting returns the character to idle")
+
+	# Sprint gait: hold Shift (or test_sprint) to run while stamina lasts.
+	player.global_position = Vector3(0, 0.1, 11.5)
+	player.velocity = Vector3.ZERO
+	player.yaw = 0.0
+	var stamina_before_run: float = player.get_stamina()
+	player.test_input = Vector2(0, -1)
+	player.test_sprint = true
+	for _i in range(18):
+		await get_tree().physics_frame
+	_check(player.get_gait() == CharacterMovement.GAIT_RUN and player.get_movement_state() == CharacterMovement.STATE_ACTIVE, "sprint input switches to running")
+	_check(stamina_before_run - player.get_stamina() > 2.0, "running spends stamina faster than walking")
+	player.test_sprint = false
+	player.test_input = Vector2.ZERO
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
 
 	# Locked gate gives a plain notice and keeps its collider.
 	var gate := world.get_node("Gate")
@@ -738,9 +884,13 @@ func _test_scene_and_play() -> void:
 	tailor.interact(player)
 	await get_tree().process_frame
 	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO and accessory.visible, "tailor equips halo on the avatar")
+	_check(player.get_equipment_weight_kg() > 0.0, "equipped halo adds gear weight to the character")
+	hud.update_movement_status()
+	_check(hud.movement_label.text.contains("gear 1.2 kg"), "hud shows equipped gear weight")
 	tailor.interact(player)
 	await get_tree().process_frame
 	_check(GameState.state.equipped_accessory == "" and not accessory.visible, "tailor takes halo off")
+	_check(player.get_equipment_weight_kg() == 0.0, "removing the halo clears gear weight")
 	_check(hud.sparks_label.text == "Sparks: 45", "hud shows game currency balance")
 
 	# Help toggle and area name change.
