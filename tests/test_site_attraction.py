@@ -74,6 +74,7 @@ def test_game_loader_shares_the_game_theme_frame(home):
 
     assert '<main id="main" tabindex="-1" class="game-frame">' in html
     assert 'class="game-logo-link"' not in html
+    assert 'class="game-logo"' not in html
 
 
 def test_home_keeps_the_waitlist_form_and_status(home):
