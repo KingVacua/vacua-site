@@ -1,0 +1,1220 @@
+{
+  "source": "app/data/ci-causes.md",
+  "source_sha256": "81044200b924b456562d691962ecc59fb2db692ade8d3186121220fd86355240",
+  "families": [
+    {
+      "key": "checkout",
+      "label": "Checkout"
+    },
+    {
+      "key": "caching",
+      "label": "Caching"
+    },
+    {
+      "key": "permissions",
+      "label": "Permissions"
+    },
+    {
+      "key": "scheduled-runs",
+      "label": "Scheduled runs"
+    },
+    {
+      "key": "hooks",
+      "label": "Hooks"
+    },
+    {
+      "key": "godot",
+      "label": "Godot"
+    },
+    {
+      "key": "pytest",
+      "label": "pytest"
+    },
+    {
+      "key": "deploy",
+      "label": "Deploy"
+    }
+  ],
+  "entries": [
+    {
+      "number": 1,
+      "id": "K-1",
+      "anchor": "k-1",
+      "family": "godot",
+      "title": "GitHub Actions: Start check used exact content text",
+      "symptom": "the godot headless job went red after a chapter was renamed even though the new chapter opened correctly.",
+      "cause": "the start check looked for the exact text Open chapters: prologue.",
+      "fix": "a check must test a rule or a marker, never exact content text."
+    },
+    {
+      "number": 2,
+      "id": "K-2",
+      "anchor": "k-2",
+      "family": "checkout",
+      "title": "GitHub Actions: Red on main after a green change",
+      "symptom": "a change passed, then its landing commit on main went red.",
+      "cause": "a change was green, then its landing a commit went red on main.",
+      "fix": "after every landing, check the newest run on main, not only the change run."
+    },
+    {
+      "number": 3,
+      "id": "K-3",
+      "anchor": "k-3",
+      "family": "pytest",
+      "title": "GitHub Actions: Gate ran with no test runner",
+      "symptom": "the before-push check gate went red in seven seconds with PUSH BLOCKED - 1 failure(s).",
+      "cause": "the before-push check gate ran on a commit without a test runner.",
+      "fix": "a gate installs what it needs and fails loud when a tool is missing; it never guesses a fallback runner."
+    },
+    {
+      "number": 4,
+      "id": "K-4",
+      "anchor": "k-4",
+      "family": "checkout",
+      "title": "GitHub Actions: Red runs on old commits look like live breaks",
+      "symptom": "old failed runs stayed red and looked like a live break after main was green.",
+      "cause": "Actions still showed red after main turned green, because each old run ran the old workflow at an old commit.",
+      "fix": "when checking failures, compare a failed run's head SHA with the current head of main and skip any run on an older commit."
+    },
+    {
+      "number": 7,
+      "id": "K-7",
+      "anchor": "k-7",
+      "family": "checkout",
+      "title": "GitHub Actions: A project that ignores job files misses broken jobs",
+      "symptom": "a proposed change that changed only the job file landed with zero checks.",
+      "cause": "another repository and the repository only ran on data paths.",
+      "fix": "every repository that holds a workflow needs at least one job that runs on a workflow path change."
+    },
+    {
+      "number": 8,
+      "id": "K-8",
+      "anchor": "k-8",
+      "family": "checkout",
+      "title": "GitHub Actions: Pin every action to a full commit SHA",
+      "symptom": "the workflow audit found 31 findings in 10 repositories for uses: lines on moving tags.",
+      "cause": "31 findings across 10 repositories used moving action tags in the job file instead of a full commit SHA.",
+      "fix": "a uses line always ends in a 40-character SHA with the release in a comment."
+    },
+    {
+      "number": 9,
+      "id": "K-9",
+      "anchor": "k-9",
+      "family": "permissions",
+      "title": "GitHub Actions: The workflow checker stopped on a secret it does not need",
+      "symptom": "the workflow checker stopped in under one second with a protected setting.",
+      "cause": "the step Check every repository opened with a guard on the built-in setting.",
+      "fix": "a check that runs on public data must not stop on a secret it does not need."
+    },
+    {
+      "number": 10,
+      "id": "K-10",
+      "anchor": "k-10",
+      "family": "checkout",
+      "title": "GitHub Actions: Two workflows pushed to main at the same time",
+      "symptom": "a writer to main failed with !",
+      "cause": "two workflows commit to main in this repository: the job file (workflow uptime) and the job file (jobs check and keepalive).",
+      "fix": "every workflow that pushes to main shares one concurrency group with every other writer to main, and the group is named status-writers-main in every the repository repository so the rule is easy to check."
+    },
+    {
+      "number": 11,
+      "id": "K-11",
+      "anchor": "k-11",
+      "family": "caching",
+      "title": "GitHub Actions: Stale scheduled check template copies failed the shared comparison",
+      "symptom": "the nightly checker failed on main with three a check findings for stale scheduled check copies.",
+      "cause": "a check now compares every repository's the helper script with the shared the helper script in this repository, and a check also checks that each repository's the job file equals the workflow produced from that template.",
+      "fix": "when the shared the helper script changes, copy it to every repository's the helper script and re-produce every the job file from the new shared template in the same change, keeping each repository's own cron lines."
+    },
+    {
+      "number": 12,
+      "id": "K-12",
+      "anchor": "k-12",
+      "family": "caching",
+      "title": "GitHub Actions: Action pins drifted between workflow files",
+      "symptom": "the checker reported 10 a check findings for mixed action pins across four repositories.",
+      "cause": "a check requires every workflow file in a repository to pin an action to the same full lowercase 40-character commit SHA.",
+      "fix": "every action used in more than one workflow in a repository uses one full lowercase 40-character commit SHA, with the matching release comment, in every copy."
+    },
+    {
+      "number": 13,
+      "id": "K-13",
+      "anchor": "k-13",
+      "family": "permissions",
+      "title": "GitHub Actions: Scheduled check gave every job workflow-level write scopes",
+      "symptom": "zizmor reported error[excessive-permissions] at workflow level in four repositories.",
+      "cause": "the shared scheduled check workflow set permissions: actions: write and contents: write at workflow level, so both the check job and the keepalive job inherited both write scopes.",
+      "fix": "never grant write permissions at workflow level."
+    },
+    {
+      "number": 14,
+      "id": "K-14",
+      "anchor": "k-14",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow files had no purpose or state",
+      "symptom": "73 workflows in 17 repositories failed with has no one-line purpose and has no state.",
+      "cause": "a file in the job file could sit in a repository with no marker that says whether it runs, waits on an maintainer switch, or is parked.",
+      "fix": "every workflow file declares a one-line # Purpose: and a backed-up # State: (live has a trigger other than only a protected setting; gated has # Gate: naming its switch or secret; parked has # Bring back: naming its cause), and."
+    },
+    {
+      "number": 15,
+      "id": "K-15",
+      "anchor": "k-15",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Cron range steps ran once and stopped",
+      "symptom": "three scheduled workflows ran once after a cron change and then stopped ticking.",
+      "cause": "three schedules used a range with a step that starts at a non-zero minute or hour: another repository the job file had the file (also in its job guard), another repository the job file had the file, and the project the job file.",
+      "fix": "do not use a range-plus-step (the file) in the minute or hour part of a GitHub Actions cron (the file, the file, the file)."
+    },
+    {
+      "number": 16,
+      "id": "K-16",
+      "anchor": "k-16",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: A schedule stopped ticking with no error",
+      "symptom": "a schedule stopped without a failed job or error; the missing run was the only signal.",
+      "cause": "a schedule can stop getting ticks while every existing run is green and no check reports an error.",
+      "fix": "every scheduled workflow is checked nightly by a check against twice its cron period, and a stale workflow is named with its age before it costs a day."
+    },
+    {
+      "number": 17,
+      "id": "K-17",
+      "anchor": "k-17",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: A missed schedule waited for the next scheduled check tick",
+      "symptom": "a quiet scheduled workflow waited for the next scheduled check tick, and a stopped scheduled check could not heal it.",
+      "cause": "the scheduled check workflow re-ran failed runs and re-enabled workflows GitHub disabled, but it only acted when the scheduler delivered a tick to the scheduled check itself.",
+      "fix": "every scheduled check repository carries the same the helper script as the repository, wired into the check job before the helper script with existing actions: write on that job only and no new secret."
+    },
+    {
+      "number": 18,
+      "id": "K-18",
+      "anchor": "k-18",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Weekly audit passed a top-level option after the subcommand",
+      "symptom": "the weekly audit failed in under one second with the settings.",
+      "cause": "the Calculate repository achievements step in the job file ran the notes.",
+      "fix": "test every workflow command in the exact argument order the workflow uses."
+    },
+    {
+      "number": 19,
+      "id": "K-19",
+      "anchor": "k-19",
+      "family": "caching",
+      "title": "GitHub Actions: Freshness lane failed on a registry baseline drift",
+      "symptom": "the freshness lane printed ## freshness: FAIL for two different registry failures.",
+      "cause": "the Run lane and write structured evidence step prints only the lane summary ## freshness: FAIL and the failing test name the test.",
+      "fix": "in the project, before pushing a change to the helper script or to an in-scope source under the file, run the file and the file; register every new in-scope source in the settings in the same commit, and keep hint compatible with."
+    },
+    {
+      "number": 20,
+      "id": "K-20",
+      "anchor": "k-20",
+      "family": "pytest",
+      "title": "GitHub Actions: Customer tests assumed the live folder held only the example",
+      "symptom": "the workflow checker failed at Test the checker with 2 failures of 461 after the first real customer folder landed.",
+      "cause": "the helper script and the helper script read the live the customer folder and assumed it held only the sample.",
+      "fix": "tests must not read the live the customer folder."
+    },
+    {
+      "number": 21,
+      "id": "K-21",
+      "anchor": "k-21",
+      "family": "pytest",
+      "title": "GitHub Actions: Automation cause entries were unchecked and had no guard list",
+      "symptom": "automation cause entries could miss fields, use open text for status, and have no named guard.",
+      "cause": "the notes had no checker.",
+      "fix": "run the helper script after every change to the notes or the notes."
+    },
+    {
+      "number": 22,
+      "id": "K-22",
+      "anchor": "k-22",
+      "family": "caching",
+      "title": "GitHub Actions: Customer watch docs could drift from the workflow and report script",
+      "symptom": "docs could stop naming the customers-watch workflow or report script without failing a check.",
+      "cause": "at a commit, the notes named the job file but not the helper script, the notes named only customers watch, and the helper script checked only tokens the page already held.",
+      "fix": "keep the job file and the helper script named in the notes and the notes, and keep the workflow calling the report script."
+    },
+    {
+      "number": 23,
+      "id": "K-23",
+      "anchor": "k-23",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Monthly customer report had no payment ask or ready-to-send mail body",
+      "symptom": "a new monthly report had findings but no Payment line and no ready-to-send mail body for the customer.",
+      "cause": "the helper script wrote only the Markdown report and JSON data.",
+      "fix": "keep a protected setting as the one price constant in the helper script, keep the Payment line in the Markdown report and the amount due in the log body, and run python3 -m unittest discover -s tests -q after changing the report."
+    },
+    {
+      "number": 24,
+      "id": "K-24",
+      "anchor": "k-24",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Monthly payment reminder had no maintainer issue",
+      "symptom": "the monthly reports carried the payment ask, but nothing reminded the maintainer each month to collect.",
+      "cause": "after an earlier cause, the helper script wrote the Payment line and mail body, but no workflow opened a monthly maintainer reminder.",
+      "fix": "keep the helper script and the job file on day 1 after customers-watch, keep one issue per month assigned to the repository, keep the amount due from a protected setting, and keep the earlier-month arrears line per customer plus."
+    },
+    {
+      "number": 25,
+      "id": "K-25",
+      "anchor": "k-25",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow shell expanded untrusted event text inline",
+      "symptom": "a run: block could expand issue, comment, proposed change or branch text inline and let that text inject shell commands.",
+      "cause": "GitHub substitutes event text expressions into a run: script before the shell reads it.",
+      "fix": "never put event text around untrusted GitHub event text inline in a run: block."
+    },
+    {
+      "number": 26,
+      "id": "K-26",
+      "anchor": "k-26",
+      "family": "checkout",
+      "title": "GitHub Actions: Dues issue pointed at a missing mail body",
+      "symptom": "the issue for 2026-12 pointed the maintainer at the customer folder, and that file did not exist.",
+      "cause": "the notes was written on before customers-watch wrote mail bodies (an earlier cause).",
+      "fix": "a dues issue must never point at a mail body that may not exist."
+    },
+    {
+      "number": 27,
+      "id": "K-27",
+      "anchor": "k-27",
+      "family": "pytest",
+      "title": "GitHub Actions: GitHub billing block stopped every job before it started",
+      "symptom": "jobs showed red with no step logs and the annotation The job was not started because recent account payments have failed or your spending limit needs to be increased.",
+      "cause": "the GitHub account billing or spending limit blocked job start for 260 runs from 2026-12-12T22: to 2026-12-14T09:.",
+      "fix": "when many jobs fail before start with this annotation, check GitHub Settings -> Billing & plans first, fix payment or the spending limit, and rerun after it clears."
+    },
+    {
+      "number": 28,
+      "id": "K-28",
+      "anchor": "k-28",
+      "family": "checkout",
+      "title": "GitHub Actions: Malformed workflow YAML on main stopped every job",
+      "symptom": "the workflow run failed with no jobs; the annotation said You have an error in your yaml syntax on line 4 or (Line: 3, Col: 1): Required property is missing: jobs.",
+      "cause": "the project the job file had a second header line that was not marked as a comment, so line 4 did not parse.",
+      "fix": "check every workflow file as YAML before push: a valid top-level mapping, an on: trigger and a non-empty jobs: mapping."
+    },
+    {
+      "number": 29,
+      "id": "K-29",
+      "anchor": "k-29",
+      "family": "godot",
+      "title": "GitHub Actions: Shell step used the bash-only pipefail option",
+      "symptom": "the godot workflow failed in the headless job with the file and exit 2.",
+      "cause": "the headless step ran under the default sh shell and began with set -o pipefail.",
+      "fix": "a step that uses pipefail must run with shell: bash, set on the step or job; do not rely on a container job's default sh."
+    },
+    {
+      "number": 30,
+      "id": "K-30",
+      "anchor": "k-30",
+      "family": "checkout",
+      "title": "GitHub Actions: Public GitHub service rate limit blocked the records fetch",
+      "symptom": "the automation workflow failed in the checks job at step the records reference checks with Error: the records source cannot be reached: HTTP 403.",
+      "cause": "the records check fetched the public the records archive through an unauthenticated GitHub service endpoint, so the shared runner IP hit the public service rate limit and got HTTP 403.",
+      "fix": "fetch public the records source from the file or a raw URL, not an unauthenticated service.GitHub contents endpoint."
+    },
+    {
+      "number": 31,
+      "id": "K-31",
+      "anchor": "k-31",
+      "family": "checkout",
+      "title": "GitHub Actions: Writer workflow used cancel-in-progress true",
+      "symptom": "the workflow checker failed in Check every repository with a check: cancel-in-progress: true applies to a workflow whose job writes.",
+      "cause": "the novel project the job file and another repository the job file set cancel-in-progress: true while a job writes.",
+      "fix": "a workflow whose job writes (contents, issues, status or commits) must set cancel-in-progress: false."
+    },
+    {
+      "number": 32,
+      "id": "K-32",
+      "anchor": "k-32",
+      "family": "checkout",
+      "title": "GitHub Actions: New workflow missing from the project policy registry and reviewed writers",
+      "symptom": "the records ecosystem lint failed with the job file / the job file or the job file; before-push check failed with AssertionError: Lists differ: ['scheduled the file: contents: write outside the.",
+      "cause": "the project keeps two policy lists for its workflows: the settings and the reviewed WRITERS set in the helper script.",
+      "fix": "run the file and the file after a the project workflow change."
+    },
+    {
+      "number": 33,
+      "id": "K-33",
+      "anchor": "k-33",
+      "family": "permissions",
+      "title": "GitHub Actions: Optional Notion token absent failed state drift instead of skipping",
+      "symptom": "the records state drift failed with exit 2 and a protected setting; another run added the annotation a protected setting.",
+      "cause": "the Notion compare is optional, but the workflow treated a missing a protected setting as a hard failure even though the file-side state check needs no token.",
+      "fix": "split the workflow into a tokenless file check that always runs and a compare step gated by if: steps.<id>.outputs.on == 'true'."
+    },
+    {
+      "number": 34,
+      "id": "K-34",
+      "anchor": "k-34",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check dispatch used workflow display name in URL",
+      "symptom": "scheduled check jobs failed with the file or the same error naming the repository.",
+      "cause": "the dispatch URL was built from the workflow display name instead of its workflow file name.",
+      "fix": "dispatch with the workflow file name or path, never the display name; encode path segments; keep the test."
+    },
+    {
+      "number": 35,
+      "id": "K-35",
+      "anchor": "k-35",
+      "family": "permissions",
+      "title": "GitHub Actions: Git push through a setting failed authentication",
+      "symptom": "commit steps failed with exit 128 and the file.",
+      "cause": "the workflows passed the git authorization header through a protected setting, a protected setting and a protected setting environment variables.",
+      "fix": "write the file with git config --local using a token from environment, never on argv, and unset it on exit."
+    },
+    {
+      "number": 36,
+      "id": "K-36",
+      "anchor": "k-36",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check keepalive committed without staging its file",
+      "symptom": "the Monthly keepalive job failed at Add one line to the keepalive file with the file.",
+      "cause": "the workflow edited the notes and ran git commit without git add, so the commit found nothing staged.",
+      "fix": "always git add -- <changed path> or git add -A -- status before commit; keep the produced keepalive staging test; when the shared template changes, copy it and re-produce via a check, then run the helper script."
+    },
+    {
+      "number": 37,
+      "id": "K-37",
+      "anchor": "k-37",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check commit failed with empty git identity after rebase",
+      "symptom": "the scheduled check and heal job failed in Commit the status file when it changed with exit 128 and fatal: empty ident name (for <runner@...>) not allowed.",
+      "cause": "after git pull --rebase was added, the rebase/commit step needed an author and committer identity.",
+      "fix": "set a protected setting, a protected setting, a protected setting and a protected setting in workflow or job environment before any commit or rebase."
+    },
+    {
+      "number": 38,
+      "id": "K-38",
+      "anchor": "k-38",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: First live scheduled check ran before script and status folder existed",
+      "symptom": "a scheduled check run failed with the file and fatal: pathspec 'status' did not match any files.",
+      "cause": "the job file landed in a commit at 21: before the helper script existed (a commit at 21:) and before any the status folder existed.",
+      "fix": "add the job file, the helper script and the protected setting line (or equivalent) in one change."
+    },
+    {
+      "number": 39,
+      "id": "K-39",
+      "anchor": "k-39",
+      "family": "permissions",
+      "title": "GitHub Actions: Dependabot change role check failed because the bot actor was not listed",
+      "symptom": "every Dependabot proposed change failed the role check or the before-push hook with the file: member 'dependabot[bot]' is not listed (missing role) / actor 'dependabot[bot]' is an unlisted person.",
+      "cause": "Dependabot opens action-update proposed change under the actor dependabot[bot] and edits the job file action pins.",
+      "fix": "when a repository runs the helper script and has the job file (or the job file), add dependabot[bot] to the settings with a role that grants (editor or founder)."
+    },
+    {
+      "number": 40,
+      "id": "K-40",
+      "anchor": "k-40",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Checks flagged an app scheduled check script with no self-heal workflow",
+      "symptom": "the workflow checker failed in Check every repository on main after a commit with a check findings for the repository and the repository; after the earlier fix landed as a commit, the next main run.",
+      "cause": "the helper script and the helper script treated any the helper script as the self-heal template.",
+      "fix": "a check about the self-heal template applies only to repositories that have the job file, the helper script or the contract scheduled check need; do not match another repository's app script by its filename."
+    },
+    {
+      "number": 41,
+      "id": "K-41",
+      "anchor": "k-41",
+      "family": "hooks",
+      "title": "GitHub Actions: Before-push check blocked a branch push because the test suite failed",
+      "symptom": "the before-push check job went red with PUSH BLOCKED - 1 failure(s), 0 warning(s) and a test tail; the issue listed 161 push runs and 10 proposed change runs in the base repository, 8 push runs in.",
+      "cause": "the before-push check hook runs the repository test command (unittest, pytest, make test, npm test, go test or cargo test).",
+      "fix": "run the repository test command before you push, and fix the failing branch tests."
+    },
+    {
+      "number": 42,
+      "id": "K-42",
+      "anchor": "k-42",
+      "family": "pytest",
+      "title": "GitHub Actions: The records visual asset audit found a registry issue",
+      "symptom": "the job file failed with exit code 1 and printed {\"records\": 4, \"findings\": 1}; the issue listed 31 schedule, 15 push and 4 proposed change runs.",
+      "cause": "the helper script exits 1 when the settings has any finding.",
+      "fix": "run the helper script before you commit a visual asset or registry edit."
+    },
+    {
+      "number": 43,
+      "id": "K-43",
+      "anchor": "k-43",
+      "family": "godot",
+      "title": "GitHub Actions: GDScript parse or compile error in a game script",
+      "symptom": "the job file and the job file went red with SCRIPT ERROR: Parse Error or SCRIPT ERROR: Compile Error, Failed to compile depended scripts or ERROR: Failed to load script...",
+      "cause": "a pushed GDScript file had a parse or compile error, so the Godot headless import step stopped on the first script error.",
+      "fix": "run the Godot headless import check before you push a GDScript change, and fix every parse or compile error on the branch."
+    },
+    {
+      "number": 44,
+      "id": "K-44",
+      "anchor": "k-44",
+      "family": "checkout",
+      "title": "GitHub Actions: The records reconciliation blocked on an open document finding",
+      "symptom": "the job file push failed with exit code 1 and printed {\"status\": \"blocked\", \"findings\": 1}; the issue listed 10 runs.",
+      "cause": "the helper script returns status: blocked when a structural check finds an error and exits 1 unless the status is a protected setting.",
+      "fix": "run the file and a local check with the real event before you push a change under the notes or the file; keep record metadata, indexes and parent entries consistent."
+    },
+    {
+      "number": 45,
+      "id": "K-45",
+      "anchor": "k-45",
+      "family": "pytest",
+      "title": "GitHub Actions: Coverage ratchet fell below the reviewed floor",
+      "symptom": "the records Living World Tests job coverage-ratchet failed with coverage fell to 88 percent; the floor is 90 percent.; the issue listed 3 push runs.",
+      "cause": "the world test suite passed 164 tests, but measured coverage was 88 percent, below the 90 percent floor in the settings; the helper script exits 1 when the total is below the floor.",
+      "fix": "run the coverage gate before you push a change under the file, add tests for new branches, and keep the floor honest."
+    },
+    {
+      "number": 46,
+      "id": "K-46",
+      "anchor": "k-46",
+      "family": "checkout",
+      "title": "GitHub Actions: Playwright Chromium does not support the ubuntu26.04 runner image",
+      "symptom": "the job file push and proposed change runs failed with Error: ERROR: Playwright does not support chromium on ubuntu26.04-x64; the issue listed 4 push and 4 proposed change runs.",
+      "cause": "the GitHub hosted ubuntu-latest image moved to Ubuntu 26.04, and Playwright 1.56 rejects Chromium and its system dependencies on that distro.",
+      "fix": "pin any job that runs Playwright to a supported runner image such as ubuntu-24.04, or pin Playwright 1.61.0 or later, which supports Ubuntu 26.04; do not use ubuntu-latest with an older Playwright version."
+    },
+    {
+      "number": 47,
+      "id": "K-47",
+      "anchor": "k-47",
+      "family": "pytest",
+      "title": "GitHub Actions: Test suite failed on a pushed or proposed change commit",
+      "symptom": "pytest or unittest failed with the file, a setting or a protected setting; the issue listed these groups as unclassified, for example another repository the test 4 runs, another repository the test.",
+      "cause": "a test assertion failed on the branch commit.",
+      "fix": "run the test suite before you push; fix the failing test or code on the branch; do not landing a red branch."
+    },
+    {
+      "number": 48,
+      "id": "K-48",
+      "anchor": "k-48",
+      "family": "pytest",
+      "title": "GitHub Actions: Solidity forge compile or test failed",
+      "symptom": "the job file push failed with Error: Compiler run failed: (4 runs) or Tip: Run 'forge test --rerun' to retry only the 10 failed tests (2 runs); the issue listed both groups as unclassified.",
+      "cause": "the Foundry compile step failed, or forge test reported failed tests on the branch.",
+      "fix": "run forge build and forge test before you push a Solidity change, and fix compile or test failures on the branch."
+    },
+    {
+      "number": 49,
+      "id": "K-49",
+      "anchor": "k-49",
+      "family": "godot",
+      "title": "GitHub Actions: Godot reported resources still in use at exit",
+      "symptom": "the job file push failed with ERROR: 1 resources still in use at exit (run with --verbose for details).; the issue listed 4 runs.",
+      "cause": "the headless Godot scene or test exited with a live object or resource reference; Godot reported the leak and returned exit code 1.",
+      "fix": "free nodes, timers and resources before a headless Godot check exits; run the check with --verbose when a leak is reported and fix the script on the branch."
+    },
+    {
+      "number": 50,
+      "id": "K-50",
+      "anchor": "k-50",
+      "family": "hooks",
+      "title": "GitHub Actions: Before-push linter failed on shellcheck or ruff findings",
+      "symptom": "the before-push check on the file failed with ✗ shellcheck failed: or ✗ linters shellcheck FAILED; in eight repositories; the project the job file push failed with [FAIL] Linter: ruff check.",
+      "cause": "the before-push hook's linter gate failed on the branch.",
+      "fix": "run the same shellcheck/ruff gate before pushing, fix SC2178/SC2128 variable warnings and EXE001 executable-bit errors, and never skip or silence the linter to make a push pass."
+    },
+    {
+      "number": 51,
+      "id": "K-51",
+      "anchor": "k-51",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow patch bundle failed to decode",
+      "symptom": "temporary patch workflows failed at the decode step with gzip: stdin: invalid compressed data--format violated, gzip: stdin: unexpected end of file, gzip: stdin: invalid compressed data--crc error.",
+      "cause": "the temporary apply workflow decoded a base64-compressed patch bundle, and the bundle payload was corrupt or truncated.",
+      "fix": "encode patch bundles from a clean generated file, check the gzip/xz round trip before committing, and never reuse a truncated base64 file; delete temporary apply workflows after use."
+    },
+    {
+      "number": 52,
+      "id": "K-52",
+      "anchor": "k-52",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow patch did not apply cleanly",
+      "symptom": "temporary apply workflows failed with error: the following file has local modifications:, error: patch failed: / patch does not apply, or missing expected text:.",
+      "cause": "the apply script tried to apply a patch or replace expected text that did not match the branch checkout.",
+      "fix": "generate temporary patches from the current base, keep patch work files out of git, and run the apply script on a clean checkout; remove temporary apply workflows once their change is on its branch."
+    },
+    {
+      "number": 53,
+      "id": "K-53",
+      "anchor": "k-53",
+      "family": "permissions",
+      "title": "GitHub Actions: GitHub App token refused workflow file push without workflows permission",
+      "symptom": "temporary apply workflows failed to push with !",
+      "cause": "a temporary apply workflow committed a change to a file under the job file and pushed it with a token that has no workflows permission.",
+      "fix": "when an automation must change the job file, give its GitHub App the workflows permission before the push, or leave the workflow change out of the temporary apply branch and make it in a reviewed proposed change."
+    },
+    {
+      "number": 54,
+      "id": "K-54",
+      "anchor": "k-54",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow embedded patch script syntax or name error",
+      "symptom": "temporary apply-branch-patch workflows failed with a Python error output in the helper script: NameError: name 'replace' is not defined, SyntaxError: Non-UTF-8 code starting with...",
+      "cause": "the temporary apply workflow wrote an embedded patch script that was malformed or called a string method without its receiver.",
+      "fix": "keep embedded scripts in a quoted heredoc with an explicit encoding, test the generated script before running it, and delete temporary apply-branch workflows after use."
+    },
+    {
+      "number": 55,
+      "id": "K-55",
+      "anchor": "k-55",
+      "family": "pytest",
+      "title": "GitHub Actions: Automation job referenced a test or script path not in the branch",
+      "symptom": "another repository the job file failed with the helper script, the file (and the same for the helper script), or the helper script.",
+      "cause": "a automation job invoked a test or script path that was not present on the branch commit.",
+      "fix": "run the workflow command and check the named test or script path exists in the commit before pushing; keep the workflow change and file addition in the same commit."
+    },
+    {
+      "number": 56,
+      "id": "K-56",
+      "anchor": "k-56",
+      "family": "pytest",
+      "title": "GitHub Actions: Automation docs truth or wiring check failed on a branch",
+      "symptom": "the novel project the job file push failed with the file (three runs) or the job file / the job file (two runs).",
+      "cause": "the branch's documentation references and workflow wiring were out of date.",
+      "fix": "when renaming a test or adding a script, update every doc/knowledge reference and add the script to the workflow in the same change."
+    },
+    {
+      "number": 57,
+      "id": "K-57",
+      "anchor": "k-57",
+      "family": "pytest",
+      "title": "GitHub Actions: Automation tests failed because required runtime settings were missing",
+      "symptom": "another repository the job file failed in Unit tests with a protected setting and seven errors in the helper script.",
+      "cause": "app.main raises SystemExit at import when required settings are absent, and the automation job did not provide them.",
+      "fix": "when adding a required runtime setting, update the automation workflow and test fixtures in the same change with non-secret test values, and keep live smoke tests from importing the server app before the test environment is set."
+    },
+    {
+      "number": 58,
+      "id": "K-58",
+      "anchor": "k-58",
+      "family": "pytest",
+      "title": "GitHub Actions: Unittest discover failed because the tests directory was not importable",
+      "symptom": "python3 -m unittest discover -s tests failed with ImportError: Start directory is not importable: 'tests'.",
+      "cause": "unittest discovery could not import the tests start directory on the old main commit.",
+      "fix": "keep the helper script in a unittest discover test directory, and in every nested test folder, or keep the directory importable by the discover command."
+    },
+    {
+      "number": 59,
+      "id": "K-59",
+      "anchor": "k-59",
+      "family": "checkout",
+      "title": "GitHub Actions: Contract check reported a README path that does not exist",
+      "symptom": "the nightly workflow checker failed with one finding: the file the file does not exist.",
+      "cause": "the repository the notes described the work in the repository and named the notes as a bare path.",
+      "fix": "in a README that points to another repository, name the other repository with the file or describe it without a bare repository-relative path; before linking a repository file from README, add the file in the same change, and run."
+    },
+    {
+      "number": 60,
+      "id": "K-60",
+      "anchor": "k-60",
+      "family": "checkout",
+      "title": "GitHub Actions: Dependabot updater failed with dependency file not found",
+      "symptom": "the another repository-core Dependabot update run failed with Dependabot encountered '1' error(s) during execution and a protected setting with message the job file.",
+      "cause": "Dependabot's GitHub Actions updater looked for an the job file or the job file in the repository and found none.",
+      "fix": "if a repository enables Dependabot for GitHub Actions, land the job file (or the job file) before enabling that ecosystem, or remove the ecosystem from the job file."
+    },
+    {
+      "number": 61,
+      "id": "K-61",
+      "anchor": "k-61",
+      "family": "pytest",
+      "title": "GitHub Actions: Bridge smoke test readiness check failed",
+      "symptom": "the job file proposed change failed with RuntimeError: Readiness not reported ready from the helper script line 37.",
+      "cause": "the bridge smoke script checked the readiness response and raised when a protected setting or the JSON status was not 'ready'.",
+      "fix": "start the bridge and wait for its readiness endpoint to return HTTP 200 with status ready before running the smoke test; include the response code/body in the failure message."
+    },
+    {
+      "number": 62,
+      "id": "K-62",
+      "anchor": "k-62",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled adaptive run hit HTTP 502 Bad Gateway",
+      "symptom": "the job file scheduled run failed with urllib.error.HTTPError: HTTP Error 502: Bad Gateway.",
+      "cause": "an HTTP request made by the scheduled adaptive workflow received a 502 Bad Gateway response.",
+      "fix": "none in repository code beyond keeping the scheduled request retryable; do not add a broad retry that hides a real 4xx or test failure."
+    },
+    {
+      "number": 63,
+      "id": "K-63",
+      "anchor": "k-63",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow git bundle was missing or truncated",
+      "symptom": "the temporary job file workflow failed while reconstructing or fetching its git bundle: the file, fatal: early EOF / error: index-pack died, or the file.",
+      "cause": "the temporary apply workflow used git bundle part files under the file and fetched the temporary file, but the bundle was not present, empty or truncated.",
+      "fix": "build and verify the git bundle (git bundle verify) in the same job that fetches it, keep all part files in the branch and fail when the part glob is empty or the decoded bundle is empty; delete temporary apply workflows after."
+    },
+    {
+      "number": 64,
+      "id": "K-64",
+      "anchor": "k-64",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow hid its error behind a redirected subshell",
+      "symptom": "the temporary job file runs failed with Process completed with exit code 1.",
+      "cause": "the workflow ran the shell exit mode inside a step whose outer shell was the file; the subshell the file returned nonzero, so bash exited at that line before a protected setting and the log could run.",
+      "fix": "use the shell exit mode around a redirected command, capture its exit code, print the captured log before exiting, and delete temporary apply workflows after use."
+    },
+    {
+      "number": 65,
+      "id": "K-65",
+      "anchor": "k-65",
+      "family": "godot",
+      "title": "GitHub Actions: GDScript lint or format check failed",
+      "symptom": "the game project the job file gdscript job failed with Failure: 574 problems found and 24 files would be reformatted, 51 files would be left unchanged.; the same run's headless job also failed with a.",
+      "cause": "the branch's GDScript files failed the gdlint and gdformat --check steps in the gdscript job.",
+      "fix": "run the repository's gdformat and gdlint checks on changed GDScript before pushing, fix line length, file length, definition order and return-count findings, and add any new Godot test script named by the workflow in the same."
+    },
+    {
+      "number": 66,
+      "id": "K-66",
+      "anchor": "k-66",
+      "family": "hooks",
+      "title": "GitHub Actions: Before-push hook copies drifted from the shared hook",
+      "symptom": "workflow checker runs on main failed with a check findings: the repository.",
+      "cause": "after the shared before-push hook changed on main, repository hook copies did not match the shared the hook.",
+      "fix": "when the shared the hook changes, copy it to every repository in the same change (or roll it back together) and run the helper script / the workflow checker before pushing; never weaken a check to hide a drifted copy."
+    },
+    {
+      "number": 67,
+      "id": "K-67",
+      "anchor": "k-67",
+      "family": "caching",
+      "title": "GitHub Actions: Site payload fixture was stale after a public intake change",
+      "symptom": "the job file failed on a push to main with the file.",
+      "cause": "the pinned site payload fixture and manifest still named the previous the repository the helper script commit after the public file changed.",
+      "fix": "after a public change to the repository the helper script, refresh the pinned fixture and the settings commit/blob pin in the same change, then run the file; never weaken the live check to hide drift."
+    },
+    {
+      "number": 68,
+      "id": "K-68",
+      "anchor": "k-68",
+      "family": "checkout",
+      "title": "GitHub Actions: Keeper scripts trusted bad inputs and could look clean on empty data",
+      "symptom": "the 24/7 keeper scripts could crash, write outside their checkout, duplicate a heal, or report a quiet or green result on bad or empty data.",
+      "cause": "an adversarial review of the eight keeper scripts found unsafe file reads and state handling.",
+      "fix": "keeper scripts read every input with a bounded, root-contained, UTF-8 safe reader and refuse or skip bad data with one plain line naming the file."
+    },
+    {
+      "number": 69,
+      "id": "K-69",
+      "anchor": "k-69",
+      "family": "checkout",
+      "title": "GitHub Actions: Report and issue scripts trusted bad inputs and unsafe issue text",
+      "symptom": "the report and issue scripts could print stock argparse usage, error output on wrong-type or oversized inputs, write outside the requested path, reopen or duplicate an issue, or copy tokens, hidden.",
+      "cause": "an adversarial review of the helper script, the helper script, the helper script, the helper script and the helper script found unbounded and loosely typed input reads, stock argparse errors, unchecked dates and repository, run.",
+      "fix": "report and issue scripts read every input with a bounded strict UTF-8 reader, validate dates and ids before building paths or URLs, select one deterministic issue and never duplicate or lightly reopen one, redact tokens, emails."
+    },
+    {
+      "number": 70,
+      "id": "K-70",
+      "anchor": "k-70",
+      "family": "deploy",
+      "title": "GitHub Actions: Rehearsal scripts trusted bad inputs and could pass with a changed store or host clock",
+      "symptom": "the customer lifecycle rehearsals used stock argparse usage dumps and exit 2, read the host clock when a date or month was missing, created a temp folder before checking input paths, had no step.",
+      "cause": "an adversarial review of the helper script, the helper script, the helper script, the helper script, the helper script and the helper script found weak argument and path validation, missing store integrity checks after child.",
+      "fix": "lifecycle rehearsal scripts parse explicit dates and months only, validate every input path and temp target before creating or writing anything, run each child step with an explicit timeout, validate the customer store after each."
+    },
+    {
+      "number": 71,
+      "id": "K-71",
+      "anchor": "k-71",
+      "family": "permissions",
+      "title": "GitHub Actions: Workflow shape repeated three old failures: workflow-only path filters, duplicate job commands and broad write permissions",
+      "symptom": "three automation breaks came from workflow shape, not code: another repository ran its checker and tests only on the job file paths while code lived outside the file; the book checks job ran the same.",
+      "cause": "existing rules covered part of the shape but not all of it.",
+      "fix": "checker and test workflows include the code paths they cover in every push and a protected setting paths: filter, or remove the filter; one job runs each script, test command or step command once, and multi-mode calls pass."
+    },
+    {
+      "number": 72,
+      "id": "K-72",
+      "anchor": "k-72",
+      "family": "checkout",
+      "title": "GitHub Actions: Patch workflow returned while applying a patch bundle",
+      "symptom": "the GitHub Actions workflow list showed 81 non-dynamic workflow names, mostly one-off apply-, apply- and import- helpers, while the job file on main held only 21 live files.",
+      "cause": "the repository already deleted the temporary apply and import workflows, but no rule checked workflow file names on the default branch.",
+      "fix": "apply patch bundles through a reviewed branch and proposed change, not a temporary workflow on main."
+    },
+    {
+      "number": 73,
+      "id": "K-73",
+      "anchor": "k-73",
+      "family": "godot",
+      "title": "GitHub Actions: Shared-file drift check missed the installer, config template, checker script and scheduled check template workflow",
+      "symptom": "the copy drift check was green while shared copies still differed.",
+      "cause": "the drift rules were file-specific and no machine-readable list tied each shared file to the repositories that must carry it.",
+      "fix": "every shared file is one entry in the settings with its shared path, copy path, exact or produce comparison and the repositories that must carry it."
+    },
+    {
+      "number": 74,
+      "id": "K-74",
+      "anchor": "k-74",
+      "family": "hooks",
+      "title": "GitHub Actions: Shared before-push hook gained the Godot gate while 17 copies stayed old",
+      "symptom": "the shared the hook was 32,722 bytes with Gate 6 Godot headless checks while 17 repositories still carried the 29,519-byte copy.",
+      "cause": "the stricter Godot hook landed in the repository without a synchronized copy in every carrier repository.",
+      "fix": "when a shared shared file changes, sync every carrier repository in the same change or update the settings in the same change, run a check on fresh clones before landing, and confirm the workflow checker is green on main after."
+    },
+    {
+      "number": 75,
+      "id": "K-75",
+      "anchor": "k-75",
+      "family": "pytest",
+      "title": "GitHub Actions: Rehearsal timeout test gave every step a 0.05 second real-time limit",
+      "symptom": "the workflow checker step Test the checker failed with a protected setting.",
+      "cause": "the test called a protected setting and mocked only a protected setting with sleep(2).",
+      "fix": "tests must not use raw time.sleep calls or wall-clock bounds; use a fake clock, an injected timeout or a signal that the test delivers itself."
+    },
+    {
+      "number": 76,
+      "id": "K-76",
+      "anchor": "k-76",
+      "family": "checkout",
+      "title": "GitHub Actions: Red run then green on the same commit was not recorded as a flake",
+      "symptom": "a red run that went green on the same commit disappeared into history, so nobody could tell a broken build from a flaky test.",
+      "cause": "the repository had no ledger for a failed run followed later by a success of the same workflow on the same commit.",
+      "fix": "a red run followed by a success of the same workflow on the same commit is a flake; the code did not change, so never report it as a break and never close it as a fix."
+    },
+    {
+      "number": 77,
+      "id": "K-77",
+      "anchor": "k-77",
+      "family": "pytest",
+      "title": "GitHub Actions: Test waited on real time inside a tight or shared step timeout",
+      "symptom": "a test that waits on real time inside a tight or shared step timeout passes on a fast machine and fails on a loaded automation runner because a different step reaches the deadline first.",
+      "cause": "a check banned raw sleeps and wall-clock measurements in this repository's tests, but no rule checked the relationship between a test's wait and its step timeout.",
+      "fix": "never wait on real time inside a test whose step timeout is under 1 second or share one tight step timeout across steps while a step sleeps."
+    },
+    {
+      "number": 78,
+      "id": "K-78",
+      "anchor": "k-78",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Cross-repository schedule clash found only after both lands turned main red",
+      "symptom": "the workflow checker on main at a commit failed in step Check every repository with the repositorythe file ).",
+      "cause": "the shared checker ran only on main clones after landing, so a schedule minute clash inside a repository was found only after both changes were on main.",
+      "fix": "before landing, run the file or let the job run every 6 hours and by hand across all open PRs in the settings."
+    },
+    {
+      "number": 79,
+      "id": "K-79",
+      "anchor": "k-79",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Ecosystem schedule minute map missing before a proposed change",
+      "symptom": "no script mapped every scheduled workflow's UTC (hour, minute) firing pairs across the 18 contract repositories, so a crowded minute or a clash could sit on main until the twice-daily workflow.",
+      "cause": "schedule collision checking was per checkout and per day window, with no read-only service map of every contract repository's expanded cron (hour, minute) set and no per-repository busiest-minute table.",
+      "fix": "before adding or changing a workflow schedule, run the helper script across the 18 contract repositories and the file for one repository; use --json for the ledger."
+    },
+    {
+      "number": 80,
+      "id": "K-80",
+      "anchor": "k-80",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Dead or always-failing scheduled workflow stayed silent",
+      "symptom": "a scheduled workflow could stop running, or fail every run, and nothing reported it until someone opened the Actions page.",
+      "cause": "no read-only sweep read the run history of every workflow with an on: schedule: cron in all 18 contract repositories, compared the last run with the expected interval plus scheduler grace from the cron, checked the last three.",
+      "fix": "after changing a scheduled workflow or its cron, run the helper script across the 18 contract repositories or the file for one repository, and use --json for the ledger."
+    },
+    {
+      "number": 81,
+      "id": "K-81",
+      "anchor": "k-81",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: GitHub dropped scheduled runs for three active workflows",
+      "symptom": "the scan showed 3 visible STALE workflows with no failed or cancelled run in the stopped window.",
+      "cause": "GitHub Actions delayed and dropped queued scheduled runs under scheduler load.",
+      "fix": "when a scheduled workflow is STALE with no failed or cancelled run, check its service state, its cron in a protected setting and the official GitHub scheduler note before changing thresholds."
+    },
+    {
+      "number": 82,
+      "id": "K-82",
+      "anchor": "k-82",
+      "family": "pytest",
+      "title": "GitHub Actions: Own-repository healer covered only one repository and no guard required it elsewhere",
+      "symptom": "the repository, the repository and the repository stayed STALE with a 15-minute the job file and no sibling scheduled workflow that could dispatch it.",
+      "cause": "the schedule healer was duplicated as a repository-local script instead of one shared file with an own-repository mode, and the shared-files table listed the old healer script but not the healer workflow.",
+      "fix": "every repository that carries the job file must also carry the job file and the helper script, synced through the settings with a check/a check drift checks."
+    },
+    {
+      "number": 83,
+      "id": "K-83",
+      "anchor": "k-83",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check dispatches were cancelled by a shared job concurrency group",
+      "symptom": "the newest run on main in the repository was scheduled check a run ( event a protected setting, conclusion cancelled at 2026-12-20T21:, dispatched at 21: by heal a run and recorded in the issue as.",
+      "cause": "in the job file the check job (line 43) and the keepalive job (line 136) both have an if: that includes a protected setting, and both jobs use the same job-level concurrency group status-writers-main with cancel-in-progress.",
+      "fix": "keep the keepalive job gated to github.event.schedule == '7 4 1 ' (or its repository cron) only, never a protected setting; a manual or healer dispatch must run only check."
+    },
+    {
+      "number": 86,
+      "id": "K-86",
+      "anchor": "k-86",
+      "family": "pytest",
+      "title": "GitHub Actions: Full gate jobs ran past their 10-minute timeout and a nested end-to-end test reran the full suite",
+      "symptom": "the status job stopped as cancelled with step the notes still running at about 10 minutes, and the before-push check job could be killed at its 10-minute job timeout while Run audit gates was still.",
+      "cause": "the full gate job timeout was 10 minutes, but the full gate can run longer: the helper script allows 900 seconds (15 minutes) for one rule, and the end-to-end first-issue test ran the helper script nested without skipping the.",
+      "fix": "a automation job that runs the full gate must give itself at least 20 minutes and strictly more than the gate's own rule timeout, and an end-to-end test that runs the helper script nested must set a protected setting so the inner."
+    },
+    {
+      "number": 87,
+      "id": "K-87",
+      "anchor": "k-87",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Launch-gated scheduled workflows ran or failed red before launch values were set",
+      "symptom": "scheduled workflows that need launch values could fail red or reach network work before those values were set, and a missing value was not named in one plain skip line.",
+      "cause": "a scheduled workflow that needs a launch value had no shared front skip gate that names every missing value in one skip line and the step summary, exits 0 with no network call, and guards every later step on its ready output.",
+      "fix": "a scheduled workflow that needs a launch value must start with one shared skip gate that prints one SKIP <workflow>: needs <names>."
+    },
+    {
+      "number": 88,
+      "id": "K-88",
+      "anchor": "k-88",
+      "family": "permissions",
+      "title": "GitHub Actions: Digest job inherited top-level contents: read and lost issues read",
+      "symptom": "the daily digest run failed and wrote the repository as an error row.",
+      "cause": "the job file had top-level permissions: contents: read.",
+      "fix": "give every job an explicit permissions: block that grants only the scopes its steps and the scripts they call use; never rely on inheriting a top-level list, and never use write-all."
+    },
+    {
+      "number": 89,
+      "id": "K-89",
+      "anchor": "k-89",
+      "family": "permissions",
+      "title": "GitHub Actions: An inherited top-level token hid a missing job scope",
+      "symptom": "the check sweep found 77 jobs with no permissions: block while their workflow set a top-level list.",
+      "cause": "an inherited token hides a missing scope.",
+      "fix": "an inherited token hides a missing scope, because the top-level list covers it today and a later edit takes it away."
+    },
+    {
+      "number": 90,
+      "id": "K-90",
+      "anchor": "k-90",
+      "family": "pytest",
+      "title": "GitHub Actions: Ref-only concurrency group let a duplicate run cancel a landing check",
+      "symptom": "the landing a commit had before-push check and status cancelled together while automation and book backup passed, so the landing looked red when it was not.",
+      "cause": "concurrency.group was keyed only on github.ref (shared by every commit on a branch) with cancel-in-progress: true, for example the ref in the job file; the job file had the same shape in the incident and now sets.",
+      "fix": "when a concurrency block sets cancel-in-progress: true, include the commit id in the group key, for example the commit id, so a new commit never cancels a run for an older commit and only a duplicate attempt for the same commit."
+    },
+    {
+      "number": 91,
+      "id": "K-91",
+      "anchor": "k-91",
+      "family": "deploy",
+      "title": "GitHub Actions: Fixed another repository kept its temporary a check skips",
+      "symptom": "the workflow checker still passed --skip-a check and then --skip-a check for the repository after the repository passed both rules, so a new fault there would be hidden in silence.",
+      "cause": "a check were staged for the repository with --skip-a check --skip-a check in the job file while their findings were open.",
+      "fix": "a temporary skip must be removed as soon as the repository passes its checker with zero findings, because a skip that outlives the cause hides any new fault in silence."
+    },
+    {
+      "number": 92,
+      "id": "K-92",
+      "anchor": "k-92",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled concurrency group without a ref shared one queue across refs",
+      "symptom": "scheduled workflows that also allow a protected setting or push used a fixed concurrency group with no ref, so a branch dispatch or push shared one queue with the scheduled run on main.",
+      "cause": "concurrency.group was a fixed name with no ref such as workflow-checker, schedule-health or live-breaks.",
+      "fix": "every scheduled workflow that can run on another ref must key its concurrency group on a ref such as the ref (for example the ref), so a branch dispatch or push never shares a queue with the scheduled main run."
+    },
+    {
+      "number": 93,
+      "id": "K-93",
+      "anchor": "k-93",
+      "family": "permissions",
+      "title": "GitHub Actions: Workflow-level permissions had no declared baseline or unused write scope",
+      "symptom": "a workflow could leave out its top-level permissions: block and inherit the repository default token permissions for every job, and a write scope outside the six scopes a check models was never.",
+      "cause": "rule a check failed only a workflow-level write scope that was written in the file, so a workflow with no top-level permissions: block passed.",
+      "fix": "every workflow declares a top-level permissions: block (permissions: {} or the read-only scopes it needs), never uses permissions: write-all, and grants a write scope only when the scope is in the script's explicit allowlist and."
+    },
+    {
+      "number": 94,
+      "id": "K-94",
+      "anchor": "k-94",
+      "family": "permissions",
+      "title": "GitHub Actions: A workflow read a secret or variable the repository did not have",
+      "symptom": "a scheduled or push workflow reads secrets.NAME or vars.NAME that the repository does not have.",
+      "cause": "no checker compared the names a workflow uses with the names the repository has.",
+      "fix": "before adding a workflow step that reads secrets.NAME or vars.NAME, add the repository secret or variable in GitHub settings, or guard the step with if: or continue-on-error: true when the value is optional; use the built-in."
+    },
+    {
+      "number": 95,
+      "id": "K-95",
+      "anchor": "k-95",
+      "family": "checkout",
+      "title": "GitHub Actions: A job with no timeout ran on the 360-minute default",
+      "symptom": "a job with no timeout-minutes runs on GitHub's 360-minute default, so one hung step can use the daily quota and hide the real break.",
+      "cause": "no checker required every job that runs steps to cap itself at 60 minutes or less.",
+      "fix": "give every job that runs steps a plain integer timeout-minutes from 1 to 60; 60 passes and a missing value, 0, a negative, a decimal, a quoted or non-numeric string, an expression or a value above 60 fails."
+    },
+    {
+      "number": 96,
+      "id": "K-96",
+      "anchor": "k-96",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: GitHub throttled frequent crons in a low-activity repository",
+      "symptom": "schedule health a run on main a commit failed at with the job file and the job file in the repository reported STALE, even though both workflow files are valid.",
+      "cause": "GitHub throttles frequent schedule: crons in a low-activity repository.",
+      "fix": "a repository with frequent schedule: crons must carry the shared the job file healer, because GitHub throttles frequent crons in a low-activity repository; the healer dispatches each workflow that is older than its expected cron."
+    },
+    {
+      "number": 97,
+      "id": "K-97",
+      "anchor": "k-97",
+      "family": "permissions",
+      "title": "GitHub Actions: Branch protection on main refused the scheduled check status commit",
+      "symptom": "scheduled check a run on the repository main a commit failed at in job scheduled check and heal, step Commit the status file when it changed, with the file and 2 of 2 required status checks are.",
+      "cause": "branch protection was enabled on main in all 18 the repository repositories on with required status checks (audit and forge in the repository) and a protected setting (the file file section 6).",
+      "fix": "a workflow that pushes to a protected main with the built-in the built-in setting will be refused with GH006 required status checks are expected because a bot push cannot carry its own required checks; treat a Protected branch."
+    },
+    {
+      "number": 98,
+      "id": "K-98",
+      "anchor": "k-98",
+      "family": "permissions",
+      "title": "GitHub Actions: Status snapshots moved from protected main to the status branch",
+      "symptom": "after an earlier cause kept the run green, the status folder, the status folder and the status folder on main stopped updating because every token push to protected main is refused with GH006.",
+      "cause": "branch protection on main requires checks a the built-in setting push cannot carry, so a snapshot committed to main cannot be refreshed without a bypass or secret, and both were ruled out.",
+      "fix": "keep branch protection on main unchanged and write bot snapshots to the unprotected status branch, never to main."
+    },
+    {
+      "number": 99,
+      "id": "K-99",
+      "anchor": "k-99",
+      "family": "checkout",
+      "title": "GitHub Actions: Open security alerts could return with nobody watching",
+      "symptom": "the cleanup drove open code scanning alerts from 37 to 0 and open Dependabot alerts from 5 to 0, but no weekly job watched either count.",
+      "cause": "the alert counts were checked by hand during the cleanup.",
+      "fix": "keep the weekly read-only alert guard on Monday at 09:29 UTC with a protected setting, a concurrency group that includes the ref key, and only the read scopes contents, security-events and vulnerability-alerts; never add a write."
+    },
+    {
+      "number": 100,
+      "id": "K-100",
+      "anchor": "k-100",
+      "family": "pytest",
+      "title": "GitHub Actions: Security alert guard stayed only in the shared repository",
+      "symptom": "after the earlier cause cleanup, open code scanning and Dependabot alerts were 0 in the estate, but 17 of the 18 contract repositories had no weekly alert guard.",
+      "cause": "the guard added for an earlier cause lived only in the repository.",
+      "fix": "keep both guard files in every contract repository at the job file and the helper script; change only the single cron minute per repository so no two carriers share a minute, keep the shared repository at 29 9 1, and never add a."
+    },
+    {
+      "number": 101,
+      "id": "K-101",
+      "anchor": "k-101",
+      "family": "permissions",
+      "title": "GitHub Actions: Scheduled heartbeat committed straight to protected main",
+      "symptom": "the repository a run on the repository main a commit failed at in job pulse, step Commit refreshed snapshot, after the snapshot was written and committed locally.",
+      "cause": "main in another repository is protected with five required status checks and a protected setting: test (3.10), test (3.11), test (3.12), produce the template and compare and audit.",
+      "fix": "a scheduled writer must never commit straight to a protected main; write snapshots to the unprotected status branch (or a proposed change or run artifact) and point readers there."
+    },
+    {
+      "number": 102,
+      "id": "K-102",
+      "anchor": "k-102",
+      "family": "deploy",
+      "title": "GitHub Actions: Repository Organizer report live pilot failed on the GitHub commit lookup",
+      "symptom": "the first real the job file dispatch run (a run on branch the file) exited 2 with no organizer error line in the log, and the second run (a commit) printed the file then ##[error]Process completed.",
+      "cause": "the helper script read branch commits with the file.",
+      "fix": "for any GitHub host lookup, read branch commits from the file and URL-encode the branch name with a protected setting; never assume the file returns a list."
+    },
+    {
+      "number": 103,
+      "id": "K-103",
+      "anchor": "k-103",
+      "family": "permissions",
+      "title": "GitHub Actions: Three scheduled report writers pushed straight to protected main",
+      "symptom": "the job file, the job file and the job file ran git push --quiet origin HEAD:main from a schedule.",
+      "cause": "the three writers were written before main gained protection, on the model of the old status writers.",
+      "fix": "a scheduled writer must never push to main or the status branch; it writes a dated branch, opens one proposed change with a body marker and lands only when every check run passed."
+    },
+    {
+      "number": 104,
+      "id": "K-104",
+      "anchor": "k-104",
+      "family": "checkout",
+      "title": "GitHub Actions: Concurrency group keyed on the commit id cancelled nothing",
+      "symptom": "workflows with the commit id and cancel-in-progress: true kept every stale run burning minutes after a new push, because each new commit made a new group.",
+      "cause": "a check (an earlier cause) requires a commit id in a ref-keyed group when cancel-in-progress is true, so that a duplicate run for the same commit cannot cancel the attempt that matters.",
+      "fix": "cancel stale runs with the workflow and ref and event text on a read-only job; never put the commit id in the group together with cancel-in-progress: true, and never cancel a required check on main."
+    },
+    {
+      "number": 105,
+      "id": "K-105",
+      "anchor": "k-105",
+      "family": "pytest",
+      "title": "GitHub Actions: Process rules lived in a survey report instead of a check",
+      "symptom": "after the check round, the four process rules (concurrency group on every non-deploy workflow, timeout-minutes on every job, the notes with the four process lines, no unknown push to a protected.",
+      "cause": "the check survey was a local one-time scan with no recurring check over the 18 organizer repositories.",
+      "fix": "put a process rule in a named check on a schedule, not only in a survey report or a proposed change description; read the list of repositories from the settings so a switched-off repository is still checked, compare every git."
+    },
+    {
+      "number": 106,
+      "id": "K-106",
+      "anchor": "k-106",
+      "family": "pytest",
+      "title": "GitHub Actions: Failed runs and change failures had no triage or safe heal path",
+      "symptom": "when a workflow job or proposed change check failed, a person had to read the whole log and decide by hand whether to rerun, raise one timeout, install a tool or hand the failure to a fix chat.",
+      "cause": "there was no fixed triage path from one evidence line to one cause entry and one plan.",
+      "fix": "when a run or proposed change fails, read the log and run the file to get one evidence line, K entry and plan before acting."
+    },
+    {
+      "number": 107,
+      "id": "K-107",
+      "anchor": "k-107",
+      "family": "caching",
+      "title": "GitHub Actions: Stale work had no weekly recycle path",
+      "symptom": "landed and old branches, old open proposed change, docs whose commands or links no longer existed, old-format files and closed knowledge entries with only a manual guard sat unused instead of.",
+      "cause": "there was no weekly sweep across the 18 organizer repositories that turned stale work into useful material without deleting anything.",
+      "fix": "recycle stale work weekly into useful material; never delete a branch, change, file or issue; keep the five frozen guard-flagged repositories read-only except for plain comments allowed by the token; take the next route after a."
+    },
+    {
+      "number": 108,
+      "id": "K-108",
+      "anchor": "k-108",
+      "family": "pytest",
+      "title": "GitHub Actions: The requirements file had unpinned requirements",
+      "symptom": "the repository the requirements file listed alpaca-py and pytest with no version.",
+      "cause": "a check checked only pip install lines inside workflow files; no check read the requirements file, so an unpinned or ranged requirement passed every gate.",
+      "fix": "pin every direct requirement in the requirements file with ==; never leave a bare or ranged requirement; add or change a pin only with evidence of the version (workflow log, lock file or a throwaway install)."
+    },
+    {
+      "number": 109,
+      "id": "K-109",
+      "anchor": "k-109",
+      "family": "permissions",
+      "title": "GitHub Actions: The records-index workflow pushed straight to protected main",
+      "symptom": "the repository the job file committed the notes and ran git push origin HEAD:main after a push to main.",
+      "cause": "the job file wrote the regenerated index straight to protected main, which process rule a check forbids for an unknown writer.",
+      "fix": "never push directly to protected main; a scheduled or push-triggered writer commits to a branch and opens a proposed change, and keeps cancel-in-progress: false when it writes."
+    },
+    {
+      "number": 110,
+      "id": "K-110",
+      "anchor": "k-110",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check could not dispatch a schedule-only workflow",
+      "symptom": "the scheduled scheduled check a run on main at a commit failed in job scheduled check and heal step Re-run, enable or dispatch this repository's own workflows with the file.",
+      "cause": "the helper script dispatches every late scheduled workflow by file name.",
+      "fix": "every workflow that has a schedule: trigger must also declare a protected setting, so the scheduled check can heal it and a person can run it by hand; never make the scheduled check pass by skipping a workflow it cannot dispatch."
+    },
+    {
+      "number": 111,
+      "id": "K-111",
+      "anchor": "k-111",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Process guard stayed red on post-landing main after the scheduled check fix",
+      "symptom": "after a check landed as a commit, the helper script on main still exited 1 and the process-guard job stayed red.",
+      "cause": "a check cleared the only the base repository finding (the schedule-only stale recycler, an earlier cause), but the helper script (a check) is watch-only and still checks all 18 organizer repositories.",
+      "fix": "a watch-only guard job that is red on main is an open work item for the repository that owns each finding, not a pass."
+    },
+    {
+      "number": 112,
+      "id": "K-112",
+      "anchor": "k-112",
+      "family": "caching",
+      "title": "GitHub Actions: A site fetch 503 was reported as site payload drift",
+      "symptom": "the issue was opened as Site payload drift found with Changed key: none reported after the live site payload check failed to fetch the public site file with a protected setting.",
+      "cause": "the helper script raised the generic PayloadError for a fetch failure and exited 2.",
+      "fix": "keep drift and infrastructure failure separate."
+    },
+    {
+      "number": 113,
+      "id": "K-113",
+      "anchor": "k-113",
+      "family": "pytest",
+      "title": "GitHub Actions: Automation test job installed only pytest and not the requirements file",
+      "symptom": "the repository the job file test job installed only a protected setting and never installed the packages in the requirements file.",
+      "cause": "the job file had an explicit a protected setting step and went straight to pytest -q; no step read the requirements file.",
+      "fix": "a automation test job that runs pytest must install the repository's pinned the requirements file in the same Python environment before the test command (the requirements file), and reuse the existing Python setup and pinned."
+    },
+    {
+      "number": 114,
+      "id": "K-114",
+      "anchor": "k-114",
+      "family": "pytest",
+      "title": "GitHub Actions: Requirements install rule stayed manual because no guard scanned the base repository workflows",
+      "symptom": "the earlier cause prevention rule (a test job that runs pytest must install the requirements file first) was the first manual item in the notes.",
+      "cause": "a check checked only exact pins in the requirements file and a check checked only that the test runner was installed; no rule inspected the workflows in the repository themselves for a the requirements file install step before.",
+      "fix": "every test job that runs pytest must install the repository's pinned the requirements file in an earlier step in the same job (the requirements file) before pytest, and a check must run in the normal audit path."
+    },
+    {
+      "number": 115,
+      "id": "K-115",
+      "anchor": "k-115",
+      "family": "deploy",
+      "title": "GitHub Actions: Organizer commit lookup rule stayed manual because no guard read the organizer host or workflow",
+      "symptom": "the earlier cause prevention rule (branch commits from the file with a URL-encoded branch, and a workflow capture that prints the organizer error before exit 2) was the first manual item in the notes.",
+      "cause": "the organisation host and report workflow were covered only by repository unit tests named in an earlier cause's manual guard cause.",
+      "fix": "read branch commits from the file and URL-encode the branch name with a protected setting; never assume the file returns a list."
+    },
+    {
+      "number": 116,
+      "id": "K-116",
+      "anchor": "k-116",
+      "family": "deploy",
+      "title": "GitHub Actions: Launch gate rule stayed manual because its checker lived only in another repository",
+      "symptom": "the earlier cause prevention rule (one shared front skip gate for every launch-gated scheduled workflow, with one plain SKIP line naming every missing value, exit 0 with no network call, and every.",
+      "cause": "the helper the helper script, the checker the helper script and the tests the helper script lived only in the repository, which its maintainer holds.",
+      "fix": "every scheduled workflow that needs a launch value starts with one shared skip gate as its first step after checkout; the gate prints one SKIP <workflow>: needs <names>."
+    },
+    {
+      "number": 117,
+      "id": "K-117",
+      "anchor": "k-117",
+      "family": "pytest",
+      "title": "GitHub Actions: Redirected error guard rule stayed manual because no guard read redirected log steps",
+      "symptom": "the earlier cause prevention rule (use the shell exit mode around a redirected command, capture its exit code, print the captured log before exiting, and delete temporary apply workflows after use).",
+      "cause": "the temporary apply workflow pattern was recorded with Guard: manual because temporary apply workflows are removed after use.",
+      "fix": "in a workflow step that redirects a command or subshell to a log file, put the shell exit mode before the redirected command, capture its exit code with a protected setting right after it, print the captured log before any exit."
+    },
+    {
+      "number": 118,
+      "id": "K-118",
+      "anchor": "k-118",
+      "family": "pytest",
+      "title": "GitHub Actions: Bundle guard rule stayed manual because no guard checked git bundle steps",
+      "symptom": "the earlier cause prevention rule (build and verify the git bundle in the same job that fetches it, keep all part files in the branch and fail when the part glob is empty or the decoded bundle is.",
+      "cause": "the temporary apply workflow pattern was recorded with Guard: manual because temporary apply workflows are removed after use.",
+      "fix": "build the git bundle in the same job that fetches it, either with git bundle create <bundle> or by decoding the part files, fail before the loop when the part glob matches no files, fail when the decoded bundle is empty with [ -s."
+    },
+    {
+      "number": 119,
+      "id": "K-119",
+      "anchor": "k-119",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled adaptive retry rule stayed manual because no check covered the fix",
+      "symptom": "the earlier cause prevention rule (keep the scheduled adaptive request retryable; do not add a broad retry that hides a real 4xx or test failure) was the first manual item in the notes.",
+      "cause": "an earlier cause was a transient external gateway 502 in the repository's the job file.",
+      "fix": "keep the job file schedule trigger so a transient request failure is retried by the next scheduled run; never hide a real 4xx or test failure behind a broad retry."
+    },
+    {
+      "number": 120,
+      "id": "K-120",
+      "anchor": "k-120",
+      "family": "pytest",
+      "title": "GitHub Actions: Bridge readiness rule stayed manual because no check covered the fix",
+      "symptom": "the earlier cause prevention rule (start the bridge and wait for its readiness endpoint to return HTTP 200 with status ready before running the smoke test; include the response code/body in the.",
+      "cause": "an earlier cause was a bridge readiness failure in the repository's the job file proposed change run.",
+      "fix": "start the bridge and wait for its readiness endpoint to return HTTP 200 with status ready before running the smoke test; include the response code/body in the failure message, and keep the server the file response at HTTP 200."
+    },
+    {
+      "number": 121,
+      "id": "K-121",
+      "anchor": "k-121",
+      "family": "godot",
+      "title": "GitHub Actions: Pytest exit 5 blocked pushes in repositories with no Python tests",
+      "symptom": "a repository with no collected Python tests made pytest exit 5, and the before-push hook treated that as a failing test run, blocking pushes even when every other check passed.",
+      "cause": "the hook's pytest branch did not distinguish pytest exit 5 (no tests collected) from a real failure.",
+      "fix": "treat pytest exit 5 as \"this repository has no Python tests\": print one visible line saying no Python tests were found, record a SKIP row for the tests gate, and still block on exit 1, 2, 4, missing pytest and any failing Godot."
+    },
+    {
+      "number": 122,
+      "id": "K-122",
+      "anchor": "k-122",
+      "family": "hooks",
+      "title": "GitHub Actions: Stale before-push hook shipped in 16 repositories after the earlier fix",
+      "symptom": "after a change landed the pytest exit-5 skip into the hook on the repository main, the workflow checker run went red on step 38 \"Check every repository\" because 16 repositories still carried the old.",
+      "cause": "the shared hook changed (a check added the pytest exit-5 skip) but the shared copy in 16 repositories was not updated in the same change: another repository, another repository, another repository, another repository, the.",
+      "fix": "whenever the hook changes on shared main, sync the shared copy to every repository that ships it and rerun the file (or the workflow checker step 38) before declaring the change done; a repository whose hook differs from shared."
+    }
+  ]
+}

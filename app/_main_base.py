@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -275,6 +275,7 @@ templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
 templates.env.globals["fixes"] = fixes_data.FIXES
 templates.env.globals["fixes_index"] = fixes_data.INDEX
+templates.env.globals["fixes_families"] = ci_fixes.grouped()
 templates.env.globals["music"] = music_data.RELEASES
 templates.env.globals["checks"] = checks_module.CHECKS
 templates.env.globals["guides"] = guides.GUIDES
@@ -598,6 +599,8 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fix_page"] = fix_pages.page(fix_slug)
         if template_name == "fixes.html" and fixes_slug:
             context["fixes_entry"] = fixes_data.page(fixes_slug)
+        if template_name == "fixes.html" and not fixes_slug:
+            context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
         return templates.TemplateResponse(request, template_name, context)

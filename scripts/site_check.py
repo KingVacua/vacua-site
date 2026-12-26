@@ -38,6 +38,7 @@ def default_checks(python: str = sys.executable) -> list[Check]:
 
     return [
         Check("foundation_check", (python, script("foundation_check.py"))),
+        Check("ci_fixes_check", (python, script("ci_fixes_check.py"))),
         Check("public_words_check", (python, script("public_words_check.py"))),
         Check("name_check", (python, script("name_check.py"))),
         Check("link_check", (python, script("link_check.py"))),

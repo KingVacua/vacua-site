@@ -251,6 +251,7 @@ CONTENT = {
         "stop": "{cancel} Send a note and I stop the watch for that repository.",
         "sample_link": "See a sample report",
         "limits_link": "Read the limits",
+        "fixes_link": "See the GitHub Actions fix library",
         "flow_alt": "Three steps: scan the repository, fix the problems you accept, then watch each month.",
         "sent": "Thank you. Your request is saved. I reply by email with the next step.",
         "errors": {

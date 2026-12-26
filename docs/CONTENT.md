@@ -22,7 +22,7 @@ All public words live in `app/content.py`. This is the site's simple content sys
 | 404 page | `not_found` | `404.html` |
 | One-time report | `report` | `report.html` |
 | Field guide pack | `pack` | `pack.html` |
-| Fixes and guides | `fix_pages.py`, `fixes_data.py`, `guides.py` | `fix_*.html`, `guide*.html` |
+| Fixes and guides | `fix_pages.py`, `fixes_data.py`, `ci_fixes.py`, `guides.py` | `fix_*.html`, `guide*.html` |
 | Payment links | `payments` | `partials/payment.html` |
 
 Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page. The home logo image is `app/static/uo-logo.jpg`; its alt text is `home.logo_alt`.
