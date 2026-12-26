@@ -4,6 +4,8 @@
 
 - Follow `docs/METHOD.md`: define the promise, assign one owner, set limits,
   make the smallest change, prove it and close the loop.
+- Start from `docs/FOUNDATION.md` and `app/foundation.py`: change the one shared
+  source for a layer, and keep the layer map and its check true.
 - Work on a branch; never commit to `main`.
 - Open a pull request; merge only when every job passed (green). Never merge red.
 - Never weaken, skip or remove a check, a rule, a guard or a required job.
