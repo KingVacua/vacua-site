@@ -14,7 +14,7 @@ The service pages are live.
 
 ## Edit the words
 
-The working method is in [docs/METHOD.md](docs/METHOD.md). Where every public word lives and how to change it is in [docs/CONTENT.md](docs/CONTENT.md).
+The working method is in [docs/METHOD.md](docs/METHOD.md). The shared map of every layer, its one source and its guard is in [docs/FOUNDATION.md](docs/FOUNDATION.md); prove it with `python scripts/foundation_check.py`. Where every public word lives and how to change it is in [docs/CONTENT.md](docs/CONTENT.md).
 
 To edit public words, change the text in `app/content.py`, grouped by page.
 Run `python scripts/launch_check.py` to find lines marked TODO before launch.
@@ -67,9 +67,9 @@ Run one command from the repo:
 python scripts/site_check.py
 ```
 
-It runs the public words check, link check, accessibility check, phone layout
-check, private route access check, store roundtrip check, settings check, launch
-checks, the Godot static check and the full test suite. It prints one plain line
+It runs the foundation check, public words check, link check, accessibility check,
+phone layout check, private route access check, store roundtrip check, settings
+check, launch checks, the Godot static check and the full test suite. It prints one plain line
 per check. A failed or crashed check does not stop the rest. The last line is
 `All checks passed.` or `Failed: names.`.
 It exits non-zero on any failure.
