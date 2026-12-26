@@ -119,7 +119,10 @@ Checks in place for the first slice:
   (`game_wallet_can_fund("cash")` is false and state has no cash or
   area-purchase method), area unlock only through all three pylons, the one
   cosmetic price in `WorldState.ITEMS`, and that the interface says
-  `game currency`. It also checks the static performance budgets.
+  `game currency`. It also checks that doors swing, block when closed, stay
+  open for a player in the doorway, save their state, follow the day and
+  night lamps, and never change scenes. It also checks the static performance
+  budgets.
 - `tests/test_game_web.py` checks that `/game/play/` shows the loading page
   with the strict site CSP until a complete export exists, and that a present export gets only
   the scoped `wasm-unsafe-eval` CSP with no inline or eval sources.

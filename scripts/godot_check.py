@@ -50,6 +50,7 @@ REQUIRED_GAME_FILES = (
     "scripts/game_state.gd",
     "scripts/avatar_factory.gd",
     "scripts/pylon.gd",
+    "scripts/door.gd",
     "scripts/gate.gd",
     "scripts/resident.gd",
     "scripts/tailor.gd",
@@ -60,8 +61,14 @@ REQUIRED_WORLD_NODES = (
     "World",
     "Beacon",
     "Gate",
-    "Barrier",
-    "BarrierBody",
+    "DawnHouse",
+    "DuskHouse",
+    "DawnHouseDoor",
+    "DuskHouseDoor",
+    "HingeLeft",
+    "HingeRight",
+    "DoorwayBody",
+    "DoorLamp",
     "PylonDawn",
     "PylonNoon",
     "PylonDusk",
@@ -321,6 +328,22 @@ def _static_checks() -> tuple[list[str], int]:
         check(
             "sample_frame_ms" in quality_script and "HITCH_MS" in quality_script,
             "game/scripts/quality_governor.gd: frame-spike guard is missing",
+        )
+
+        try:
+            door_script = _read_text(GAME_DIR / "scripts" / "door.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            door_script = ""
+        check(
+            "set_door_open" in door_script and "_apply_swing" in door_script,
+            "game/scripts/door.gd: operable door state or swing hook is missing",
+        )
+        check(
+            "change_scene" not in door_script
+            and "reload_current_scene" not in door_script
+            and "PackedScene" not in door_script,
+            "game/scripts/door.gd: doors must stay in one world with no loading screen",
         )
 
     if budget is not None:

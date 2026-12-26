@@ -32,15 +32,23 @@ not live to the public.
   as the sun by day and as cool moonlight at night, while sky, ambient and fog
   colours blend through dusk and dawn.
 - Waking a pylon earns 10 Sparks (`Dawn`, `Noon`, `Dusk`). Waking all three
-  opens the north gate to Glass Gardens and earns 25 Sparks more.
+  swings the north gate to Glass Gardens open and earns 25 Sparks more.
+- Three operable doors stay in the one world scene and never open a loading
+  screen. The north gate has two hinged leaves; after the pylons wake it, the
+  player can open or close it again. Dawn House and Dusk House sit on the east
+  and west sides of Arrival Plaza. Each has a hinged front door into a real
+  room you can walk into. Press E or Interact near a door to open or close it.
+  A closed door waits to re-enable its collider while the player stands in the
+  doorway. Door state saves with the game, and each door lamp brightens at
+  night with the day and night cycle.
 - Residents Ari and Nia can each be met once for 5 Sparks.
 - Lumen Tailor sells one cosmetic, the Gilded Halo, for 20 Sparks. The same
   kiosk equips or removes it after purchase.
 - Keyboard and mouse controls, touch joystick and touch look, an Interact
   button and a Help panel. `H` opens help.
 - Solid walls, outer limits, scenery and residents block movement. Only the
-  three signal pylons, two residents, the gate and Lumen Tailor can be
-  interacted with.
+  three signal pylons, two residents, the gate, the two house doors and Lumen
+  Tailor can be interacted with.
 - Automatic local save at `user://save.json` (the browser build stores it in
   the browser's local storage for its origin). Progress changes save at once.
   The last character position, facing, camera angle, area, play time and save
@@ -96,7 +104,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, operable house doors, doorway safety, door lamps, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -129,10 +137,10 @@ every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
 a 12-second idle heartbeat; progress changes save at once. Benchmark mode
 turns autosave off so disk writes do not affect measurements.
 
-The headless test run on 2026-12-26 reported 208 passing checks, 14,430
-triangles, 98 mesh instances, 6 multimeshes, 210 world nodes, 1 directional
+The headless test run on 2026-12-26 reported 239 passing checks, 15,330
+triangles, 146 mesh instances, 6 multimeshes, 282 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
-passed 36 checks with 208 tests. A local web export built on the same day
+passed 38 checks with 239 tests. A local web export built on the same day
 produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
 The export loaded through the site app at `/game/play/` in headless Chromium
 with software WebGL and showed the plaza and HUD; that software run showed

@@ -31,6 +31,8 @@ const AREAS := [AREA_PLAZA, AREA_GARDENS]
 
 const PYLONS := ["dawn", "noon", "dusk"]
 const RESIDENTS := ["ari", "nia"]
+const DOOR_GATE := "north_gate"
+const DOORS := [DOOR_GATE, "dawn_house", "dusk_house"]
 
 const ITEM_HALO := "gilded_halo"
 const ITEMS := {
@@ -52,6 +54,7 @@ var sparks := 0
 var activated_pylons: Array = []
 var met_residents: Array = []
 var unlocked_areas: Array = [AREA_PLAZA]
+var open_doors: Array = []
 var owned_items: Array = []
 var equipped_accessory := ""
 var ledger: Array = []
@@ -83,6 +86,24 @@ func is_resident_met(resident_id: String) -> bool:
 
 func is_area_unlocked(area_id: String) -> bool:
 	return unlocked_areas.has(area_id)
+
+
+func is_door_open(door_id: String) -> bool:
+	return open_doors.has(door_id)
+
+
+func set_door_open(door_id: String, open: bool) -> Dictionary:
+	## Doors stay in the same world. The gate cannot open before its area.
+	if not DOORS.has(door_id):
+		return {"ok": false, "reason": "unknown_door", "open": is_door_open(door_id)}
+	if open and door_id == DOOR_GATE and not is_area_unlocked(AREA_GARDENS):
+		return {"ok": false, "reason": "locked", "open": false}
+	if open:
+		if not open_doors.has(door_id):
+			open_doors.append(door_id)
+	else:
+		open_doors.erase(door_id)
+	return {"ok": true, "reason": "", "open": open}
 
 
 func owns_item(item_id: String) -> bool:
@@ -126,6 +147,8 @@ func activate_pylon(pylon_id: String) -> Dictionary:
 	}
 	if activated_pylons.size() == PYLONS.size() and not unlocked_areas.has(AREA_GARDENS):
 		unlocked_areas.append(AREA_GARDENS)
+		if not open_doors.has(DOOR_GATE):
+			open_doors.append(DOOR_GATE)
 		var area_earned := _credit("area:" + AREA_GARDENS, int(REWARDS["area"]), "area_unlock")
 		earned += area_earned
 		result["earned"] = earned
@@ -186,6 +209,7 @@ func to_save_dict() -> Dictionary:
 		"activated_pylons": activated_pylons.duplicate(),
 		"met_residents": met_residents.duplicate(),
 		"unlocked_areas": unlocked_areas.duplicate(),
+		"open_doors": open_doors.duplicate(),
 		"owned_items": owned_items.duplicate(),
 		"equipped_accessory": equipped_accessory,
 		"ledger": ledger.duplicate(true),
@@ -231,6 +255,19 @@ static func from_save_dict(data) -> WorldState:
 	if state.activated_pylons.size() == PYLONS.size():
 		state.unlocked_areas.append(AREA_GARDENS)
 		state._claimed_events["area:" + AREA_GARDENS] = true
+
+	# Doors keep only known ids. The gate needs its unlocked area. Older saves
+	# without door data open the gate when the gardens are already unlocked.
+	state.open_doors = []
+	var saved_doors = data.get("open_doors", null)
+	if saved_doors is Array:
+		for door_id in DOORS:
+			if saved_doors.has(door_id):
+				state.open_doors.append(door_id)
+	elif state.is_area_unlocked(AREA_GARDENS):
+		state.open_doors.append(DOOR_GATE)
+	if not state.is_area_unlocked(AREA_GARDENS):
+		state.open_doors.erase(DOOR_GATE)
 
 	# Items are kept only when the earned Sparks can pay for them in order.
 	var available_sparks := state._earned_total()

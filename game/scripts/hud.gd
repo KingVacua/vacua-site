@@ -354,7 +354,8 @@ func _build_ui() -> void:
 	help_text.text = (
 		"Move: WASD or arrow keys, or the left stick.\n" +
 		"Look: move the mouse, drag on screen, or drag the open view.\n" +
-		"Interact: E, or the Interact button.\n\n" +
+		"Interact: E, or the Interact button.\n" +
+		"Doors: press Interact near a door to open or close it. Doors stay in the same world with no loading screen.\n\n" +
 		"Wake the three signal pylons to open the Glass Gardens. Meet residents and explore to earn Sparks. Sparks are game currency earned by taking part. They cannot be bought or turned into cash.\n\n" +
 		"This is a first 3D prototype. Online play, accounts and more areas are still being built."
 	)
