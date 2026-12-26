@@ -7,11 +7,23 @@ extends RefCounted
 ## this state, cannot fund an item here, and cannot unlock an area. The rules
 ## in docs/WORLD.md are enforced by keeping one game wallet with its own
 ## append-only ledger and by unlocking areas only from play progress.
+##
+## The save also records the last character session: position, facing, camera
+## angle, play time and save sequence. Saved values are checked against the
+## play rules so a damaged or edited file cannot grant extra progress.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+const LEGACY_SAVE_VERSION := 1
 const WALLET_GAME := "game"
 const MAX_LEDGER := 200
 const MAX_SPARKS := 999999
+const MAX_PLAY_SECONDS := 31536000.0
+const MAX_SAVE_SEQUENCE := 1000000000
+const WORLD_XY_LIMIT := 46.0
+const MIN_POSITION_Y := -0.5
+const MAX_POSITION_Y := 20.0
+const MIN_ELEVATION := 0.12
+const MAX_ELEVATION := 0.95
 
 const AREA_PLAZA := "arrival_plaza"
 const AREA_GARDENS := "glass_gardens"
@@ -43,6 +55,12 @@ var unlocked_areas: Array = [AREA_PLAZA]
 var owned_items: Array = []
 var equipped_accessory := ""
 var ledger: Array = []
+var character_position := Vector3(0.0, 0.06, 11.5)
+var character_yaw := 0.0
+var character_elevation := 0.38
+var play_seconds := 0.0
+var save_sequence := 0
+var last_saved_unix := 0
 var _claimed_events := {}
 
 
@@ -69,6 +87,28 @@ func is_area_unlocked(area_id: String) -> bool:
 
 func owns_item(item_id: String) -> bool:
 	return owned_items.has(item_id)
+
+
+func area_id() -> String:
+	if character_position.z < -13.0 and is_area_unlocked(AREA_GARDENS):
+		return AREA_GARDENS
+	return AREA_PLAZA
+
+
+func record_character(position: Vector3, yaw_value: float, elevation_value: float) -> bool:
+	## Stores the latest play instance. Returns true only when something moved.
+	var safe_position := _sanitize_position(position)
+	var safe_yaw := wrapf(yaw_value, -PI, PI) if is_finite(yaw_value) else 0.0
+	var safe_elevation := clampf(elevation_value, MIN_ELEVATION, MAX_ELEVATION) if is_finite(elevation_value) else 0.38
+	var changed := (
+		safe_position.distance_to(character_position) > 0.02
+		or absf(wrapf(character_yaw - safe_yaw, -PI, PI)) > 0.02
+		or absf(character_elevation - safe_elevation) > 0.02
+	)
+	character_position = safe_position
+	character_yaw = safe_yaw
+	character_elevation = safe_elevation
+	return changed
 
 
 func activate_pylon(pylon_id: String) -> Dictionary:
@@ -149,6 +189,17 @@ func to_save_dict() -> Dictionary:
 		"owned_items": owned_items.duplicate(),
 		"equipped_accessory": equipped_accessory,
 		"ledger": ledger.duplicate(true),
+		"character": {
+			"position": [character_position.x, character_position.y, character_position.z],
+			"yaw": character_yaw,
+			"elevation": character_elevation,
+			"area": area_id(),
+		},
+		"session": {
+			"play_seconds": play_seconds,
+			"save_sequence": save_sequence,
+			"last_saved_unix": last_saved_unix,
+		},
 	}
 
 
@@ -156,7 +207,8 @@ static func from_save_dict(data) -> WorldState:
 	var state := WorldState.new()
 	if not (data is Dictionary):
 		return state
-	if int(data.get("version", 0)) != SAVE_VERSION:
+	var version := int(data.get("version", 0))
+	if version != SAVE_VERSION and version != LEGACY_SAVE_VERSION:
 		return state
 
 	var saved_pylons = data.get("activated_pylons", [])
@@ -180,34 +232,132 @@ static func from_save_dict(data) -> WorldState:
 		state.unlocked_areas.append(AREA_GARDENS)
 		state._claimed_events["area:" + AREA_GARDENS] = true
 
+	# Items are kept only when the earned Sparks can pay for them in order.
+	var available_sparks := state._earned_total()
 	var saved_items = data.get("owned_items", [])
 	if saved_items is Array:
 		for item_id in ITEMS:
-			if saved_items.has(item_id) and game_wallet_can_fund(str(ITEMS[item_id].get("wallet", ""))):
-				state.owned_items.append(item_id)
+			if not saved_items.has(item_id):
+				continue
+			if not game_wallet_can_fund(str(ITEMS[item_id].get("wallet", ""))):
+				continue
+			var price := int(ITEMS[item_id].get("price", 0))
+			if price <= 0 or available_sparks < price:
+				continue
+			state.owned_items.append(item_id)
+			available_sparks -= price
 
-	var saved_equipped = str(data.get("equipped_accessory", ""))
+	var saved_equipped := str(data.get("equipped_accessory", ""))
 	if state.owned_items.has(saved_equipped):
 		state.equipped_accessory = saved_equipped
 
-	state.sparks = clampi(int(data.get("sparks", 0)), 0, MAX_SPARKS)
+	# Saved Sparks cannot exceed what the kept progress could earn and keep.
+	state.sparks = clampi(int(data.get("sparks", 0)), 0, mini(MAX_SPARKS, maxi(0, available_sparks)))
 
 	var saved_ledger = data.get("ledger", [])
+	var sanitized_ledger: Array = []
+	var ledger_sum := 0
+	var seen_events := {}
 	if saved_ledger is Array:
 		for entry in saved_ledger:
-			if state.ledger.size() >= MAX_LEDGER:
+			if sanitized_ledger.size() >= MAX_LEDGER:
 				break
 			if not (entry is Dictionary):
 				continue
 			if str(entry.get("wallet", "")) != WALLET_GAME:
 				continue
-			state.ledger.append({
-				"event_id": str(entry.get("event_id", "")),
+			var event_id := str(entry.get("event_id", ""))
+			var amount := int(entry.get("amount", 0))
+			var reason := str(entry.get("reason", ""))
+			if seen_events.has(event_id):
+				continue
+			if not _valid_ledger_entry(state, event_id, amount, reason):
+				continue
+			seen_events[event_id] = true
+			sanitized_ledger.append({
+				"event_id": event_id,
 				"wallet": WALLET_GAME,
-				"amount": int(entry.get("amount", 0)),
-				"reason": str(entry.get("reason", "")),
+				"amount": amount,
+				"reason": reason,
 			})
+			ledger_sum += amount
+	if ledger_sum == state.sparks:
+		state.ledger = sanitized_ledger
+
+	var saved_character = data.get("character", {})
+	if saved_character is Dictionary:
+		var saved_position = saved_character.get("position", [])
+		if saved_position is Array and saved_position.size() == 3:
+			var px := _safe_number(saved_position[0], 0.0)
+			var py := _safe_number(saved_position[1], 0.06)
+			var pz := _safe_number(saved_position[2], 11.5)
+			state.character_position = state._sanitize_position(Vector3(px, py, pz))
+		var saved_yaw := _safe_number(saved_character.get("yaw", 0.0), 0.0)
+		state.character_yaw = wrapf(saved_yaw, -PI, PI)
+		var saved_elevation := _safe_number(saved_character.get("elevation", 0.38), 0.38)
+		state.character_elevation = clampf(saved_elevation, MIN_ELEVATION, MAX_ELEVATION)
+
+	var saved_session = data.get("session", {})
+	if saved_session is Dictionary:
+		state.play_seconds = clampf(_safe_number(saved_session.get("play_seconds", 0.0), 0.0), 0.0, MAX_PLAY_SECONDS)
+		state.save_sequence = clampi(int(_safe_number(saved_session.get("save_sequence", 0.0), 0.0)), 0, MAX_SAVE_SEQUENCE)
+		state.last_saved_unix = clampi(int(_safe_number(saved_session.get("last_saved_unix", 0.0), 0.0)), 0, 4102444800)
 	return state
+
+
+func _sanitize_position(position: Vector3) -> Vector3:
+	if not (is_finite(position.x) and is_finite(position.y) and is_finite(position.z)):
+		return Vector3(0.0, 0.06, 11.5)
+	if absf(position.x) > WORLD_XY_LIMIT or absf(position.z) > WORLD_XY_LIMIT:
+		return Vector3(0.0, 0.06, 11.5)
+	if position.y < MIN_POSITION_Y or position.y > MAX_POSITION_Y:
+		return Vector3(0.0, 0.06, 11.5)
+	if position.z < -13.0 and not is_area_unlocked(AREA_GARDENS):
+		return Vector3(0.0, 0.06, 11.5)
+	return position
+
+
+func _earned_total() -> int:
+	var earned := 0
+	for pylon_id in PYLONS:
+		if activated_pylons.has(pylon_id):
+			earned += int(REWARDS["pylon"])
+	if activated_pylons.size() == PYLONS.size():
+		earned += int(REWARDS["area"])
+	for resident_id in RESIDENTS:
+		if met_residents.has(resident_id):
+			earned += int(REWARDS["resident"])
+	return earned
+
+
+static func _safe_number(value, fallback: float) -> float:
+	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+		var number := float(value)
+		if is_finite(number):
+			return number
+	return fallback
+
+
+static func _valid_ledger_entry(state: WorldState, event_id: String, amount: int, reason: String) -> bool:
+	if event_id.begins_with("pylon:"):
+		var pylon_id := event_id.substr(6)
+		return state.activated_pylons.has(pylon_id) and amount == int(REWARDS["pylon"]) and reason == "pylon"
+	if event_id.begins_with("area:"):
+		return (
+			event_id == "area:" + AREA_GARDENS
+			and state.unlocked_areas.has(AREA_GARDENS)
+			and amount == int(REWARDS["area"])
+			and reason == "area_unlock"
+		)
+	if event_id.begins_with("resident:"):
+		var resident_id := event_id.substr(9)
+		return state.met_residents.has(resident_id) and amount == int(REWARDS["resident"]) and reason == "meet_resident"
+	if event_id.begins_with("buy:"):
+		var item_id := event_id.substr(4)
+		if not ITEMS.has(item_id) or not state.owned_items.has(item_id):
+			return false
+		return amount == -int(ITEMS[item_id].get("price", 0)) and reason == "item:" + item_id
+	return false
 
 
 func _credit(event_id: String, amount: int, reason: String) -> int:

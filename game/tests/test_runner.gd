@@ -24,7 +24,9 @@ func _run_all() -> void:
 	_test_economy()
 	_test_boundaries()
 	_test_save_shapes()
+	_test_save_security()
 	await _test_game_state_persistence()
+	await _test_player_session_restore()
 	await _test_scene_and_play()
 
 
@@ -143,11 +145,80 @@ func _test_save_shapes() -> void:
 	_check(WorldState.from_save_dict("not a dictionary").sparks == 0, "bad save shape resets safely")
 
 
+func _test_save_security() -> void:
+	var full := WorldState.new()
+	full.activate_pylon("dawn")
+	full.activate_pylon("noon")
+	full.activate_pylon("dusk")
+	full.meet_resident("ari")
+	full.meet_resident("nia")
+	full.buy_item(WorldState.ITEM_HALO)
+	full.equip_item(WorldState.ITEM_HALO)
+	full.record_character(Vector3(4.0, 0.1, -16.0), 1.2, 0.6)
+	full.play_seconds = 123.5
+	full.save_sequence = 7
+	full.last_saved_unix = 1234567890
+	var payload = JSON.parse_string(JSON.stringify(full.to_save_dict()))
+	var loaded := WorldState.from_save_dict(payload)
+	_check(loaded.character_position.distance_to(Vector3(4.0, 0.1, -16.0)) < 0.05, "save round trip keeps position")
+	_check(is_equal_approx(loaded.character_yaw, 1.2), "save round trip keeps facing")
+	_check(absf(loaded.character_elevation - 0.6) < 0.01, "save round trip keeps camera angle")
+	_check(loaded.area_id() == WorldState.AREA_GARDENS, "save round trip keeps current area")
+	_check(absf(loaded.play_seconds - 123.5) < 0.01, "save round trip keeps play time")
+	_check(loaded.save_sequence == 7 and loaded.last_saved_unix == 1234567890, "save round trip keeps session record")
+	_check(loaded.ledger.size() == full.ledger.size(), "valid ledger is kept on load")
+
+	var teleport = full.to_save_dict()
+	teleport["activated_pylons"] = []
+	teleport["owned_items"] = []
+	teleport["equipped_accessory"] = ""
+	teleport["sparks"] = 0
+	teleport["ledger"] = []
+	teleport["character"] = {"position": [0.0, 0.1, -20.0], "yaw": 0.0, "elevation": 0.4}
+	var locked := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(teleport)))
+	_check(locked.character_position.z > -13.0, "save cannot place the character behind the locked gate")
+	_check(not locked.is_area_unlocked(WorldState.AREA_GARDENS), "save still keeps the gardens locked")
+
+	var bounds = teleport.duplicate(true)
+	bounds["character"]["position"] = [200.0, 0.1, 0.0]
+	var clamped := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(bounds)))
+	_check(clamped.character_position.distance_to(Vector3(0.0, 0.06, 11.5)) < 0.01, "out-of-world position resets to the spawn")
+
+	var edited = full.to_save_dict()
+	edited["sparks"] = 999999
+	var capped := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(edited)))
+	_check(capped.sparks == 45, "saved sparks cannot exceed earned progress")
+
+	var impossible := WorldState.new()
+	impossible.activate_pylon("dawn")
+	var cheat = impossible.to_save_dict()
+	cheat["owned_items"] = ["gilded_halo"]
+	cheat["equipped_accessory"] = "gilded_halo"
+	cheat["sparks"] = 45
+	cheat["ledger"] = []
+	var safe := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(cheat)))
+	_check(not safe.owns_item(WorldState.ITEM_HALO), "save cannot own an item without enough Sparks")
+	_check(safe.equipped_accessory == "", "save cannot equip an unowned item")
+	_check(safe.sparks == 10, "sparks clamp to the earned amount")
+
+	var legacy = {"version": 1, "sparks": 10, "activated_pylons": ["dawn"], "ledger": [{"event_id": "pylon:dawn", "wallet": "game", "amount": 10, "reason": "pylon"}]}
+	var migrated := WorldState.from_save_dict(legacy)
+	_check(migrated.sparks == 10 and migrated.is_pylon_active("dawn"), "version 1 save still loads")
+	_check(migrated.character_position.distance_to(Vector3(0.0, 0.06, 11.5)) < 0.01, "version 1 save gets the default position")
+	_check(migrated.ledger.size() == 1, "valid legacy ledger is kept")
+
+
+func _cleanup_save_files(path: String) -> void:
+	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
+		var full: String = path + str(suffix)
+		if FileAccess.file_exists(full):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(full))
+
+
 func _test_game_state_persistence() -> void:
-	var path := "user://test_world_state_%d.json" % Time.get_ticks_msec()
-	var absolute := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(absolute)
+	var stamp := Time.get_ticks_msec()
+	var path := "user://test_world_state_%d.json" % stamp
+	_cleanup_save_files(path)
 	GameState.reset_for_tests(path, true)
 	GameState.activate_pylon("dawn")
 	GameState.activate_pylon("noon")
@@ -155,14 +226,111 @@ func _test_game_state_persistence() -> void:
 	GameState.meet_resident("ari")
 	GameState.buy_item(WorldState.ITEM_HALO)
 	GameState.toggle_accessory(WorldState.ITEM_HALO)
+	GameState.record_character_state(Vector3(4.0, 0.1, -16.0), 1.25, 0.6)
+	_check(GameState.autosave_tick(3.1), "session autosave writes after the interval")
 	_check(FileAccess.file_exists(path), "game state writes a save file")
+	_check(FileAccess.file_exists(path + ".bak"), "game state keeps a backup after a second save")
 	GameState.state = WorldState.new()
 	GameState.load_state()
+	_check(GameState.get_last_load_source() == "primary", "load reads the primary save")
 	_check(GameState.state.sparks == 40, "autoload load restores sparks")
 	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "autoload load restores gardens unlock")
 	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO, "autoload load restores equipped halo")
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(absolute)
+	_check(GameState.state.character_position.distance_to(Vector3(4.0, 0.1, -16.0)) < 0.05, "autoload load restores position")
+	_check(absf(GameState.state.character_yaw - 1.25) < 0.01, "autoload load restores facing")
+	_check(absf(GameState.state.character_elevation - 0.6) < 0.01, "autoload load restores camera angle")
+	_check(GameState.state.area_id() == WorldState.AREA_GARDENS, "autoload load restores current area")
+	_cleanup_save_files(path)
+
+	var auto_path := "user://test_world_auto_%d.json" % stamp
+	_cleanup_save_files(auto_path)
+	GameState.reset_for_tests(auto_path, true)
+	GameState.activate_pylon("dawn")
+	GameState.record_character_state(Vector3(2.0, 0.1, 8.0), 0.5, 0.4)
+	var sequence := GameState.state.save_sequence
+	_check(not GameState.autosave_tick(1.0), "autosave waits before its interval")
+	_check(GameState.autosave_tick(2.1), "autosave writes the session after its interval")
+	_check(GameState.state.save_sequence == sequence + 1, "autosave records a new sequence")
+	_check(not FileAccess.file_exists(auto_path + ".tmp"), "save leaves no temp file behind")
+	GameState.record_character_state(Vector3(3.0, 0.1, 6.0), 0.7, 0.45)
+	GameState.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_check(GameState.state.save_sequence == sequence + 2, "pause saves the last instance at once")
+	GameState.record_character_state(Vector3(3.5, 0.1, 5.0), 0.8, 0.5)
+	GameState.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_check(GameState.state.save_sequence == sequence + 3, "focus loss saves the last instance at once")
+	GameState.record_character_state(Vector3(3.8, 0.1, 4.0), 0.9, 0.5)
+	GameState.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	_check(GameState.state.save_sequence == sequence + 4, "close request saves the last instance at once")
+	GameState.state = WorldState.new()
+	GameState.load_state()
+	_check(GameState.state.character_position.distance_to(Vector3(3.8, 0.1, 4.0)) < 0.05, "reload restores the last saved position")
+	_check(absf(GameState.state.character_yaw - 0.9) < 0.01, "reload restores the last saved facing")
+	_cleanup_save_files(auto_path)
+
+	var recover_path := "user://test_world_recover_%d.json" % stamp
+	_cleanup_save_files(recover_path)
+	GameState.reset_for_tests(recover_path, true)
+	GameState.activate_pylon("dawn")
+	GameState.activate_pylon("noon")
+	var handle := FileAccess.open(recover_path, FileAccess.WRITE)
+	handle.store_string("{broken")
+	handle.close()
+	GameState.state = WorldState.new()
+	GameState.load_state()
+	_check(GameState.get_last_load_source() == "backup", "damaged save falls back to the backup")
+	_check(GameState.state.sparks == 10 and GameState.state.is_pylon_active("dawn"), "backup restores the last good progress")
+	GameState.load_state()
+	_check(GameState.get_last_load_source() == "primary", "backup repairs the main save file")
+	_cleanup_save_files(recover_path)
+
+	var temp_path := "user://test_world_temp_%d.json" % stamp
+	_cleanup_save_files(temp_path)
+	GameState.reset_for_tests(temp_path, true)
+	GameState.activate_pylon("dawn")
+	GameState.activate_pylon("noon")
+	var read_file := FileAccess.open(temp_path, FileAccess.READ)
+	var newest := read_file.get_as_text()
+	read_file.close()
+	var temp_file := FileAccess.open(temp_path + ".tmp", FileAccess.WRITE)
+	temp_file.store_string(newest)
+	temp_file.close()
+	var broken := FileAccess.open(temp_path, FileAccess.WRITE)
+	broken.store_string("not json")
+	broken.close()
+	GameState.state = WorldState.new()
+	GameState.load_state()
+	_check(GameState.get_last_load_source() == "temp", "verified temp save is used when it is newest")
+	_check(GameState.state.sparks == 20 and GameState.state.is_pylon_active("noon"), "temp save restores the newest progress")
+	GameState.load_state()
+	_check(GameState.get_last_load_source() == "primary", "temp save repairs the main save file")
+	_cleanup_save_files(temp_path)
+
+	GameState.reset_for_tests("", false)
+
+
+func _test_player_session_restore() -> void:
+	GameState.reset_for_tests("", false)
+	GameState.state.activate_pylon("dawn")
+	GameState.state.activate_pylon("noon")
+	GameState.state.activate_pylon("dusk")
+	GameState.state.record_character(Vector3(4.0, 0.1, -16.0), 1.25, 0.6)
+	var packed: PackedScene = load("res://scenes/player.tscn")
+	_check(packed != null, "player scene loads for session restore")
+	if packed == null:
+		GameState.reset_for_tests("", false)
+		return
+	var restored = packed.instantiate()
+	add_child(restored)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	var pos: Vector3 = restored.global_position
+	_check(absf(pos.x - 4.0) < 0.2 and absf(pos.z + 16.0) < 0.2, "player restores the saved position on load")
+	_check(is_equal_approx(restored.yaw, 1.25), "player restores the saved facing on load")
+	_check(absf(restored.elevation - 0.6) < 0.01, "player restores the saved camera angle on load")
+	var snapshot: Dictionary = restored.get_session_snapshot()
+	_check(snapshot.get("position") is Vector3 and is_equal_approx(float(snapshot.get("yaw", 0.0)), 1.25), "player exposes a session snapshot")
+	restored.queue_free()
+	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
 
 
@@ -300,12 +468,64 @@ func _test_scene_and_play() -> void:
 	_check(is_equal_approx(get_viewport().scaling_3d_scale, 1.0), "high quality uses full render scale")
 	_check(sun.shadow_enabled, "high quality restores sun shadows")
 
+	_test_quality_guard(quality)
 	_test_performance_budget(world)
 
 	_main.queue_free()
 	_main = null
 	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
+
+
+func _feed_quality_frames(quality: Node, frame_ms: float, seconds: float) -> void:
+	var count := int(ceil(seconds * 1000.0 / frame_ms))
+	for _i in range(count):
+		quality.sample_frame_ms(frame_ms)
+
+
+func _test_quality_guard(quality: Node) -> void:
+	quality.auto_adapt = true
+	quality.set_level(0)
+	quality.reset_metrics(0.75)
+	for _i in range(5):
+		quality.sample_frame_ms(120.0)
+	_check(quality.level_name() == "High", "startup warmup ignores early slow frames")
+	_feed_quality_frames(quality, 16.0, 1.0)
+	_check(quality.level_name() == "High", "steady fast frames keep high quality")
+
+	quality.set_level(0)
+	quality.reset_metrics(0.0)
+	quality.sample_frame_ms(120.0)
+	_feed_quality_frames(quality, 16.0, 0.45)
+	_check(quality.level_name() == "Balanced", "one long hitch steps quality down in half a second")
+
+	quality.set_level(0)
+	quality.reset_metrics(0.0)
+	_feed_quality_frames(quality, 60.0, 0.6)
+	_check(quality.level_name() == "Balanced", "sustained lag steps quality down quickly")
+	_feed_quality_frames(quality, 60.0, 2.0)
+	_check(quality.level_name() == "Low", "long lag steps down again after the cooldown")
+
+	quality.set_level(2)
+	quality.reset_metrics(0.0)
+	_feed_quality_frames(quality, 16.0, 3.0)
+	_check(quality.level_name() == "Balanced", "steady fast frames recover one quality level")
+
+	quality.set_level(0)
+	quality.reset_metrics(0.0)
+	quality.sample_frame_ms(150.0)
+	quality.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_feed_quality_frames(quality, 16.0, 1.0)
+	_check(quality.level_name() == "High", "focus return ignores a paused frame")
+
+	quality.auto_adapt = false
+	quality.set_level(0)
+	quality.reset_metrics(0.0)
+	_feed_quality_frames(quality, 100.0, 1.0)
+	_check(quality.level_name() == "High", "disabled auto adapt leaves quality unchanged")
+	quality.auto_adapt = true
+	quality.set_level(0)
+	quality.reset_metrics(0.0)
 
 
 func _probe_push(player: Node3D, start: Vector3, push: Vector2, frames: int = 36) -> Vector3:

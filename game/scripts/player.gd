@@ -16,6 +16,8 @@ const CAMERA_MAX_ELEVATION := 0.95
 const MOUSE_SENSITIVITY := 0.0026
 const TOUCH_SENSITIVITY := 0.0055
 const INTERACT_RADIUS := 3.0
+const INTERACT_SCAN_INTERVAL := 0.08
+const SESSION_SYNC_INTERVAL := 0.25
 
 @export var spawn_point := Vector3(0, 0.06, 11.5)
 
@@ -32,6 +34,8 @@ var _prompt_text := ""
 var _interact_was_down := false
 var _walk_time := 0.0
 var _camera_ready := false
+var _interact_scan_timer := 0.0
+var _session_sync_timer := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +62,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	global_position = spawn_point
+	_restore_session_snapshot()
 	if not GameState.state_changed.is_connected(_sync_accessory):
 		GameState.state_changed.connect(_sync_accessory)
 	_sync_accessory()
@@ -76,6 +81,42 @@ func get_current_prompt() -> String:
 func respawn() -> void:
 	velocity = Vector3.ZERO
 	global_position = spawn_point + Vector3(0, 0.15, 0)
+
+
+func get_session_snapshot() -> Dictionary:
+	return {
+		"position": global_position,
+		"yaw": yaw,
+		"elevation": elevation,
+	}
+
+
+func apply_session_snapshot(snapshot: Dictionary) -> void:
+	if not (snapshot is Dictionary):
+		return
+	var saved_position = snapshot.get("position", null)
+	if saved_position is Vector3:
+		global_position = saved_position
+	elif saved_position is Array and saved_position.size() == 3:
+		global_position = Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
+	var saved_yaw = snapshot.get("yaw", yaw)
+	if typeof(saved_yaw) == TYPE_INT or typeof(saved_yaw) == TYPE_FLOAT:
+		yaw = wrapf(float(saved_yaw), -PI, PI)
+	var saved_elevation = snapshot.get("elevation", elevation)
+	if typeof(saved_elevation) == TYPE_INT or typeof(saved_elevation) == TYPE_FLOAT:
+		elevation = clampf(float(saved_elevation), CAMERA_MIN_ELEVATION, CAMERA_MAX_ELEVATION)
+	velocity = Vector3.ZERO
+	_camera_ready = false
+
+
+func _restore_session_snapshot() -> void:
+	if GameState.state == null:
+		return
+	apply_session_snapshot({
+		"position": GameState.state.character_position,
+		"yaw": GameState.state.character_yaw,
+		"elevation": GameState.state.character_elevation,
+	})
 
 
 func _physics_process(delta: float) -> void:
@@ -103,7 +144,14 @@ func _physics_process(delta: float) -> void:
 		respawn()
 
 	_animate_avatar(delta, horizontal.length(), direction)
-	_update_nearest_interactable(false)
+	_interact_scan_timer -= delta
+	if _interact_scan_timer <= 0.0:
+		_interact_scan_timer = INTERACT_SCAN_INTERVAL
+		_update_nearest_interactable(false)
+	_session_sync_timer -= delta
+	if _session_sync_timer <= 0.0:
+		_session_sync_timer = SESSION_SYNC_INTERVAL
+		GameState.record_character_state(global_position, yaw, elevation)
 
 	var interact_down := Input.is_key_pressed(KEY_E)
 	if interact_down and not _interact_was_down:
@@ -208,9 +256,14 @@ func _animate_avatar(delta: float, speed: float, direction: Vector3) -> void:
 			model.position.y = abs(sin(_walk_time)) * 0.035
 	else:
 		var settle := clampf(10.0 * delta, 0.0, 1.0)
-		for limb in [leg_l, leg_r, arm_l, arm_r]:
-			if limb != null:
-				limb.rotation.x = lerpf(limb.rotation.x, 0.0, settle)
+		if leg_l != null:
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, settle)
+		if leg_r != null:
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.0, settle)
+		if arm_l != null:
+			arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.0, settle)
+		if arm_r != null:
+			arm_r.rotation.x = lerpf(arm_r.rotation.x, 0.0, settle)
 		if model != null:
 			model.position.y = lerpf(model.position.y, 0.0, settle)
 

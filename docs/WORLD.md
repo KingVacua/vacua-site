@@ -113,7 +113,9 @@ payment providers, refunds and anything that changes these boundaries.
 Checks in place for the first slice:
 
 - `game/tests/test_runner.gd` checks the single game wallet, append-only
-  ledger, event idempotence, save validation, the cash boundary
+  ledger, event idempotence, save validation, automatic session save,
+  checksummed backup and temp recovery, progression limits on saved data, the
+  cash boundary
   (`game_wallet_can_fund("cash")` is false and state has no cash or
   area-purchase method), area unlock only through all three pylons, the one
   cosmetic price in `WorldState.ITEMS`, and that the interface says

@@ -299,6 +299,30 @@ def _static_checks() -> tuple[list[str], int]:
             "game/scripts/world_state.gd: game state must not define a cash wallet",
         )
 
+        try:
+            game_state_script = _read_text(GAME_DIR / "scripts" / "game_state.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            game_state_script = ""
+        check(
+            "HashingContext" in game_state_script
+            and "autosave_tick" in game_state_script
+            and "NOTIFICATION_APPLICATION_PAUSED" in game_state_script
+            and "pagehide" in game_state_script
+            and '".bak"' in game_state_script,
+            "game/scripts/game_state.gd: automatic save, checksum or backup is missing",
+        )
+
+        try:
+            quality_script = _read_text(GAME_DIR / "scripts" / "quality_governor.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            quality_script = ""
+        check(
+            "sample_frame_ms" in quality_script and "HITCH_MS" in quality_script,
+            "game/scripts/quality_governor.gd: frame-spike guard is missing",
+        )
+
     if budget is not None:
         check(int(budget["max_directional_lights"]) == 1, "game/config/performance_budget.json: one directional light budget expected")
         check(int(budget["max_particles_emitters"]) <= 2, "game/config/performance_budget.json: particle emitter budget is too high")
