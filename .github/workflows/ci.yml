@@ -726,7 +726,7 @@ jobs:
           print("GODOT_BIN_NAME=%s" % shlex.quote(config["godot_binary_name"]))
           PY
           . /tmp/godot_env.sh
-          curl -fsSL --retry 3 --timeout 120 -o /tmp/godot.zip "$GODOT_URL"
+          curl -fsSL --retry 3 --max-time 120 -o /tmp/godot.zip "$GODOT_URL"
           echo "$GODOT_SHA256  /tmp/godot.zip" | sha256sum -c -
           mkdir -p /tmp/godot-bin
           unzip -q -j /tmp/godot.zip -d /tmp/godot-bin
