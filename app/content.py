@@ -39,6 +39,7 @@ CONTENT = {
         "price": "$9.77 a month for each repository",
         "one_time": "$7.77 one time",
         "pack": "$5 one time",
+        "fix_log": "$5 a log, paid once",
         "note": "Cancel any time.",
         "cta": "Request a scan",
         "cta_href": "/services#request",
