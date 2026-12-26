@@ -57,7 +57,8 @@ CONTENT = {
         "eyebrow": "VacuaInterval",
         "heading": "Under construction.",
         "lead": "The next VacuaInterval world is being built. The service pages are open now.",
-        "logo_alt": "VacuaInterval logo: a golden winged shield with a halo, the words VacuaInterval, It's a living world online, and #VacuaInterval.",
+        "logo_alt": "Unacceptable Online logo: a horned skull pierced by a sword in front of ruined towers, with the red glowing words Unacceptable Online.",
+        "logo_link_label": "Open the Unacceptable Online browser loading page",
         "services_link": "See the service pages",
         "checks_link": "See what I check",
         "signup": {

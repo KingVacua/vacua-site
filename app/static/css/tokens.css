@@ -7,6 +7,11 @@
   --muted: #9aa0ad;
   --accent: #e8563f;
   --line: #262a33;
+  --ember: #e2401f;
+  --ember-bright: #ff7a35;
+  --ember-deep: #5b120c;
+  --ember-glow: #44100b;
+  --ash: #17100d;
   /* space */
   --space-1: 0.5rem;
   --space-2: 0.75rem;
@@ -31,6 +36,11 @@ html[data-theme="dark"] {
   --muted: #9aa0ad;
   --accent: #e8563f;
   --line: #262a33;
+  --ember: #e2401f;
+  --ember-bright: #ff7a35;
+  --ember-deep: #5b120c;
+  --ember-glow: #44100b;
+  --ash: #17100d;
 }
 
 @media (prefers-color-scheme: light) {
@@ -41,6 +51,11 @@ html[data-theme="dark"] {
     --muted: #4a4f5c;
     --accent: #a32612;
     --line: #c9c5ba;
+    --ember: #a32612;
+    --ember-bright: #c43a1d;
+    --ember-deep: #7a1a10;
+    --ember-glow: #d9c7b8;
+    --ash: #efe6d6;
   }
 }
 
@@ -51,4 +66,19 @@ html[data-theme="light"] {
   --muted: #4a4f5c;
   --accent: #a32612;
   --line: #c9c5ba;
+  --ember: #a32612;
+  --ember-bright: #c43a1d;
+  --ember-deep: #7a1a10;
+  --ember-glow: #d9c7b8;
+  --ash: #efe6d6;
 }
+
+/* Game theme borders for the main page and the browser loading page. */
+.game-frame{position:relative;border:2px solid var(--ember);outline:1px solid var(--ember-deep);outline-offset:-6px;box-shadow:0 0 0 1px var(--ember-glow),0 0 22px var(--ember-deep);padding:var(--space-4);background:linear-gradient(180deg,var(--ash),var(--ground) 42%);}
+.game-frame::before,.game-frame::after{content:"";position:absolute;left:50%;width:16px;height:16px;background:var(--ember);border:2px solid var(--ember-bright);transform:translateX(-50%) rotate(45deg);box-shadow:0 0 14px var(--ember-bright);}
+.game-frame::before{top:-10px;}
+.game-frame::after{bottom:-10px;}
+.game-logo-link{display:block;border:2px solid var(--ember);border-radius:var(--radius);padding:var(--space-1);margin:0 0 var(--space-4);background:var(--ash);box-shadow:0 0 0 1px var(--ember-glow),0 0 22px var(--ember-deep);}
+.game-logo-link:hover,.game-logo-link:focus-visible{border-color:var(--ember-bright);box-shadow:0 0 0 1px var(--ember-bright),0 0 30px var(--ember);}
+.game-logo{display:block;width:100%;height:auto;margin:0;border:0;border-radius:0;}
+@media (max-width:480px){.game-frame{padding:var(--space-3);}}

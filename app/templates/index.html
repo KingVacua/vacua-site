@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
 {% set home_page = true %}
+{% set framed_page = true %}
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block content %}
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>
-<img class="flow-img" src="{{ asset_url('logo.svg') }}" alt="{{ content.home.logo_alt }}" width="1600" height="528" loading="lazy" decoding="async">
+<a class="game-logo-link" href="{{ content.site.game_link.href }}" aria-label="{{ content.home.logo_link_label }}">
+<img class="game-logo" src="{{ asset_url('uo-logo.svg') }}" alt="{{ content.home.logo_alt }}" width="1024" height="1024" loading="lazy" decoding="async">
+</a>
 <h1>{{ content.home.heading }}</h1>
 <p class="lede">{{ content.home.lead }}</p>
 <p class="cta"><a class="button" href="/services">{{ content.home.services_link }}</a></p>

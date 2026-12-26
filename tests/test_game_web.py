@@ -64,6 +64,7 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     assert loader.headers["content-type"].startswith("text/html")
     assert "<title>Unacceptable Online — Loading — VacuaInterval</title>" in loader.text
     assert "browser loading page" in loader.text
+    assert '<main id="main" tabindex="-1" class="game-frame">' in loader.text
     assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
     assert "wasm-unsafe-eval" not in loader.headers["content-security-policy"]
     assert loader.headers["x-frame-options"] == "DENY"
