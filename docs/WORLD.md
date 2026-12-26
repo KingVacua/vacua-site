@@ -125,7 +125,9 @@ Checks in place for the first slice:
   night lamps, and never change scenes. It also checks the one character slot,
   character presets, natural body limits, male and female combat growth caps,
   the 3D avatar parts and that saves sanitize the chosen look and combat time.
-  It also checks the static performance budgets.
+  It also checks idle, active and winded movement, body weight from body
+  measures, item `weight_kg` gear load, effort, stamina drain and recovery,
+  idle and active avatar animation, and the static performance budgets.
 - `tests/test_game_web.py` checks that `/game/play/` shows the loading page
   with the strict site CSP until a complete export exists, and that a present export gets only
   the scoped `wasm-unsafe-eval` CSP with no inline or eval sources.

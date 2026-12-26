@@ -5,7 +5,6 @@ extends CharacterBody3D
 
 signal prompt_changed(text: String)
 
-const WALK_SPEED := 5.2
 const ACCELERATION := 20.0
 const DECELERATION := 24.0
 const GRAVITY := 22.0
@@ -24,7 +23,9 @@ const SESSION_SYNC_INTERVAL := 0.25
 var yaw := 0.0
 var elevation := 0.38
 var test_input := Vector2.ZERO
+var test_sprint := false
 var controls_locked := false
+var movement: CharacterMovement = CharacterMovement.new()
 
 var camera: Camera3D
 var _avatar: Node3D = null
@@ -36,6 +37,7 @@ var _current_interactable: Node3D = null
 var _prompt_text := ""
 var _interact_was_down := false
 var _walk_time := 0.0
+var _idle_time := 0.0
 var _camera_ready := false
 var _interact_scan_timer := 0.0
 var _session_sync_timer := 0.0
@@ -84,7 +86,38 @@ func get_session_snapshot() -> Dictionary:
 		"position": global_position,
 		"yaw": yaw,
 		"elevation": elevation,
+		"movement_state": movement.state,
+		"gait": movement.gait,
+		"stamina": movement.stamina,
 	}
+
+
+func get_movement_status_text() -> String:
+	return movement.status_text()
+
+
+func get_movement_state() -> String:
+	return movement.state
+
+
+func get_gait() -> String:
+	return movement.gait
+
+
+func get_stamina() -> float:
+	return movement.stamina
+
+
+func get_stamina_max() -> float:
+	return movement.stamina_max
+
+
+func get_body_weight_kg() -> float:
+	return movement.body_weight_kg
+
+
+func get_equipment_weight_kg() -> float:
+	return movement.equipment_weight_kg
 
 
 func apply_session_snapshot(snapshot: Dictionary) -> void:
@@ -118,6 +151,8 @@ func _restore_session_snapshot() -> void:
 func _physics_process(delta: float) -> void:
 	if controls_locked:
 		velocity = Vector3.ZERO
+		movement.step(delta, false, false)
+		_animate_avatar(delta, 0.0, Vector3.ZERO)
 		return
 	var move_input := _read_move_input()
 	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
@@ -125,10 +160,13 @@ func _physics_process(delta: float) -> void:
 	var direction := right * move_input.x + forward * (-move_input.y)
 	if direction.length() > 1.0:
 		direction = direction.normalized()
+	var moving := direction.length() > 0.01
+	movement.step(delta, moving, _read_sprint_input())
+	var target_speed := movement.current_speed()
 
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
-	if direction.length() > 0.01:
-		horizontal = horizontal.move_toward(direction * WALK_SPEED, ACCELERATION * delta)
+	if moving:
+		horizontal = horizontal.move_toward(direction * target_speed, ACCELERATION * delta)
 	else:
 		horizontal = horizontal.move_toward(Vector3.ZERO, DECELERATION * delta)
 	velocity.x = horizontal.x
@@ -181,6 +219,10 @@ func _read_move_input() -> Vector2:
 	if combined.length() > 1.0:
 		combined = combined.normalized()
 	return combined
+
+
+func _read_sprint_input() -> bool:
+	return test_sprint or Input.is_key_pressed(KEY_SHIFT)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -240,9 +282,14 @@ func _animate_avatar(delta: float, speed: float, direction: Vector3) -> void:
 	var leg_r := _parts.get("leg_r") as Node3D
 	var arm_l := _parts.get("arm_l") as Node3D
 	var arm_r := _parts.get("arm_r") as Node3D
+	var settle := clampf(10.0 * delta, 0.0, 1.0)
 	if moving:
-		_walk_time += delta * 9.5
-		var swing := sin(_walk_time) * 0.55
+		var winded := movement.state == CharacterMovement.STATE_WINDED
+		var speed_ratio := clampf(speed / CharacterMovement.WALK_SPEED, 0.65, 1.42)
+		var load_factor := clampf(movement.total_load_kg() / CharacterMovement.REFERENCE_BODY_WEIGHT_KG, 0.70, 1.80)
+		_walk_time += delta * 9.5 * speed_ratio * (0.82 if winded else 1.0)
+		var amplitude := 0.55 * clampf(speed_ratio, 0.72, 1.15) * (0.72 if winded else 1.0)
+		var swing := sin(_walk_time) * amplitude
 		if leg_l != null:
 			leg_l.rotation.x = swing
 		if leg_r != null:
@@ -252,19 +299,28 @@ func _animate_avatar(delta: float, speed: float, direction: Vector3) -> void:
 		if arm_r != null:
 			arm_r.rotation.x = swing * 0.8
 		if model != null:
-			model.position.y = abs(sin(_walk_time)) * 0.035
+			var bob := absf(sin(_walk_time)) * clampf(0.032 * (0.75 + 0.35 * load_factor), 0.020, 0.060)
+			var lean := clampf(0.025 + 0.045 * (load_factor - 1.0) + (0.060 if movement.gait == CharacterMovement.GAIT_RUN else 0.0), 0.015, 0.14)
+			if winded:
+				lean += 0.030
+			model.position.y = bob
+			model.rotation.x = lerpf(model.rotation.x, -lean, settle)
 	else:
-		var settle := clampf(10.0 * delta, 0.0, 1.0)
+		_idle_time += delta
+		var winded := movement.state == CharacterMovement.STATE_WINDED
+		var breath := sin(_idle_time * (2.6 if winded else 1.7))
+		var breath_amp := 0.011 if winded else 0.006
 		if leg_l != null:
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, settle)
 		if leg_r != null:
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.0, settle)
 		if arm_l != null:
-			arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.0, settle)
+			arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.04 + breath * 0.025, settle)
 		if arm_r != null:
-			arm_r.rotation.x = lerpf(arm_r.rotation.x, 0.0, settle)
+			arm_r.rotation.x = lerpf(arm_r.rotation.x, 0.04 - breath * 0.025, settle)
 		if model != null:
-			model.position.y = lerpf(model.position.y, 0.0, settle)
+			model.position.y = lerpf(model.position.y, breath * breath_amp, settle)
+			model.rotation.x = lerpf(model.rotation.x, 0.035 if winded else 0.0, settle)
 
 
 func set_controls_locked(locked: bool) -> void:
@@ -292,6 +348,7 @@ func refresh_character_from_state(force: bool = false) -> void:
 	var source := _current_character_source()
 	var profile := CharacterProfile.sanitize(source.get("profile", {}))
 	var combat := float(source.get("combat_seconds", 0.0))
+	_configure_movement(profile, combat)
 	var signature := CharacterProfile.avatar_signature(profile, combat)
 	if not force and signature == _character_signature:
 		_sync_accessory()
@@ -306,6 +363,13 @@ func refresh_character_from_state(force: bool = false) -> void:
 	_parts = AvatarFactory.build(_avatar, AvatarFactory.player_palette(), profile, combat)
 	_accessory_anchor = _parts.get("accessory_anchor") as Node3D
 	_sync_accessory()
+
+
+func _configure_movement(profile: Dictionary, combat_seconds: float) -> void:
+	var gear_weight := 0.0
+	if GameState.state != null:
+		gear_weight = GameState.state.equipment_weight_kg()
+	movement.configure(profile, combat_seconds, gear_weight)
 
 
 func _on_game_state_changed() -> void:

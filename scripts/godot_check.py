@@ -50,6 +50,7 @@ REQUIRED_GAME_FILES = (
     "scripts/game_state.gd",
     "scripts/avatar_factory.gd",
     "scripts/character_profile.gd",
+    "scripts/character_movement.gd",
     "scripts/character_menu.gd",
     "scripts/pylon.gd",
     "scripts/door.gd",
@@ -310,6 +311,24 @@ def _static_checks() -> tuple[list[str], int]:
         check(
             "create_character" in state_script and "has_character" in state_script and "record_combat" in state_script,
             "game/scripts/world_state.gd: one character slot or combat growth state is missing",
+        )
+        check(
+            "weight_kg" in state_script and "func equipment_weight_kg" in state_script,
+            "game/scripts/world_state.gd: gear weight rule is missing",
+        )
+
+        try:
+            movement_script = _read_text(GAME_DIR / "scripts" / "character_movement.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            movement_script = ""
+        check(
+            "STATE_IDLE" in movement_script
+            and "STATE_ACTIVE" in movement_script
+            and "STAMINA_RECOVER_EXIT" in movement_script
+            and "func estimate_body_weight_kg" in movement_script
+            and "func step" in movement_script,
+            "game/scripts/character_movement.gd: movement, stamina or weight rules are missing",
         )
 
         try:

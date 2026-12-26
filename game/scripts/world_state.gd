@@ -18,6 +18,7 @@ const WALLET_GAME := "game"
 const MAX_LEDGER := 200
 const MAX_SPARKS := 999999
 const MAX_PLAY_SECONDS := 31536000.0
+const MAX_ITEM_WEIGHT_KG := 200.0
 const MAX_COMBAT_SECONDS := 31536000.0
 const MAX_SAVE_SEQUENCE := 1000000000
 const WORLD_XY_LIMIT := 46.0
@@ -42,6 +43,7 @@ const ITEMS := {
 		"wallet": WALLET_GAME,
 		"price": 20,
 		"slot": "accessory",
+		"weight_kg": 1.2,
 	},
 }
 
@@ -162,6 +164,27 @@ func combat_hours_to_growth_cap() -> float:
 
 func owns_item(item_id: String) -> bool:
 	return owned_items.has(item_id)
+
+
+static func item_weight_kg(item_id: String) -> float:
+	## Gear weight comes from the item listing. Bad values count as zero.
+	if not ITEMS.has(item_id):
+		return 0.0
+	var value = ITEMS[item_id].get("weight_kg", 0.0)
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return 0.0
+	var weight := float(value)
+	if not is_finite(weight):
+		return 0.0
+	return clampf(weight, 0.0, MAX_ITEM_WEIGHT_KG)
+
+
+func equipment_weight_kg() -> float:
+	## Only equipped gear adds carry weight to the character.
+	var total := 0.0
+	if equipped_accessory != "" and owned_items.has(equipped_accessory):
+		total += item_weight_kg(equipped_accessory)
+	return total
 
 
 func area_id() -> String:
