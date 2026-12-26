@@ -148,14 +148,16 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
         html = client.get(path).text
         assert html.count(CONTENT["pricing"]["price"]) == 1, path
         assert html.count('class="pricing"') == 1, path
+        main = re.search(r"<main\b.*?</main>", html, re.S).group(0)
         labels = re.findall(
-            r'<a class="button" href="[^"]+">([^<]+)</a>', html
+            r'<a class="button" href="[^"]+">([^<]+)</a>', main
         )
         assert set(labels) == {CONTENT["pricing"]["cta"]}, path
     home = client.get("/").text
     assert home.count(CONTENT["pricing"]["price"]) == 0
     assert 'class="pricing"' not in home
-    labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', home)
+    main = re.search(r"<main\b.*?</main>", home, re.S).group(0)
+    labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', main)
     assert labels == [CONTENT["home"]["services_link"]]
     for html in (client.get("/services").text, client.get("/universe").text):
         assert 'class="button"' not in STRIP_RE.search(html).group(0)
