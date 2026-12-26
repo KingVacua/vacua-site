@@ -98,8 +98,18 @@ FIXES_DATA = FIXES
 RECORDS = FIXES
 
 INDEX = {
-    "title": "Fixes — VacuaInterval",
-    "description": "Ten failures we have read in real runs, free to read.",
+    "title": "GitHub Actions fix library — VacuaInterval",
+    "description": "Plain fixes for real GitHub Actions failures, grouped by checkout, caching, permissions, scheduled runs, hooks, Godot, pytest and deploy.",
+    "eyebrow": "Fix library",
+    "heading": "Every GitHub Actions cause we have fixed.",
+    "lead": "Pick the family that fits your failure. Each entry shows the symptom in plain words, the cause and the fix.",
+    "families_heading": "Families",
+    "short_heading": "Short fixes",
+    "entry_labels": {
+        "symptom": "Symptom",
+        "cause": "Cause",
+        "fix": "Fix",
+    },
 }
 
 
