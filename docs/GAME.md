@@ -96,7 +96,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
-| `app/game_web.py` | Serves `/game/play/` only when all required export files exist; safe path checks; returns 404 otherwise. |
+| `app/game_web.py` | Serves `/game/play/` only when all required export files exist; otherwise shows the browser loading page; safe path checks; export asset paths return 404. |
 
 ## Performance and quality rules
 
@@ -141,11 +141,13 @@ claim.
 - `app/game_web/` is ignored by git except its README. A build produces
   `index.html`, `index.js`, `index.css`, `godot_boot.js`, `index.wasm`,
   `index.pck`, audio worklets, icons and `build_manifest.json`.
-- `/game/play` and `/game/play/` answer 404 until `index.html`, `index.js`,
-  `index.wasm` and `index.pck` all exist as non-empty regular files. A partial
+- `/game/play/` shows the browser loading page until `index.html`, `index.js`,
+  `index.wasm` and `index.pck` all exist as non-empty regular files. Every
+  export asset path under `/game/play/` answers 404 until then. A partial
   export is never served.
 - `/game` stays the under-construction page and keeps the strict site CSP.
-  `/game/play/` is not added to `PUBLIC_PAGES` or the sitemap.
+  `/game/play/` is not added to `PUBLIC_PAGES` or the sitemap. The site header
+  has an `Unacceptable Online` button that opens `/game/play/`.
 - The export path gets a scoped CSP with `script-src 'self' 'wasm-unsafe-eval'`
   and no inline scripts, inline styles, `unsafe-inline`, `unsafe-eval`, remote
   sources or `data:`. `img-src` alone also allows `blob:` because the Godot
@@ -184,5 +186,5 @@ unzip -j /tmp/godot_templates.tpz 'templates/version.txt' \
   time are not proven on target phones or computers.
 - No accounts, cloud saves, shared areas, presence, chat, moderation, payment
   provider or cash items.
-- No deploy step puts the web export into `app/game_web/`; the route stays 404
-  by default.
+- No deploy step puts the web export into `app/game_web/`; `/game/play/` shows
+  the loading page by default.

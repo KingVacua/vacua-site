@@ -427,10 +427,10 @@ read the named check, fix it, and push the fix.
 
 The first 3D slice lives in `game/` and is documented in `docs/GAME.md`. The
 site owns one ignored build output slot at `app/game_web/`; only its README is
-committed. `app/game_web.py` serves a complete export at `/game/play/` and
-returns the normal 404 page for every `/game/play` path until `index.html`,
-`index.js`, `index.wasm` and `index.pck` all exist. `/game` stays under
-construction and is not changed by an export.
+committed. `app/game_web.py` serves a complete export at `/game/play/`. Until
+`index.html`, `index.js`, `index.wasm` and `index.pck` all exist, `/game/play/`
+shows the browser loading page and every export asset path answers the normal
+404 page. `/game` stays under construction and is not changed by an export.
 
 The export path gets a scoped CSP (`script-src 'self' 'wasm-unsafe-eval'`, no
 inline scripts or styles, no eval) and the normal frame, nosniff and

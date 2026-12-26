@@ -255,6 +255,7 @@ PAGE_ROUTE_BY_LABEL = {
     "universe": "/universe",
     "novel": "/novel",
     "game": "/game",
+    "game loader": "/game/play/",
     "services": "/services",
     "services sample": "/services/sample",
     "sample report": "/sample-report",
@@ -797,6 +798,7 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
         ("universe.html", "page: universe", "universe"),
         ("novel.html", "page: novel", "novel"),
         ("game.html", "page: game", "game"),
+        ("game_loader.html", "page: game loader", "game_loader"),
         ("services.html", "page: services", "services"),
         ("services_sample.html", "page: services sample", "services_sample"),
         ("sample_report.html", "page: sample report", "sample_report"),
@@ -987,6 +989,7 @@ def http_response_states() -> list[tuple[str, str]]:
             for path in app_main.PUBLIC_PAGES:
                 if path != "/":
                     add("http: %s" % path, client.get(path))
+            add("http: /game/play/", client.get("/game/play/"))
             add("http: /healthz", client.get("/healthz"))
             add("http: /no-such-page", client.get("/no-such-page"))
             add("http: /terms", client.get("/terms"))

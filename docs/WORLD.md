@@ -17,8 +17,8 @@ and game currency. It is an internal working rule, not a public promise.
   `docs/GAME.md`. It has a local avatar, two areas, an earn-only Sparks game
   wallet and one cosmetic item. It is not live to the public: there are no
   accounts, online play, cash purchases or payment provider, `/game` stays
-  under construction, and `/game/play/` answers 404 until a web export is
-  present in the ignored build slot.
+  under construction, and `/game/play/` shows the browser loading page until a
+  web export is present in the ignored build slot.
 
 ## Direction
 
@@ -120,8 +120,8 @@ Checks in place for the first slice:
   area-purchase method), area unlock only through all three pylons, the one
   cosmetic price in `WorldState.ITEMS`, and that the interface says
   `game currency`. It also checks the static performance budgets.
-- `tests/test_game_web.py` checks that `/game/play/` is 404 with the strict
-  site CSP until a complete export exists, and that a present export gets only
+- `tests/test_game_web.py` checks that `/game/play/` shows the loading page
+  with the strict site CSP until a complete export exists, and that a present export gets only
   the scoped `wasm-unsafe-eval` CSP with no inline or eval sources.
 - `tests/test_godot_check.py` and `tests/test_game_build.py` check the pinned
   toolchain, budget limits, export size limits and the CSP-clean HTML build.

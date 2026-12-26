@@ -66,6 +66,7 @@ PUBLIC_SUPPORT_PATHS = frozenset(
         "/llms.txt",
         "/feed.xml",
         "/.well-known/security.txt",
+        "/game/play/",
         "/join",
         "/services/request",
         "/leave",

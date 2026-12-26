@@ -2,14 +2,16 @@
 
 The slot folder ``app/game_web`` is build output and is ignored by git. It stays
 empty in the repo except for a README. When a complete export is present, the
-app serves it at ``/game/play/``. When no export is present, every
-``/game/play`` path answers with the normal 404 page.
+app serves it at ``/game/play/``. When no export is present, ``/game/play/``
+shows the browser loading page and export asset paths answer with the normal
+404 page.
 """
 from __future__ import annotations
 
 import stat
 from pathlib import Path
 
+from fastapi import Request
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -117,17 +119,19 @@ def _serve(asset_path: str):
     return FileResponse(target, media_type=media_type)
 
 
-def install(app) -> None:
+def install(app, templates=None) -> None:
     """Add the game web routes to the site app."""
 
     @app.get("/game/play", include_in_schema=False)
     def game_play_redirect():
-        if not export_ready():
-            _not_found()
         return RedirectResponse(url="/game/play/", status_code=308)
 
     @app.get("/game/play/", include_in_schema=False)
-    def game_play_index():
+    def game_play_index(request: Request):
+        if not export_ready():
+            if templates is None:
+                _not_found()
+            return templates.TemplateResponse(request, "game_loader.html", {})
         return _serve("index.html")
 
     @app.get("/game/play/{asset_path:path}", include_in_schema=False)

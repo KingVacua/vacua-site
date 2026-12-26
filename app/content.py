@@ -7,6 +7,7 @@ A line with a `TODO` comment must be replaced before launch.
 CONTENT = {
     "site": {
         "name": "VacuaInterval",
+        "game_link": {"href": "/game/play/", "label": "Unacceptable Online"},
         "default_title": "VacuaInterval",
         "default_description": "VacuaInterval — one universe, a novel and a game.",
         "skip_link": "Skip to content",
@@ -138,6 +139,15 @@ CONTENT = {
         "eyebrow": "Under construction",
         "heading": "The game is being rebuilt.",
         "lead": "A new browser world is in the works. The service pages are open now.",
+        "body": "The next world is being built now.",
+        "link": "Join the list for news",
+    },
+    "game_loader": {
+        "title": "Unacceptable Online — Loading",
+        "description": "The browser loading page for Unacceptable Online. Join the list for news.",
+        "eyebrow": "Unacceptable Online",
+        "heading": "The game is being rebuilt.",
+        "lead": "This is the browser loading page for Unacceptable Online. It starts the game here when the build is ready.",
         "body": "The next world is being built now.",
         "link": "Join the list for news",
     },
