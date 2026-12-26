@@ -100,19 +100,23 @@ def test_complete_export_serves_game_at_play_path_with_scoped_policy(site):
     assert wasm.headers["content-type"].startswith("application/wasm")
     assert wasm.content == b"\x00asm\x01\x00\x00\x00"
     assert wasm.headers["content-security-policy"] == security.GAME_WEB_CONTENT_SECURITY_POLICY
+    assert wasm.headers["cache-control"] == security.GAME_WEB_ASSET_CACHE_CONTROL
 
     pck = client.get("/game/play/index.pck")
     assert pck.status_code == 200
     assert pck.headers["content-type"].startswith("application/octet-stream")
     assert pck.content == b"GDPC-test-pack"
+    assert pck.headers["cache-control"] == security.GAME_WEB_ASSET_CACHE_CONTROL
 
     script = client.get("/game/play/index.js")
     assert script.status_code == 200
     assert script.headers["content-type"].startswith("text/javascript")
+    assert script.headers["cache-control"] == security.GAME_WEB_ASSET_CACHE_CONTROL
 
     worklet = client.get("/game/play/index.audio.worklet.js")
     assert worklet.status_code == 200
     assert worklet.headers["content-type"].startswith("text/javascript")
+    assert worklet.headers["cache-control"] == security.GAME_WEB_ASSET_CACHE_CONTROL
 
     icon = client.get("/game/play/icon.png")
     assert icon.status_code == 200

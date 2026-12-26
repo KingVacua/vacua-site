@@ -37,8 +37,16 @@ not live to the public.
 - Solid walls, outer limits, scenery and residents block movement. Only the
   three signal pylons, two residents, the gate and Lumen Tailor can be
   interacted with.
-- Local save at `user://save.json` (the browser build stores it in the
-  browser's local storage for its origin).
+- Automatic local save at `user://save.json` (the browser build stores it in
+  the browser's local storage for its origin). Progress changes save at once.
+  The last character position, facing, camera angle, area, play time and save
+  sequence autosave every 3 seconds while moving and at once on focus loss,
+  pause, tab hide and close. Each save is checksummed and written through a
+  temp file, with the previous good save kept as `save.json.bak`. Loading picks
+  the newest intact save, falls back to the backup or temp file if the main
+  file is damaged, and repairs the main file. Saved Sparks, items and unlocked
+  areas are checked against earned progress, and a save cannot place the
+  character behind a locked gate.
 
 Sparks are game currency only. They are earned by play, cannot be bought and
 have no cash value. One cosmetic price lives in `WorldState.ITEMS`. There are
@@ -84,7 +92,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, HUD, quality levels and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, HUD, quality levels, hitch guard and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -94,8 +102,9 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 
 `game/config/performance_budget.json` sets the current limits:
 
-- Target 60 FPS; adaptive quality steps down below 49 FPS and returns up above
-  58 FPS with hysteresis.
+- Target 60 FPS; adaptive quality checks 0.5-second windows and steps down on
+  one long hitch (90 ms or more), frame debt or a slow-frame trend before a
+  sustained drop. It returns up after four clean windows (about 2 seconds).
 - One directional light, two omni lights, no spot lights, one shadow caster.
 - 180 mesh instances, 12 multimeshes, 30,000 triangles, 400 world nodes.
 - One particle emitter, 48 particles.
@@ -105,17 +114,27 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 The quality governor has three levels: High (render scale 1.0, shadows on,
 shadow distance 45, motes on), Balanced (render scale 0.85, shadows on, shadow
 distance 30) and Low (render scale 0.7, shadows off, shadow distance 20, motes
-off).
+off). It ignores the first 0.75 seconds after start and focus return, starts on
+Balanced on web, mobile and low-core devices, and returns up only after four
+clean windows.
 
-The headless test run on 2026-12-26 reported 137 passing checks, 14,430
+To prevent small costs from becoming hitches, interaction scans run every
+0.08 seconds instead of every physics frame, avatar animation avoids per-frame
+list allocations, and the live character position passes to the save state
+every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
+a 12-second idle heartbeat; progress changes save at once. Benchmark mode
+turns autosave off so disk writes do not affect measurements.
+
+The headless test run on 2026-12-26 reported 189 passing checks, 14,430
 triangles, 98 mesh instances, 6 multimeshes, 210 world nodes, 1 directional
-light, 2 omni lights, 1 particle emitter and 36 particles. A local web export
-built on the same day produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB
-total, all inside budget. The export loaded through the site app at
-`/game/play/` in headless Chromium with software WebGL and showed the plaza
-and HUD; that software run showed 1 FPS and is not a real GPU measurement. Run
-`scripts/game_bench.py` on a machine with a display and GPU before making any
-smoothness claim.
+light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
+passed 36 checks with 189 tests. A local web export built on the same day
+produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
+The export loaded through the site app at `/game/play/` in headless Chromium
+with software WebGL and showed the plaza and HUD; that software run showed
+1 FPS and is not a real GPU measurement. Run `scripts/game_bench.py` on a
+machine with a display and GPU before making any smoothness or load-time
+claim.
 
 ## Web export slot and headers
 
@@ -136,6 +155,9 @@ smoothness claim.
   script into external files.
 - The site's normal security headers (frame deny, nosniff, no-referrer,
   same-origin resource policy, permissions policy) apply to the game path too.
+- Game assets (wasm, pck, js, css, images and audio) are cached for one hour
+  (`public, max-age=3600`) so returning players do not download the engine
+  again. The HTML shell stays at 60 seconds so a new build is picked up.
 - `app/game_web/` is build output. Do not commit it. A deploy that should
   serve the game must run `scripts/game_build.py` and include the built slot in
   the deployed image or filesystem.
@@ -158,8 +180,8 @@ unzip -j /tmp/godot_templates.tpz 'templates/version.txt' \
 
 ## Not built yet
 
-- No real GPU benchmark result has been recorded yet; frame rate is not proven
-  on target phones or computers.
+- No real GPU benchmark result has been recorded yet; frame rate and load
+  time are not proven on target phones or computers.
 - No accounts, cloud saves, shared areas, presence, chat, moderation, payment
   provider or cash items.
 - No deploy step puts the web export into `app/game_web/`; the route stays 404

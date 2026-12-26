@@ -18,6 +18,8 @@ var _bench_frames_ms: Array = []
 
 
 func _ready() -> void:
+	if GameState.state != null and GameState.state.area_id() == WorldState.AREA_GARDENS:
+		_area_name = "Glass Gardens"
 	if quality != null and world != null and quality.has_method("setup"):
 		quality.setup(world)
 	if hud != null and player != null:
@@ -31,8 +33,10 @@ func _ready() -> void:
 			quality.changed.connect(hud.set_quality_label)
 		hud.set_quality_label(quality.level_name())
 	_parse_benchmark_args()
-	if _benchmark and quality != null:
-		quality.auto_adapt = false
+	if _benchmark:
+		GameState.autosave_enabled = false
+		if quality != null:
+			quality.auto_adapt = false
 
 
 func _process(delta: float) -> void:
@@ -46,6 +50,7 @@ func _process(delta: float) -> void:
 		if next_area != _area_name:
 			_area_name = next_area
 			hud.set_area_name(_area_name)
+			GameState.record_character_state(player.global_position, player.yaw, player.elevation)
 
 
 func _parse_benchmark_args() -> void:

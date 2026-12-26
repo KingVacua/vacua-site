@@ -44,6 +44,20 @@ GAME_WEB_CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 GAME_WEB_CACHE_CONTROL = "public, max-age=60"
+GAME_WEB_ASSET_CACHE_CONTROL = "public, max-age=3600"
+GAME_WEB_ASSET_SUFFIXES = (
+    ".wasm",
+    ".pck",
+    ".js",
+    ".css",
+    ".png",
+    ".svg",
+    ".ico",
+    ".webp",
+    ".ogg",
+    ".mp3",
+    ".wav",
+)
 GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
@@ -280,7 +294,10 @@ class SecurityHeadersMiddleware:
                 elif is_static:
                     headers["Cache-Control"] = STATIC_CACHE_CONTROL
                 elif game_web_ready:
-                    headers["Cache-Control"] = GAME_WEB_CACHE_CONTROL
+                    if path.lower().endswith(GAME_WEB_ASSET_SUFFIXES):
+                        headers["Cache-Control"] = GAME_WEB_ASSET_CACHE_CONTROL
+                    else:
+                        headers["Cache-Control"] = GAME_WEB_CACHE_CONTROL
                 else:
                     headers["Cache-Control"] = PAGE_CACHE_CONTROL
                 if secure:
