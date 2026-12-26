@@ -1,10 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/world.tscn" id="2_world"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/quality_governor.gd" id="5_quality"]
+[ext_resource type="Script" path="res://scripts/character_menu.gd" id="6_menu"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -19,3 +20,7 @@ script = ExtResource("4_hud")
 
 [node name="QualityGovernor" type="Node" parent="."]
 script = ExtResource("5_quality")
+
+[node name="CharacterMenu" type="CanvasLayer" parent="."]
+layer = 20
+script = ExtResource("6_menu")

@@ -23,6 +23,7 @@ func _ready() -> void:
 func _run_all() -> void:
 	_test_economy()
 	_test_boundaries()
+	_test_characters()
 	_test_save_shapes()
 	_test_save_security()
 	await _test_game_state_persistence()
@@ -114,6 +115,249 @@ func _test_boundaries() -> void:
 	_check(WorldState.AREAS.size() == 2, "only known areas exist")
 
 
+func _test_characters() -> void:
+	var fresh := WorldState.new()
+	_check(not fresh.has_character, "new state has no character yet")
+	_check(fresh.character_profile.is_empty() and fresh.combat_hours() == 0.0, "new state starts with an empty character slot")
+	_check(not bool(fresh.create_character("bad")["ok"]), "non-dictionary character refused")
+	_check(not bool(fresh.record_combat_hours(1.0)["ok"]), "combat hours refused before a character exists")
+	var starter := CharacterProfile.preset_profile("plaza_local")
+	var created := fresh.create_character(starter)
+	_check(bool(created["ok"]) and fresh.has_character, "first character can be created")
+	var second := fresh.create_character(CharacterProfile.preset_profile("gate_warden"))
+	_check(not bool(second["ok"]) and str(second["reason"]) == "slot_full", "second character creation is refused")
+	_check(str(fresh.character_profile["build"]) == "balanced", "the one slot keeps the first character")
+	var restyle := CharacterProfile.preset_profile("garden_keeper")
+	var updated := fresh.update_character(restyle)
+	_check(bool(updated["ok"]) and str(fresh.character_profile["sex"]) == "female", "the one saved character can change appearance")
+	_check(not bool(fresh.update_character("bad")["ok"]), "bad appearance update refused")
+	var first_hours := fresh.record_combat_hours(150.0)
+	_check(bool(first_hours["ok"]) and absf(fresh.combat_hours() - 150.0) < 0.01, "combat hours add to the saved character")
+	_check(not bool(fresh.record_combat_hours(-2.0)["ok"]), "negative combat hours refused")
+	_check(not bool(fresh.record_combat_hours(NAN)["ok"]), "non-finite combat hours refused")
+	var more_hours := fresh.record_combat_hours(400.0)
+	_check(bool(more_hours["ok"]) and fresh.combat_hours() > 300.0, "combat hours can pass the growth cap")
+	_check(fresh.combat_hours_to_growth_cap() == 0.0, "growth cap reports reached")
+	var at_cap := CharacterProfile.resolve(fresh.character_profile, CharacterProfile.COMBAT_HOURS_CAP * 3600.0)
+	var past_cap := CharacterProfile.resolve(fresh.character_profile, 2000.0 * 3600.0)
+	_check(is_equal_approx(float(at_cap["upper_arm_radius"]), float(past_cap["upper_arm_radius"])), "growth stops at the combat cap")
+
+	for field in ["sex", "eyes", "eye_color", "brows", "mouth", "cheeks", "jaw", "head_width", "head_height", "build", "leg_length", "leg_shape", "arm_width", "arm_shape", "skin", "hair", "hair_color"]:
+		_check(CharacterProfile.FIELDS.has(field) and CharacterProfile.OPTIONS.has(field) and CharacterProfile.OPTIONS[field].size() >= 2, "character option group has choices: " + field)
+	_check(CharacterProfile.OPTIONS["build"].size() >= 4 and CharacterProfile.OPTIONS["eyes"].size() >= 3, "body and face option groups give useful variety")
+	_check(CharacterProfile.PRESETS.size() >= 6, "at least six character presets exist")
+	var preset_keys := {}
+	for preset in CharacterProfile.PRESETS:
+		var preset_id := str(preset["id"])
+		var preset_profile := CharacterProfile.preset_profile(preset_id)
+		preset_keys[JSON.stringify(preset_profile)] = true
+		_check(CharacterProfile.preset_id_for(preset_profile) == preset_id, "preset round trip keeps its look: " + preset_id)
+	_check(preset_keys.size() == CharacterProfile.PRESETS.size(), "all presets look different")
+	var seed_keys := {}
+	for seed_value in range(1, 21):
+		seed_keys[JSON.stringify(CharacterProfile.random_profile(seed_value))] = true
+	_check(seed_keys.size() >= 15, "random generation gives many unique characters")
+	var bad = CharacterProfile.sanitize({"sex": "unknown", "build": "giant", "eyes": 42, "head_width": "huge"})
+	_check(str(bad["sex"]) == "male" and str(bad["build"]) == "balanced" and str(bad["eyes"]) == "almond", "bad profile values fall back to defaults")
+
+	var sample_profiles: Array = []
+	for preset in CharacterProfile.PRESETS:
+		sample_profiles.append(CharacterProfile.preset_profile(str(preset["id"])))
+	var heavy := CharacterProfile.default_profile()
+	heavy["sex"] = "male"
+	heavy["build"] = "broad"
+	heavy["leg_length"] = "long"
+	heavy["leg_shape"] = "sturdy"
+	heavy["arm_width"] = "strong"
+	heavy["arm_shape"] = "muscular"
+	heavy["head_width"] = "broad"
+	heavy["head_height"] = "tall"
+	sample_profiles.append(CharacterProfile.sanitize(heavy))
+	var soft_f := CharacterProfile.default_profile()
+	soft_f["sex"] = "female"
+	soft_f["build"] = "soft"
+	soft_f["leg_length"] = "short"
+	soft_f["leg_shape"] = "sturdy"
+	soft_f["arm_width"] = "strong"
+	soft_f["arm_shape"] = "muscular"
+	soft_f["head_width"] = "narrow"
+	soft_f["head_height"] = "short"
+	sample_profiles.append(CharacterProfile.sanitize(soft_f))
+	var slim_m := CharacterProfile.default_profile()
+	slim_m["sex"] = "male"
+	slim_m["build"] = "lean"
+	slim_m["leg_length"] = "short"
+	slim_m["leg_shape"] = "slender"
+	slim_m["arm_width"] = "slim"
+	slim_m["arm_shape"] = "tapered"
+	slim_m["head_width"] = "narrow"
+	slim_m["head_height"] = "short"
+	sample_profiles.append(CharacterProfile.sanitize(slim_m))
+	var athletic_f := CharacterProfile.default_profile()
+	athletic_f["sex"] = "female"
+	athletic_f["build"] = "athletic"
+	athletic_f["leg_length"] = "long"
+	athletic_f["leg_shape"] = "athletic"
+	athletic_f["arm_width"] = "strong"
+	athletic_f["arm_shape"] = "muscular"
+	athletic_f["head_width"] = "broad"
+	athletic_f["head_height"] = "tall"
+	sample_profiles.append(CharacterProfile.sanitize(athletic_f))
+
+	for profile in sample_profiles:
+		var sex_id := str(profile["sex"])
+		var is_male := sex_id == "male"
+		var tag_base := "%s %s" % [sex_id, str(profile["build"])]
+		for hours in [0.0, 300.0]:
+			var res := CharacterProfile.resolve(profile, hours * 3600.0)
+			var tag := "%s %.0fh" % [tag_base, hours]
+			var height := float(res["height"])
+			var head_h := float(res["head_height"])
+			var head_w := float(res["head_width"])
+			var shoulder := float(res["shoulder_width"])
+			var chest := float(res["chest_width"])
+			var waist := float(res["waist_width"])
+			var hip := float(res["hip_width"])
+			var upper_arm := float(res["upper_arm_radius"])
+			var forearm := float(res["forearm_radius"])
+			var thigh := float(res["thigh_radius"])
+			var calf := float(res["calf_radius"])
+			var leg_len := float(res["leg_length"])
+			var arm_len := float(res["arm_length"])
+			var max_shoulder := 0.54 if is_male else 0.43
+			var max_chest := 0.40 if is_male else 0.34
+			var max_waist := 0.36 if is_male else 0.30
+			var max_hip := 0.37 if is_male else 0.39
+			var max_upper := 0.080 if is_male else 0.064
+			var max_forearm := 0.062 if is_male else 0.052
+			var max_thigh := 0.122 if is_male else 0.118
+			var max_calf := 0.078 if is_male else 0.070
+			_check(height >= (1.64 if is_male else 1.50) and height <= (1.88 if is_male else 1.78), "height stays natural: " + tag)
+			_check(head_h >= 0.208 and head_h <= 0.268 and head_w >= 0.132 and head_w <= 0.178, "head size stays natural: " + tag)
+			_check(head_h >= height * 0.11 and head_h <= height * 0.16, "head fits body height: " + tag)
+			_check(shoulder >= 0.30 and shoulder <= max_shoulder and shoulder <= height * 0.32, "shoulders stay natural: " + tag)
+			_check(chest >= 0.24 and chest <= max_chest and chest < shoulder, "chest stays natural: " + tag)
+			_check(waist >= 0.20 and waist <= max_waist and waist <= shoulder * 0.95, "waist stays natural: " + tag)
+			_check(hip >= 0.26 and hip <= max_hip and hip >= waist * 0.85 and waist <= hip * 1.20, "hips stay natural: " + tag)
+			_check(shoulder >= hip * 0.85, "frame keeps natural balance: " + tag)
+			_check(leg_len >= height * 0.48 and leg_len <= height * 0.58, "leg length fits body height: " + tag)
+			_check(arm_len >= height * 0.40 and arm_len <= height * 0.45, "arm length fits body height: " + tag)
+			_check(upper_arm >= 0.032 and upper_arm <= max_upper and forearm >= 0.027 and forearm <= max_forearm, "arm widths stay natural: " + tag)
+			_check(forearm < upper_arm, "forearm stays slimmer than upper arm: " + tag)
+			_check(thigh >= 0.055 and thigh <= max_thigh and calf >= 0.038 and calf <= max_calf, "leg widths stay natural: " + tag)
+			_check(calf < thigh, "calf stays slimmer than thigh: " + tag)
+
+	var base_male := CharacterProfile.default_profile()
+	var male_zero := CharacterProfile.resolve(base_male, 0.0)
+	var male_cap := CharacterProfile.resolve(base_male, CharacterProfile.COMBAT_HOURS_CAP * 3600.0)
+	var male_over := CharacterProfile.resolve(base_male, 900.0 * 3600.0)
+	var base_female := CharacterProfile.default_profile()
+	base_female["sex"] = "female"
+	var female_zero := CharacterProfile.resolve(base_female, 0.0)
+	var female_cap := CharacterProfile.resolve(base_female, CharacterProfile.COMBAT_HOURS_CAP * 3600.0)
+	var female_over := CharacterProfile.resolve(base_female, 900.0 * 3600.0)
+	for key in ["height", "head_height", "head_width", "neck_height", "torso_length", "leg_length", "arm_length"]:
+		_check(is_equal_approx(float(male_zero[key]), float(male_cap[key])), "male combat growth leaves proportions fixed: " + str(key))
+		_check(is_equal_approx(float(female_zero[key]), float(female_cap[key])), "female combat growth leaves proportions fixed: " + str(key))
+	_check(str(male_zero["jaw"]) == str(male_cap["jaw"]) and str(male_zero["eyes"]) == str(male_cap["eyes"]), "combat growth leaves the face choices fixed")
+	var male_arm_gain := float(male_cap["upper_arm_radius"]) / float(male_zero["upper_arm_radius"]) - 1.0
+	var female_arm_gain := float(female_cap["upper_arm_radius"]) / float(female_zero["upper_arm_radius"]) - 1.0
+	_check(male_arm_gain > 0.05 and male_arm_gain <= 0.121, "male arm growth reaches its cap")
+	_check(female_arm_gain > 0.0 and female_arm_gain <= 0.031, "female arm growth stays inside the gentler cap")
+	_check(female_arm_gain < male_arm_gain, "female growth is smaller than male growth")
+	_check(float(male_cap["chest_width"]) > float(male_zero["chest_width"]), "male chest grows with combat hours")
+	_check(float(male_cap["chest_width"]) / float(male_zero["chest_width"]) - 1.0 <= 0.081, "male chest growth stays capped")
+	_check(float(male_cap["shoulder_width"]) / float(male_zero["shoulder_width"]) - 1.0 <= 0.061, "male shoulder growth stays capped")
+	_check(float(male_cap["waist_width"]) / float(male_zero["waist_width"]) - 1.0 <= 0.011, "male core growth stays small")
+	_check(float(female_cap["waist_width"]) == float(female_zero["waist_width"]) and float(female_cap["hip_width"]) == float(female_zero["hip_width"]), "female frame stays fixed with combat growth")
+	_check(float(female_cap["chest_width"]) / float(female_zero["chest_width"]) - 1.0 <= 0.036, "female chest growth stays small")
+	_check(float(female_cap["thigh_radius"]) > float(female_zero["thigh_radius"]), "female legs grow a little with combat hours")
+	_check(is_equal_approx(float(male_cap["upper_arm_radius"]), float(male_over["upper_arm_radius"])), "male growth stops at the cap")
+	_check(is_equal_approx(float(female_cap["upper_arm_radius"]), float(female_over["upper_arm_radius"])), "female growth stops at the cap")
+	_check(CharacterProfile.combat_progress(CharacterProfile.COMBAT_HOURS_CAP * 3600.0) >= 0.999, "growth progress reaches full at the cap")
+	_check(CharacterProfile.combat_progress(10000.0 * 3600.0) <= 1.0, "growth progress never passes the cap")
+
+	var strong := CharacterProfile.default_profile()
+	strong["sex"] = "male"
+	strong["build"] = "broad"
+	strong["leg_length"] = "long"
+	strong["leg_shape"] = "sturdy"
+	strong["arm_width"] = "strong"
+	strong["arm_shape"] = "muscular"
+	strong["head_width"] = "broad"
+	strong["head_height"] = "tall"
+	strong["jaw"] = "square"
+	strong["hair"] = "long"
+	strong["hair_color"] = "silver"
+	strong["skin"] = "deep"
+	strong["eye_color"] = "blue"
+	strong["eyes"] = "round"
+	strong["brows"] = "bold"
+	strong["mouth"] = "full"
+	strong["cheeks"] = "full"
+	var slim := CharacterProfile.default_profile()
+	slim["sex"] = "male"
+	slim["build"] = "lean"
+	slim["leg_length"] = "short"
+	slim["leg_shape"] = "slender"
+	slim["arm_width"] = "slim"
+	slim["arm_shape"] = "tapered"
+	slim["head_width"] = "narrow"
+	slim["head_height"] = "short"
+	slim["jaw"] = "tapered"
+	slim["hair"] = "crop"
+	slim["skin"] = "porcelain"
+	slim["eye_color"] = "green"
+	slim["eyes"] = "narrow"
+	slim["brows"] = "thin"
+	slim["mouth"] = "thin"
+	slim["cheeks"] = "lean"
+	var slim_res := CharacterProfile.resolve(slim, 0.0)
+	var strong_res := CharacterProfile.resolve(strong, 0.0)
+	_check(float(strong_res["upper_arm_radius"]) > float(slim_res["upper_arm_radius"]) * 1.2, "arm choices change arm width")
+	_check(float(strong_res["leg_length"]) > float(slim_res["leg_length"]), "leg length choice changes leg length")
+	_check(float(strong_res["shoulder_width"]) > float(slim_res["shoulder_width"]), "build choice changes shoulder frame")
+
+	var holder_a := Node3D.new()
+	add_child(holder_a)
+	var slim_parts := AvatarFactory.build(holder_a, AvatarFactory.player_palette(), slim, 0.0)
+	var slim_model := slim_parts["model"] as Node3D
+	_check(slim_model != null, "avatar builder builds a player model")
+	for part_name in ["Head", "Jaw", "CheekL", "CheekR", "BrowL", "BrowR", "Mouth", "EyeL", "EyeR", "Hair", "Chest", "Hips", "Belt", "ArmL", "ArmR", "LegL", "LegR", "AccessoryAnchor"]:
+		_check(slim_model.get_node_or_null(part_name) != null, "character model has part: " + part_name)
+	var slim_stats := _node_mesh_stats(slim_model)
+	_check(slim_stats.x >= 20 and slim_stats.x <= 45, "character model stays lightweight in mesh count")
+	_check(slim_stats.y <= 6500, "character model stays lightweight in triangles")
+
+	var holder_b := Node3D.new()
+	add_child(holder_b)
+	var strong_parts := AvatarFactory.build(holder_b, AvatarFactory.player_palette(), strong, 0.0)
+	var strong_model := strong_parts["model"] as Node3D
+	_check((strong_model.get_node("LegL") as Node3D).position.y > (slim_model.get_node("LegL") as Node3D).position.y, "leg choice changes the 3D leg height")
+	_check((strong_model.get_node("Head") as Node3D).scale.x > (slim_model.get_node("Head") as Node3D).scale.x, "head width choice changes the 3D head width")
+	_check((strong_model.get_node("ArmL/UpperArm") as MeshInstance3D).mesh.radius > (slim_model.get_node("ArmL/UpperArm") as MeshInstance3D).mesh.radius, "arm choice changes the 3D arm width")
+	_check((strong_model.get_node("LegL/Thigh") as MeshInstance3D).mesh.radius > (slim_model.get_node("LegL/Thigh") as MeshInstance3D).mesh.radius, "leg shape choice changes the 3D leg width")
+	_check((strong_model.get_node("Chest") as Node3D).scale.x > (slim_model.get_node("Chest") as Node3D).scale.x, "build choice changes the 3D torso")
+
+	var holder_grown := Node3D.new()
+	add_child(holder_grown)
+	var grown_parts := AvatarFactory.build(holder_grown, AvatarFactory.player_palette(), strong, CharacterProfile.COMBAT_HOURS_CAP * 3600.0)
+	var grown_model := grown_parts["model"] as Node3D
+	_check((grown_model.get_node("ArmL/UpperArm") as MeshInstance3D).mesh.radius > (strong_model.get_node("ArmL/UpperArm") as MeshInstance3D).mesh.radius, "combat growth makes the 3D arms larger")
+	_check(is_equal_approx((grown_model.get_node("Head") as Node3D).scale.y, (strong_model.get_node("Head") as Node3D).scale.y), "combat growth leaves the 3D head size fixed")
+	_check(is_equal_approx((grown_model.get_node("LegL") as Node3D).position.y, (strong_model.get_node("LegL") as Node3D).position.y), "combat growth leaves leg height fixed")
+
+	var holder_res := Node3D.new()
+	add_child(holder_res)
+	var resident_parts := AvatarFactory.build(holder_res, {"primary": Color(0.2, 0.3, 0.4), "secondary": Color(0.1, 0.1, 0.15), "accent": Color(0.8, 0.6, 0.3), "skin": Color(0.6, 0.5, 0.4)})
+	var resident_model := resident_parts["model"] as Node3D
+	_check(resident_model != null and resident_model.get_node_or_null("Visor") != null, "resident avatar keeps its compact model")
+	var resident_stats := _node_mesh_stats(resident_model)
+	_check(resident_stats.x <= 15 and resident_stats.y <= 2500, "resident avatar stays inside the small world budget")
+	for holder in [holder_a, holder_b, holder_grown, holder_res]:
+		holder.queue_free()
+
+
 func _test_save_shapes() -> void:
 	var state := WorldState.new()
 	state.activate_pylon("dawn")
@@ -150,7 +394,35 @@ func _test_save_shapes() -> void:
 	_check(WorldState.from_save_dict({"version": 99}).sparks == 0, "wrong save version resets safely")
 	_check(WorldState.from_save_dict("not a dictionary").sparks == 0, "bad save shape resets safely")
 	var legacy_open = {"version": 1, "sparks": 55, "activated_pylons": ["dawn", "noon", "dusk"]}
-	_check(WorldState.from_save_dict(legacy_open).is_door_open(WorldState.DOOR_GATE), "older unlocked save opens its gate")
+	var migrated_open := WorldState.from_save_dict(legacy_open)
+	_check(migrated_open.is_door_open(WorldState.DOOR_GATE), "older unlocked save opens its gate")
+	_check(migrated_open.has_character and migrated_open.character_profile == CharacterProfile.default_profile(), "older save keeps its default existing character")
+
+	var with_char := WorldState.new()
+	with_char.create_character(CharacterProfile.preset_profile("night_courier"))
+	with_char.record_combat_hours(45.0)
+	var char_loaded := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(with_char.to_save_dict())))
+	_check(char_loaded.has_character and char_loaded.character_profile == with_char.character_profile, "save round trip keeps the one character")
+	_check(absf(char_loaded.combat_hours() - 45.0) < 0.01, "save round trip keeps combat hours")
+	var empty_loaded := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(WorldState.new().to_save_dict())))
+	_check(not empty_loaded.has_character, "new save keeps the empty character slot empty")
+	var tampered_char = with_char.to_save_dict()
+	tampered_char["avatar"]["profile"]["sex"] = "unknown"
+	tampered_char["avatar"]["profile"]["build"] = "giant"
+	tampered_char["avatar"]["profile"]["eyes"] = "laser"
+	tampered_char["avatar"]["profile"]["head_width"] = 999
+	tampered_char["avatar"]["combat_seconds"] = 999999999999.0
+	var clean_char := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(tampered_char)))
+	_check(clean_char.has_character and str(clean_char.character_profile["sex"]) == "male" and str(clean_char.character_profile["build"]) == "balanced" and str(clean_char.character_profile["eyes"]) == "almond", "saved avatar options are sanitized")
+	_check(clean_char.combat_seconds <= WorldState.MAX_COMBAT_SECONDS, "saved combat time is clamped")
+	var bad_flag = with_char.to_save_dict()
+	bad_flag["avatar"] = {"exists": "yes", "profile": clean_char.character_profile, "combat_seconds": 100.0}
+	var no_slot := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(bad_flag)))
+	_check(not no_slot.has_character and no_slot.combat_seconds == 0.0, "bad avatar exists flag leaves the slot empty")
+	var bad_profile = with_char.to_save_dict()
+	bad_profile["avatar"]["profile"] = "not a profile"
+	var safe_profile := WorldState.from_save_dict(JSON.parse_string(JSON.stringify(bad_profile)))
+	_check(safe_profile.has_character and safe_profile.character_profile == CharacterProfile.default_profile(), "bad saved profile falls back to a safe character")
 
 
 func _test_save_security() -> void:
@@ -231,6 +503,8 @@ func _test_game_state_persistence() -> void:
 	var path := "user://test_world_state_%d.json" % stamp
 	_cleanup_save_files(path)
 	GameState.reset_for_tests(path, true)
+	GameState.create_character(CharacterProfile.preset_profile("night_courier"))
+	GameState.record_combat_hours(12.5)
 	GameState.activate_pylon("dawn")
 	GameState.activate_pylon("noon")
 	GameState.activate_pylon("dusk")
@@ -249,6 +523,8 @@ func _test_game_state_persistence() -> void:
 	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "autoload load restores gardens unlock")
 	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO, "autoload load restores equipped halo")
 	_check(GameState.state.is_door_open("dawn_house") and GameState.state.is_door_open(WorldState.DOOR_GATE), "autoload load restores door states")
+	_check(GameState.state.has_character and str(GameState.state.character_profile["eyes"]) == "narrow", "autoload load restores the character look")
+	_check(absf(GameState.state.combat_hours() - 12.5) < 0.01, "autoload load restores combat hours")
 	_check(GameState.state.character_position.distance_to(Vector3(4.0, 0.1, -16.0)) < 0.05, "autoload load restores position")
 	_check(absf(GameState.state.character_yaw - 1.25) < 0.01, "autoload load restores facing")
 	_check(absf(GameState.state.character_elevation - 0.6) < 0.01, "autoload load restores camera angle")
@@ -363,11 +639,14 @@ func _test_scene_and_play() -> void:
 	_check(_main.get_node_or_null("Player") != null, "player exists")
 	_check(_main.get_node_or_null("HUD") != null, "hud exists")
 	_check(_main.get_node_or_null("QualityGovernor") != null, "quality governor exists")
+	_check(_main.get_node_or_null("CharacterMenu") != null, "character menu exists")
 
 	var world := _main.get_node("World")
 	var player := _main.get_node("Player")
 	var hud := _main.get_node("HUD")
 	var quality := _main.get_node("QualityGovernor")
+	var character_menu := _main.get_node("CharacterMenu")
+	await _test_character_menu(player, hud, character_menu)
 	_check(Engine.max_fps == 60, "engine targets 60 fps")
 	_check(world.get_node_or_null("WorldEnvironment") != null, "world has an environment")
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
@@ -492,6 +771,61 @@ func _test_scene_and_play() -> void:
 	_main = null
 	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
+
+
+func _test_character_menu(player: Node, hud: CanvasLayer, menu: CanvasLayer) -> void:
+	_check(menu != null and menu.visible, "character menu opens on game start")
+	_check(not hud.visible, "hud waits behind the character menu")
+	_check(player.controls_locked, "player controls wait for character selection")
+	_check(not GameState.state.has_character, "new game starts with an empty character slot")
+	_check(menu.slot_label.text.contains("1 of 1") and menu.slot_label.text.contains("new character"), "character menu shows one new slot")
+	_check(menu.option_buttons.size() == 17, "character menu exposes all generation options")
+	_check(menu.preview_root.get_node_or_null("Model") != null, "character preview model exists")
+	menu.select_preset("night_courier")
+	_check(str(menu.get_draft_profile()["sex"]) == "female" and str(menu.get_draft_profile()["hair"]) == "bob", "preset choice updates the draft look")
+	menu.set_option("eyes", "round")
+	menu.set_option("leg_shape", "sturdy")
+	_check(str(menu.get_draft_profile()["eyes"]) == "round" and str(menu.get_draft_profile()["leg_shape"]) == "sturdy", "feature choices update the draft look")
+	_check(menu.preview_root.get_node_or_null("Model") != null, "preview stays built after feature changes")
+	var draft: Dictionary = menu.get_draft_profile()
+	menu.confirm_primary()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(GameState.state.has_character, "confirming the menu creates the character")
+	_check(GameState.state.character_profile == draft, "created character keeps the chosen look")
+	_check(not menu.visible, "character menu closes after creation")
+	_check(hud.visible, "hud shows after character creation")
+	_check(not player.controls_locked, "player controls unlock after character creation")
+	var model: Node = player._avatar.get_node_or_null("Model")
+	_check(model != null and model.get_node_or_null("Jaw") != null and model.get_node_or_null("Mouth") != null and model.get_node_or_null("BrowL") != null, "player avatar rebuilds with the human face")
+	_check(model != null and model.get_node_or_null("LegL") != null and model.get_node_or_null("ArmL") != null, "player avatar has limbs for animation")
+	var before_res := CharacterProfile.resolve(GameState.state.character_profile, 0.0)
+	var growth_result: Dictionary = GameState.record_combat_hours(300.0)
+	_check(bool(growth_result.get("ok", false)), "game state records combat hours")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var after_res := CharacterProfile.resolve(GameState.state.character_profile, GameState.state.combat_seconds)
+	_check(absf(GameState.state.combat_hours() - 300.0) < 0.01, "combat hours stay on the saved character")
+	_check(float(after_res["upper_arm_radius"]) > float(before_res["upper_arm_radius"]), "combat hours grow the selected build")
+	_check(is_equal_approx(float(player._parts["resolved"]["upper_arm_radius"]), float(after_res["upper_arm_radius"])), "player avatar follows combat growth")
+	_check(is_equal_approx(float(player._parts["resolved"]["head_height"]), float(before_res["head_height"])), "combat growth leaves head height alone")
+	_check(is_equal_approx(float(player._parts["resolved"]["leg_length"]), float(before_res["leg_length"])), "combat growth leaves leg length alone")
+
+	menu.open_for_state()
+	await get_tree().process_frame
+	_check(menu.visible and not menu.tabs.visible and menu.slot_card.visible, "returning character opens the one saved slot")
+	_check(menu.primary_button.text == "Enter World" and menu.slot_label.text.contains("saved character"), "saved slot offers Enter World")
+	menu.start_edit()
+	menu.set_option("hair", "crop")
+	menu.cancel_edit()
+	_check(str(menu.get_draft_profile()["hair"]) == "bob", "cancel edit restores the saved look")
+	menu.start_edit()
+	menu.set_option("hair", "crop")
+	menu.confirm_primary()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(str(GameState.state.character_profile["hair"]) == "crop" and absf(GameState.state.combat_hours() - 300.0) < 0.01, "saved appearance edit keeps combat hours")
+	_check(not menu.visible and hud.visible and not player.controls_locked, "saving appearance enters the world")
 
 
 func _wait_frames(count: int) -> void:
@@ -761,6 +1095,20 @@ func _test_world_solids(player: Node3D, world: Node3D) -> void:
 	player.try_interact()
 	await get_tree().process_frame
 	_check(GameState.state.sparks == sparks_before, "solid scenery cannot be interacted with")
+
+
+func _node_mesh_stats(root: Node) -> Vector2i:
+	var count := 0
+	var triangles := 0
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is MeshInstance3D:
+			count += 1
+			triangles += _mesh_triangles((node as MeshInstance3D).mesh)
+		for child in node.get_children():
+			stack.append(child)
+	return Vector2i(count, triangles)
 
 
 func _count_nodes(root: Node) -> int:

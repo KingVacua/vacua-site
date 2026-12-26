@@ -49,6 +49,8 @@ REQUIRED_GAME_FILES = (
     "scripts/world_state.gd",
     "scripts/game_state.gd",
     "scripts/avatar_factory.gd",
+    "scripts/character_profile.gd",
+    "scripts/character_menu.gd",
     "scripts/pylon.gd",
     "scripts/door.gd",
     "scripts/gate.gd",
@@ -304,6 +306,34 @@ def _static_checks() -> tuple[list[str], int]:
         check(
             "WALLET_CASH" not in state_script and '"wallet": "cash"' not in state_script,
             "game/scripts/world_state.gd: game state must not define a cash wallet",
+        )
+        check(
+            "create_character" in state_script and "has_character" in state_script and "record_combat" in state_script,
+            "game/scripts/world_state.gd: one character slot or combat growth state is missing",
+        )
+
+        try:
+            character_script = _read_text(GAME_DIR / "scripts" / "character_profile.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            character_script = ""
+        check(
+            "COMBAT_HOURS_CAP" in character_script
+            and "FEMALE_GROWTH_SCALE" in character_script
+            and "func resolve" in character_script,
+            "game/scripts/character_profile.gd: character choices or combat growth rules are missing",
+        )
+
+        try:
+            character_menu_script = _read_text(GAME_DIR / "scripts" / "character_menu.gd")
+        except CheckError as error:
+            failures.append(str(error))
+            character_menu_script = ""
+        check(
+            "open_for_state" in character_menu_script
+            and "1 of 1" in character_menu_script
+            and "create_requested" in character_menu_script,
+            "game/scripts/character_menu.gd: character selection menu hook is missing",
         )
 
         try:
