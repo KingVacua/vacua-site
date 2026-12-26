@@ -1,0 +1,8 @@
+{
+  "godot_version": "4.5.1-stable",
+  "godot_binary_name": "Godot_v4.5.1-stable_linux.x86_64",
+  "download_url": "https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip",
+  "download_sha256": "02ec53d1cc7dbb9cc6355393c61b9ab43d1244751a124f10248a4802830788cd",
+  "export_templates_url": "https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz",
+  "export_preset": "Web"
+}

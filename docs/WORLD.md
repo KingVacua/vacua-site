@@ -13,8 +13,12 @@ and game currency. It is an internal working rule, not a public promise.
   game. Service payment links never pay for game items.
 - `/universe`, `/novel` and `/game` are under construction. The current game
   is not the new browser world.
-- No game accounts, avatars, areas, wallets or game purchases exist yet. Do
-  not describe them as live.
+- A local Godot 3D prototype lives in `game/` and is described in
+  `docs/GAME.md`. It has a local avatar, two areas, an earn-only Sparks game
+  wallet and one cosmetic item. It is not live to the public: there are no
+  accounts, online play, cash purchases or payment provider, `/game` stays
+  under construction, and `/game/play/` answers 404 until a web export is
+  present in the ignored build slot.
 
 ## Direction
 
@@ -28,7 +32,9 @@ must stay separate in the data, in the interface and in the rules.
 
 1. **Now:** logo, under-construction home, live service pages, written
    boundaries, and a small visual proof of the logo.
-2. **Next:** account and avatar prototype with one safe area. No payments.
+2. **In progress:** a local Godot 3D prototype with one avatar, one safe
+   area, interactions and an earn-only game wallet (see `docs/GAME.md`).
+   Accounts, shared areas and public play are next; no payments.
 3. **Then:** shared areas, presence, simple interactions and area unlocks
    earned by taking part.
 4. **Then:** accessory and item catalog. Game-currency wallet first, with
@@ -94,7 +100,7 @@ payment providers, refunds and anything that changes these boundaries.
     accounts, payment, storage or chat need the owner's approval and a
     privacy and exit plan.
 
-## Checks to add with the first world code
+## Checks for world code
 
 - A cash purchase cannot credit game currency, and a game-currency spend
   cannot create a cash balance.
@@ -103,3 +109,19 @@ payment providers, refunds and anything that changes these boundaries.
 - Every price has one source, and interface labels use `Cash` or
   `Game currency` as defined here.
 - No game secret or payment detail appears in public words or logs.
+
+Checks in place for the first slice:
+
+- `game/tests/test_runner.gd` checks the single game wallet, append-only
+  ledger, event idempotence, save validation, the cash boundary
+  (`game_wallet_can_fund("cash")` is false and state has no cash or
+  area-purchase method), area unlock only through all three pylons, the one
+  cosmetic price in `WorldState.ITEMS`, and that the interface says
+  `game currency`. It also checks the static performance budgets.
+- `tests/test_game_web.py` checks that `/game/play/` is 404 with the strict
+  site CSP until a complete export exists, and that a present export gets only
+  the scoped `wasm-unsafe-eval` CSP with no inline or eval sources.
+- `tests/test_godot_check.py` and `tests/test_game_build.py` check the pinned
+  toolchain, budget limits, export size limits and the CSP-clean HTML build.
+- The cash purchase and cash refund checks stay open until a cash path is
+  designed and approved; no cash path exists in this slice.

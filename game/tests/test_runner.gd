@@ -1,0 +1,385 @@
+extends Node
+
+## Headless test runner for the Godot 3D prototype.
+## Run with: godot --headless --path game res://tests/test_runner.tscn
+
+var _passed := 0
+var _failed := 0
+var _main: Node = null
+
+
+func _ready() -> void:
+	await get_tree().process_frame
+	await _run_all()
+	print("GODOT TESTS: %d passed, %d failed" % [_passed, _failed])
+	if _failed > 0:
+		print("GODOT TESTS FAIL")
+		get_tree().quit(1)
+	else:
+		print("GODOT TESTS PASS (%d)" % _passed)
+		get_tree().quit(0)
+
+
+func _run_all() -> void:
+	_test_economy()
+	_test_boundaries()
+	_test_save_shapes()
+	await _test_game_state_persistence()
+	await _test_scene_and_play()
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		_passed += 1
+	else:
+		_failed += 1
+		print("FAIL ", label)
+
+
+func _test_economy() -> void:
+	var state := WorldState.new()
+	_check(state.sparks == 0, "new state starts with zero sparks")
+	_check(state.is_area_unlocked(WorldState.AREA_PLAZA), "plaza starts unlocked")
+	_check(not state.is_area_unlocked(WorldState.AREA_GARDENS), "gardens start locked")
+	_check(not bool(state.activate_pylon("unknown")["ok"]), "unknown pylon refused")
+
+	var first := state.activate_pylon("dawn")
+	_check(bool(first["ok"]) and int(first["earned"]) == 10, "first pylon earns 10 sparks")
+	_check(state.sparks == 10, "sparks after first pylon is 10")
+	var duplicate := state.activate_pylon("dawn")
+	_check(not bool(duplicate["ok"]) and state.sparks == 10, "duplicate pylon does not double credit")
+	_check(state.activate_pylon("noon")["ok"], "second pylon wakes")
+	_check(not state.is_area_unlocked(WorldState.AREA_GARDENS), "gardens stay locked after two pylons")
+	var third := state.activate_pylon("dusk")
+	_check(bool(third["ok"]), "third pylon wakes")
+	_check(str(third.get("unlocked_area", "")) == WorldState.AREA_GARDENS, "third pylon unlocks gardens")
+	_check(int(third["earned"]) == 35, "third pylon earns pylon and area rewards")
+	_check(state.is_area_unlocked(WorldState.AREA_GARDENS), "gardens unlocked by play")
+	_check(state.sparks == 55, "three pylons give 55 sparks")
+
+	var ari := state.meet_resident("ari")
+	_check(bool(ari["ok"]) and int(ari["earned"]) == 5, "meeting Ari earns 5 sparks")
+	var ari_again := state.meet_resident("ari")
+	_check(not bool(ari_again["ok"]) and state.sparks == 60, "meeting Ari again gives nothing")
+	_check(bool(state.meet_resident("nia")["ok"]) and state.sparks == 65, "meeting Nia earns 5 sparks")
+	_check(not bool(state.meet_resident("nobody")["ok"]), "unknown resident refused")
+
+	_check(not bool(state.equip_item(WorldState.ITEM_HALO)["ok"]), "cannot equip unowned halo")
+	var bought := state.buy_item(WorldState.ITEM_HALO)
+	_check(bool(bought["ok"]) and state.sparks == 45, "halo costs 20 game sparks")
+	_check(state.owns_item(WorldState.ITEM_HALO), "halo is owned after purchase")
+	var bought_again := state.buy_item(WorldState.ITEM_HALO)
+	_check(not bool(bought_again["ok"]) and state.sparks == 45, "buying owned item does not charge again")
+	_check(bool(state.equip_item(WorldState.ITEM_HALO)["ok"]), "owned halo can be equipped")
+	_check(state.equipped_accessory == WorldState.ITEM_HALO, "halo is equipped after equip")
+	state.unequip_item()
+	_check(state.equipped_accessory == "", "halo can be removed")
+	_check(state.ledger.size() == 7, "ledger records each wallet change")
+	var ledger_total := 0
+	var game_only := true
+	for entry in state.ledger:
+		ledger_total += int(entry["amount"])
+		if str(entry["wallet"]) != "game":
+			game_only = false
+	_check(game_only, "ledger entries stay in the game wallet")
+	_check(ledger_total == state.sparks, "ledger total matches game balance")
+
+	var poor := WorldState.new()
+	var refused := poor.buy_item(WorldState.ITEM_HALO)
+	_check(not bool(refused["ok"]) and str(refused["reason"]) == "not_enough_sparks", "buy refused without enough sparks")
+	_check(poor.sparks == 0 and not poor.owns_item(WorldState.ITEM_HALO), "refused buy changes nothing")
+	_check(not bool(poor.buy_item("missing_item")["ok"]), "unknown item refused")
+
+
+func _test_boundaries() -> void:
+	_check(WorldState.game_wallet_can_fund("game"), "game wallet funds game items")
+	_check(not WorldState.game_wallet_can_fund("cash"), "cash never funds game items")
+	_check(not WorldState.game_wallet_can_fund(""), "empty wallet never funds game items")
+	_check(str(WorldState.ITEMS[WorldState.ITEM_HALO]["wallet"]) == "game", "halo listing uses game wallet")
+
+	var state := WorldState.new()
+	var forbidden := false
+	for method in state.get_method_list():
+		var method_name := str(method.get("name", ""))
+		if method_name.contains("cash") or method_name == "unlock_area" or method_name == "buy_area":
+			forbidden = true
+	_check(not forbidden, "state has no cash or area-purchase method")
+	state.activate_pylon("dawn")
+	state.activate_pylon("noon")
+	state.buy_item(WorldState.ITEM_HALO)
+	state.meet_resident("ari")
+	_check(not state.is_area_unlocked(WorldState.AREA_GARDENS), "other play actions cannot unlock gardens early")
+	_check(WorldState.AREAS.size() == 2, "only known areas exist")
+
+
+func _test_save_shapes() -> void:
+	var state := WorldState.new()
+	state.activate_pylon("dawn")
+	state.activate_pylon("noon")
+	state.activate_pylon("dusk")
+	state.meet_resident("ari")
+	state.meet_resident("nia")
+	state.buy_item(WorldState.ITEM_HALO)
+	state.equip_item(WorldState.ITEM_HALO)
+	var text := JSON.stringify(state.to_save_dict())
+	var parsed = JSON.parse_string(text)
+	var loaded := WorldState.from_save_dict(parsed)
+	_check(loaded.sparks == state.sparks, "save round trip keeps sparks")
+	_check(loaded.activated_pylons.size() == 3, "save round trip keeps pylons")
+	_check(loaded.met_residents.size() == 2, "save round trip keeps residents")
+	_check(loaded.is_area_unlocked(WorldState.AREA_GARDENS), "save round trip keeps unlocked area")
+	_check(loaded.owns_item(WorldState.ITEM_HALO), "save round trip keeps owned item")
+	_check(loaded.equipped_accessory == WorldState.ITEM_HALO, "save round trip keeps equipped item")
+	var before := loaded.sparks
+	_check(not bool(loaded.activate_pylon("dawn")["ok"]) and loaded.sparks == before, "loaded pylon stays idempotent")
+
+	var tampered = JSON.parse_string("{\"version\":1,\"sparks\":-50,\"activated_pylons\":[\"dawn\",\"fake\"],\"met_residents\":\"bad\",\"unlocked_areas\":[\"glass_gardens\"],\"owned_items\":[\"gilded_halo\",\"fake\"],\"equipped_accessory\":\"gilded_halo\"}")
+	var clean := WorldState.from_save_dict(tampered)
+	_check(clean.sparks == 0, "negative saved sparks clamp to zero")
+	_check(clean.activated_pylons == ["dawn"], "unknown saved pylon is dropped")
+	_check(clean.met_residents.is_empty(), "bad saved resident list is dropped")
+	_check(not clean.is_area_unlocked(WorldState.AREA_GARDENS), "save cannot unlock gardens without all pylons")
+	_check(WorldState.from_save_dict({"version": 99}).sparks == 0, "wrong save version resets safely")
+	_check(WorldState.from_save_dict("not a dictionary").sparks == 0, "bad save shape resets safely")
+
+
+func _test_game_state_persistence() -> void:
+	var path := "user://test_world_state_%d.json" % Time.get_ticks_msec()
+	var absolute := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(absolute)
+	GameState.reset_for_tests(path, true)
+	GameState.activate_pylon("dawn")
+	GameState.activate_pylon("noon")
+	GameState.activate_pylon("dusk")
+	GameState.meet_resident("ari")
+	GameState.buy_item(WorldState.ITEM_HALO)
+	GameState.toggle_accessory(WorldState.ITEM_HALO)
+	_check(FileAccess.file_exists(path), "game state writes a save file")
+	GameState.state = WorldState.new()
+	GameState.load_state()
+	_check(GameState.state.sparks == 40, "autoload load restores sparks")
+	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "autoload load restores gardens unlock")
+	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO, "autoload load restores equipped halo")
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(absolute)
+	GameState.reset_for_tests("", false)
+
+
+func _test_scene_and_play() -> void:
+	GameState.reset_for_tests("", false)
+	var packed: PackedScene = load("res://scenes/main.tscn")
+	_check(packed != null, "main scene loads")
+	_main = packed.instantiate()
+	add_child(_main)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	for _i in range(8):
+		await get_tree().physics_frame
+
+	_check(_main.get_node_or_null("World") != null, "world exists")
+	_check(_main.get_node_or_null("Player") != null, "player exists")
+	_check(_main.get_node_or_null("HUD") != null, "hud exists")
+	_check(_main.get_node_or_null("QualityGovernor") != null, "quality governor exists")
+
+	var world := _main.get_node("World")
+	var player := _main.get_node("Player")
+	var hud := _main.get_node("HUD")
+	var quality := _main.get_node("QualityGovernor")
+	_check(Engine.max_fps == 60, "engine targets 60 fps")
+	_check(world.get_node_or_null("WorldEnvironment") != null, "world has an environment")
+	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
+	_check(sun != null and sun.shadow_enabled, "sun light casts shadows on high quality")
+	_check(player.camera != null and player.camera.current, "player camera is active")
+	_check(player.global_position.y > -0.5 and player.global_position.y < 0.6, "player rests on the plaza floor")
+	_check(hud.area_label != null and hud.area_label.text == "Arrival Plaza", "hud starts in Arrival Plaza")
+	_check(hud.joystick != null and hud.interact_button != null, "touch controls exist")
+	_check(hud.help_panel != null and not hud.help_panel.visible, "help starts closed")
+
+	var interactables := get_tree().get_nodes_in_group("interactable")
+	_check(interactables.size() == 7, "world has three pylons, two residents, gate and tailor")
+
+	# Movement: push test input north and check the character moves.
+	var start: Vector3 = player.global_position
+	player.test_input = Vector2(0, -1)
+	for _i in range(24):
+		await get_tree().physics_frame
+	player.test_input = Vector2.ZERO
+	_check(player.global_position.z < start.z - 0.5, "player moves with input")
+	await get_tree().process_frame
+	_check(player.camera.global_position.distance_to(player.global_position) > 2.0, "camera follows player")
+
+	# Locked gate gives a plain notice and keeps its collider.
+	var gate := world.get_node("Gate")
+	var barrier := gate.get_node("Barrier") as MeshInstance3D
+	var barrier_shape := gate.get_node("BarrierBody/CollisionShape3D") as CollisionShape3D
+	_check(not gate.is_open() and barrier.visible, "gate starts locked and visible")
+	_check(not barrier_shape.disabled, "locked gate collider is active")
+	gate.interact(player)
+	_check(hud.toast_label.text.contains("sealed") or hud.toast_label.text.contains("pylons"), "locked gate explains the requirement")
+
+	# Pylon interaction through player proximity and prompt.
+	var pylon_dawn := world.get_node("PylonDawn")
+	player.global_position = Vector3(0, 0.1, 9.0)
+	await get_tree().physics_frame
+	player.refresh_interaction()
+	_check(player.get_current_prompt().contains("Dawn Pylon"), "pylon prompt appears in range")
+	player.try_interact()
+	await get_tree().process_frame
+	_check(GameState.state.is_pylon_active("dawn"), "interacting wakes the first pylon")
+	_check(GameState.state.sparks == 10, "first pylon gives 10 sparks")
+	_check((pylon_dawn.get_node("Beam") as Node3D).visible, "woken pylon beam shows")
+	_check(player.get_current_prompt() == "", "spent pylon prompt clears")
+
+	# Pause AI-free checks for the rest of the progression via the scene nodes.
+	world.get_node("PylonNoon").interact(player)
+	world.get_node("PylonDusk").interact(player)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	_check(GameState.state.is_area_unlocked(WorldState.AREA_GARDENS), "scene unlocks Glass Gardens after three pylons")
+	_check(gate.is_open() and not barrier.visible, "gate opens and barrier hides")
+	_check(barrier_shape.disabled, "open gate disables its collider")
+	_check(hud.objective_label.text.contains("Lumen Tailor"), "objective points to the tailor")
+
+	# Residents.
+	var ari := world.get_node("ResidentAri")
+	ari.interact(player)
+	_check(GameState.state.is_resident_met("ari") and GameState.state.sparks == 60, "meeting Ari in the scene earns 5 sparks")
+	var ari_sparks := GameState.state.sparks
+	ari.interact(player)
+	_check(GameState.state.sparks == ari_sparks, "talking to Ari again gives nothing")
+	world.get_node("ResidentNia").interact(player)
+	_check(GameState.state.is_resident_met("nia") and GameState.state.sparks == 65, "meeting Nia earns 5 sparks")
+
+	# Tailor kiosk with game currency only.
+	var tailor := world.get_node("TailorKiosk")
+	var display_halo := tailor.get_node("DisplayHalo") as Node3D
+	var accessory := player._accessory_anchor as Node3D
+	_check(display_halo.visible and not accessory.visible, "halo display shows and avatar halo is hidden")
+	_check(tailor.get_prompt().contains("20 Sparks") and tailor.get_prompt().contains("game currency"), "tailor prompt labels game currency")
+	tailor.interact(player)
+	await get_tree().process_frame
+	_check(GameState.state.owns_item(WorldState.ITEM_HALO) and GameState.state.sparks == 45, "tailor unlocks halo for 20 sparks")
+	_check(not display_halo.visible, "kiosk display hides owned halo")
+	tailor.interact(player)
+	await get_tree().process_frame
+	_check(GameState.state.equipped_accessory == WorldState.ITEM_HALO and accessory.visible, "tailor equips halo on the avatar")
+	tailor.interact(player)
+	await get_tree().process_frame
+	_check(GameState.state.equipped_accessory == "" and not accessory.visible, "tailor takes halo off")
+	_check(hud.sparks_label.text == "Sparks: 45", "hud shows game currency balance")
+
+	# Help toggle and area name change.
+	hud.toggle_help(true)
+	_check(hud.help_panel.visible, "help panel opens")
+	hud.toggle_help(false)
+	_check(not hud.help_panel.visible, "help panel closes")
+	player.global_position = Vector3(0, 0.1, -14.5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud.area_label.text == "Glass Gardens", "hud shows Glass Gardens inside the second area")
+
+	# Quality governor switches reversible settings.
+	quality.set_level(2)
+	_check(quality.level_name() == "Low", "quality can switch to low")
+	_check(is_equal_approx(get_viewport().scaling_3d_scale, 0.7), "low quality uses 0.7 render scale")
+	_check(not sun.shadow_enabled, "low quality disables sun shadows")
+	quality.set_level(0)
+	_check(quality.level_name() == "High", "quality can switch back to high")
+	_check(is_equal_approx(get_viewport().scaling_3d_scale, 1.0), "high quality uses full render scale")
+	_check(sun.shadow_enabled, "high quality restores sun shadows")
+
+	_test_performance_budget(world)
+
+	_main.queue_free()
+	_main = null
+	await get_tree().process_frame
+	GameState.reset_for_tests("", false)
+
+
+func _count_nodes(root: Node) -> int:
+	var total := 1
+	for child in root.get_children():
+		total += _count_nodes(child)
+	return total
+
+
+func _mesh_triangles(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var triangles := 0
+	for surface in range(mesh.get_surface_count()):
+		var arrays = mesh.surface_get_arrays(surface)
+		var indices = arrays[Mesh.ARRAY_INDEX]
+		if indices != null and indices.size() > 0:
+			triangles += indices.size() / 3
+		else:
+			var vertices = arrays[Mesh.ARRAY_VERTEX]
+			if vertices != null:
+				triangles += vertices.size() / 3
+	return triangles
+
+
+func _test_performance_budget(world: Node = null) -> void:
+	if world == null and _main != null:
+		world = _main.get_node("World")
+	if world == null:
+		return
+	var budget_file := FileAccess.open("res://config/performance_budget.json", FileAccess.READ)
+	_check(budget_file != null, "performance budget file is readable")
+	if budget_file == null:
+		return
+	var parsed = JSON.parse_string(budget_file.get_as_text())
+	budget_file.close()
+	_check(parsed is Dictionary, "performance budget is valid JSON")
+	if not (parsed is Dictionary):
+		return
+	var budget: Dictionary = parsed
+
+	var mesh_instances := 0
+	var multimesh_instances := 0
+	var directional_lights := 0
+	var omni_lights := 0
+	var spot_lights := 0
+	var particle_emitters := 0
+	var particle_total := 0
+	var triangles := 0
+	var stack: Array = [world]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for child in node.get_children():
+			stack.append(child)
+		if node is MeshInstance3D:
+			mesh_instances += 1
+			triangles += _mesh_triangles((node as MeshInstance3D).mesh)
+		elif node is MultiMeshInstance3D:
+			multimesh_instances += 1
+			var multimesh := (node as MultiMeshInstance3D).multimesh
+			if multimesh != null and multimesh.mesh != null:
+				triangles += _mesh_triangles(multimesh.mesh) * multimesh.instance_count
+		elif node is DirectionalLight3D:
+			directional_lights += 1
+		elif node is OmniLight3D:
+			omni_lights += 1
+		elif node is SpotLight3D:
+			spot_lights += 1
+		elif node is CPUParticles3D:
+			particle_emitters += 1
+			particle_total += (node as CPUParticles3D).amount
+		elif node is GPUParticles3D:
+			particle_emitters += 1
+			var gp := node as GPUParticles3D
+			particle_total += int(gp.amount * gp.amount_ratio)
+
+	var node_count := _count_nodes(world)
+	print("PERF world_nodes=%d mesh_instances=%d multimesh_instances=%d triangles=%d directional_lights=%d omni_lights=%d particle_emitters=%d particles=%d" % [node_count, mesh_instances, multimesh_instances, triangles, directional_lights, omni_lights, particle_emitters, particle_total])
+	_check(node_count <= int(budget["max_world_nodes"]), "world node count is inside budget")
+	_check(mesh_instances <= int(budget["max_mesh_instances"]), "mesh instance count is inside budget")
+	_check(multimesh_instances <= int(budget["max_multimesh_instances"]), "multimesh count is inside budget")
+	_check(triangles <= int(budget["max_triangles"]), "triangle count is inside budget")
+	_check(directional_lights <= int(budget["max_directional_lights"]), "directional lights are inside budget")
+	_check(omni_lights <= int(budget["max_omni_lights"]), "omni lights are inside budget")
+	_check(spot_lights <= int(budget["max_spot_lights"]), "spot lights are inside budget")
+	_check(particle_emitters <= int(budget["max_particles_emitters"]), "particle emitters are inside budget")
+	_check(particle_total <= int(budget["max_particles_total"]), "particle total is inside budget")

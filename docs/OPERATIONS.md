@@ -405,7 +405,8 @@ python scripts/site_check.py
 
 It runs the existing checks in order: public words, links, accessibility,
 phone layout, private route access, store roundtrip, settings, launch check,
-launch report, launch document check and the full test suite. It calls the existing scripts
+launch report, launch document check, the Godot static check and the full test
+suite. It calls the existing scripts
 and does not copy their rules. It prints one plain line per check and a last
 line of `All checks passed.` or `Failed: names.`. It exits non-zero on any
 failure. One failed or crashed check does not stop the rest, so one run shows
@@ -421,6 +422,34 @@ with marker `site-self-check`, assigned to KingVacua, with the failing check
 names and the plain output tail. Later failures add a comment to the same open
 issue. When a later run passes, it closes the issue. Run the command locally,
 read the named check, fix it, and push the fix.
+
+## Godot 3D game and web export slot
+
+The first 3D slice lives in `game/` and is documented in `docs/GAME.md`. The
+site owns one ignored build output slot at `app/game_web/`; only its README is
+committed. `app/game_web.py` serves a complete export at `/game/play/` and
+returns the normal 404 page for every `/game/play` path until `index.html`,
+`index.js`, `index.wasm` and `index.pck` all exist. `/game` stays under
+construction and is not changed by an export.
+
+The export path gets a scoped CSP (`script-src 'self' 'wasm-unsafe-eval'`, no
+inline scripts or styles, no eval) and the normal frame, nosniff and
+same-origin headers. `scripts/game_build.py` exports the Web preset, moves the
+Godot shell's inline style and bootstrap script into external `index.css` and
+godot_boot.js files, checks that policy and enforces the size budget in
+`game/config/performance_budget.json`. It needs the Godot 4.5.1 export
+templates; see `docs/GAME.md` for the install steps. A deploy step that should
+serve the game must run the build and include `app/game_web/` in the deployed
+files; do not commit built files.
+
+The CI job `Godot 3D checks` in `.github/workflows/ci.yml` installs the pinned
+Godot 4.5.1 binary after checking its SHA256, runs
+`scripts/godot_check.py --require-godot` and smoke runs
+`scripts/game_bench.py --headless`. Headless frames are not a GPU
+measurement; run `scripts/game_bench.py` on a machine with a display and GPU
+for a real frame rate and report only that result. Tests for the slot and
+tools are `tests/test_game_web.py`, `tests/test_godot_check.py` and
+`tests/test_game_build.py`.
 
 ## Site logs
 

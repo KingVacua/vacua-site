@@ -15,6 +15,7 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import _main_base as _base
+from app import game_web as _game_web
 from app import sponsor as _sponsor
 
 _base.logger = _logging.getLogger("app.main")
@@ -98,5 +99,7 @@ _replace_get_route("/sitemap.xml", sitemap, Response)
 _replace_get_route("/llms.txt", llms_txt, PlainTextResponse)
 _base.sitemap = sitemap
 _base.llms_txt = llms_txt
+
+_game_web.install(_base.app)
 
 _sys.modules[__name__] = _base
