@@ -310,6 +310,18 @@ def test_fake_token_never_prints_into_output_or_issue():
     assert token not in github.issues[0]["body"]
 
 
+def test_a_log_is_a_one_time_cadence_and_does_not_disagree_with_monthly_price():
+    assert freshness._cadence("$5 a log") == "one time"
+    content, report, templates = fresh_inputs()
+    templates["fix_log.html"] = "<p>Broken build mail: $5 a log.</p>"
+
+    item = freshness.check_price(content, report, templates)
+
+    assert content["pricing"]["fix_log"] == "$5 a log"
+    assert item.ok is True
+    assert "1 price mention agrees on $9.77 a month" in item.detail
+
+
 def test_real_repo_content_is_fresh_without_templates():
     github = FakeGitHub()
     lines = []
