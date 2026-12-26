@@ -28,9 +28,9 @@ def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     assert CONTENT["home"]["heading"] == "Under construction."
     assert "<h1>Under construction.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.svg?v=' in html
+    assert 'src="/static/uo-logo.jpg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert 'width="1024" height="1024"' in html
+    assert 'width="1254" height="1254"' in html
     assert 'class="game-logo-link" href="/game/play/"' in html
     assert 'aria-label="%s"' % CONTENT["home"]["logo_link_label"] in html
     assert 'class="game-frame"' in html
