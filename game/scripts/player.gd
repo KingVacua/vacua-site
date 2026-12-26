@@ -1,0 +1,262 @@
+extends CharacterBody3D
+
+## Third-person avatar controller for keyboard, mouse and touch.
+## Movement and camera are deliberately simple so the web build stays smooth.
+
+signal prompt_changed(text: String)
+
+const WALK_SPEED := 5.2
+const ACCELERATION := 20.0
+const DECELERATION := 24.0
+const GRAVITY := 22.0
+const CAMERA_DISTANCE := 7.2
+const CAMERA_TARGET_HEIGHT := 1.55
+const CAMERA_MIN_ELEVATION := 0.12
+const CAMERA_MAX_ELEVATION := 0.95
+const MOUSE_SENSITIVITY := 0.0026
+const TOUCH_SENSITIVITY := 0.0055
+const INTERACT_RADIUS := 3.0
+
+@export var spawn_point := Vector3(0, 0.06, 11.5)
+
+var yaw := 0.0
+var elevation := 0.38
+var test_input := Vector2.ZERO
+
+var camera: Camera3D
+var _parts: Dictionary = {}
+var _accessory_anchor: Node3D
+var _hud: Node = null
+var _current_interactable: Node3D = null
+var _prompt_text := ""
+var _interact_was_down := false
+var _walk_time := 0.0
+var _camera_ready := false
+
+
+func _ready() -> void:
+	add_to_group("player")
+	var avatar := get_node_or_null("Avatar") as Node3D
+	if avatar == null:
+		avatar = Node3D.new()
+		avatar.name = "Avatar"
+		add_child(avatar)
+	_parts = AvatarFactory.build(avatar, {
+		"primary": Color(0.12, 0.17, 0.3),
+		"secondary": Color(0.06, 0.08, 0.13),
+		"accent": Color(0.88, 0.68, 0.32),
+		"skin": Color(0.7, 0.57, 0.48),
+		"visor": Color(0.38, 0.95, 0.92),
+	})
+	_accessory_anchor = _parts.get("accessory_anchor") as Node3D
+	camera = Camera3D.new()
+	camera.name = "Camera3D"
+	camera.fov = 62.0
+	camera.near = 0.1
+	camera.far = 75.0
+	camera.top_level = true
+	add_child(camera)
+	camera.current = true
+	global_position = spawn_point
+	if not GameState.state_changed.is_connected(_sync_accessory):
+		GameState.state_changed.connect(_sync_accessory)
+	_sync_accessory()
+
+
+func bind_hud(hud: Node) -> void:
+	_hud = hud
+	if hud != null and hud.has_method("set_prompt"):
+		hud.set_prompt(_prompt_text)
+
+
+func get_current_prompt() -> String:
+	return _prompt_text
+
+
+func respawn() -> void:
+	velocity = Vector3.ZERO
+	global_position = spawn_point + Vector3(0, 0.15, 0)
+
+
+func _physics_process(delta: float) -> void:
+	var move_input := _read_move_input()
+	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var direction := right * move_input.x + forward * (-move_input.y)
+	if direction.length() > 1.0:
+		direction = direction.normalized()
+
+	var horizontal := Vector3(velocity.x, 0, velocity.z)
+	if direction.length() > 0.01:
+		horizontal = horizontal.move_toward(direction * WALK_SPEED, ACCELERATION * delta)
+	else:
+		horizontal = horizontal.move_toward(Vector3.ZERO, DECELERATION * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	if is_on_floor():
+		velocity.y = 0.0
+	else:
+		velocity.y -= GRAVITY * delta
+	move_and_slide()
+
+	if global_position.y < -6.0:
+		respawn()
+
+	_animate_avatar(delta, horizontal.length(), direction)
+	_update_nearest_interactable(false)
+
+	var interact_down := Input.is_key_pressed(KEY_E)
+	if interact_down and not _interact_was_down:
+		try_interact()
+	_interact_was_down = interact_down
+	if _hud != null and _hud.has_method("consume_interact") and _hud.consume_interact():
+		try_interact()
+
+
+func _process(delta: float) -> void:
+	_update_camera(delta)
+
+
+func _read_move_input() -> Vector2:
+	var x := 0.0
+	var y := 0.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		x += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		x -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		y += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		y -= 1.0
+	var combined := Vector2(x, y) + test_input
+	if _hud != null and _hud.has_method("get_move_vector"):
+		combined += _hud.get_move_vector()
+	if combined.length() > 1.0:
+		combined = combined.normalized()
+	return combined
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_orbit(-event.relative.x * MOUSE_SENSITIVITY, event.relative.y * MOUSE_SENSITIVITY)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventScreenDrag:
+		_orbit(-event.relative.x * TOUCH_SENSITIVITY, event.relative.y * TOUCH_SENSITIVITY)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _orbit(delta_yaw: float, delta_elevation: float) -> void:
+	yaw = wrapf(yaw + delta_yaw, -PI, PI)
+	elevation = clampf(elevation + delta_elevation, CAMERA_MIN_ELEVATION, CAMERA_MAX_ELEVATION)
+
+
+func _update_camera(delta: float) -> void:
+	if camera == null:
+		return
+	var target := global_position + Vector3(0, CAMERA_TARGET_HEIGHT, 0)
+	var radius := CAMERA_DISTANCE * cos(elevation)
+	var desired := target + Vector3(sin(yaw) * radius, CAMERA_DISTANCE * sin(elevation), cos(yaw) * radius)
+	var world := get_world_3d()
+	if world != null:
+		var space := world.direct_space_state
+		if space != null:
+			var query := PhysicsRayQueryParameters3D.create(target, desired, 1)
+			query.exclude = [get_rid()]
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				var hit_pos: Vector3 = hit.position
+				var direction := (desired - target).normalized()
+				desired = hit_pos - direction * 0.3
+				if desired.distance_to(target) < 1.2:
+					desired = target + direction * 1.2
+	if not _camera_ready:
+		camera.global_position = desired
+		_camera_ready = true
+	else:
+		camera.global_position = camera.global_position.lerp(desired, clampf(14.0 * delta, 0.0, 1.0))
+	camera.look_at(target, Vector3.UP)
+
+
+func _animate_avatar(delta: float, speed: float, direction: Vector3) -> void:
+	var model := _parts.get("model") as Node3D
+	if model != null and direction.length() > 0.01:
+		var target_yaw := atan2(-direction.x, -direction.z)
+		var avatar := model.get_parent() as Node3D
+		if avatar != null:
+			avatar.rotation.y = lerp_angle(avatar.rotation.y, target_yaw, clampf(12.0 * delta, 0.0, 1.0))
+	var moving := speed > 0.35
+	var leg_l := _parts.get("leg_l") as Node3D
+	var leg_r := _parts.get("leg_r") as Node3D
+	var arm_l := _parts.get("arm_l") as Node3D
+	var arm_r := _parts.get("arm_r") as Node3D
+	if moving:
+		_walk_time += delta * 9.5
+		var swing := sin(_walk_time) * 0.55
+		if leg_l != null:
+			leg_l.rotation.x = swing
+		if leg_r != null:
+			leg_r.rotation.x = -swing
+		if arm_l != null:
+			arm_l.rotation.x = -swing * 0.8
+		if arm_r != null:
+			arm_r.rotation.x = swing * 0.8
+		if model != null:
+			model.position.y = abs(sin(_walk_time)) * 0.035
+	else:
+		var settle := clampf(10.0 * delta, 0.0, 1.0)
+		for limb in [leg_l, leg_r, arm_l, arm_r]:
+			if limb != null:
+				limb.rotation.x = lerpf(limb.rotation.x, 0.0, settle)
+		if model != null:
+			model.position.y = lerpf(model.position.y, 0.0, settle)
+
+
+func _sync_accessory() -> void:
+	if _accessory_anchor != null:
+		_accessory_anchor.visible = GameState.state.equipped_accessory == WorldState.ITEM_HALO
+
+
+func _update_nearest_interactable(force_emit: bool) -> void:
+	var best: Node3D = null
+	var best_distance := INF
+	var best_prompt := ""
+	var here := Vector2(global_position.x, global_position.z)
+	for node in get_tree().get_nodes_in_group("interactable"):
+		if not (node is Node3D) or not is_instance_valid(node):
+			continue
+		if not node.has_method("get_prompt") or not node.has_method("can_interact"):
+			continue
+		if not bool(node.can_interact()):
+			continue
+		var prompt := str(node.get_prompt())
+		if prompt == "":
+			continue
+		var world_node := node as Node3D
+		var distance := here.distance_to(Vector2(world_node.global_position.x, world_node.global_position.z))
+		if distance <= INTERACT_RADIUS and distance < best_distance:
+			best = world_node
+			best_distance = distance
+			best_prompt = prompt
+	_current_interactable = best
+	if best_prompt != _prompt_text or force_emit:
+		_prompt_text = best_prompt
+		prompt_changed.emit(_prompt_text)
+		if _hud != null and _hud.has_method("set_prompt"):
+			_hud.set_prompt(_prompt_text)
+
+
+func refresh_interaction() -> void:
+	_update_nearest_interactable(true)
+
+
+func try_interact() -> void:
+	if _current_interactable == null or not is_instance_valid(_current_interactable):
+		return
+	if not _current_interactable.has_method("interact") or not _current_interactable.can_interact():
+		return
+	_current_interactable.interact(self)
+	_update_nearest_interactable(true)

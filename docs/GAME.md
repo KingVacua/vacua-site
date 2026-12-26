@@ -1,0 +1,163 @@
+# Godot 3D game: First Light
+
+This note covers the first 3D slice of the VacuaInterval world, the tools that
+build and check it, and the web slot that will serve it. It is an internal
+working note. The public `/game` page stays under construction and the game is
+not live to the public.
+
+## Where it lives
+
+- `game/` — the Godot 4.5.1 project. Renderer: `gl_compatibility` (the web
+  renderer). Frame cap: 60 FPS.
+- `game/scenes/world.tscn` — the generated world scene. `game/tools/build_world_scene.gd`
+  builds it from code; regenerate it with the command below after geometry
+  changes.
+- `game/scenes/main.tscn` — main scene. It wires the world, player, HUD and
+  quality governor.
+- `game/config/toolchain.json` — pinned Godot version, download URL and
+  SHA256.
+- `game/config/performance_budget.json` — static and web export limits.
+- `app/game_web/` — ignored build output slot for the Godot web export. Only
+  `app/game_web/README.md` is committed.
+- `app/game_web.py` — serves a complete export at `/game/play/` and returns
+  the normal 404 page when no complete export is present.
+
+## First slice
+
+"VacuaInterval - First Light" is a local single-player 3D prototype:
+
+- Arrival Plaza with a beacon, lanterns, a colonnade and three signal pylons.
+- Waking a pylon earns 10 Sparks (`Dawn`, `Noon`, `Dusk`). Waking all three
+  opens the north gate to Glass Gardens and earns 25 Sparks more.
+- Residents Ari and Nia can each be met once for 5 Sparks.
+- Lumen Tailor sells one cosmetic, the Gilded Halo, for 20 Sparks. The same
+  kiosk equips or removes it after purchase.
+- Keyboard and mouse controls, touch joystick and touch look, an Interact
+  button and a Help panel. `H` opens help.
+- Local save at `user://save.json` (the browser build stores it in the
+  browser's local storage for its origin).
+
+Sparks are game currency only. They are earned by play, cannot be bought and
+have no cash value. One cosmetic price lives in `WorldState.ITEMS`. There are
+no accounts, online play, chat, moderation tools, cash purchases, payment
+provider or cash refunds in this slice. See `docs/WORLD.md` for the rules.
+
+## Run it and check it
+
+Install Godot 4.5.1 (the Linux editor binary is enough for headless checks) and
+set `GODOT_BIN`, or pass `--godot-bin`.
+
+```sh
+# Import project classes and assets once (also done by godot_check.py)
+godot --headless --path game --import
+
+# Run the game scene in a window (desktop)
+godot --path game res://scenes/main.tscn
+
+# Run the headless test suite
+godot --headless --path game res://tests/test_runner.tscn
+
+# Rebuild the generated world scene after editing build_world_scene.gd
+godot --headless --path game res://tools/build_world_scene.tscn
+
+# Static checks, headless import and tests using the pinned version
+python3 scripts/godot_check.py --godot-bin /path/to/Godot_v4.5.1-stable_linux.x86_64 --require-godot
+
+# Benchmark the real game scene (add --headless only for a smoke run)
+python3 scripts/game_bench.py --godot-bin /path/to/Godot_v4.5.1-stable_linux.x86_64
+
+# Run checks, export the Web preset, check CSP and size budget, write manifest
+python3 scripts/game_build.py --godot-bin /path/to/Godot_v4.5.1-stable_linux.x86_64
+```
+
+`python3 scripts/site_check.py` also runs the static part of
+`scripts/godot_check.py`. The CI job `Godot 3D checks` in
+`.github/workflows/ci.yml` downloads the pinned Godot binary, checks its
+SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
+`scripts/game_bench.py --headless`.
+
+## Tools
+
+| Tool | What it proves |
+| --- | --- |
+| `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, scene interaction, gate, tailor, HUD, quality levels and static budgets. |
+| `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
+| `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
+| `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
+| `app/game_web.py` | Serves `/game/play/` only when all required export files exist; safe path checks; returns 404 otherwise. |
+
+## Performance and quality rules
+
+`game/config/performance_budget.json` sets the current limits:
+
+- Target 60 FPS; adaptive quality steps down below 49 FPS and returns up above
+  58 FPS with hysteresis.
+- One directional light, two omni lights, no spot lights, one shadow caster.
+- 180 mesh instances, 12 multimeshes, 30,000 triangles, 400 world nodes.
+- One particle emitter, 48 particles.
+- Web export: wasm 45 MB, pck 12 MB, total 60 MB, other asset files 8 MB,
+  texture 1024 px maximum.
+
+The quality governor has three levels: High (render scale 1.0, shadows on,
+shadow distance 45, motes on), Balanced (render scale 0.85, shadows on, shadow
+distance 30) and Low (render scale 0.7, shadows off, shadow distance 20, motes
+off).
+
+The headless test run on 2026-12-25 reported 113 passing checks, 14,430
+triangles, 98 mesh instances, 6 multimeshes, 172 world nodes, 1 directional
+light, 2 omni lights, 1 particle emitter and 36 particles. A local web export
+built on the same day produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB
+total, all inside budget. The export loaded through the site app at
+`/game/play/` in headless Chromium with software WebGL and showed the plaza
+and HUD; that software run showed 1 FPS and is not a real GPU measurement. Run
+`scripts/game_bench.py` on a machine with a display and GPU before making any
+smoothness claim.
+
+## Web export slot and headers
+
+- `app/game_web/` is ignored by git except its README. A build produces
+  `index.html`, `index.js`, `index.css`, `godot_boot.js`, `index.wasm`,
+  `index.pck`, audio worklets, icons and `build_manifest.json`.
+- `/game/play` and `/game/play/` answer 404 until `index.html`, `index.js`,
+  `index.wasm` and `index.pck` all exist as non-empty regular files. A partial
+  export is never served.
+- `/game` stays the under-construction page and keeps the strict site CSP.
+  `/game/play/` is not added to `PUBLIC_PAGES` or the sitemap.
+- The export path gets a scoped CSP with `script-src 'self' 'wasm-unsafe-eval'`
+  and no inline scripts, inline styles, `unsafe-inline`, `unsafe-eval`, remote
+  sources or `data:`. `img-src` alone also allows `blob:` because the Godot
+  engine loads some runtime images that way; scripts, styles, connections and
+  objects never allow `blob:`. `scripts/game_build.py` enforces this on the
+  exported HTML by moving the default Godot shell's inline style and bootstrap
+  script into external files.
+- The site's normal security headers (frame deny, nosniff, no-referrer,
+  same-origin resource policy, permissions policy) apply to the game path too.
+- `app/game_web/` is build output. Do not commit it. A deploy that should
+  serve the game must run `scripts/game_build.py` and include the built slot in
+  the deployed image or filesystem.
+
+## Export templates
+
+`scripts/game_build.py` needs Godot 4.5.1 export templates. It looks in
+`$XDG_DATA_HOME/godot/export_templates/4.5.1.stable/` and
+`~/.local/share/godot/export_templates/4.5.1.stable/` by default, or use
+`--templates-dir`. Install the two files it needs once:
+
+```sh
+mkdir -p ~/.local/share/godot/export_templates/4.5.1.stable
+curl -L --fail -o /tmp/godot_templates.tpz \
+  https://github.com/godotengine/godot/releases/download/4.5.1-stable/Godot_v4.5.1-stable_export_templates.tpz
+unzip -j /tmp/godot_templates.tpz 'templates/version.txt' \
+  'templates/web_nothreads_release.zip' \
+  -d ~/.local/share/godot/export_templates/4.5.1.stable
+```
+
+## Not built yet
+
+- No real GPU benchmark result has been recorded yet; frame rate is not proven
+  on target phones or computers.
+- No accounts, cloud saves, shared areas, presence, chat, moderation, payment
+  provider or cash items.
+- No deploy step puts the web export into `app/game_web/`; the route stays 404
+  by default.

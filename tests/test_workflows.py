@@ -22,6 +22,7 @@ EXPECTED = {
     ("ci.yml", "postgres"): {"contents": "read"},
     ("ci.yml", "rehearsal"): {"contents": "read"},
     ("ci.yml", "container"): {"contents": "read"},
+    ("ci.yml", "godot"): {"contents": "read"},
     ("pre-push-audit.yml", "audit"): {"contents": "read"},
     ("signup-e2e.yml", "signup"): {"contents": "read"},
     ("site-self-check.yml", "report"): {"issues": "write"},
@@ -67,6 +68,18 @@ def check_workflows(root: Path) -> None:
 
 def test_workflow_permissions_and_concurrency():
     check_workflows(ROOT)
+
+
+def test_godot_job_pins_download_checksum_and_runs_checks():
+    data = _load("ci.yml")
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    job = data["jobs"]["godot"]
+    runs = " ".join(step.get("run", "") for step in job["steps"])
+    assert "sha256sum -c -" in runs
+    assert "game/config/toolchain.json" in runs
+    assert "python3 scripts/godot_check.py --require-godot" in runs
+    assert "python3 scripts/game_bench.py --headless" in runs
+    assert "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" in text
 
 
 def test_break_removing_permission_fails():

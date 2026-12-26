@@ -6,7 +6,11 @@ waitlist form. The service pages sell the GitHub Actions audit and repair
 service. The browser social world, avatars, areas and the boundary between cash
 and game currency are described in [docs/WORLD.md](docs/WORLD.md).
 
-No game accounts, avatars or game purchases yet. The service pages are live.
+A local Godot 3D prototype, "VacuaInterval - First Light", lives in `game/`
+with its tools and web export slot. It is not live to the public. See
+[docs/GAME.md](docs/GAME.md) for the project layout, commands, budgets and
+boundaries. No public game accounts, online play or game purchases exist yet.
+The service pages are live.
 
 ## Edit the words
 
@@ -45,6 +49,11 @@ The launch-gated workflows, their exact needed values, skip line and launch-day
 steps are in
 [docs/audits/launch-gated-workflows.md](docs/audits/launch-gated-workflows.md).
 Run `python scripts/truth_guard.py` to check public claims and page dates.
+The Godot 3D prototype has its own tools: `python3 scripts/godot_check.py`
+(static checks, plus headless import and tests when Godot is installed),
+`python3 scripts/game_bench.py` (frame-time report on a GPU machine) and
+`python3 scripts/game_build.py` (Web export into the ignored `app/game_web/`
+slot). See [docs/GAME.md](docs/GAME.md).
 Run `python scripts/link_check.py` to check every public link, static file, anchor,
 form and closed internal path, and `python scripts/a11y_check.py` to check
 keyboard and screen-reader access, labels, headings, live regions, form error
@@ -60,8 +69,9 @@ python scripts/site_check.py
 
 It runs the public words check, link check, accessibility check, phone layout
 check, private route access check, store roundtrip check, settings check, launch
-checks and the full test suite. It prints one plain line per check. A failed or crashed check does
-not stop the rest. The last line is `All checks passed.` or `Failed: names.`.
+checks, the Godot static check and the full test suite. It prints one plain line
+per check. A failed or crashed check does not stop the rest. The last line is
+`All checks passed.` or `Failed: names.`.
 It exits non-zero on any failure.
 
 The workflow [.github/workflows/site-self-check.yml](.github/workflows/site-self-check.yml)

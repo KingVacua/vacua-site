@@ -7,3 +7,11 @@ __pycache__/
 .container.env
 *.log
 build/
+
+# Godot editor cache and local build output
+game/.godot/
+game/build/
+
+# Godot web export slot (build output only; keep the slot note)
+app/game_web/*
+!app/game_web/README.md

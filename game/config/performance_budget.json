@@ -1,0 +1,20 @@
+{
+  "target_fps": 60,
+  "adaptive_low_fps": 49,
+  "adaptive_high_fps": 58,
+  "max_directional_lights": 1,
+  "max_omni_lights": 2,
+  "max_spot_lights": 0,
+  "max_shadow_casters": 1,
+  "max_mesh_instances": 180,
+  "max_multimesh_instances": 12,
+  "max_particles_emitters": 1,
+  "max_particles_total": 48,
+  "max_triangles": 30000,
+  "max_world_nodes": 400,
+  "web_wasm_max_mb": 45,
+  "web_pck_max_mb": 12,
+  "web_total_max_mb": 60,
+  "asset_file_max_mb": 8,
+  "texture_max_px": 1024
+}

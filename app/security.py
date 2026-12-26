@@ -28,6 +28,24 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
+# The Godot web export needs WebAssembly compilation and its own external
+# bootstrap files. It never gets inline scripts, inline styles, eval or remote
+# sources. This policy applies only under /game/play/ when an export is ready.
+GAME_WEB_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'wasm-unsafe-eval'; "
+    "style-src 'self'; "
+    "img-src 'self' blob:; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+GAME_WEB_CACHE_CONTROL = "public, max-age=60"
+GAME_WEB_PATH = "/game/play"
+
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "X-Content-Type-Options": "nosniff",
@@ -232,6 +250,12 @@ class SecurityHeadersMiddleware:
         is_static = path.startswith("/static/")
         is_owner = path == "/owner" or path.startswith("/owner/")
         is_status = path == "/status" or path.startswith("/status/")
+        is_game_web_path = path == GAME_WEB_PATH or path.startswith(GAME_WEB_PATH + "/")
+        game_web_ready = False
+        if is_game_web_path:
+            from app import game_web
+
+            game_web_ready = game_web.export_ready()
         secure = scope_is_secure(scope)
         response_started = False
 
@@ -248,11 +272,15 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
+                if game_web_ready:
+                    headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
                 if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA
                 elif is_static:
                     headers["Cache-Control"] = STATIC_CACHE_CONTROL
+                elif game_web_ready:
+                    headers["Cache-Control"] = GAME_WEB_CACHE_CONTROL
                 else:
                     headers["Cache-Control"] = PAGE_CACHE_CONTROL
                 if secure:
