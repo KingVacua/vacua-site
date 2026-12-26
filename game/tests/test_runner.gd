@@ -359,6 +359,7 @@ func _test_scene_and_play() -> void:
 	_check(world.get_node_or_null("WorldEnvironment") != null, "world has an environment")
 	var sun := world.get_node_or_null("Sun") as DirectionalLight3D
 	_check(sun != null and sun.shadow_enabled, "sun light casts shadows on high quality")
+	_test_day_night(world, sun)
 	_check(player.camera != null and player.camera.current, "player camera is active")
 	_check(player.global_position.y > -0.5 and player.global_position.y < 0.6, "player rests on the plaza floor")
 	_check(hud.area_label != null and hud.area_label.text == "Arrival Plaza", "hud starts in Arrival Plaza")
@@ -475,6 +476,54 @@ func _test_scene_and_play() -> void:
 	_main = null
 	await get_tree().process_frame
 	GameState.reset_for_tests("", false)
+
+
+func _test_day_night(world: Node, sun: DirectionalLight3D) -> void:
+	if sun == null:
+		_check(false, "day and night cycle has a directional light")
+		return
+	var env := (world.get_node("WorldEnvironment") as WorldEnvironment).environment
+	var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
+	_check(world.CYCLE_SECONDS <= 120.0, "full day and night cycle lasts two minutes at most")
+	_check(world.DAY_SECONDS <= 60.0, "day phase lasts one minute at most")
+	_check(world.NIGHT_SECONDS <= 45.0, "night phase stays under a minute")
+	_check(absf(world.DAY_SECONDS - world.NIGHT_SECONDS) <= 20.0, "day and night lengths are balanced")
+
+	world.set_cycle_time(0.0)
+	_check(world.day_phase_name() == "day" and world.daylight_amount() >= 0.99, "cycle starts with daylight")
+	var morning_rotation := sun.rotation
+	var day_energy := sun.light_energy
+	var day_color := sun.light_color
+	var day_ambient := env.ambient_light_energy
+	var day_sky := sky_mat.sky_top_color
+	world.set_cycle_time(world.DAY_SECONDS * 0.5)
+	_check(sun.rotation != morning_rotation, "sun rotates across the sky during the day")
+	_check(sun.rotation_degrees.x < -40.0, "sun sits high at midday")
+	_check(day_energy > 1.0 and day_color.r > day_color.b, "daytime light is strong and warm")
+
+	world.set_cycle_time(world.DAY_SECONDS + world.DUSK_SECONDS * 0.5)
+	_check(world.day_phase_name() == "dusk" and world.daylight_amount() > 0.1 and world.daylight_amount() < 0.9, "dusk blends between day and night")
+	world.set_cycle_time(world.DAY_SECONDS + world.DUSK_SECONDS + world.NIGHT_SECONDS * 0.5)
+	_check(world.day_phase_name() == "night" and world.daylight_amount() <= 0.01, "night phase is dark")
+	var night_energy := sun.light_energy
+	var night_color := sun.light_color
+	_check(night_energy > 0.0 and night_energy < day_energy * 0.5, "night uses softer moonlight")
+	_check(night_color.b > night_color.r, "night light is cool blue moonlight")
+	_check(env.ambient_light_energy < day_ambient, "night ambient light is dimmer")
+	_check(sky_mat.sky_top_color.get_luminance() < day_sky.get_luminance(), "night sky is darker than the day sky")
+	_check(sun.rotation_degrees.x < -5.0, "moonlight sits above the horizon at night")
+	world.set_cycle_time(world.DAY_SECONDS + world.DUSK_SECONDS + 2.0)
+	var early_night_rotation := sun.rotation
+	world.set_cycle_time(world.DAY_SECONDS + world.DUSK_SECONDS + world.NIGHT_SECONDS - 2.0)
+	_check(sun.rotation != early_night_rotation, "moonlight rotates across the night sky")
+
+	world.set_cycle_time(world.CYCLE_SECONDS - world.DAWN_SECONDS * 0.5)
+	_check(world.day_phase_name() == "dawn" and world.daylight_amount() > 0.1 and world.daylight_amount() < 0.9, "dawn blends between night and day")
+	world.set_cycle_time(world.CYCLE_SECONDS - 0.25)
+	world.advance_cycle(0.5)
+	_check(world.cycle_time() > 0.2 and world.cycle_time() < 0.3, "cycle wraps cleanly to the next day")
+	world.set_cycle_time(world.DEFAULT_START_TIME)
+	_check(world.day_phase_name() == "day", "world starts in daytime")
 
 
 func _feed_quality_frames(quality: Node, frame_ms: float, seconds: float) -> void:
