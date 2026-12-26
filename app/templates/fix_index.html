@@ -15,5 +15,6 @@
     </section>
     {% endfor %}
   </div>
-  <p><a href="/services">{{ fix_index.back_link }}</a> &middot; <a href="/faq">{{ content.faq.nav_label }}</a></p>
+  <p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
+  <p><a href="/services">{{ fix_index.back_link }}</a> &middot; <a href="/pricing">Pricing</a> &middot; <a href="/faq">{{ content.faq.nav_label }}</a></p>
 {% endblock %}

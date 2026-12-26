@@ -6,18 +6,32 @@
 <div class="page-intro">
   <p class="eyebrow">Pricing</p>
   <h1>Pricing.</h1>
-  <p class="lede">The monthly audit price for one repository.</p>
+  <p class="lede">{{ content.service_catalog.lede }}</p>
 </div>
 <section class="content-section">
   <h2>Audit and repair</h2>
   {% include "partials/pricing.html" %}
 </section>
 <section class="content-section">
-  <h2>Other prices</h2>
+  <h2>{{ content.service_catalog.heading }}</h2>
+  <p>{{ content.service_catalog.lead }}</p>
   <ul class="plain-list">
-    <li><strong>One-off report:</strong> {{ content.pricing.one_time }}</li>
-    <li><strong>Guide pack:</strong> {{ content.pricing.pack }}</li>
-    <li><strong>Broken build mail:</strong> {{ content.pricing.fix_log }}</li>
+  {%- for item in content.service_catalog["items"] %}
+    <li>
+      <h3>{{ item.name }}</h3>
+      <p class="price">{{ content.pricing[item.price_key] }}</p>
+      <p>{{ item.summary }}</p>
+      <ul class="plain-list">
+        {%- for trait in item.traits %}
+        <li>{{ trait }}</li>
+        {%- endfor %}
+        {%- if item.price_key == "price" %}
+        <li>{{ content.pricing.note }}</li>
+        {%- endif %}
+      </ul>
+      <p><a href="{{ item.link }}">{{ item.link_label }}</a></p>
+    </li>
+  {%- endfor %}
   </ul>
 </section>
 <section class="content-section">

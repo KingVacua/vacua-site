@@ -123,6 +123,16 @@ def test_a_changed_byte_changes_the_hash(tmp_path):
     assert assets.asset_hash(first) != assets.asset_hash(second)
 
 
+def test_asset_url_caches_until_the_file_changes(tmp_path):
+    target = tmp_path / "style.css"
+    target.write_bytes(b"body{margin:0}")
+
+    first = assets.asset_url("style.css", directory=tmp_path)
+    assert assets.asset_url("style.css", directory=tmp_path) == first
+    target.write_bytes(b"body{margin:1}")
+    assert assets.asset_url("style.css", directory=tmp_path) != first
+
+
 def test_asset_url_falls_back_for_missing_or_unsafe_names(tmp_path):
     assert assets.asset_url("missing.css", directory=tmp_path) == "/static/missing.css"
     assert assets.asset_url("../secret.txt", directory=tmp_path) == "/static/../secret.txt"
