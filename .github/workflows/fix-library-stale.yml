@@ -1,0 +1,59 @@
+# Purpose: Fail loudly when the site fix library copy is behind the knowledge notes by more than one day.
+# State: live
+# Runs daily at 06:47 UTC and by hand. Reads plans/knowledge/ci-causes.md from
+# KingVacua/pre-push-audit main (public raw file, read only), compares it with
+# the site copy and app/data/ci_fixes_state.json, and exits 1 when the copy is
+# more than one day behind. With the built-in token it opens or updates the
+# issue "Fix library behind the notes" while the copy is behind and closes
+# that issue when the copy matches the notes again.
+name: fix library stale check
+
+on:
+  schedule:
+    - cron: "47 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fix-library-stale-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the fix library copy age
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read   # read the site copy and state
+      issues: write    # open, update or close the one stale issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Read the knowledge notes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 60 \
+            "https://raw.githubusercontent.com/KingVacua/pre-push-audit/main/plans/knowledge/ci-causes.md" \
+            -o "$RUNNER_TEMP/ci-causes.md"
+          if [ ! -s "$RUNNER_TEMP/ci-causes.md" ]; then
+            echo "::error title=Notes missing::The knowledge notes were empty."
+            exit 1
+          fi
+      - name: Check the copy is not old
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/fix_library_stale.py \
+            --source "$RUNNER_TEMP/ci-causes.md" \
+            --today "$(date -u +%F)" \
+            --report

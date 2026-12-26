@@ -80,6 +80,40 @@ opens one issue titled `Site self check failed`, assigned to KingVacua, with
 the failing check names and the plain output tail. Later failures add a comment
 to that issue. When a later run passes, it closes the issue.
 
+## Fix library sync
+
+The `/fixes` library shows a copy of the knowledge notes. The copy stays
+current by machine:
+
+- `.github/workflows/fix-library-sync.yml` runs once a day at 06:43 UTC and by
+  hand. It reads `plans/knowledge/ci-causes.md` from `KingVacua/pre-push-audit`
+  `main` as a public read-only file, so no write token is needed. When the
+  notes differ from `app/data/ci-causes.md`, it copies them, runs
+  `python scripts/build_ci_fixes.py`, updates `app/data/ci_fixes_state.json`
+  with the copy date and rule ids, bumps `app/dates.py` when the copy date is
+  newer, and pushes the branch `fix-library-sync` without force. It then opens one pull request or updates the open one. The
+  pull request uses this repository's own built-in token (`contents: write`,
+  `pull-requests: write`). If this repository blocks the built-in token from
+  opening pull requests, the workflow uses the route the other site workflows
+  use: it opens or updates the issue `Fix library behind the notes` with the
+  branch name and a one-click compare link, using the built-in token's
+  `issues: write` scope.
+- `.github/workflows/fix-library-stale.yml` runs once a day at 06:47 UTC and by
+  hand. It reads the same notes and fails when the site copy is more than one
+  day behind. It opens or updates one issue titled
+  `Fix library behind the notes` while the copy is behind and the sync pull
+  request waits, and closes that issue by itself when the sync lands.
+- The `/fixes` hub shows a `Last checked` line with the rule count and the copy
+  date from `app/data/ci_fixes_state.json`.
+
+When a sync pull request waits, a person sees one open pull request named
+`Update the fix library copy` with the new notes copy, fix JSON and state
+file, and all normal checks running on it. The live `/fixes` page keeps the
+old `Last checked` date until the change lands. If the pull request stays open
+past one day, the stale check turns red and the issue opens; both clear by
+themselves after the sync lands. No data is deleted and no branch is
+force-pushed.
+
 ## Launch readiness
 
 `scripts/launch_readiness.py` checks seven launch steps from outside the app

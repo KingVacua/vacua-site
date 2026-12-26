@@ -91,6 +91,19 @@ Drift break tests show that a wrong new page fails the build:
   matching the branch-name pattern, and for long `/fix/` paths matching the
   token-shaped pattern. Each entry names one word, one route and one reason.
 
+## Machine sync
+
+The `/fixes` library copies `plans/knowledge/ci-causes.md` from
+`KingVacua/pre-push-audit` `main`. `.github/workflows/fix-library-sync.yml`
+runs daily at 06:43 UTC, updates `app/data/ci-causes.md`,
+`app/data/ci_fixes.json` and `app/data/ci_fixes_state.json` when the notes
+differ, pushes the branch `fix-library-sync` without force, and opens or
+updates one pull request with the built-in token. `.github/workflows/fix-library-stale.yml`
+runs daily at 06:47 UTC, fails when the copy is more than one day behind, and
+opens or updates the issue `Fix library behind the notes` until the sync lands.
+The `/fixes` hub shows a `Last checked` line with the rule count and copy date.
+See the README section `Fix library sync` and `docs/OPERATIONS.md`.
+
 ## Tests
 
 `tests/test_site_fix_library.py` checks:
