@@ -1,4 +1,4 @@
-# Purpose: Run site unit tests, real Postgres tests and the container start check.
+# Purpose: Run site unit tests, real Postgres tests, the container start check and Godot 3D checks.
 # State: live
 name: site tests
 
@@ -699,3 +699,40 @@ jobs:
       - name: Stop container
         if: always()
         run: docker rm --force vacua-site-ci >/dev/null 2>&1 || true
+
+  godot:
+    name: Godot 3D checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install pinned Godot 4.5.1
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > /tmp/godot_env.sh
+          import json
+          import shlex
+          from pathlib import Path
+          config = json.loads(Path("game/config/toolchain.json").read_text(encoding="utf-8"))
+          print("GODOT_URL=%s" % shlex.quote(config["download_url"]))
+          print("GODOT_SHA256=%s" % shlex.quote(config["download_sha256"]))
+          print("GODOT_BIN_NAME=%s" % shlex.quote(config["godot_binary_name"]))
+          PY
+          . /tmp/godot_env.sh
+          curl -fsSL --retry 3 --timeout 120 -o /tmp/godot.zip "$GODOT_URL"
+          echo "$GODOT_SHA256  /tmp/godot.zip" | sha256sum -c -
+          mkdir -p /tmp/godot-bin
+          unzip -q -j /tmp/godot.zip -d /tmp/godot-bin
+          chmod +x "/tmp/godot-bin/$GODOT_BIN_NAME"
+          echo "GODOT_BIN=/tmp/godot-bin/$GODOT_BIN_NAME" >> "$GITHUB_ENV"
+      - name: Check Godot project and run headless tests
+        run: python3 scripts/godot_check.py --require-godot
+      - name: Smoke run the benchmark in headless mode
+        run: python3 scripts/game_bench.py --headless --seconds 1 --out /tmp/godot_benchmark.json
