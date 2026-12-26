@@ -25,25 +25,39 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Apply the staged S60 files
+      - name: Download the staged S60 files
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARCHIVE_URL: "https://paste.c-net.org/EiffelSkimpy"
         run: |
           set -Eeuo pipefail
-          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 60 "$ARCHIVE_URL" -o "$RUNNER_TEMP/s60.tar.gz"
-          tar -tzf "$RUNNER_TEMP/s60.tar.gz" >/dev/null
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 60 \
+            "https://paste.c-net.org/EiffelSkimpy" -o "$RUNNER_TEMP/s60.tar.gz"
+          ls -l "$RUNNER_TEMP/s60.tar.gz"
+      - name: Check the staged archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          tar -tzf "$RUNNER_TEMP/s60.tar.gz"
+      - name: Apply and commit the staged files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           tar -xzf "$RUNNER_TEMP/s60.tar.gz" -C .
           rm -f .github/workflows/s60-stage.yml
           git config user.name "freebuff-s60"
           git config user.email "freebuff@example.com"
-          git config --local http.https://github.com/.extraheader \
-            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           git add -A
           if git diff --cached --quiet; then
             echo "No staged changes."
             exit 0
           fi
           git commit --quiet -m "Apply S60 fix library sync"
-          git push --quiet origin HEAD:refs/heads/s60-fix-sync
+          git status --short
+      - name: Push the staged branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config --local http.https://github.com/.extraheader \
+            "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git push origin HEAD:refs/heads/s60-fix-sync
