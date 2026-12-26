@@ -27,6 +27,10 @@ not live to the public.
 "VacuaInterval - First Light" is a local single-player 3D prototype:
 
 - Arrival Plaza with a beacon, lanterns, a colonnade and three signal pylons.
+- A repeating 100-second day and night cycle: 50 seconds of day, 6 seconds of
+  dusk, 38 seconds of night and 6 seconds of dawn. One directional light orbits
+  as the sun by day and as cool moonlight at night, while sky, ambient and fog
+  colours blend through dusk and dawn.
 - Waking a pylon earns 10 Sparks (`Dawn`, `Noon`, `Dusk`). Waking all three
   opens the north gate to Glass Gardens and earns 25 Sparks more.
 - Residents Ari and Nia can each be met once for 5 Sparks.
@@ -92,7 +96,7 @@ SHA256, runs `scripts/godot_check.py --require-godot` and smoke runs
 | Tool | What it proves |
 | --- | --- |
 | `game/tools/build_world_scene.gd` | Builds the committed world scene from code. |
-| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, HUD, quality levels, hitch guard and static budgets. |
+| `game/tests/test_runner.gd` | Economy and idempotence, cash boundary, save shapes, save integrity, backup and temp recovery, autosave, pause/focus/close saves, session restore, walls, outer limits, solid scenery, noninteractive parts, scene interaction, gate, tailor, day and night cycle, HUD, quality levels, hitch guard and static budgets. |
 | `scripts/godot_check.py` | Config, file, preset, scene and budget checks, version pin, headless import and test run. Without a Godot binary it runs static checks and skips runtime unless `--require-godot` is set. |
 | `scripts/game_build.py` | Runs checks, exports the Web preset, extracts the Godot shell's inline style and script into external `index.css` and `godot_boot.js` files, checks CSP cleanliness, checks size limits and writes `build_manifest.json`. Fails clearly if export templates are missing. |
 | `scripts/game_bench.py` | Runs the benchmark mode in `main.gd` and writes a JSON report. It only applies FPS thresholds when `gpu_measured` is true (default minimum average 55 FPS, maximum p95 20 ms). Headless runs print SKIP unless `--require-gpu` is set. |
@@ -125,10 +129,10 @@ every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
 a 12-second idle heartbeat; progress changes save at once. Benchmark mode
 turns autosave off so disk writes do not affect measurements.
 
-The headless test run on 2026-12-26 reported 189 passing checks, 14,430
+The headless test run on 2026-12-26 reported 208 passing checks, 14,430
 triangles, 98 mesh instances, 6 multimeshes, 210 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
-passed 36 checks with 189 tests. A local web export built on the same day
+passed 36 checks with 208 tests. A local web export built on the same day
 produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
 The export loaded through the site app at `/game/play/` in headless Chromium
 with software WebGL and showed the plaza and HUD; that software run showed
