@@ -56,6 +56,49 @@ def test_correct_a_and_cname_pass_with_one_line_per_name():
     )
 
 
+def test_flattened_apex_matching_the_render_target_passes():
+    answers = correct_answers()
+    render_addresses = (("A", "216.24.57.16"), ("A", "216.24.57.18"))
+    answers["vacuainterval.com"] = dns.Answer(0, render_addresses)
+    answers["vacua-site.onrender.com"] = dns.Answer(0, render_addresses)
+    lines = []
+
+    status = dns.run(resolver=fake_resolver(answers), out=lines.append)
+
+    assert status == 0, lines
+    assert lines[0].endswith("correct."), lines
+    assert "A 216.24.57.16, 216.24.57.18" in lines[0], lines
+
+
+def test_apex_that_differs_from_the_render_target_fails():
+    answers = correct_answers()
+    answers["vacuainterval.com"] = dns.Answer(0, (("A", "203.0.113.10"),))
+    answers["vacua-site.onrender.com"] = dns.Answer(
+        0, (("A", "216.24.57.16"), ("A", "216.24.57.18"))
+    )
+    lines = []
+
+    status = dns.run(resolver=fake_resolver(answers), out=lines.append)
+
+    assert status == 1, lines
+    assert "wrong address" in lines[0], lines
+
+
+def test_apex_matching_target_does_not_mask_a_wrong_www():
+    answers = correct_answers()
+    render_addresses = (("A", "216.24.57.16"), ("A", "216.24.57.18"))
+    answers["vacuainterval.com"] = dns.Answer(0, render_addresses)
+    answers["vacua-site.onrender.com"] = dns.Answer(0, render_addresses)
+    answers["www.vacuainterval.com"] = dns.Answer(0, (("A", "203.0.113.10"),))
+    lines = []
+
+    status = dns.run(resolver=fake_resolver(answers), out=lines.append)
+
+    assert status == 1, lines
+    assert lines[0].endswith("correct."), lines
+    assert "wrong address" in lines[1], lines
+
+
 def test_parking_page_is_named_plainly():
     answers = correct_answers()
     answers["vacuainterval.com"] = dns.Answer(
@@ -81,7 +124,7 @@ def test_parking_a_record_is_named_plainly():
     lines = []
     status = dns.run(resolver=fake_resolver(answers), out=lines.append)
     assert status == 1, lines
-    assert "registrar parking page" in lines[0], lines
+    assert "registrar parking page" in lines[0]
 
 
 def test_no_record_yet_is_named_plainly():
