@@ -13,4 +13,5 @@
   <p>Period: {{ invoice.period }}</p>
   <p>Status: {{ invoice.status }}</p>
   <p>Payment is by <a href="{{ content.payments.paypal }}">PayPal</a> or <a href="{{ content.payments.cashapp }}">Cash App</a>.</p>
+  <p>{{ content.payments.invoice_note }}</p>
 {% endblock %}

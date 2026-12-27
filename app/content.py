@@ -34,6 +34,12 @@ CONTENT = {
     "payments": {
         "paypal": "https://paypal.me/Jermontpowell",
         "cashapp": "https://cash.app/$Jermontpowell6",
+        "heading": "How to pay",
+        "before_charge": "An invoice comes before any charge.",
+        "note": "Put your email address in the payment note. This helps match the payment to your order.",
+        "report_delivery": "After payment, the report goes to the email you give.",
+        "pack_delivery": "After payment, the pack goes to the email you give within one business day.",
+        "invoice_note": "Put the invoice number in the payment note. This helps match the payment to your invoice.",
     },
     "pricing": {
         "price": "$9.77 a month for each repository",

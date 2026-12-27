@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import main, store
+from app.content import CONTENT
 
 START = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
 KEY = "test-key-0123456789abcdef"
@@ -128,6 +129,7 @@ def test_page_shows_price_and_both_payment_links(site):
     assert "$9.77" in page.text
     assert "https://paypal.me/Jermontpowell" in page.text
     assert "https://cash.app/$Jermontpowell6" in page.text
+    assert CONTENT["payments"]["invoice_note"] in page.text
     # no email or private note
     assert "sam.reader@example.com" not in page.text
     assert "Private visitor note" not in page.text

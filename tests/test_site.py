@@ -308,3 +308,15 @@ def test_pack_page_has_payment_links(client):
     assert "credit" not in response.text.lower()
     assert "debit" not in response.text.lower()
     assert "cvv" not in response.text.lower()
+
+
+def test_paid_pages_use_one_invoice_first_payment_message(client):
+    for path in ("/services", "/contact", "/report", "/pack"):
+        page = client.get(path).text
+        assert CONTENT["payments"]["heading"] in page, path
+        assert CONTENT["payments"]["before_charge"] in page, path
+        assert CONTENT["payments"]["note"] in page, path
+        assert "then we send your invoice" not in page, path
+
+    assert CONTENT["payments"]["report_delivery"] in client.get("/report").text
+    assert CONTENT["payments"]["pack_delivery"] in client.get("/pack").text
