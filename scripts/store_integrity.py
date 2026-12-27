@@ -48,6 +48,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
 
 from app import limits, store
 
+import backup_crypto
 import backup_store
 import restore_store
 import store_backup_lib as backup_lib
@@ -66,7 +67,7 @@ MAX_URL_LENGTH = 2048
 MAX_TOKEN_LENGTH = 4096
 MAX_RESPONSE_BYTES = 20_000_000
 MAX_GITHUB_BYTES = 1_000_000
-MAX_ARTIFACT_BYTES = backup_lib.MAX_BACKUP_BYTES + 1_000_000
+MAX_ARTIFACT_BYTES = backup_crypto.MAX_ENCRYPTED_BYTES + 1_000_000
 MAX_INTEGER = 2**63 - 1
 
 REFUSE_SCHEMA = "Refused: schema does not match the store schema."
@@ -76,6 +77,8 @@ REFUSE_TEMP = "Refused: temp folder cannot be written."
 REFUSE_BACKUP_PATH = (
     "Refused: backup file is a symlink or sits outside the folder."
 )
+REFUSE_BACKUP_KEY = "Refused: backup key is missing or not valid."
+REFUSE_BACKUP_UNLOCK = "Refused: backup could not be unlocked."
 REFUSE_DIFF = "Refused: restored rows differ from the backup."
 REFUSE_FALLBACK = "Refused: store integrity check could not finish."
 
@@ -909,7 +912,14 @@ def _pick_folder_backup(folder) -> bytes | None:
     return read_backup_file(folder_abs, chosen)
 
 
-def _extract_backup_zip(payload: bytes) -> str:
+def _backup_key(source) -> bytes | None:
+    try:
+        return backup_crypto.key_from_setting(source)
+    except backup_crypto.BackupCryptoError:
+        return None
+
+
+def _extract_backup_zip(payload: bytes, key: bytes | None = None) -> str:
     try:
         archive = zipfile.ZipFile(io.BytesIO(payload))
     except (zipfile.BadZipFile, OSError, ValueError):
@@ -928,17 +938,34 @@ def _extract_backup_zip(payload: bytes) -> str:
             ):
                 raise IntegrityRefusal(REFUSE_BACKUP_PATH)
             entries.append(info)
-        json_entries = [
-            item for item in entries if item.filename.lower().endswith(".json")
+        backup_entries = [
+            item
+            for item in entries
+            if item.filename.lower().endswith((".json", ".json.enc"))
         ]
-        if len(json_entries) != 1:
+        if len(backup_entries) != 1:
             raise IntegrityRefusal("Refused: backup file is malformed.")
+        entry = backup_entries[0]
+        limit = (
+            backup_crypto.MAX_ENCRYPTED_BYTES
+            if entry.filename.lower().endswith(".json.enc")
+            else backup_lib.MAX_BACKUP_BYTES
+        )
         try:
-            raw = archive.read(json_entries[0])
+            raw = archive.read(entry)
         except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
             raise IntegrityRefusal("Refused: backup file is malformed.") from None
-    if len(raw) > backup_lib.MAX_BACKUP_BYTES:
+    if len(raw) > limit:
         raise IntegrityRefusal("Refused: backup file is too large.")
+    if backup_crypto.is_encrypted_bytes(raw):
+        if not key:
+            raise IntegrityRefusal(REFUSE_BACKUP_KEY)
+        try:
+            raw = backup_crypto.decrypt_bytes(raw, key)
+        except backup_crypto.BackupCryptoError:
+            raise IntegrityRefusal(REFUSE_BACKUP_UNLOCK) from None
+        if len(raw) > backup_lib.MAX_BACKUP_BYTES:
+            raise IntegrityRefusal("Refused: backup file is too large.")
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -1276,7 +1303,7 @@ def _load_latest_backup(
         payload = github.download_artifact(int(artifact["id"]))
     except Exception:
         return None, "backup download failed"
-    raw = _extract_backup_zip(payload)
+    raw = _extract_backup_zip(payload, _backup_key(source))
     return parse_document(raw, verify_checksum=True), "GitHub backup artifact"
 
 

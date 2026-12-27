@@ -69,17 +69,22 @@ WORKFLOW_SPECS = {
     "retention": {
         "file": "retention.yml",
         "jobs": ("retention",),
-        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN", "DATABASE_URL"),
+        "needs": (
+            "VACUA_BASE_URL",
+            "VACUA_OWNER_TOKEN",
+            "DATABASE_URL",
+            "VACUA_BACKUP_KEY",
+        ),
     },
     "store backup": {
         "file": "store-backup.yml",
         "jobs": ("backup",),
-        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN"),
+        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN", "VACUA_BACKUP_KEY"),
     },
     "store integrity": {
         "file": "store-integrity.yml",
         "jobs": ("live",),
-        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN"),
+        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN", "VACUA_BACKUP_KEY"),
     },
 }
 

@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import io
 import json
 import os
 import re
 import sqlite3
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -547,6 +549,47 @@ def test_live_github_error_is_one_plain_refusal_line(tmp_path):
     assert github.issues == []
 
 
+def _backup_zip(name: str, raw: bytes) -> bytes:
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        archive.writestr(name, raw)
+    return stream.getvalue()
+
+
+def test_backup_artifact_zip_unlocks_with_the_backup_key_only():
+    key = integrity.backup_crypto.generate_key_text()
+    wrong = integrity.backup_crypto.generate_key_text()
+    document = make_document()
+    plaintext = (json.dumps(document, ensure_ascii=False, indent=2) + "\n").encode(
+        "utf-8"
+    )
+    encrypted = integrity.backup_crypto.encrypt_bytes(
+        plaintext, integrity.backup_crypto.key_bytes_from_text(key)
+    )
+    assert "roundtrip-waitlist@example.com".encode("utf-8") not in encrypted
+    payload = _backup_zip("vacua-store-backup-2026-12-20.json.enc", encrypted)
+
+    unlocked = integrity._extract_backup_zip(
+        payload, integrity.backup_crypto.key_bytes_from_text(key)
+    )
+    assert unlocked == plaintext.decode("utf-8")
+
+    with pytest.raises(integrity.IntegrityRefusal) as missing:
+        integrity._extract_backup_zip(payload)
+    assert missing.value.line == integrity.REFUSE_BACKUP_KEY
+
+    with pytest.raises(integrity.IntegrityRefusal) as changed:
+        integrity._extract_backup_zip(
+            payload, integrity.backup_crypto.key_bytes_from_text(wrong)
+        )
+    assert changed.value.line == integrity.REFUSE_BACKUP_UNLOCK
+
+    plain_payload = _backup_zip(
+        "vacua-store-backup-2026-12-20.json", plaintext
+    )
+    assert integrity._extract_backup_zip(plain_payload) == plaintext.decode("utf-8")
+
+
 def test_workflow_runs_rehearsal_on_pr_and_full_schedule_with_builtin_token():
     workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
 
@@ -597,12 +640,14 @@ def test_workflow_runs_rehearsal_on_pr_and_full_schedule_with_builtin_token():
     env = live_step["env"]
     assert env["VACUA_BASE_URL"] == "${{ vars.VACUA_BASE_URL }}"
     assert env["VACUA_OWNER_TOKEN"] == "${{ secrets.VACUA_OWNER_TOKEN }}"
+    assert env["VACUA_BACKUP_KEY"] == "${{ secrets.VACUA_BACKUP_KEY }}"
     assert env["GH_TOKEN"] == "${{ github.token }}"
     assert env["GITHUB_REPOSITORY"] == "${{ github.repository }}"
     assert env["GITHUB_API_URL"] == "${{ github.api_url }}"
     workflow_text = WORKFLOW.read_text(encoding="utf-8")
     assert set(re.findall(r"secrets\.([A-Z0-9_]+)", workflow_text)) == {
-        "VACUA_OWNER_TOKEN"
+        "VACUA_OWNER_TOKEN",
+        "VACUA_BACKUP_KEY",
     }
     assert set(re.findall(r"vars\.([A-Z0-9_]+)", workflow_text)) == {
         "VACUA_BASE_URL"

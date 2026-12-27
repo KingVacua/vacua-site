@@ -139,8 +139,8 @@ def test_all_steps_pass_against_a_local_start(live_site):
         ],
     ):
         assert line.startswith("PASS %s:" % name), lines
-    assert "smoke+" in answer.stdout
-    assert "@example.com" in answer.stdout
+    assert "delivered+smoke-" in answer.stdout
+    assert "@resend.dev" in answer.stdout
     assert "FAIL" not in answer.stdout
     assert "Traceback" not in answer.stdout + answer.stderr
     assert rows(db_path, "waitlist") == []
@@ -179,6 +179,9 @@ def test_wrong_health_path_fails_with_path_and_code(live_site):
     [
         "reader@example.com",
         "smoke+test@real-domain.com",
+        "delivered@resend.dev",
+        "bounced+smoke-a1b2@resend.dev",
+        "delivered+smoke-a1b2@real-domain.com",
         "not-an-email",
     ],
 )
@@ -217,6 +220,29 @@ def test_dry_run_checks_steps_without_posting(live_site):
     assert lines[10].startswith("PASS Security headers:")
     assert rows(db_path, "waitlist") == []
     assert rows(db_path, "leave_tokens") == []
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "delivered+smoke-a1b2@resend.dev",
+        "delivered+smoke-a1b2@RESEND.DEV",
+        "smoke+a1b2@example.com",
+    ],
+)
+def test_safe_test_addresses_are_accepted(email):
+    ok, value = smoke.validate_test_address(email)
+    assert ok, value
+    assert value == email.lower()
+
+
+def test_default_test_address_uses_resend_delivery_sink():
+    address = smoke.make_test_address()
+    ok, value = smoke.validate_test_address(address)
+    assert ok, value
+    assert value == address
+    assert address.startswith("delivered+smoke-")
+    assert address.endswith("@resend.dev")
 
 
 @pytest.mark.parametrize(

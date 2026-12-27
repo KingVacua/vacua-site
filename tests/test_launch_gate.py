@@ -239,6 +239,7 @@ def test_break_workflow_without_skip_step_turns_check_red(tmp_path):
         "        env:\n"
         "          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}\n"
         "          VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}\n"
+        "          VACUA_BACKUP_KEY: ${{ secrets.VACUA_BACKUP_KEY }}\n"
         '        run: python3 scripts/launch_gate.py "store backup"\n',
         "",
     )

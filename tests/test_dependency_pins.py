@@ -28,6 +28,7 @@ def test_every_requirement_is_exact_or_has_an_upper_bound():
 
 def test_runtime_and_dev_dependency_names_are_unchanged():
     expected_runtime = [
+        "cryptography",
         "fastapi",
         "uvicorn[standard]",
         "jinja2",
@@ -44,3 +45,4 @@ def test_runtime_and_dev_dependency_names_are_unchanged():
     assert any(
         line.startswith("python-multipart>=0.0.9,<") for line in runtime
     )
+    assert any(line.startswith("cryptography>=43,<") for line in runtime)

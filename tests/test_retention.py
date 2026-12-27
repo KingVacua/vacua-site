@@ -977,12 +977,14 @@ def test_workflow_schedule_mode_selection_and_job_permissions():
     env = run_step["env"]
     assert env["VACUA_BASE_URL"] == "${{ vars.VACUA_BASE_URL }}"
     assert env["VACUA_OWNER_TOKEN"] == "${{ secrets.VACUA_OWNER_TOKEN }}"
+    assert env["VACUA_BACKUP_KEY"] == "${{ secrets.VACUA_BACKUP_KEY }}"
     assert env["GH_TOKEN"] == "${{ github.token }}"
     assert env["GITHUB_REPOSITORY"] == "${{ github.repository }}"
     assert env["GITHUB_API_URL"] == "${{ github.api_url }}"
     assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) == {
         "VACUA_OWNER_TOKEN",
         "DATABASE_URL",
+        "VACUA_BACKUP_KEY",
     }
     assert set(re.findall(r"vars\.([A-Z0-9_]+)", text)) == {"VACUA_BASE_URL"}
 

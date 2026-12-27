@@ -48,7 +48,7 @@ from funnel_check import (  # noqa: E402 - reuse the browser page helpers
 SKIP_LINE = (
     "SKIP funnel live: VACUA_BASE_URL or VACUA_OWNER_TOKEN is not set."
 )
-OWNED_DOMAIN = "example.com"
+RESEND_TEST_DOMAIN = "resend.dev"
 MAX_PAGE_SECONDS = 2.0
 
 
@@ -179,8 +179,10 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
 
     cta = str(CONTENT["pricing"]["cta"])
     cta_href = str(CONTENT["pricing"]["cta_href"])
+    # Resend refuses example.com addresses, so the live run uses its own
+    # delivery test address with a unique label. Local runs still accept it.
     test_address = (
-        "funnel-live-" + secrets.token_hex(4) + "@" + OWNED_DOMAIN
+        "delivered+funnel-live-" + secrets.token_hex(4) + "@" + RESEND_TEST_DOMAIN
     )
 
     try:
