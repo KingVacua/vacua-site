@@ -1,0 +1,29 @@
+name: tmp apply districts patch
+on:
+  push:
+    branches: [feat/districts-and-hardening]
+    paths:
+      - .github/workflows/_tmp-apply-districts.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feat/districts-and-hardening
+      - name: apply patch
+        env:
+          PATCH_URL: https://tmpfiles.org/dl/1798345547.d3f42b4976568454/wnA2x6Z4KwNi/districts.patch.gz
+          PATCH_SHA: e82ff087ae773e8ef158ed5cbfc388bb4ce73add42813a55c26f25883ac21c1d
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 2 -A Mozilla/5.0 -o /tmp/change.patch.gz "$PATCH_URL"
+          echo "$PATCH_SHA  /tmp/change.patch.gz" | sha256sum -c -
+          gzip -dc /tmp/change.patch.gz > /tmp/change.patch
+          git apply --index /tmp/change.patch
+          git config user.name "KingVacua"
+          git config user.email "powellmonty13@gmail.com"
+          git commit -m "Add Lumen Bazaar and Starfall Grove, fix cutover gate, cap request headers" -m "Adds two open districts with merged low-poly models and HUD names, accepts flattened Render apex addresses in the cutover gate, and refuses too many or oversized request headers before routing."
+          git push origin HEAD:feat/districts-and-hardening
