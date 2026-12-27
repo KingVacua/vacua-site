@@ -1,0 +1,26 @@
+name: apply-fix-tmp
+on:
+  push:
+    paths:
+      - .github/workflows/_tmp-apply-fix.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Apply fix and push
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -A "Mozilla/5.0" -o /tmp/fix.patch.gz "https://tmpfiles.org/dl/1798343092.266c81a6625376b7/wWA5xT6kVabb/vacua_fix_upload.gz"
+          echo "26fdc40a56af5089b692f3bffe27f0223430e9f9bbfebac2b3a9a225e0a145d3  /tmp/fix.patch.gz" | sha256sum -c -
+          gzip -d -c /tmp/fix.patch.gz > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "KingVacua"
+          git config user.email "powellmonty13@gmail.com"
+          git add -A
+          git commit -m "Drop GitHub token when backup artifact download redirects"
+          git push origin HEAD:fix/artifact-download-redirect
