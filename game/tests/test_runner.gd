@@ -903,6 +903,22 @@ func _test_scene_and_play() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud.area_label.text == "Glass Gardens", "hud shows Glass Gardens inside the second area")
+	player.global_position = Vector3(24.5, 0.1, -10.4)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud.area_label.text == "Lumen Bazaar", "hud shows Lumen Bazaar in the east district")
+	player.global_position = Vector3(-24.5, 0.1, -10.4)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud.area_label.text == "Starfall Grove", "hud shows Starfall Grove in the west district")
+	var bazaar_label := world.get_node_or_null("LumenBazaar/EntryArch/Label") as Label3D
+	_check(bazaar_label != null and bazaar_label.text == "LUMEN BAZAAR", "bazaar entry arch names the district")
+	var grove_label := world.get_node_or_null("StarfallGrove/EntryArch/Label") as Label3D
+	_check(grove_label != null and grove_label.text == "STARFALL GROVE", "grove entry arch names the district")
+	player.global_position = Vector3(0, 0.1, 3.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud.area_label.text == "Arrival Plaza", "hud returns to Arrival Plaza outside the districts")
 
 	# Quality governor switches reversible settings.
 	quality.set_level(2)
@@ -1225,6 +1241,16 @@ func _test_world_solids(player: Node3D, world: Node3D) -> void:
 	hit = await _probe_push(player, Vector3(3.4, 0.1, 7.45), Vector2(0, -1))
 	_check(hit.z > 5.72 and hit.z < 6.1, "resident blocks the player")
 
+	# New district models block movement where they stand.
+	hit = await _probe_push(player, Vector3(24.5, 0.1, -10.3), Vector2(0, -1))
+	_check(hit.z > -12.0 and hit.z < -10.8, "bazaar fountain blocks the player")
+	hit = await _probe_push(player, Vector3(24.5, 0.1, -19.0), Vector2(0, -1))
+	_check(hit.z > -20.9 and hit.z < -19.7, "bazaar stall blocks the player")
+	hit = await _probe_push(player, Vector3(-24.5, 0.1, -10.8), Vector2(0, -1))
+	_check(hit.z > -13.1 and hit.z < -11.7, "armillary blocks the player")
+	for path in ["LumenBazaar/Fountain", "LumenBazaar/Stalls", "StarfallGrove/Bridge", "StarfallGrove/StarTrees", "StarfallGrove/ObservatoryPlatform"]:
+		_check(world.get_node_or_null(path) != null, "new district model exists: " + path)
+
 	# Only the intended play objects are interactable.
 	var expected := ["DawnHouseDoor", "DuskHouseDoor", "Gate", "PylonDawn", "PylonDusk", "PylonNoon", "ResidentAri", "ResidentNia", "TailorKiosk"]
 	expected.sort()
@@ -1233,7 +1259,7 @@ func _test_world_solids(player: Node3D, world: Node3D) -> void:
 		found.append(str(node.name))
 	found.sort()
 	_check(found == expected, "only the nine play objects are interactable")
-	for path in ["Beacon", "ColumnBases", "LanternPosts", "Spire0", "GlassGardens/GlassTree"]:
+	for path in ["Beacon", "ColumnBases", "LanternPosts", "Spire0", "GlassGardens/GlassTree", "LumenBazaar/Fountain", "StarfallGrove/Bridge", "LumenBazaar/Stalls", "StarfallGrove/StarTrees"]:
 		var node := world.get_node_or_null(path)
 		_check(node != null and not node.is_in_group("interactable") and not node.has_method("interact"), "noninteractive part cannot be used: " + path)
 	player.global_position = Vector3(0, 0.1, 3.0)

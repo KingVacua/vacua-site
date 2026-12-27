@@ -19,8 +19,8 @@ var _bench_frames_ms: Array = []
 
 
 func _ready() -> void:
-	if GameState.state != null and GameState.state.area_id() == WorldState.AREA_GARDENS:
-		_area_name = "Glass Gardens"
+	if player != null:
+		_area_name = _area_name_at(player.global_position)
 	if quality != null and world != null and quality.has_method("setup"):
 		quality.setup(world)
 	if hud != null and player != null:
@@ -96,13 +96,21 @@ func _process(delta: float) -> void:
 		_run_benchmark(delta)
 		return
 	if player != null and hud != null:
-		var next_area := "Arrival Plaza"
-		if player.global_position.z < -13.0 and GameState.state.is_area_unlocked(WorldState.AREA_GARDENS):
-			next_area = "Glass Gardens"
+		var next_area := _area_name_at(player.global_position)
 		if next_area != _area_name:
 			_area_name = next_area
 			hud.set_area_name(_area_name)
 			GameState.record_character_state(player.global_position, player.yaw, player.elevation)
+
+
+func _area_name_at(position: Vector3) -> String:
+	if position.z < -13.0 and GameState.state.is_area_unlocked(WorldState.AREA_GARDENS):
+		return "Glass Gardens"
+	if position.x > 15.5 and position.z < -2.5:
+		return "Lumen Bazaar"
+	if position.x < -15.5 and position.z < -2.5:
+		return "Starfall Grove"
+	return "Arrival Plaza"
 
 
 func _parse_benchmark_args() -> void:

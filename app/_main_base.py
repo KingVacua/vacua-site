@@ -73,8 +73,12 @@ SECRET_QUERY_NAMES = frozenset(
 )
 MAX_REQUEST_TARGET_BYTES = 16384
 MAX_QUERY_PARAMETERS = 64
+MAX_REQUEST_HEADERS = 80
+MAX_REQUEST_HEADER_BYTES = 32768
 LONG_REQUEST_LINE = "Request is too long."
 MANY_REQUEST_PARAMS_LINE = "Bad request."
+MANY_REQUEST_HEADERS_LINE = "Too many request headers."
+LARGE_REQUEST_HEADERS_LINE = "Request headers are too large."
 SUBMIT_NONCE_SECONDS = 60
 _SUBMIT_NONCE_LOCK = threading.Lock()
 _SUBMIT_NONCES: dict[str, float] = {}
@@ -383,6 +387,21 @@ class RequestGuardMiddleware:
             query.count(b"&") + query.count(b";") + 1 > MAX_QUERY_PARAMETERS
         ):
             await self._plain(scope, receive, send, MANY_REQUEST_PARAMS_LINE, 400)
+            return
+        raw_headers = scope.get("headers", []) or []
+        if not isinstance(raw_headers, (list, tuple)):
+            raw_headers = []
+        if len(raw_headers) > MAX_REQUEST_HEADERS:
+            await self._plain(scope, receive, send, MANY_REQUEST_HEADERS_LINE, 400)
+            return
+        header_bytes = 0
+        for key, value in raw_headers:
+            if isinstance(key, (bytes, bytearray)):
+                header_bytes += len(key)
+            if isinstance(value, (bytes, bytearray)):
+                header_bytes += len(value)
+        if header_bytes > MAX_REQUEST_HEADER_BYTES:
+            await self._plain(scope, receive, send, LARGE_REQUEST_HEADERS_LINE, 431)
             return
         await self.app(scope, receive, send)
 

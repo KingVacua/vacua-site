@@ -270,8 +270,9 @@ same-origin check guarded only owner actions and trusted the first header
 value; public forms now check every raw `Origin` and `Referer` value before
 rate-limit work or parsing. Duplicate form keys and invalid UTF-8 bytes were
 parsed into stored values; both public forms and owner actions now refuse them
-before saving. Very long request targets and many query keys had no app cap;
-a guard before routing now refuses them before route work. The canon panel
+before saving. Very long request targets, many query keys, too many headers
+or too many header bytes had no app cap; a guard before routing now refuses
+them before route work. The canon panel
 followed symlinks and the leave cookie missed trusted-proxy https; both are
 fixed. Access log scrubbing missed secret query names, database URLs and repo
 names; it now redacts all of them. Keep one break test for each rule in
