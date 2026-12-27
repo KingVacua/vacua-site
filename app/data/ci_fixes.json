@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "81044200b924b456562d691962ecc59fb2db692ade8d3186121220fd86355240",
+  "source_sha256": "3a1e1e8a213629b197c1e0ae221411bbfa2903c418c4208de7619cd4f5435732",
   "families": [
     {
       "key": "checkout",
@@ -1215,6 +1215,226 @@
       "symptom": "after a change landed the pytest exit-5 skip into the hook on the repository main, the workflow checker run went red on step 38 \"Check every repository\" because 16 repositories still carried the old.",
       "cause": "the shared hook changed (a check added the pytest exit-5 skip) but the shared copy in 16 repositories was not updated in the same change: another repository, another repository, another repository, another repository, the.",
       "fix": "whenever the hook changes on shared main, sync the shared copy to every repository that ships it and rerun the file (or the workflow checker step 38) before declaring the change done; a repository whose hook differs from shared."
+    },
+    {
+      "number": 123,
+      "id": "K-123",
+      "anchor": "k-123",
+      "family": "permissions",
+      "title": "GitHub Actions: Site a change failed the permission allowlist test on two new daily workflows",
+      "symptom": "site a change failed the site's Unit tests job and the before-push check job on the file file::test other workflows have no write permissions with AssertionError ('the file', 'issues', 'write').",
+      "cause": "the two new daily workflows needed write scopes, and the site's permission test allows write scopes only through explicit named maps per workflow.",
+      "fix": "when adding a workflow that needs a write scope, add its exact job permissions to the named map in the same change and run the permission test, then the full site tests and the before-push check, before landing; never loosen the."
+    },
+    {
+      "number": 124,
+      "id": "K-124",
+      "anchor": "k-124",
+      "family": "deploy",
+      "title": "GitHub Actions: Another repository commit step ran git commit without identity set in that step",
+      "symptom": "a check (an earlier cause) flagged the repository: \"runs git commit/rebase without full git identity\" on the Compare and update the copy step, which ran git commit while the identity was set only in.",
+      "cause": "the workflow set git config user.name and git config user.email in an earlier step (\"Prepare the sync branch\") but ran git commit in a later step (\"Compare and update the copy\").",
+      "fix": "if a step runs git commit, git rebase or git pull --rebase, set the identity in that same step (via git config user.name and git config user.email before the command, or the four a protected setting, a protected setting, a."
+    },
+    {
+      "number": 125,
+      "id": "K-125",
+      "anchor": "k-125",
+      "family": "checkout",
+      "title": "GitHub Actions: GitHub installation rate limit failed jobs that were fine",
+      "symptom": "a change checks failed with HTTP 403 service rate limit exceeded for installation while the change was correct.",
+      "cause": "the GitHub App installation that runs the workflow and its service calls hit the GitHub service installation rate limit.",
+      "fix": "when a job fails with an installation rate limit (HTTP 403 service rate limit exceeded for installation, or a secondary rate limit), retry the failed job; never \"fix\" it by changing code, weakening a check, or changing secrets or."
+    },
+    {
+      "number": 126,
+      "id": "K-126",
+      "anchor": "k-126",
+      "family": "checkout",
+      "title": "GitHub Actions: Unpinned pip requirement can change between runs",
+      "symptom": "a job installs a package from a version range and later installs a different release, so the same commit can pass one day and fail the next with no repository change.",
+      "cause": "a workflow ran pip install with a requirement that had no == pin, so pip chose the newest release that fit the range or no range.",
+      "fix": "pin every pip requirement in a workflow pip install command with ==, for example a protected setting, and run the file after a requirement change."
+    },
+    {
+      "number": 127,
+      "id": "K-127",
+      "anchor": "k-127",
+      "family": "checkout",
+      "title": "GitHub Actions: Workflow script is not executable in git",
+      "symptom": "a workflow step that runs the script or the script fails with Permission denied or cannot execute even though the script exists on disk.",
+      "cause": "a shell script that a workflow runs was committed with mode 100644 instead of 100755.",
+      "fix": "make every shell script that a workflow runs mode 100755 in git (a protected setting and commit it), and run the file after adding a script."
+    },
+    {
+      "number": 128,
+      "id": "K-128",
+      "anchor": "k-128",
+      "family": "checkout",
+      "title": "GitHub Actions: Later step reads a step that can be skipped",
+      "symptom": "a later step runs after an earlier step with an if: was skipped or failed, reads steps.<id>.outputs or steps.<id>.outcome, gets an empty value and fails with a missing artifact or a wrong branch.",
+      "cause": "a later step used the result of an earlier step that had an if: guard, and the later step had no guard of its own.",
+      "fix": "when a later step reads a step that has an if:, give the later step a guard such as if: always && steps.<id>.outcome == 'success' or fail plainly when the result is empty; never rely on step order alone."
+    },
+    {
+      "number": 129,
+      "id": "K-129",
+      "anchor": "k-129",
+      "family": "pytest",
+      "title": "GitHub Actions: Test job runs where its package is not importable",
+      "symptom": "a test job fails at import time with ModuleNotFoundError or ImportError, or runs zero tests because the package under test is not on the import path from the job's working directory.",
+      "cause": "a test job ran tests from a directory where the package could not be imported, or without installing the package or setting the working directory that the tests need.",
+      "fix": "run a test job from the directory where its package is importable, or install the package first, and run the file after changing a test job."
+    },
+    {
+      "number": 130,
+      "id": "K-130",
+      "anchor": "k-130",
+      "family": "pytest",
+      "title": "GitHub Actions: Paths filter does not include the tests it gates",
+      "symptom": "a change to tested code starts the workflow, or a change to the tests starts nothing, so the test job is skipped while the files it covers change.",
+      "cause": "a workflow paths: filter listed the source paths but not the test files that the workflow runs.",
+      "fix": "include the test files a workflow runs in every push and a protected setting paths: filter that gates it, or remove the filter; run the file after editing paths:."
+    },
+    {
+      "number": 131,
+      "id": "K-131",
+      "anchor": "k-131",
+      "family": "permissions",
+      "title": "GitHub Actions: Empty token passes a guarded step",
+      "symptom": "a step that needs a token runs with an empty secret, makes an unauthenticated or empty-token call, and either reports a misleading error or passes as if the work was done.",
+      "cause": "a step that reads a secret had no empty-value failure: the check exited 0 on an empty token or the step set continue-on-error: true while it needed the secret.",
+      "fix": "when a step needs a token, fail with a non-zero exit when the token is empty, do not set continue-on-error: true on that step, name the missing secret in the message, and run the file after changing a token step."
+    },
+    {
+      "number": 132,
+      "id": "K-132",
+      "anchor": "k-132",
+      "family": "permissions",
+      "title": "GitHub Actions: Workflow has no permissions block",
+      "symptom": "a workflow runs with the repository default token scope instead of the narrow read scope it needs, so a compromised step or a changed repository setting can give the job write access it never asked.",
+      "cause": "the workflow had no top-level permissions: block and one or more jobs had no job-level block, so those jobs inherited the repository default token permissions.",
+      "fix": "give every workflow an explicit permissions: block at the top or on every job, starting from permissions: {contents: read} and adding only the scopes a job needs; run the file after changing permissions."
+    },
+    {
+      "number": 133,
+      "id": "K-133",
+      "anchor": "k-133",
+      "family": "checkout",
+      "title": "GitHub Actions: Job has no timeout-minutes",
+      "symptom": "a hung step can hold a runner for hours because the job has no shorter time limit than GitHub's default.",
+      "cause": "housekeeping rule with no recorded live failure.",
+      "fix": "set timeout-minutes on every job, except a job that calls a reusable workflow with uses: at job level (set the timeout in the called workflow instead), and run the file after changing a job."
+    },
+    {
+      "number": 134,
+      "id": "K-134",
+      "anchor": "k-134",
+      "family": "permissions",
+      "title": "GitHub Actions: Checkout keeps the token in a job that does not push",
+      "symptom": "a read-only job leaves the checkout token in the file, where a later step in the same job can read and use it to write.",
+      "cause": "a checkout step in a job that never runs git push did not set with: persist-credentials: false, so the action stored the token in the local git config.",
+      "fix": "in every job that never pushes, give each checkout step with: persist-credentials: false; run the file after changing a checkout step."
+    },
+    {
+      "number": 135,
+      "id": "K-135",
+      "anchor": "k-135",
+      "family": "permissions",
+      "title": "GitHub Actions: Secret on the command line or echoed in a step",
+      "symptom": "a secret value appears in the workflow command line or in the step log, so it can leak to logs or to any process that can read the process list.",
+      "cause": "a step put event text directly into its run: command text or passed a secret through a command-line option, or printed it with echo.",
+      "fix": "put each secret in an environment: key and read it as $NAME in the step, never put event text directly in run: text or a command-line flag, and never echo it; run the file after changing a secret step."
+    },
+    {
+      "number": 136,
+      "id": "K-136",
+      "anchor": "k-136",
+      "family": "permissions",
+      "title": "GitHub Actions: Secret guard does not name the missing secret",
+      "symptom": "a step stops because a secret is missing, but its failure text does not say which secret is missing, so the maintainer has to read the workflow to find out.",
+      "cause": "a step guarded on a secret failed without naming that secret in its failure message.",
+      "fix": "when a step checks that a secret is present, print the secret name in the failure message and exit non-zero; run the file after changing the guard."
+    },
+    {
+      "number": 137,
+      "id": "K-137",
+      "anchor": "k-137",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Two scheduled workflows start on the same minute",
+      "symptom": "two scheduled workflows in one repository start at the same minute, so their jobs compete for runners and make the schedule report harder to read.",
+      "cause": "housekeeping rule with no recorded live failure.",
+      "fix": "give each scheduled workflow in a repository its own start minute, check the ecosystem schedule map with the helper script before adding a schedule, and run the file."
+    },
+    {
+      "number": 138,
+      "id": "K-138",
+      "anchor": "k-138",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled repository has no keepalive",
+      "symptom": "GitHub switches off a scheduled workflow after 60 days without repository activity, so the schedule stops running with no error.",
+      "cause": "a repository used a schedule: trigger but had no the notes file, no scheduled job that commits, and no step or workflow text that writes a keepalive file.",
+      "fix": "in a repository that depends on a schedule, keep a monthly job that appends to the notes or let a scheduled job commit, and run the file after changing schedules."
+    },
+    {
+      "number": 139,
+      "id": "K-139",
+      "anchor": "k-139",
+      "family": "checkout",
+      "title": "GitHub Actions: Pinned action SHA has no release comment",
+      "symptom": "an action is pinned to a full commit SHA, but a reader cannot tell which release that SHA belongs to.",
+      "cause": "housekeeping rule with no recorded live failure.",
+      "fix": "write # v<version> after every action pin that uses a 40-character SHA, for example the file, and run the file after updating a pin."
+    },
+    {
+      "number": 140,
+      "id": "K-140",
+      "anchor": "k-140",
+      "family": "pytest",
+      "title": "GitHub Actions: Test class or function is not collected by the runner",
+      "symptom": "a test class or test function exists in the repository, runs nowhere, prints no error, and the suite stays green without running it.",
+      "cause": "a class that holds test methods did not start with Test and did not subclass unittest.TestCase, or a test function sat in a file whose name is not the helper script or the helper script.",
+      "fix": "give every test class a name that starts with Test or subclass unittest.TestCase, put every test function in a the helper script or the helper script file, and run the file after adding tests."
+    },
+    {
+      "number": 141,
+      "id": "K-141",
+      "anchor": "k-141",
+      "family": "caching",
+      "title": "GitHub Actions: Root the file action pins drift from the shared workflows",
+      "symptom": "the root the job file template still points at an old action commit after Dependabot updates the actions in the job file, so a workflow copied from the template uses a stale pin or a pin that no.",
+      "cause": "the root the job file is a copy-and-go template.",
+      "fix": "after every action update, update the root the job file pin to the same full 40-character SHA as the shared workflow and run the file; the check check runs in the workflow checker and fails the run when it cannot run."
+    },
+    {
+      "number": 142,
+      "id": "K-142",
+      "anchor": "k-142",
+      "family": "checkout",
+      "title": "GitHub Actions: Privileged writer workflow could run outside its maintainer-only dispatch gate",
+      "symptom": "a the project workflow that writes with an environment secret, a branch write or a GitHub service update to main can run on a push, proposed change or schedule instead of only by hand, or sits in a.",
+      "cause": "a privileged writer path was not limited to a protected setting, or its registry tier or review note did not match the write it performs.",
+      "fix": "run every privileged write job only on a protected setting, use the maintainer-only tier, write a plain review note naming what it writes and which token or secret it uses, and run the file after changing such a workflow."
+    },
+    {
+      "number": 143,
+      "id": "K-143",
+      "anchor": "k-143",
+      "family": "pytest",
+      "title": "GitHub Actions: One job runs the same command twice",
+      "symptom": "a job repeats the same script with the same arguments, the same test or checker command or the same step command twice, wastes job time and can hit the job timeout or repeat a side effect.",
+      "cause": "one job ran the same build or check command twice.",
+      "fix": "run each script, test command or step command once per job; use different arguments, separate jobs or mutually exclusive if: steps for multi-mode runs, and run the file after editing a job's steps."
+    },
+    {
+      "number": 144,
+      "id": "K-144",
+      "anchor": "k-144",
+      "family": "checkout",
+      "title": "GitHub Actions: Shared-path copy differs from shared or is not in the table",
+      "symptom": "a contract repository holds a copy of a shared file at a path in the settings that differs from the shared copy, or holds an existing copy at a shared path that the table does not list for it, and.",
+      "cause": "a check compares copies only for repositories listed under each shared-file entry.",
+      "fix": "for every path in shared the settings, keep every contract repository's copy byte-identical to shared the repository main (or produced from the shared scheduled check template), list every repository that carries the file in that."
     }
   ]
 }
