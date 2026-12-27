@@ -85,7 +85,7 @@ def test_marked_line_fails():
 def marked_source():
     text = CONTENT_PATH.read_text(encoding="utf-8")
     return text.replace(
-        '        "address": "powellmonty13@gmail.com",',
+        '        "address": "hello@vacuainterval.com",',
         '        "address": "contact@example.com",  # TODO: replace before launch\n',
     )
 
