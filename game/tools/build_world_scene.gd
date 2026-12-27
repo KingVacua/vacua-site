@@ -51,6 +51,8 @@ func _build() -> int:
 	_build_pylons()
 	_build_residents()
 	_build_tailor()
+	_build_bazaar()
+	_build_grove()
 	_build_skyline()
 	_build_motes()
 	_own_children(_root, _root)
@@ -283,6 +285,129 @@ func _add_collision_cylinder(body: StaticBody3D, node_name: String, radius: floa
 	collision.position = pos
 	body.add_child(collision)
 	return collision
+
+
+func _xf(pos: Vector3, rot_deg := Vector3.ZERO) -> Transform3D:
+	var basis := Basis.from_euler(Vector3(deg_to_rad(rot_deg.x), deg_to_rad(rot_deg.y), deg_to_rad(rot_deg.z)))
+	return Transform3D(basis, pos)
+
+
+func _part_box(size: Vector3, pos: Vector3, mat: Material, rot_deg := Vector3.ZERO) -> Array:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat
+	return [mesh, _xf(pos, rot_deg)]
+
+
+func _part_cyl(top_radius: float, bottom_radius: float, height: float, pos: Vector3, mat: Material, segments := 8, rot_deg := Vector3.ZERO) -> Array:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	mesh.radial_segments = segments
+	mesh.rings = 1
+	mesh.material = mat
+	return [mesh, _xf(pos, rot_deg)]
+
+
+func _part_sphere(radius: float, pos: Vector3, mat: Material, radial_segments := 8, rings := 4) -> Array:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = radial_segments
+	mesh.rings = rings
+	mesh.material = mat
+	return [mesh, _xf(pos)]
+
+
+func _part_torus(inner_radius: float, outer_radius: float, pos: Vector3, mat: Material, rings := 16, ring_segments := 5, rot_deg := Vector3.ZERO) -> Array:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner_radius
+	mesh.outer_radius = outer_radius
+	mesh.rings = rings
+	mesh.ring_segments = ring_segments
+	mesh.material = mat
+	return [mesh, _xf(pos, rot_deg)]
+
+
+func _merged_mesh(parts: Array, cache_key := "") -> ArrayMesh:
+	if cache_key != "" and _meshes.has(cache_key):
+		return _meshes[cache_key]
+	var buckets := {}
+	var order: Array = []
+	for part in parts:
+		var primitive: Mesh = part[0]
+		var xform: Transform3D = part[1]
+		var mat: Material = primitive.material
+		var key := mat.get_instance_id()
+		if not buckets.has(key):
+			buckets[key] = {
+				"material": mat,
+				"vertices": PackedVector3Array(),
+				"normals": PackedVector3Array(),
+				"indices": PackedInt32Array(),
+			}
+			order.append(key)
+		var bucket: Dictionary = buckets[key]
+		var vertices: PackedVector3Array = bucket["vertices"]
+		var normals: PackedVector3Array = bucket["normals"]
+		var indices: PackedInt32Array = bucket["indices"]
+		var arrays: Array = primitive.surface_get_arrays(0)
+		var src_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var src_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var src_indices = arrays[Mesh.ARRAY_INDEX]
+		var base := vertices.size()
+		for i in range(src_vertices.size()):
+			vertices.append(xform * src_vertices[i])
+			var normal := Vector3.UP
+			if i < src_normals.size():
+				normal = (xform.basis * src_normals[i]).normalized()
+			normals.append(normal)
+		if src_indices != null and src_indices.size() > 0:
+			for index in src_indices:
+				indices.append(base + int(index))
+		else:
+			for i in range(src_vertices.size()):
+				indices.append(base + i)
+		bucket["vertices"] = vertices
+		bucket["normals"] = normals
+		bucket["indices"] = indices
+	var out := ArrayMesh.new()
+	for key in order:
+		var bucket: Dictionary = buckets[key]
+		var surface: Array = []
+		surface.resize(Mesh.ARRAY_MAX)
+		surface[Mesh.ARRAY_VERTEX] = bucket["vertices"]
+		surface[Mesh.ARRAY_NORMAL] = bucket["normals"]
+		surface[Mesh.ARRAY_INDEX] = bucket["indices"]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+		out.surface_set_material(out.get_surface_count() - 1, bucket["material"])
+	if cache_key != "":
+		_meshes[cache_key] = out
+	return out
+
+
+func _add_label(parent: Node3D, label_text: String, pos: Vector3, font_size := 44, pixel_size := 0.006) -> Label3D:
+	var label := Label3D.new()
+	label.name = "Label"
+	label.text = label_text
+	label.position = pos
+	label.font_size = font_size
+	label.pixel_size = pixel_size
+	label.modulate = Color(1.0, 0.86, 0.56)
+	label.outline_size = 10
+	label.outline_modulate = Color(0.02, 0.02, 0.03, 0.9)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	parent.add_child(label)
+	return label
+
+
+func _face_center_transform(pos: Vector3, center: Vector3, scale := 1.0) -> Transform3D:
+	var direction := center - pos
+	direction.y = 0.0
+	var angle := atan2(direction.x, direction.z)
+	var basis := Basis(Vector3.UP, angle).scaled(Vector3.ONE * scale)
+	return Transform3D(basis, pos)
 
 
 func _build_ground() -> void:
@@ -770,6 +895,281 @@ func _build_tailor() -> void:
 	_light_count += 1
 
 	_add_collision_cylinder(_terrain, "", 0.8, 2.6, Vector3(4.6, 1.3, -21.4))
+
+
+func _stall_mesh() -> ArrayMesh:
+	var wood := _door_wood()
+	var warm := _mat("wood_warm", Color(0.36, 0.23, 0.13), 0.1, 0.78)
+	var fabric := _mat("fabric_red", Color(0.58, 0.17, 0.13), 0.0, 0.9)
+	var cream := _mat("fabric_cream", Color(0.82, 0.7, 0.48), 0.0, 0.88)
+	var parts: Array = []
+	for x in [-1.45, 1.45]:
+		for z in [-0.72, 0.72]:
+			parts.append(_part_box(Vector3(0.16, 2.2, 0.16), Vector3(x, 1.1, z), wood))
+	parts.append(_part_box(Vector3(3.1, 0.92, 0.78), Vector3(0, 0.46, 0.42), warm))
+	parts.append(_part_box(Vector3(3.25, 0.12, 0.95), Vector3(0, 0.98, 0.42), cream))
+	parts.append(_part_box(Vector3(3.05, 1.95, 0.12), Vector3(0, 1.18, -0.78), fabric))
+	parts.append(_part_box(Vector3(3.55, 0.18, 2.0), Vector3(0, 2.38, 0), fabric))
+	parts.append(_part_box(Vector3(3.55, 0.34, 0.08), Vector3(0, 2.13, 1.0), cream))
+	parts.append(_part_box(Vector3(3.6, 0.16, 0.09), Vector3(0, 2.54, 1.0), cream))
+	var goods := [_teal_glow(), _gold_glow(), fabric]
+	for index in range(3):
+		var gx := -0.9 + float(index) * 0.9
+		parts.append(_part_box(Vector3(0.42, 0.26, 0.34), Vector3(gx, 1.17, 0.42), goods[index]))
+	parts.append(_part_sphere(0.16, Vector3(0, 2.05, 0.95), _gold_glow(), 8, 4))
+	return _merged_mesh(parts, "stall_model")
+
+
+func _arch_mesh() -> ArrayMesh:
+	var parts: Array = []
+	for x in [-1.68, 1.68]:
+		parts.append(_part_box(Vector3(0.62, 0.24, 0.62), Vector3(x, 0.12, 0), _stone_mid()))
+		parts.append(_part_cyl(0.2, 0.27, 3.1, Vector3(x, 1.72, 0), _stone_light(), 8))
+		parts.append(_part_box(Vector3(0.56, 0.2, 0.56), Vector3(x, 3.35, 0), _gold()))
+	parts.append(_part_box(Vector3(4.1, 0.5, 0.5), Vector3(0, 3.68, 0), _stone_mid()))
+	parts.append(_part_box(Vector3(4.36, 0.14, 0.68), Vector3(0, 4.0, 0), _gold()))
+	parts.append(_part_sphere(0.16, Vector3(0, 3.68, 0.34), _gold_glow(), 8, 4))
+	return _merged_mesh(parts, "district_arch_model")
+
+
+func _district_lantern_mesh() -> ArrayMesh:
+	var parts: Array = [
+		_part_cyl(0.32, 0.38, 0.16, Vector3(0, 0.08, 0), _stone_mid(), 8),
+		_part_box(Vector3(0.13, 2.25, 0.13), Vector3(0, 1.25, 0), _gold()),
+		_part_box(Vector3(0.34, 0.1, 0.34), Vector3(0, 2.4, 0), _gold()),
+		_part_sphere(0.19, Vector3(0, 2.58, 0), _gold_glow(), 8, 4),
+	]
+	return _merged_mesh(parts, "district_lantern_model")
+
+
+func _bench_mesh() -> ArrayMesh:
+	var parts: Array = [
+		_part_box(Vector3(0.6, 0.14, 1.85), Vector3(0, 0.55, 0), _stone_light()),
+		_part_box(Vector3(0.14, 0.68, 1.85), Vector3(-0.32, 0.95, 0), _stone_light()),
+		_part_box(Vector3(0.5, 0.48, 0.16), Vector3(0, 0.24, 0.7), _stone_dark()),
+		_part_box(Vector3(0.5, 0.48, 0.16), Vector3(0, 0.24, -0.7), _stone_dark()),
+	]
+	return _merged_mesh(parts, "district_bench_model")
+
+
+func _crate_mesh() -> ArrayMesh:
+	var warm := _mat("wood_warm", Color(0.36, 0.23, 0.13), 0.1, 0.78)
+	var parts: Array = [
+		_part_box(Vector3(0.72, 0.72, 0.72), Vector3(0, 0.36, 0), warm),
+		_part_box(Vector3(0.78, 0.1, 0.78), Vector3(0, 0.66, 0), _gold()),
+		_part_box(Vector3(0.78, 0.1, 0.78), Vector3(0, 0.14, 0), _gold()),
+		_part_box(Vector3(0.42, 0.42, 0.42), Vector3(0.16, 0.9, 0.1), _mat("fabric_red", Color(0.58, 0.17, 0.13), 0.0, 0.9), Vector3(0, 18, 0)),
+	]
+	return _merged_mesh(parts, "district_crate_model")
+
+
+func _fountain_mesh() -> ArrayMesh:
+	var stone := _stone_light()
+	var water := _mat("fountain_water", Color(0.08, 0.3, 0.38, 0.85), 0.35, 0.12, Color(0.06, 0.3, 0.4), 0.5, true)
+	var parts: Array = [
+		_part_cyl(2.05, 2.15, 0.24, Vector3(0, 0.12, 0), _stone_mid(), 20),
+		_part_torus(1.72, 2.05, Vector3(0, 0.36, 0), stone, 20, 5),
+		_part_cyl(1.62, 1.62, 0.05, Vector3(0, 0.34, 0), water, 20),
+		_part_cyl(0.52, 0.72, 1.25, Vector3(0, 0.95, 0), stone, 12),
+		_part_torus(0.66, 0.94, Vector3(0, 1.58, 0), _gold(), 16, 5),
+		_part_sphere(0.42, Vector3(0, 2.05, 0), _gold_glow(), 12, 6),
+		_part_cyl(0.04, 0.08, 0.75, Vector3(0, 2.62, 0), _gold_glow(), 6),
+	]
+	return _merged_mesh(parts, "bazaar_fountain_model")
+
+
+func _grove_tree_mesh() -> ArrayMesh:
+	var leaf := _mat("grove_leaf", Color(0.06, 0.28, 0.25), 0.1, 0.82)
+	var star := _mat("star_violet", Color(0.58, 0.46, 0.92), 0.2, 0.3, Color(0.48, 0.34, 0.92), 1.8)
+	var parts: Array = [
+		_part_cyl(0.19, 0.34, 2.2, Vector3(0, 1.1, 0), _stone_light(), 6),
+		_part_cyl(0.0, 1.35, 2.35, Vector3(0, 3.05, 0), leaf, 6),
+		_part_cyl(0.0, 0.86, 1.9, Vector3(0, 4.35, 0), _teal_glow(), 6),
+		_part_cyl(0.0, 0.14, 0.78, Vector3(0.52, 2.55, 0.14), star, 5, Vector3(0, 0, -46)),
+		_part_cyl(0.0, 0.12, 0.66, Vector3(-0.46, 3.25, -0.2), star, 5, Vector3(0, 0, 42)),
+	]
+	return _merged_mesh(parts, "grove_tree_model")
+
+
+func _grove_pillar_mesh() -> ArrayMesh:
+	var parts: Array = [
+		_part_cyl(0.42, 0.52, 0.34, Vector3(0, 0.17, 0), _stone_mid(), 8),
+		_part_box(Vector3(0.28, 1.15, 0.28), Vector3(0, 0.9, 0), _stone_light()),
+		_part_box(Vector3(0.46, 0.12, 0.46), Vector3(0, 1.53, 0), _gold()),
+		_part_sphere(0.14, Vector3(0, 1.74, 0), _teal_glow(), 8, 4),
+	]
+	return _merged_mesh(parts, "grove_pillar_model")
+
+
+func _pond_mesh() -> ArrayMesh:
+	var water := _mat("pond_water", Color(0.05, 0.24, 0.32, 0.84), 0.35, 0.1, Color(0.05, 0.3, 0.4), 0.45, true)
+	var parts: Array = [
+		_part_cyl(3.1, 3.1, 0.05, Vector3(0, 0.025, 0), water, 28),
+		_part_torus(3.1, 3.42, Vector3(0, 0.055, 0), _stone_light(), 28, 5),
+		_part_sphere(0.34, Vector3(-2.3, 0.18, 1.1), _stone_mid(), 6, 3),
+		_part_sphere(0.26, Vector3(2.35, 0.14, -1.0), _stone_light(), 6, 3),
+		_part_sphere(0.16, Vector3(1.5, 0.16, 1.35), _teal_glow(), 6, 3),
+	]
+	return _merged_mesh(parts, "grove_pond_model")
+
+
+func _bridge_mesh() -> ArrayMesh:
+	var warm := _mat("wood_warm", Color(0.36, 0.23, 0.13), 0.1, 0.78)
+	var parts: Array = [
+		_part_box(Vector3(1.15, 0.14, 1.5), Vector3(0, 0.4, 0), warm),
+		_part_box(Vector3(1.2, 0.14, 1.5), Vector3(-1.12, 0.33, 0), warm, Vector3(0, 0, -13)),
+		_part_box(Vector3(1.2, 0.14, 1.5), Vector3(1.12, 0.33, 0), warm, Vector3(0, 0, 13)),
+	]
+	for sx in [-1.32, 1.32]:
+		for sz in [-0.7, 0.7]:
+			parts.append(_part_box(Vector3(0.13, 0.95, 0.13), Vector3(sx, 0.52, sz), _stone_light()))
+	for sz in [-0.72, 0.72]:
+		parts.append(_part_box(Vector3(2.95, 0.09, 0.09), Vector3(0, 0.98, sz), _gold()))
+	return _merged_mesh(parts, "grove_bridge_model")
+
+
+func _platform_mesh() -> ArrayMesh:
+	var parts: Array = [
+		_part_cyl(3.5, 3.5, 0.18, Vector3(0, 0.09, 0), _stone_mid(), 24),
+		_part_torus(3.15, 3.42, Vector3(0, 0.19, 0), _teal_glow(), 24, 5),
+		_part_torus(1.15, 1.32, Vector3(0, 0.19, 0), _gold(), 18, 5),
+	]
+	return _merged_mesh(parts, "grove_platform_model")
+
+
+func _armillary_mesh() -> ArrayMesh:
+	var star := _mat("star_violet", Color(0.58, 0.46, 0.92), 0.2, 0.3, Color(0.48, 0.34, 0.92), 1.8)
+	var parts: Array = [
+		_part_cyl(0.95, 1.08, 0.24, Vector3(0, 0.12, 0), _stone_mid(), 12),
+		_part_cyl(0.45, 0.58, 1.05, Vector3(0, 0.76, 0), _stone_light(), 10),
+		_part_torus(0.78, 0.92, Vector3(0, 1.62, 0), _gold_glow(), 20, 5, Vector3(0, 0, 0)),
+		_part_torus(0.78, 0.92, Vector3(0, 1.62, 0), _gold_glow(), 20, 5, Vector3(90, 0, 0)),
+		_part_torus(0.78, 0.92, Vector3(0, 1.62, 0), _gold_glow(), 20, 5, Vector3(0, 0, 90)),
+		_part_sphere(0.27, Vector3(0, 1.62, 0), star, 10, 5),
+		_part_cyl(0.0, 0.12, 0.58, Vector3(0, 2.25, 0), _gold(), 6),
+	]
+	return _merged_mesh(parts, "grove_armillary_model")
+
+
+func _build_bazaar() -> void:
+	var center := Vector3(24.5, 0.0, -14.0)
+	var bazaar := Node3D.new()
+	bazaar.name = "LumenBazaar"
+	_root.add_child(bazaar)
+	var paving := _mat("bazaar_paving", Color(0.09, 0.075, 0.065), 0.12, 0.82)
+	_cylinder(bazaar, "BazaarPaving", 10.4, 10.4, 0.07, Vector3(center.x, -0.015, center.z), paving, 36, Vector3.ZERO, "bazaar_paving", false)
+	_torus(bazaar, "BazaarRing", 9.55, 9.78, Vector3(center.x, 0.028, center.z), _gold(), 36, 5, Vector3.ZERO, "bazaar_ring", false)
+	_box(bazaar, "BazaarPath", Vector3(6.8, 0.03, 2.2), Vector3(13.4, 0.015, -8.5), _stone_light(), Vector3.ZERO, "bazaar_path", false)
+
+	var stall_positions := [
+		Vector3(19.0, 0.0, -18.6),
+		Vector3(24.5, 0.0, -21.6),
+		Vector3(30.2, 0.0, -18.2),
+		Vector3(29.6, 0.0, -7.6),
+	]
+	var stall_transforms: Array = []
+	for position in stall_positions:
+		var transform := _face_center_transform(position, center)
+		stall_transforms.append(transform)
+		var angle := rad_to_deg(transform.basis.get_euler().y)
+		_add_collision_box(_terrain, "", Vector3(3.45, 2.5, 1.9), position + Vector3(0, 1.25, 0), angle)
+	_multimesh(bazaar, "Stalls", _stall_mesh(), stall_transforms, true)
+
+	_add_mi(bazaar, "Fountain", _fountain_mesh(), center, Vector3.ZERO, true)
+	_add_collision_cylinder(_terrain, "", 2.15, 1.35, Vector3(center.x, 0.68, center.z))
+
+	var bench_specs := [
+		[Vector3(22.0, 0.0, -6.2), -40.0],
+		[Vector3(29.2, 0.0, -9.8), 62.0],
+		[Vector3(27.8, 0.0, -20.6), 132.0],
+	]
+	var bench_mesh := _bench_mesh()
+	for index in range(bench_specs.size()):
+		var position: Vector3 = bench_specs[index][0]
+		var angle: float = float(bench_specs[index][1])
+		_add_mi(bazaar, "Bench%d" % index, bench_mesh, position, Vector3(0, angle, 0), true)
+		_add_collision_box(_terrain, "", Vector3(0.8, 1.0, 1.9), position + Vector3(0, 0.5, 0), angle)
+	var crate_mesh := _crate_mesh()
+	for spec in [[Vector3(17.8, 0.0, -21.5), 18.0], [Vector3(31.3, 0.0, -20.6), -22.0]]:
+		_add_mi(bazaar, "Crate", crate_mesh, spec[0], Vector3(0, float(spec[1]), 0), true)
+		_add_collision_box(_terrain, "", Vector3(0.85, 1.2, 0.85), spec[0] + Vector3(0, 0.6, 0), float(spec[1]))
+
+	var arch := _add_mi(bazaar, "EntryArch", _arch_mesh(), Vector3(16.8, 0, -8.5), Vector3(0, 90, 0), true)
+	_add_label(arch, "LUMEN BAZAAR", Vector3(0, 4.62, 0), 44, 0.006)
+	for side in [-1.0, 1.0]:
+		_add_collision_cylinder(_terrain, "", 0.32, 3.4, Vector3(16.8, 1.7, -8.5 + side * 1.68))
+
+
+func _build_grove() -> void:
+	var center := Vector3(-24.5, 0.0, -14.0)
+	var grove := Node3D.new()
+	grove.name = "StarfallGrove"
+	_root.add_child(grove)
+	var floor_mat := _mat("grove_floor", Color(0.03, 0.07, 0.065), 0.08, 0.9)
+	_cylinder(grove, "GroveFloor", 10.6, 10.6, 0.07, Vector3(center.x, -0.015, center.z), floor_mat, 36, Vector3.ZERO, "grove_floor", false)
+	_torus(grove, "GroveRing", 9.75, 9.98, Vector3(center.x, 0.028, center.z), _teal_glow(), 36, 5, Vector3.ZERO, "grove_ring", false)
+	_box(grove, "GrovePath", Vector3(6.6, 0.03, 2.0), Vector3(-13.5, 0.015, -8.5), _stone_light(), Vector3.ZERO, "grove_path", false)
+
+	var pond_center := Vector3(-28.8, 0.0, -8.2)
+	_add_mi(grove, "Pond", _pond_mesh(), pond_center, Vector3.ZERO, false)
+	_add_mi(grove, "Bridge", _bridge_mesh(), pond_center + Vector3(0, 0, 0.2), Vector3.ZERO, true)
+
+	_add_mi(grove, "ObservatoryPlatform", _platform_mesh(), center, Vector3.ZERO, true)
+	_add_mi(grove, "Armillary", _armillary_mesh(), center + Vector3(0, 0.18, 0), Vector3.ZERO, true)
+	_add_collision_cylinder(_terrain, "", 1.25, 2.8, Vector3(center.x, 1.55, center.z))
+
+	var tree_positions := [
+		Vector3(-19.2, 0.0, -20.2),
+		Vector3(-21.2, 0.0, -6.0),
+		Vector3(-28.8, 0.0, -19.6),
+		Vector3(-32.2, 0.0, -12.0),
+		Vector3(-17.6, 0.0, -13.6),
+		Vector3(-24.5, 0.0, -24.0),
+		Vector3(-30.5, 0.0, -16.2),
+	]
+	var scales := [1.0, 0.9, 1.16, 0.95, 1.06, 0.88, 1.02]
+	var tree_transforms: Array = []
+	for index in range(tree_positions.size()):
+		var position: Vector3 = tree_positions[index]
+		var basis := Basis(Vector3.UP, deg_to_rad(float(index) * 137.0 + 25.0)).scaled(Vector3.ONE * float(scales[index]))
+		tree_transforms.append(Transform3D(basis, position))
+		_add_collision_cylinder(_terrain, "", 0.42, 2.4, position + Vector3(0, 1.2, 0))
+	_multimesh(grove, "StarTrees", _grove_tree_mesh(), tree_transforms, true)
+
+	var pillar_positions := [
+		Vector3(-20.3, 0.0, -10.5),
+		Vector3(-28.7, 0.0, -10.5),
+		Vector3(-20.3, 0.0, -17.5),
+		Vector3(-28.7, 0.0, -17.5),
+	]
+	var pillar_transforms: Array = []
+	for position in pillar_positions:
+		pillar_transforms.append(Transform3D(Basis.IDENTITY, position))
+		_add_collision_cylinder(_terrain, "", 0.38, 1.8, position + Vector3(0, 0.9, 0))
+	_multimesh(grove, "StonePillars", _grove_pillar_mesh(), pillar_transforms, true)
+
+	var arch := _add_mi(grove, "EntryArch", _arch_mesh(), Vector3(-16.8, 0, -8.5), Vector3(0, 90, 0), true)
+	_add_label(arch, "STARFALL GROVE", Vector3(0, 4.62, 0), 44, 0.006)
+	for side in [-1.0, 1.0]:
+		_add_collision_cylinder(_terrain, "", 0.32, 3.4, Vector3(-16.8, 1.7, -8.5 + side * 1.68))
+
+	var lantern_positions := [
+		Vector3(18.0, 0.0, -13.4),
+		Vector3(17.2, 0.0, -20.6),
+		Vector3(27.4, 0.0, -24.0),
+		Vector3(32.6, 0.0, -14.0),
+		Vector3(26.5, 0.0, -4.8),
+		Vector3(-17.4, 0.0, -13.6),
+		Vector3(-19.5, 0.0, -4.9),
+		Vector3(-28.5, 0.0, -21.8),
+		Vector3(-33.0, 0.0, -13.5),
+		Vector3(-24.5, 0.0, -4.0),
+	]
+	var lantern_transforms: Array = []
+	for position in lantern_positions:
+		lantern_transforms.append(Transform3D(Basis.IDENTITY, position))
+		_add_collision_cylinder(_terrain, "", 0.17, 1.5, position + Vector3(0, 0.75, 0))
+	_multimesh(_root, "DistrictLanterns", _district_lantern_mesh(), lantern_transforms, false)
 
 
 func _build_skyline() -> void:

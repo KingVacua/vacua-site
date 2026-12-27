@@ -46,6 +46,12 @@ not live to the public.
   extra growth beyond the cap. `GameState.record_combat_hours()` is ready for
   the combat system; no combat action exists in this slice yet.
 - Arrival Plaza with a beacon, lanterns, a colonnade and three signal pylons.
+- Lumen Bazaar sits east of Arrival Plaza and Starfall Grove sits west. Both are
+  open, walkable districts reached through marked entry arches, and each has its
+  own HUD area name. Lumen Bazaar has four canvas stalls, a fountain, benches,
+  crates and lanterns built as merged low-poly models. Starfall Grove has seven
+  glowing star trees, a pond with a bridge, four stone pillars, a ringed
+  observatory platform and an armillary model.
 - A repeating 100-second day and night cycle: 50 seconds of day, 6 seconds of
   dusk, 38 seconds of night and 6 seconds of dawn. One directional light orbits
   as the sun by day and as cool moonlight at night, while sky, ambient and fog
@@ -158,10 +164,10 @@ every 0.25 seconds. Autosave writes at most every 3 seconds while moving, with
 a 12-second idle heartbeat; progress changes save at once. Benchmark mode
 turns autosave off so disk writes do not affect measurements.
 
-The headless test run on 2026-12-26 reported 727 passing checks, 15,330
-triangles, 146 mesh instances, 6 multimeshes, 282 world nodes, 1 directional
+The headless test run on 2026-12-27 reported 744 passing checks, 24,358
+triangles, 164 mesh instances, 10 multimeshes, 344 world nodes, 1 directional
 light, 2 omni lights, 1 particle emitter and 36 particles. The Godot checks
-passed 43 checks with 727 tests. A local web export built on the same day
+passed 43 checks with 744 tests. A local web export built on the same day
 produced a 36.27 MB wasm, a 0.10 MB pck and 36.72 MB total, all inside budget.
 The export loaded through the site app at `/game/play/` in headless Chromium
 with software WebGL and showed the plaza and HUD; that software run showed

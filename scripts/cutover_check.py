@@ -217,7 +217,8 @@ def apex_ready(domain: str, dns_lookup=None) -> tuple[bool, str]:
     try:
         answer = lookup(domain, "A")
         target = dns_check.expected_render_host()
-        result = dns_check.evaluate_name(domain, answer, target)
+        target_ips = dns_check._target_addresses(lookup, target)
+        result = dns_check.evaluate_name(domain, answer, target, target_ips)
     except Exception:
         return False, "DNS check failed"
     if not isinstance(result, dict):

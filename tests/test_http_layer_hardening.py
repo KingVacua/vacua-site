@@ -1233,3 +1233,27 @@ def test_owner_token_is_not_kept_in_urls_after_cookie_is_set(site):
     assert "token=" not in action.headers["location"]
     assert OWNER_TOKEN not in action.headers.get("location", "")
     assert row_handled_at(db_path, request_id) is not None
+
+
+def test_too_many_request_headers_are_refused_before_routing():
+    headers = [("host", "testserver")] + [
+        ("x-extra-%d" % index, "1") for index in range(main.MAX_REQUEST_HEADERS)
+    ]
+    status, response_headers, body = asgi_get(main.app, "/", headers=headers)
+    assert status == 400
+    assert body.decode("utf-8").strip() == main.MANY_REQUEST_HEADERS_LINE
+    response_map = {key.decode().lower(): value.decode() for key, value in response_headers}
+    assert response_map.get("x-content-type-options") == "nosniff"
+    assert response_map.get("cache-control") == security.NO_STORE_CACHE_CONTROL
+
+
+def test_oversized_request_headers_are_refused_before_routing():
+    huge = "x" * (main.MAX_REQUEST_HEADER_BYTES + 1)
+    status, response_headers, body = asgi_get(
+        main.app, "/", headers=[("host", "testserver"), ("x-big", huge)]
+    )
+    assert status == 431
+    assert body.decode("utf-8").strip() == main.LARGE_REQUEST_HEADERS_LINE
+    response_map = {key.decode().lower(): value.decode() for key, value in response_headers}
+    assert response_map.get("x-content-type-options") == "nosniff"
+    assert response_map.get("cache-control") == security.NO_STORE_CACHE_CONTROL

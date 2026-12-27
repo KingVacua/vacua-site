@@ -421,3 +421,46 @@ def test_workflow_schedule_odd_minute_and_job_only_issue_permission():
     )
     assert freshness_step["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert freshness_step["env"]["GITHUB_REPOSITORY"] == "${{ github.repository }}"
+
+
+def test_flattened_render_apex_addresses_pass_the_cutover_gate(tmp_path):
+    github = FakeGitHub()
+    lines = []
+    render_records = (("A", "216.24.57.16"), ("A", "216.24.57.18"))
+
+    def lookup(name, record_type="A"):
+        if name in (cutover.DOMAIN, "vacua-site.onrender.com"):
+            return cutover.dns_check.Answer(0, render_records)
+        return no_answer()
+
+    ready, detail = cutover.apex_ready(cutover.DOMAIN, dns_lookup=lookup)
+    assert ready is True, detail
+
+    status = cutover.run(
+        env=live_env(),
+        out=lines.append,
+        github=github,
+        dns_lookup=lookup,
+        health_check=health_ok,
+        checks=ready_checks(),
+        content_path=write_content(tmp_path),
+    )
+
+    assert status == 0, lines
+    assert cutover.WAITING_LINE not in lines
+    assert "| dns_check.py | ready |" in github.issues[0]["body"]
+
+
+def test_apex_address_that_differs_from_render_still_fails_the_cutover_gate():
+    render_records = (("A", "216.24.57.16"), ("A", "216.24.57.18"))
+
+    def lookup(name, record_type="A"):
+        if name == cutover.DOMAIN:
+            return cutover.dns_check.Answer(0, (("A", "203.0.113.9"),))
+        if name == "vacua-site.onrender.com":
+            return cutover.dns_check.Answer(0, render_records)
+        return no_answer()
+
+    ready, detail = cutover.apex_ready(cutover.DOMAIN, dns_lookup=lookup)
+    assert ready is False
+    assert detail == "wrong address"
