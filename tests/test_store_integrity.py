@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import http.server
 import importlib.util
 import io
 import json
@@ -9,6 +10,7 @@ import os
 import re
 import sqlite3
 import sys
+import threading
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -588,6 +590,51 @@ def test_backup_artifact_zip_unlocks_with_the_backup_key_only():
         "vacua-store-backup-2026-12-20.json", plaintext
     )
     assert integrity._extract_backup_zip(plain_payload) == plaintext.decode("utf-8")
+
+
+def test_artifact_download_drops_the_token_on_a_cross_host_redirect():
+    seen = {}
+
+    class Blob(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen["authorization"] = self.headers.get("Authorization")
+            seen["accept"] = self.headers.get("Accept")
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"zip-bytes")
+
+        def log_message(self, *args):
+            pass
+
+    class Redirect(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header(
+                "Location",
+                "http://127.0.0.1:%d/blob" % blob.server_address[1],
+            )
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    blob = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Blob)
+    redirect = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    for server in (blob, redirect):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        client = integrity.GitHub(
+            "KingVacua/vacua-site",
+            OWNER_TOKEN,
+            api_url="http://localhost:%d" % redirect.server_address[1],
+        )
+        assert client.download_artifact(7) == b"zip-bytes"
+        assert seen.get("authorization") is None
+        assert seen.get("accept") == "application/vnd.github+json"
+    finally:
+        for server in (redirect, blob):
+            server.shutdown()
+            server.server_close()
 
 
 def test_workflow_runs_rehearsal_on_pr_and_full_schedule_with_builtin_token():

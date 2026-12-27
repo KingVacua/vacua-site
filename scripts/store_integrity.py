@@ -1092,9 +1092,25 @@ def _valid_token(value) -> bool:
     )
 
 
+class _StripCrossHostAuthRedirect(urllib.request.HTTPRedirectHandler):
+    """Drop the GitHub token when a download redirects to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_request = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_request is None:
+            return None
+        old_host = (urlsplit(req.full_url).hostname or "").lower()
+        new_host = (urlsplit(new_request.full_url).hostname or "").lower()
+        if new_host != old_host:
+            new_request.remove_header("Authorization")
+        return new_request
+
+
+_GITHUB_OPENER = urllib.request.build_opener(_StripCrossHostAuthRedirect())
+
+
 class GitHub:
     """Small standard-library GitHub client that never prints its token."""
-
     def __init__(self, repository: str, token: str, api_url: str = "https://api.github.com"):
         if not isinstance(repository, str) or not repository.count("/") == 1:
             raise GitHubError("GitHub repository is not valid")
@@ -1121,7 +1137,7 @@ class GitHub:
             request = urllib.request.Request(
                 self.api_url + path, data=data, headers=headers, method=method
             )
-            with urllib.request.urlopen(request, timeout=GITHUB_TIMEOUT_SECONDS) as answer:
+            with _GITHUB_OPENER.open(request, timeout=GITHUB_TIMEOUT_SECONDS) as answer:
                 status = getattr(answer, "status", 200)
                 if isinstance(status, bool) or not isinstance(status, int):
                     raise GitHubError("GitHub API gave a bad answer")
