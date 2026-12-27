@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "3a1e1e8a213629b197c1e0ae221411bbfa2903c418c4208de7619cd4f5435732",
+  "source_sha256": "9117dd40671773acda8ff47a0765f5c227797f24a3afec4df9c224a31a0ad437",
   "families": [
     {
       "key": "checkout",
@@ -1435,6 +1435,66 @@
       "symptom": "a contract repository holds a copy of a shared file at a path in the settings that differs from the shared copy, or holds an existing copy at a shared path that the table does not list for it, and.",
       "cause": "a check compares copies only for repositories listed under each shared-file entry.",
       "fix": "for every path in shared the settings, keep every contract repository's copy byte-identical to shared the repository main (or produced from the shared scheduled check template), list every repository that carries the file in that."
+    },
+    {
+      "number": 145,
+      "id": "K-145",
+      "anchor": "k-145",
+      "family": "godot",
+      "title": "GitHub Actions: Weapon forging server is the likely cause of a later forge failure",
+      "symptom": "a later Godot or audit job fails while loading weapon data, rolling a forged weapon, checking the gun rule, or checking weapon-smithing skill gain, and the failure traces to the server-side weapon.",
+      "cause": "the server-side weapon forging and gun rule piece landed on the repository main in a change.",
+      "fix": "when a weapon forging check fails after this piece, read the forge, world and contract logs first, confirm whether the failure names the settings or the game script, and run the same check locally before you edit an unrelated."
+    },
+    {
+      "number": 146,
+      "id": "K-146",
+      "anchor": "k-146",
+      "family": "godot",
+      "title": "GitHub Actions: Forge station and weapon panel is the likely cause of a later forge UI failure",
+      "symptom": "a later Godot or produce job fails while opening the town forge station, loading the forge, weapons, enhance or harden panel, checking the gun law refusal, or comparing the four 3d-forge screenshots.",
+      "cause": "the town forge station and weapon panel landed on the repository main in a change.",
+      "fix": "when a forge station, weapon panel, gun refusal or 3d-forge screenshot check fails, read the panel log first, confirm whether the failure names the forge panel or station files, and compare the screenshot or panel output with a."
+    },
+    {
+      "number": 147,
+      "id": "K-147",
+      "anchor": "k-147",
+      "family": "godot",
+      "title": "GitHub Actions: Pet house and pets is the likely cause of a later pet failure",
+      "symptom": "a later Godot, produce or audit job fails while loading the pet house outside town, checking loyalty or bond over time, taming or capturing a stray, opening the pet panel, or saving a pet with a.",
+      "cause": "the pets piece landed on the repository main in a change.",
+      "fix": "when a pet check fails, read the pet, pet panel, world or 3D check log first, confirm whether the failure names the settings, the game script or the pet panel, and compare the failing case with a change before you edit another."
+    },
+    {
+      "number": 148,
+      "id": "K-148",
+      "anchor": "k-148",
+      "family": "godot",
+      "title": "GitHub Actions: Hidden magic ways and spells is the likely cause of a later magic failure",
+      "symptom": "a later Godot, produce or audit job fails while checking a hidden way into magic, a study roll, a rank-gated spell, the magic panel, a 3D magic site, or the magic playthrough check.",
+      "cause": "the magic piece landed on the repository main in a change.",
+      "fix": "when a magic check fails, read the magic playthrough, panel, world or 3D check log first, confirm whether the failure names the settings, the game script, the magic panel or the game script, and compare the failing case with a."
+    },
+    {
+      "number": 149,
+      "id": "K-149",
+      "anchor": "k-149",
+      "family": "godot",
+      "title": "GitHub Actions: Skill tiers and strong enemy profile is the likely cause of a later fight failure",
+      "symptom": "a later Godot, produce or audit job fails while checking a skill tier, proof in play, practice gain falloff, tier progress in the skills panel, attack growth, or one of the basic, mastery or.",
+      "cause": "skill tiers with attack growth landed on the repository main in a change.",
+      "fix": "when a skill or fight check fails, read the skill tier, skills panel or fight check log first, confirm whether the failure names the settings or the fight outcome checks, compare it with a change, and check whether the load check."
+    },
+    {
+      "number": 150,
+      "id": "K-150",
+      "anchor": "k-150",
+      "family": "godot",
+      "title": "GitHub Actions: Godot headless load check failed on a slow runner and passed on rerun",
+      "symptom": "the godot workflow job headless failed at the blocking step Load check (blocking) at 12:32:00 UTC on main a commit, and the rerun of the same run id passed with no code change.",
+      "cause": "the load check is timing based.",
+      "fix": "a timing-based check must not fail on a slow runner alone."
     }
   ]
 }
