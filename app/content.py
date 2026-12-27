@@ -445,7 +445,7 @@ CONTENT = {
         "heading": "Contact",
         "lead": "Ask a question about the service, a sample report or a fix. I reply by email.",
         "address_label": "Contact address:",
-        "address": "powellmonty13@gmail.com",
+        "address": "hello@vacuainterval.com",
         "what_heading": "What to write",
         "what": "Tell me which page or service you mean, and the repository address if it is about a paid scan. Do not send secrets or access details.",
         "paid_heading": "For paid work",

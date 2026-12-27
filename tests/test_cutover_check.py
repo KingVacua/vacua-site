@@ -352,6 +352,14 @@ def test_second_run_updates_the_same_issue_in_place(tmp_path):
     assert "| Check | State | Detail |" in github.issues[0]["body"]
 
 
+def test_real_content_contact_address_is_on_the_domain():
+    lines = cutover.stale_setting_lines(env=live_env())
+
+    assert cutover.STALE_CONTACT not in lines
+    assert cutover.STALE_BASE not in lines
+    assert cutover.STALE_SENDER not in lines
+
+
 def test_workflow_schedule_odd_minute_and_job_only_issue_permission():
     text = WORKFLOW.read_text(encoding="utf-8")
     workflow = yaml.load(text, Loader=yaml.BaseLoader)

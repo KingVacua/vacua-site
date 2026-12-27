@@ -235,12 +235,30 @@ def _expected_text(name: str, target: str) -> str:
     return "CNAME to %s" % target
 
 
+def _target_addresses(resolver, target: str) -> set[str]:
+    """Ask what addresses the Render target answers with now."""
+    try:
+        answer = resolver(target, "A")
+    except Exception:
+        return set()
+    if not isinstance(answer, Answer):
+        return set()
+    _cnames, ips = _record_list(answer.records)
+    return set(ips)
+
+
 def evaluate_name(
     name: str,
     answer: Answer,
     target: str,
+    target_ips=(),
 ) -> dict:
-    """Build the plain result for one name from one DNS answer."""
+    """Build the plain result for one name from one DNS answer.
+
+    A root CNAME may be flattened by the DNS host into A records. The checker
+    accepts those records when they match what the Render target resolves to
+    at the same moment.
+    """
     expected = _expected_text(name, target)
     base = {
         "name": name,
@@ -276,6 +294,11 @@ def evaluate_name(
             return base
         a_only = not cnames
         if a_only and set(ips) == {EXPECTED_APEX_IP}:
+            base["ok"] = True
+            base["status"] = "correct"
+            return base
+        target_set = set(target_ips or ())
+        if a_only and target_set and set(ips) == target_set:
             base["ok"] = True
             base["status"] = "correct"
             return base
@@ -320,6 +343,7 @@ def run(
             out("Error: %s" % error)
         return 1
 
+    target_ips = _target_addresses(resolver, target)
     results: list[dict] = []
     for name in (DOMAIN, WWW_NAME):
         try:
@@ -328,7 +352,7 @@ def run(
             answer = Answer(0, (), "DNS query failed")
         if not isinstance(answer, Answer):
             answer = Answer(0, (), "DNS check gave a bad answer")
-        results.append(evaluate_name(name, answer, target))
+        results.append(evaluate_name(name, answer, target, target_ips))
 
     ok = all(result["ok"] for result in results)
     if as_json:

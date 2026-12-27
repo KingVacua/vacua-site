@@ -103,7 +103,7 @@ def assert_shared_frame(html: str) -> None:
     assert re.search(r'<main id="main" tabindex="-1"(?: class="game-frame")?>', html)
     assert "<footer>" in html
     assert html.count("<header") == 1
-    assert html.count("<footer>") == 1
+    assert html.count("<footer") == 1
 
 
 def test_public_pages_match_the_expected_list():
@@ -262,8 +262,8 @@ def test_contact_page_shows_the_real_address(client):
     answer = client.get("/contact")
 
     assert answer.status_code == 200
-    assert CONTENT["contact"]["address"] == "powellmonty13@gmail.com"
-    assert "powellmonty13@gmail.com" in answer.text
+    assert CONTENT["contact"]["address"] == "hello@vacuainterval.com"
+    assert "hello@vacuainterval.com" in answer.text
     assert "example.com" not in answer.text
 
 
@@ -271,8 +271,15 @@ def test_security_txt_uses_the_real_address(client):
     answer = client.get("/.well-known/security.txt")
 
     assert answer.status_code == 200
-    assert "powellmonty13@gmail.com" in answer.text
+    assert "hello@vacuainterval.com" in answer.text
     assert "example.com" not in answer.text
+
+
+def test_contact_address_uses_the_site_domain():
+    address = CONTENT["contact"]["address"]
+    domain = CONTENT["site"]["domain"]
+    assert address == "hello@" + domain
+    assert address.endswith("@" + domain)
 
 
 def test_report_page_returns_200_with_one_time_price(client):
