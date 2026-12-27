@@ -5,8 +5,10 @@ The script reads `/owner` and `/owner/export` from the site named by
 `VACUA_BASE_URL`, using the owner token from `VACUA_OWNER_TOKEN` in the
 Authorization header. It checks the page counts against the export counts,
 checks the export format and checksum with the existing backup library, and
-writes one dated JSON backup into the folder named by `BACKUP_DIR` or
-`--out-dir`.
+writes one dated encrypted backup file into the folder named by `BACKUP_DIR`
+or `--out-dir`. The backup is encrypted with `VACUA_BACKUP_KEY` before it
+touches the disk; the plain export is never written as a file. The key is
+never printed, logged or stored in the backup file.
 
 On failure it writes no file and prints one plain `FAIL:` line. When GitHub
 issue settings are present it opens or updates one issue titled
@@ -35,6 +37,7 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import backup_crypto
 import restore_store
 import store_backup_lib as backup_lib
 from launch_files import BadArguments, PlainArgumentParser
@@ -116,6 +119,13 @@ def read_owner_token(source) -> str:
     ):
         raise ConfigError("VACUA_OWNER_TOKEN is not valid")
     return value
+
+
+def read_backup_key(source) -> bytes:
+    try:
+        return backup_crypto.key_from_setting(source)
+    except backup_crypto.BackupCryptoError as error:
+        raise ConfigError(str(error)) from None
 
 
 def read_out_dir(value: str | None) -> str:
@@ -225,7 +235,13 @@ def _verify_document(raw: str, expected: tuple[int, int] | None = None) -> dict:
     return document
 
 
-def _write_backup(out_dir: str, date_text: str, document: dict, expected: tuple[int, int]) -> Path:
+def _write_backup(
+    out_dir: str,
+    date_text: str,
+    document: dict,
+    expected: tuple[int, int],
+    key: bytes,
+) -> Path:
     base = Path(out_dir).expanduser()
     temp_path = None
     try:
@@ -234,25 +250,35 @@ def _write_backup(out_dir: str, date_text: str, document: dict, expected: tuple[
         base.mkdir(parents=True, exist_ok=True, mode=0o700)
         if base.is_symlink() or not base.is_dir():
             raise BackupFailure("backup file could not be written")
-        target = base / ("vacua-store-backup-%s.json" % date_text)
+        target = base / ("vacua-store-backup-%s.json.enc" % date_text)
         try:
             info = target.lstat()
         except FileNotFoundError:
             info = None
         if info is not None and not stat.S_ISREG(info.st_mode):
             raise BackupFailure("backup file could not be written")
+        plaintext = (
+            json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+        ).encode("utf-8")
+        try:
+            encrypted = backup_crypto.encrypt_bytes(plaintext, key)
+        except backup_crypto.BackupCryptoError:
+            raise BackupFailure("backup could not be encrypted") from None
         descriptor, temp_name = tempfile.mkstemp(
             dir=str(base), prefix=".store-backup-", suffix=".tmp"
         )
         temp_path = Path(temp_name)
         os.fchmod(descriptor, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            json.dump(document, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(encrypted)
             handle.flush()
             os.fsync(handle.fileno())
-        written = temp_path.read_text(encoding="utf-8")
-        _verify_document(written, expected)
+        written = temp_path.read_bytes()
+        try:
+            unlocked = backup_crypto.decrypt_bytes(written, key)
+            _verify_document(unlocked.decode("utf-8"), expected)
+        except (backup_crypto.BackupCryptoError, UnicodeDecodeError):
+            raise BackupFailure("backup could not be encrypted") from None
         os.replace(temp_path, target)
         temp_path = None
         return target
@@ -520,6 +546,7 @@ def run(
         folder = read_out_dir(
             out_dir if out_dir is not None else source.get("BACKUP_DIR", "")
         )
+        key = read_backup_key(source)
     except ConfigError as error:
         out("Error: %s. No backup was made." % error)
         return 1
@@ -547,7 +574,7 @@ def run(
         except UnicodeDecodeError:
             raise BackupFailure("export is incomplete") from None
         document = _verify_document(raw_text, expected)
-        target = _write_backup(folder, date_text, document, expected)
+        target = _write_backup(folder, date_text, document, expected, key)
     except BackupFailure as error:
         fragment = _record_failure(source, str(error), time_text, base_url)
         out("FAIL: %s.%s" % (error, fragment))

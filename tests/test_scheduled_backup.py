@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "scheduled_backup.py"
 WORKFLOW = ROOT / ".github" / "workflows" / "store-backup.yml"
 OWNER_TOKEN = "scheduled-owner-token-0123456789abcdef"
+TEST_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
 CUSTOMER_EMAIL = "private-customer-canary@example.com"
 CUSTOMER_NAME = "Private Customer Canary"
 FIXED_TIME = datetime(2026, 12, 19, 10, 17, 0, tzinfo=timezone.utc)
@@ -344,6 +345,7 @@ def env_for(site, github=None):
     env = {
         "VACUA_BASE_URL": site.base_url,
         "VACUA_OWNER_TOKEN": OWNER_TOKEN,
+        "VACUA_BACKUP_KEY": TEST_KEY,
     }
     if github is not None:
         env.update(
@@ -374,11 +376,20 @@ def test_good_run_writes_verified_backup_and_prints_one_row_count_line(
     assert status == 0, lines
     assert len(lines) == 1, lines
     assert lines[0] == (
-        "Backed up 3 rows from 10 tables to vacua-store-backup-2026-12-19.json."
+        "Backed up 3 rows from 10 tables to vacua-store-backup-2026-12-19.json.enc."
     )
-    target = out_dir / "vacua-store-backup-2026-12-19.json"
+    target = out_dir / "vacua-store-backup-2026-12-19.json.enc"
     assert target.is_file()
-    document = json.loads(target.read_text(encoding="utf-8"))
+    raw = target.read_bytes()
+    assert CUSTOMER_EMAIL.encode("utf-8") not in raw
+    assert CUSTOMER_NAME.encode("utf-8") not in raw
+    assert "second-private@example.com".encode("utf-8") not in raw
+    assert TEST_KEY.encode("utf-8") not in raw
+    assert backup.backup_crypto.is_encrypted_bytes(raw)
+    plaintext = backup.backup_crypto.decrypt_bytes(
+        raw, backup.backup_crypto.key_bytes_from_text(TEST_KEY)
+    )
+    document = json.loads(plaintext.decode("utf-8"))
     backup_lib.verify_checksum(document)
     assert document["tables"] == sample_tables()
     assert site.requests
@@ -388,6 +399,7 @@ def test_good_run_writes_verified_backup_and_prints_one_row_count_line(
     assert site.requests[1]["authorization"] == "Bearer " + OWNER_TOKEN
     output = "\n".join(lines)
     assert OWNER_TOKEN not in output
+    assert TEST_KEY not in output
     assert CUSTOMER_EMAIL not in output
     assert CUSTOMER_NAME not in output
     assert github.issues == []
@@ -577,7 +589,7 @@ def test_second_failure_comments_then_good_run_closes_the_issue(services, tmp_pa
     assert "\n" not in close_note
     assert "Scheduled store backup passed" in close_note
     assert "3 rows" in close_note
-    assert (out_dir / "vacua-store-backup-2026-12-21.json").is_file()
+    assert (out_dir / "vacua-store-backup-2026-12-21.json.enc").is_file()
 
 
 def test_http_base_url_is_refused_before_any_network_call(services, tmp_path):
@@ -628,6 +640,35 @@ def test_missing_settings_name_the_setting_without_echo(tmp_path):
     assert lines == [
         "Error: backup folder is not set. No backup was made."
     ]
+
+    target_dir = tmp_path / "store-backup"
+    lines = []
+    status = backup.run(
+        env={"VACUA_BASE_URL": "https://example.com", "VACUA_OWNER_TOKEN": "x" * 40},
+        out_dir=str(target_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+    )
+    assert status == 1, lines
+    assert lines == ["Error: VACUA_BACKUP_KEY is not set. No backup was made."]
+    assert not target_dir.exists()
+
+    for bad_key in ("short", "!" * 43, TEST_KEY + "x", 123):
+        lines = []
+        status = backup.run(
+            env={
+                "VACUA_BASE_URL": "https://example.com",
+                "VACUA_OWNER_TOKEN": "x" * 40,
+                "VACUA_BACKUP_KEY": bad_key,
+            },
+            out_dir=str(target_dir),
+            out=lines.append,
+            now=lambda: FIXED_TIME,
+        )
+        assert status == 1, lines
+        assert lines == ["Error: VACUA_BACKUP_KEY is not valid. No backup was made."]
+        assert str(bad_key) not in lines[0]
+        assert not target_dir.exists()
 
 
 def test_bad_arguments_print_one_plain_error_line():
@@ -789,12 +830,18 @@ def test_workflow_lint():
         step for step in steps if step.get("uses", "").startswith("actions/checkout@")
     )
     assert checkout.get("with", {}).get("persist-credentials") == "false"
+    gate = next(
+        step for step in steps if "scripts/launch_gate.py" in step.get("run", "")
+    )
+    assert gate["env"]["VACUA_BACKUP_KEY"] == "${{ secrets.VACUA_BACKUP_KEY }}"
     run_steps = [step for step in steps if "run" in step]
     assert any(
         "python scripts/scheduled_backup.py" in step["run"]
         and step.get("env", {}).get("VACUA_BASE_URL") == "${{ vars.VACUA_BASE_URL }}"
         and step.get("env", {}).get("VACUA_OWNER_TOKEN")
         == "${{ secrets.VACUA_OWNER_TOKEN }}"
+        and step.get("env", {}).get("VACUA_BACKUP_KEY")
+        == "${{ secrets.VACUA_BACKUP_KEY }}"
         and step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
         and step.get("env", {}).get("GITHUB_REPOSITORY")
         == "${{ github.repository }}"
@@ -806,6 +853,7 @@ def test_workflow_lint():
         for step in steps
         if step.get("uses", "").startswith("actions/upload-artifact@")
     )
+    assert upload["with"]["path"].endswith("/vacua-store-backup-*.json.enc")
     assert upload["with"]["retention-days"] == "14"
     assert upload["with"]["if-no-files-found"] == "error"
 
@@ -818,7 +866,9 @@ def test_docs_name_the_workflow_secrets_and_restore_rehearsal():
     assert ".github/workflows/store-backup.yml" in operations
     assert "VACUA_BASE_URL" in operations
     assert "VACUA_OWNER_TOKEN" in operations
+    assert "VACUA_BACKUP_KEY" in operations
     assert "Restore rehearsal" in operations
     assert "scripts/restore_store.py" in operations
     assert "Scheduled store backup failed" in audit
     assert "store-backup.yml" in audit
+    assert "VACUA_BACKUP_KEY" in audit

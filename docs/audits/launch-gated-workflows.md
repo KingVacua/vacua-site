@@ -17,14 +17,15 @@ list. Every gated job calls this helper as its first step after checkout.
 | `launch readiness` | `.github/workflows/launch-readiness.yml` | `readiness` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_EMAIL_SENDER` | The live site. Before all three are set, the gate summary names what is missing and the existing issue is left unchanged. |
 | `live watch` | `.github/workflows/live-watch.yml` | `watch` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site at `VACUA_BASE_URL`. |
 | `owner digest` | `.github/workflows/owner-digest.yml` | `digest` | `DATABASE_URL`, `VACUA_EMAIL_SENDER`, `RESEND_API_KEY` | The owner digest recipient is fixed in the digest code. |
-| `retention` | `.github/workflows/retention.yml` | `retention` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `DATABASE_URL` | The live store and today's backup artifact. |
-| `store backup` | `.github/workflows/store-backup.yml` | `backup` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site at `VACUA_BASE_URL`. |
-| `store integrity` | `.github/workflows/store-integrity.yml` | `live` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site. The `rehearsal` job in the same file uses a temporary database and is not gated. |
+| `retention` | `.github/workflows/retention.yml` | `retention` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `DATABASE_URL`, `VACUA_BACKUP_KEY` | The live store, today's encrypted backup artifact and the key that unlocks it. |
+| `store backup` | `.github/workflows/store-backup.yml` | `backup` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_BACKUP_KEY` | The live site at `VACUA_BASE_URL` and the key that encrypts each backup. |
+| `store integrity` | `.github/workflows/store-integrity.yml` | `live` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_BACKUP_KEY` | The live site and the key that unlocks the encrypted backup artifact. The `rehearsal` job in the same file uses a temporary database and is not gated. |
 
 `VACUA_SECRET_KEY` is required by the Render app at start, but no scheduled
-workflow reads it, so no gate lists it. No new secret name is added. The
-existing repository variable `VACUA_BASE_URL` and existing repository secrets
-are reused by the gate step.
+workflow reads it, so no gate lists it. `VACUA_BACKUP_KEY` is the one added
+secret name; it encrypts and unlocks the store backups. The existing
+repository variable `VACUA_BASE_URL` and existing repository secrets are reused
+by the gate step.
 
 These workflows are not launch-gated because they need no launch value:
 `site self check` and `freshness` run local checks; `signup e2e`,
@@ -92,6 +93,9 @@ under **Settings → Secrets and variables → Actions**:
 7. Secret `VACUA_INTAKE_TOKEN` = the bearer token the audit intake expects.
 8. Optional: secret `VACUA_REQUEST_EMAIL` for owner request notices. If empty,
    notices go to the sender address.
+9. Secret `VACUA_BACKUP_KEY` = the key that encrypts the daily store backup.
+   Make one with `python scripts/backup_crypto.py keygen --out backup-key.txt`
+   and keep the key file in a safe place off GitHub.
 
 The live site and its domain must also be up and pointed at Render. Then the
 next scheduled run of each workflow runs its normal work. To prove one at once,

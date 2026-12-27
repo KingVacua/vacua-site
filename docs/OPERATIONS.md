@@ -372,28 +372,52 @@ python scripts/restore_store.py store-backup.json --replace
 ```
 
 The backup file holds email addresses and request details, so keep it private
-and delete copies you no longer need. Run
-`python scripts/store_roundtrip_check.py` to fill a temporary store, back it up,
-restore it into a second empty store and compare every row and field.
+and delete copies you no longer need. Any backup copy that leaves your machine
+must be encrypted first:
+
+```sh
+python scripts/backup_crypto.py encrypt store-backup.json store-backup.json.enc
+python scripts/backup_crypto.py decrypt store-backup.json.enc store-backup.json --key-file backup-key.txt
+```
+
+Set `VACUA_BACKUP_KEY` before encrypting. Encrypting never changes the original
+file. Run `python scripts/store_roundtrip_check.py` to fill a temporary store,
+back it up, restore it into a second empty store and compare every row and
+field.
 
 ## Scheduled live backup
 
 `.github/workflows/store-backup.yml` runs daily at `10:17 UTC` and by hand.
 It reads the private `/owner` page and `/owner/export` from the site over HTTPS
 only, checks the page counts and backup checksum with the existing library,
-writes one dated JSON file in the runner temp folder and uploads it as a
-workflow artifact kept for 14 days. No data goes into the repository. Set the
-repository variable `VACUA_BASE_URL` and repository secret
-`VACUA_OWNER_TOKEN` before the first real run. On a failed backup it opens or
-updates one issue titled `Scheduled store backup failed`; the next good run
-closes it. The repository's existing issue pattern already uses `issues: write`,
-so no new permission kind is needed.
+writes one dated encrypted file (`vacua-store-backup-YYYY-MM-DD.json.enc`) in
+the runner temp folder and uploads it as a workflow artifact kept for 14 days.
+The plain export is never written to disk. It is encrypted with AES-256-GCM
+before the temp file exists. No data goes into the repository. Set the
+repository variable `VACUA_BASE_URL` and repository secrets `VACUA_OWNER_TOKEN`
+and `VACUA_BACKUP_KEY` before the first real run. Make the key once with
+`python scripts/backup_crypto.py keygen --out backup-key.txt`, put the same text
+in the `VACUA_BACKUP_KEY` secret and keep a copy in your password manager. Keep
+the key file private: anyone with the key can read every backup. The artifact,
+its file name, logs and issue text never contain the key or the plain rows. On
+a failed backup it opens or updates one issue titled
+`Scheduled store backup failed`; the next good run closes it. The repository's
+existing issue pattern already uses `issues: write`, so no new permission kind
+is needed.
 
 Restore rehearsal: download the newest `store-backup-...` artifact from the
-GitHub Actions run, unzip it, then run
-`python scripts/restore_store.py vacua-store-backup-YYYY-MM-DD.json` against an
-empty store. Add `--replace` only when you mean to replace rows in an existing
-store, and check the restored row count.
+GitHub Actions run, unzip it, then decrypt it with the key file and restore:
+
+```sh
+python scripts/backup_crypto.py decrypt vacua-store-backup-YYYY-MM-DD.json.enc decrypted.json --key-file backup-key.txt
+python scripts/restore_store.py decrypted.json
+```
+
+Add `--replace` only when you mean to replace rows in an existing store, and
+check the restored row count. Delete the decrypted JSON file after the restore.
+`store-integrity.yml` and `retention.yml` read the encrypted artifact and unlock
+it in memory with the same `VACUA_BACKUP_KEY` secret; they never write a plain
+copy. A wrong key or a changed byte is refused before any data is used.
 
 Cause and prevention: the backup and restore scripts were audited, but nothing
 ran them on a schedule against the deployed site, so a lost live store or a bad

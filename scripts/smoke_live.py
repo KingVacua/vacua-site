@@ -5,8 +5,12 @@ Usage:
   python scripts/smoke_live.py https://vacua-site.onrender.com
   python scripts/smoke_live.py https://vacua-site.onrender.com --dry-run
 
-The check uses only a reserved test address. It posts one signup, opens the
-removal link from that signup, and leaves the list clean again.
+The check uses only a safe test address. By default it uses Resend's delivery
+test address (delivered+smoke-...@resend.dev), which Resend accepts and does
+not send to a real inbox. A reserved address such as smoke+a1b2@example.com
+still works with `--email` for local checks without Resend. It posts one
+signup, opens the removal link from that signup, and leaves the list clean
+again.
 """
 from __future__ import annotations
 
@@ -40,10 +44,12 @@ MAX_EMAIL_LENGTH = 254
 MAX_REDIRECTS = 6
 RESERVED_DOMAINS = ("example.com", "example.org", "example.net")
 RESERVED_SUFFIXES = (".test", ".invalid", ".example")
+RESEND_TEST_DOMAIN = "resend.dev"
 EMAIL_RE = re.compile(
     r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"
 )
 TEST_LOCAL_RE = re.compile(r"^smoke(?:\+[A-Za-z0-9._-]+)?$")
+RESEND_TEST_LOCAL_RE = re.compile(r"^delivered\+smoke(?:[._-][A-Za-z0-9._-]+)?$")
 LEAVE_LINK_RE = re.compile(
     r'href=["\'](/leave\?token=[A-Za-z0-9_-]+)["\']'
 )
@@ -145,8 +151,12 @@ class StepFailed(Exception):
 
 
 def make_test_address() -> str:
-    """Return a clearly reserved test address, for example smoke+a1b2@example.com."""
-    return "smoke+" + secrets.token_hex(4) + "@example.com"
+    """Return a safe Resend test address, delivered+smoke-a1b2@resend.dev.
+
+    Resend refuses example.com addresses, so the default must use its own
+    delivery test address. A label after the plus sign keeps each run unique.
+    """
+    return "delivered+smoke-" + secrets.token_hex(4) + "@resend.dev"
 
 
 def is_reserved_test_domain(domain: str) -> bool:
@@ -161,6 +171,11 @@ def is_reserved_test_domain(domain: str) -> bool:
         domain.endswith(suffix) and len(domain) > len(suffix)
         for suffix in RESERVED_SUFFIXES
     )
+
+
+def is_resend_test_address(local: str, domain: str) -> bool:
+    """Return True for the Resend delivery test address with a smoke label."""
+    return domain == RESEND_TEST_DOMAIN and bool(RESEND_TEST_LOCAL_RE.fullmatch(local))
 
 
 def validate_test_address(email: str) -> tuple[bool, str]:
@@ -178,10 +193,15 @@ def validate_test_address(email: str) -> tuple[bool, str]:
     if not EMAIL_RE.fullmatch(value):
         return False, "that is not an email address"
     local, _, domain = value.rpartition("@")
+    if is_resend_test_address(local, domain):
+        return True, value
     if not TEST_LOCAL_RE.fullmatch(local):
         return False, "the name must start with smoke or smoke+"
     if not is_reserved_test_domain(domain):
-        return False, "the domain must be a reserved test domain such as example.com"
+        return (
+            False,
+            "the domain must be a reserved test domain such as example.com or resend.dev",
+        )
     return True, value
 
 
@@ -721,7 +741,10 @@ def main(argv: list[str] | None = None, out=print) -> int:
     parser.add_argument(
         "--email",
         default=None,
-        help="test address to use; must start with smoke and use a reserved test domain",
+        help=(
+            "test address to use; delivered+smoke-...@resend.dev or a smoke address "
+            "on a reserved test domain"
+        ),
     )
     parser.add_argument(
         "--dry-run",

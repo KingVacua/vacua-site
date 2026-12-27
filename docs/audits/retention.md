@@ -11,7 +11,9 @@ The script has two store modes and one erase mode:
   would do. It never changes the real store and needs no backup or secret.
 - `python scripts/retention.py --live` acts on the real store named by
   `DATABASE_URL`. It changes the store only when a valid backup exists for
-  today.
+  today. The backup can be a local JSON file or the encrypted `store-backup-...`
+  artifact; the artifact is unlocked in memory with `VACUA_BACKUP_KEY` and the
+  key is never printed.
 - `python scripts/retention.py --erase <email or request id>` removes one
   customer's rows from every table that holds them and keeps one anonymous
   tombstone row. It also needs a valid backup for today.

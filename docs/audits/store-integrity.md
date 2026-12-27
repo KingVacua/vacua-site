@@ -38,9 +38,10 @@ with the owner token in the `Authorization: Bearer` header only. It checks:
 - every table and column against the store schema and value types;
 - every row against the value bounds and value domains (`app/limits.py` and
   `app/store.py`), with no row values printed;
-- the newest `store-backup-*.json` artifact from `store-backup.yml` (or the
-  newest backup in `STORE_INTEGRITY_BACKUP_DIR` / `BACKUP_DIR` for local
-  runs) against the live rows;
+- the newest encrypted `store-backup-*.json.enc` artifact from
+  `store-backup.yml`, unlocked in memory with `VACUA_BACKUP_KEY` (or the newest
+  local JSON backup in `STORE_INTEGRITY_BACKUP_DIR` / `BACKUP_DIR` for local
+  runs), against the live rows;
 - backup freshness: the newest backup has a valid checksum, is no older than
   26 hours, and matches the live rows;
 - restore round trip: the newest backup is restored into a temporary SQLite

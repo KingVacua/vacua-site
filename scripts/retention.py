@@ -38,6 +38,7 @@ for _path in (str(ROOT), str(SCRIPTS)):
 
 from app import store
 
+import backup_crypto
 import restore_store
 import store_backup_lib as backup_lib
 from launch_files import BadArguments, PlainArgumentParser
@@ -418,7 +419,14 @@ def _folder_backup(folder_text: str, today: str) -> dict | None:
     return None
 
 
-def _artifact_backup(client, today: str) -> dict | None:
+def _backup_key(source) -> bytes | None:
+    try:
+        return backup_crypto.key_from_setting(source)
+    except backup_crypto.BackupCryptoError:
+        return None
+
+
+def _artifact_backup(client, today: str, source) -> dict | None:
     if client is None:
         return None
     try:
@@ -440,7 +448,7 @@ def _artifact_backup(client, today: str) -> dict | None:
     import store_integrity as integrity
 
     try:
-        raw = integrity._extract_backup_zip(payload)
+        raw = integrity._extract_backup_zip(payload, _backup_key(source))
     except Exception:
         return None
     try:
@@ -482,7 +490,7 @@ def _require_today_backup(
     client = github
     if client is None:
         client = _github_client(source)
-    document = _artifact_backup(client, today)
+    document = _artifact_backup(client, today, source)
     if document is None:
         raise RetentionRefusal(REFUSE_NO_BACKUP)
     return document

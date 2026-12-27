@@ -166,7 +166,7 @@ def test_break_address_left_on_owner_page_turns_live_check_red(tmp_path):
     failure = assert_live_failure(
         answer, "a test address left on the owner page:"
     )
-    assert "@example.com" in failure
+    assert "@resend.dev" in failure
 
 
 def test_break_slow_page_turns_live_check_red(tmp_path):
