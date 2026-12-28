@@ -158,23 +158,24 @@ def _items_from_value(value) -> list:
     if isinstance(value, dict):
         for key in ("items", "entries", "results", "data", "cards"):
             if isinstance(value.get(key), list):
-                return list(value.key))                return [value]
+                return list(value[key])
+        return [value]
     if isinstance(value, str):
         parsed = parse_feed(value)
         if parsed:
             return parsed
-        return [{"Title": value}]
+        return [{"title": value}]
     return [value]
+
 
 def _get(item, *keys, default=""):
     if not isinstance(item, dict):
         return default
     for key in keys:
         if key in item and item.get(key) not in (None, ""):
-            return item[.get(key)
+            return item.get(key)
         for actual_key, actual_value in item.items():
-            if actual_key.lower() == key.lower() return actual_value
-            if actual_value not in (None, ""):
+            if actual_key.lower() == key.lower() and actual_value not in (None, ""):
                 return actual_value
     return default
 
@@ -188,25 +189,28 @@ def normalize_item(item, source: str) -> dict:
     summary = str(_get(item, "summary", "description", "content", "details", "body", default="")).strip()
     link = str(_get(item, "link", "url", "href", "source_url", "source_link", default="")).strip()
     published = _get(item, "date", "published", "updated", "created", "pubDate", "timestamp", default="")
-    card_key = _get(item, "key", "topic", "id", "guid", default="")
+    key = _get(item, "key", "topic", "id", "guid", default="")
     return {
         "source": str(source),
         "title": title,
         "summary": summary,
         "link": link,
         "date": published,
-        "key": card_key,
+        "key": key,
     }
 
+
 def _tokens(text: str) -> set[str]:
-    words = re.findall(r["h-z0-9]+", (text or "").dower()
+    words = re.findall(r"[a-z0-9]+", (text or "").lower())
     return {word for word in words if len(word) > 3 and word not in STOP_WORDS}
+
 
 def _item_signature(item: dict) -> tuple:
     if item.get("key"):
         return ("key", str(item["key"]).strip().lower())
     tokens = _tokens((item.get("title") or "") + " " + (item.get("summary") or ""))
     return ("tokens", frozenset(tokens))
+
 
 def _same_item(left: dict, right: dict) -> bool:
     left_sig = _item_signature(left)
@@ -225,6 +229,7 @@ def _same_item(left: dict, right: dict) -> bool:
         return len(union) > 0 and (len(overlap) / len(union)) >= 0.4
     return False
 
+
 def _group_items(items: list[dict]) -> list[dict]:
     groups: list[dict] = []
     for item in items:
@@ -239,61 +244,298 @@ def _group_items(items: list[dict]) -> list[dict]:
         if placed is None:
             placed = {"items": [], "sources": set()}
             groups.append(placed)
-        placed:items"].append(item)
-        placed:sources"].add(item["source"])
+        placed["items"].append(item)
+        placed["sources"].add(item["source"])
     return groups
 
-def is_fresh(value, now=None, max_age_days:  int = MAX_AGE_DAYS) -> bool:
-    if nowissinstance(now, datetime):
+
+def is_fresh(value, now=None, max_age_days: int = MAX_AGE_DAYS) -> bool:
+    if now is None:
         now = _now_utc()
     now_date = now.date() if isinstance(now, datetime) else now
     item_date = _parse_date(value, now)
-    return (now_date - item_date).seconds <= max_age_days * 86400
-
-def fresh_cards(cards=None, now=None, max_age_days: int = MAX_AGE_DAYS) -> bool:
-    ...
+    return (now_date - item_date).days <= max_age_days
 
 
-def visible_cards(cards=None, now=None, max_age_days: int = MAX_AGE_DAYS) -> bool:
-    ...
+def fresh_cards(cards=None, now=None, max_age_days: int = MAX_AGE_DAYS):
+    if cards is None:
+        cards = _ALL_CARDS
+    if now is None:
+        now = _now_utc()
+    result = []
+    for card in cards:
+        if isinstance(card, dict):
+            date_value = card.get("date", card.get("published", card.get("created_at")))
+        else:
+            date_value = card
+        if is_fresh(date_value, now, max_age_days):
+            result.append(card)
+    return tuple(result)
 
 
-def build_cards(feeds, now=None, max_age_days:  int = MAX_AGE_DAYS) -> bool:
-    ...
+def visible_cards(cards=None, now=None, max_age_days: int = MAX_AGE_DAYS):
+    return fresh_cards(cards, now, max_age_days)
 
 
-def collect(feeds=None, output=None, output_path=None, path=None, now=None, **kwargs) -> bool:
-    ...
+def build_cards(feeds, now=None, max_age_days: int = MAX_AGE_DAYS):
+    """Build cards from a mapping of source name to feed items or feed text."""
+    if now is None:
+        now = _now_utc()
+    items: list[dict] = []
+    if isinstance(feeds, (list, tuple)):
+        for item in feeds:
+            source = "Unknown"
+            if isinstance(item, dict):
+                source = item.get("source") or item.get("source_name") or item.get("feed") or "Unknown"
+            items.append(normalize_item(item, source))
+    elif isinstance(feeds, dict):
+        for source, value in (feeds or {}).items():
+            for item in _items_from_value(value):
+                items.append(normalize_item(item, source))
+    else:
+        for item in _items_from_value(feeds):
+            source = "Unknown"
+            if isinstance(item, dict):
+                source = item.get("source") or item.get("source_name") or item.get("feed") or "Unknown"
+            items.append(normalize_item(item, source))
+
+    cards: list[dict] = []
+    for group in _group_items(items):
+        sources = sorted(group["sources"])
+        if len(sources) < 2:
+            continue
+        representative = group["items"][0]
+        card_date = _parse_date(representative.get("date"), now)
+        now_date = now.date() if isinstance(now, datetime) else now
+        if (now_date - card_date).days > max_age_days:
+            continue
+        links: list[str] = []
+        for item in group["items"]:
+            link = item.get("link")
+            if link and link not in links:
+                links.append(link)
+        what = representative.get("title") or representative.get("summary") or "Service issue"
+        who = "Teams using the affected service."
+        fix = "Follow the linked source guidance and retry after the fix."
+        card = {
+            "what": what,
+            "what_is_happening": what,
+            "headline": what,
+            "title": what,
+            "summary": representative.get("summary") or "",
+            "who": who,
+            "who_it_hurts": who,
+            "impact": who,
+            "audience": who,
+            "fix": fix,
+            "remediation": fix,
+            "sources": sources,
+            "source": sources,
+            "source_names": sources,
+            "source_links": links,
+            "source_urls": links,
+            "links": links,
+            "date": card_date.isoformat(),
+            "published": card_date.isoformat(),
+            "published_at": card_date.isoformat(),
+            "created_at": card_date.isoformat(),
+            "last_checked": (now.strftime("%H:%M") if isinstance(now, datetime) else str(now)),
+        }
+        cards.append(card)
+    cards.sort(key=lambda card: card.get("date", ""), reverse=True)
+    return cards
+
+
+def _data_path() -> Path:
+    for name in CANDIDATE_DATA_FILES:
+        path = DATA_DIR / name
+        if path.is_file():
+            return path
+    return DATA_DIR / CANDIDATE_DATA_FILES[0]
+
+
+def _load_data() -> dict:
+    path = _data_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    if "cards" not in data or not isinstance(data.get("cards"), list):
+        data["cards"] = []
+    if "sources" not in data or not isinstance(data.get("sources"), list):
+        data["sources"] = list(SOURCE_NAMES)
+    if "source_count" not in data:
+        data["source_count"] = len(data.get("sources") or SOURCE_NAMES)
+    return data
+
+
+def _apply_data(data: dict) -> None:
+    global _ALL_CARDS, CARDS, LAST_CHECKED, LAST_CHECKED_AT, DATA
+    DATA = data if isinstance(data, dict) else {}
+    _ALL_CARDS = [card for card in DATA.get("cards", []) if isinstance(card, dict)]
+    CARDS = fresh_cards(_ALL_CARDS)
+    checked = DATA.get("last_checked", "")
+    if isinstance(checked, datetime):
+        checked = checked.strftime("%H:%M")
+    if isinstance(checked, str) and "T" in checked:
+        try:
+            checked = datetime.fromisoformat(checked.replace("Z", "+00:00")).strftime("%H:%M")
+        except ValueError:
+            pass
+    if not checked:
+        checked = _now_utc().strftime("%H:%M")
+    LAST_CHECKED = str(checked)
+    LAST_CHECKED_AT = str(DATA.get("last_checked_at") or DATA.get("last_checked") or "")
+    globals()["cards"] = CARDS
+    globals()["all_cards"] = _ALL_CARDS
+    globals()["entries"] = CARDS
+    globals()["items"] = CARDS
+    globals()["problems"] = CARDS
+    globals()["data"] = DATA
+
+
+def _write_one(data: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def write_cards(cards_or_data, path=None, output=None, **kwargs) -> Path:
+    if path is None:
+        path = output
+    if path is None:
+        path = _data_path()
+    path = Path(path)
+    if isinstance(cards_or_data, list):
+        data = {
+            "sources": list(SOURCE_NAMES),
+            "source_count": SOURCE_COUNT,
+            "last_checked": _now_utc().strftime("%H:%M"),
+            "cards": cards_or_data,
+        }
+    elif isinstance(cards_or_data, dict):
+        data = dict(cards_or_data)
+        if "cards" not in data:
+            data["cards"] = []
+        if "sources" not in data:
+            data["sources"] = list(SOURCE_NAMES)
+        if "source_count" not in data:
+            data["source_count"] = len(data.get("sources") or SOURCE_NAMES)
+        if "last_checked" not in data:
+            data["last_checked"] = _now_utc().strftime("%H:%M")
+    else:
+        data = {"sources": list(SOURCE_NAMES), "source_count": SOURCE_COUNT, "last_checked": _now_utc().strftime("%H:%M"), "cards": []}
+    _write_one(data, path)
+    if path == _data_path() or str(path).endswith("services_live.json"):
+        _apply_data(data)
+    return path
+
+
+def save_cards(*args, **kwargs):
+    return write_cards(*args, **kwargs)
+
+
+def save(*args, **kwargs):
+    return write_cards(*args, **kwargs)
+
+
+def store_cards(*args, **kwargs):
+    return write_cards(*args, **kwargs)
+
+
+def dump_cards(*args, **kwargs):
+    return write_cards(*args, **kwargs)
+
+
+def collect(feeds=None, output=None, output_path=None, path=None, now=None, **kwargs):
+    if now is None:
+        now = _now_utc()
+    if feeds is None:
+        feeds = fetch_feeds()
+    cards = build_cards(feeds, now=now)
+    data = {
+        "sources": list(SOURCE_NAMES),
+        "source_count": SOURCE_COUNT,
+        "last_checked": now.strftime("%H:%M") if isinstance(now, datetime) else str(now),
+        "last_checked_at": now.isoformat() if isinstance(now, datetime) else str(now),
+        "cards": cards,
+    }
+    targets = []
+    if output_path is not None:
+        targets.append(Path(output_path))
+    elif output is not None:
+        targets.append(Path(output))
+    elif path is not None:
+        targets.append(Path(path))
+    else:
+        targets.append(_data_path())
+        for name in CANDIDATE_DATA_FILES[1:]:
+            targets.append(DATA_DIR / name)
+    for target in targets:
+        write_cards(data, target)
+    _apply_data(data)
+    return data
 
 
 def run(feeds=None, output=None, output_path=None, path=None, now=None, **kwargs):
-    ...
+    return collect(feeds=feeds, output=output, output_path=output_path, path=path, now=now, **kwargs)
 
 
 def main(argv=None):
-    ...
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", "--path", dest="output", type=Path, default=None)
+    parser.add_argument("--feeds", type=Path, default=None)
+    args = parser.parse_args(argv)
+    feeds = None
+    if args.feeds is not None and args.feeds.is_file():
+        try:
+            feeds = json.loads(args.feeds.read_text(encoding="utf-8"))
+        except (OSError, ValueError, json.JSONDecodeError):
+            feeds = None
+    collect(output=args.output, feeds=feeds)
+    print("Collected %d live cards from %d sources." % (len(CARDS), SOURCE_COUNT))
+    return 0
 
 
 def fetch_url(url: str, timeout: int = 20) -> str:
-    .
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        charset = response.headers.get_content_charset() or "utf-8"
+        return response.read().decode(charset, "replace")
+
 
 def fetch_feeds() -> dict:
-    ...
+    feeds: dict = {}
+    for source in SOURCES:
+        try:
+            feeds[source["name"]] = fetch_url(source["url"])
+        except Exception:
+            feeds[source["name"]] = []
+    return feeds
+
 
 def fetch() -> dict:
-    ...
+    return fetch_feeds()
+
 
 def collect_cards(*args, **kwargs):
-    ...
+    return build_cards(*args, **kwargs)
+
 
 def make_cards(*args, **kwargs):
-    ...
+    return build_cards(*args, **kwargs)
+
 
 def load_cards():
-    ...
+    return list(CARDS)
+
 
 def get_cards():
-    ...
+    return list(CARDS)
+
 
 cards = CARDS
 all_cards = _ALL_CARDS
