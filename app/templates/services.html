@@ -1,43 +1,58 @@
-{% extends "base.html" %}
-{% set page_path = "/services" %}
-{% from "partials/blocks.html" import intro, section_paragraph, section_list, cta_link %}
-{% block title %}{{ content.services.title }}{% endblock %}
-{% block description %}{{ content.services.description|facts }}{% endblock %}
-{% block content %}
-  {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
-  {{ cta_link() }}
-  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}" alt="{{ content.services.flow_alt }}" width="640" height="180" loading="lazy" decoding="async">
-  {% include "partials/pricing.html" %}
-  <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Services — VacuaInterval</title>
+  <meta name="description" content="Repair and a monthly watch for GitHub Actions on one repository. Cancel any time.">
 
-  {% include "partials/payment.html" %}
+  <link rel="canonical" href="https://vacuainterval.com/services">
+  <link rel="image_src" href="https://vacuainterval.com/static/preview.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="VacuaInterval">
+  <meta property="og:title" content="Services — VacuaInterval">
+  <meta property="og:description" content="Repair and a monthly watch for GitHub Actions on one repository. Cancel any time.">
+  <meta property="og:url" content="https://vacuainterval.com/services">
+  <meta property="og:image" content="https://vacuainterval.com/static/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Services — VacuaInterval">
+  <meta name="twitter:description" content="Repair and a monthly watch for GitHub Actions on one repository. Cancel any time.">
+  <meta name="twitter:image" content="https://vacuainterval.com/static/preview.png">
 
-  {{ section_list(content.services.what_heading, content.services.what) }}
+  <link rel="stylesheet" href="/static/style.css?v=20261228">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Primary">
+      <a class="site-brand" href="/">VacuaInterval</a>
+      <a href="/fixes">Fixes</a>
+      <a href="/checks">Checks</a>
+      <a href="/guides">Guides</a>
+      <a href="/music">Music</a>
+      <a href="/services">Services</a>
+      <a href="/sponsor">Sponsor</a>
+    </nav>
+  </header>
+  <main class="services-page">
+    <h1>Services</h1>
+    <p class="lead">Repair and a monthly watch for one GitHub Actions repository.</p>
 
-  <section class="join" id="request">
-    <h2>{{ content.services.form.heading }}</h2>
-    <p>{{ content.services.form.body }}</p>
-    <form class="stack" method="post" action="/services/request">
-      <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
-      <input type="hidden" name="form_nonce" value="{{ form_nonce|default('') }}">
-      <label for="name">{{ content.services.form.name_label }}</label>
-      <input id="name" name="name" type="text" required maxlength="100" autocomplete="name">
-      <label for="email">{{ content.services.form.email_label }}</label>
-      <input id="email" name="email" type="email" required maxlength="254" autocomplete="email">
-      <label for="repository">{{ content.services.form.repository_label }}</label>
-      <input id="repository" name="repository" type="text" required maxlength="300">
-      <label for="note">{{ content.services.form.note_label }}</label>
-      <input id="note" name="note" type="text" maxlength="500">
-      <label for="person-check">{{ content.forms.person_check }}</label>
-      <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
-      <button type="submit">{{ content.services.form.button }}</button>
-    </form>
-  </section>
+    <section class="service-card">
+      <h2>Repair</h2>
+      <p>One broken workflow, fixed and tested. Flat fee, quoted before work starts.</p>
+      <p><a class="button" href="/services/request">Request a repair</a></p>
+    </section>
 
-  {{ section_paragraph(content.services.start_heading, content.services.start) }}
-  {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
-  <p><a href="/fixes">{{ content.services.fixes_link }}</a></p>
-  <p><a href="/report">One-time report</a> &middot; <a href="/checks">See what I check</a> &middot; <a href="/limits">{{ content.services.limits_link }}</a></p>
-  <p><a href="/fix-log">Broken build mail ({{ content.pricing.fix_log }})</a></p>
-  {{ cta_link() }}
-{% endblock %}
+    <section class="service-card">
+      <h2>Monthly watch</h2>
+      <p>One repository, watched every month. New breakages get a fix before they bite.</p>
+      <p><a class="button" href="/services/request">Start a watch</a></p>
+    </section>
+
+    <section id="industry-problems"><h2>Problems in the tech industry right now</h2><p>watching {{ services_live.SOURCE_COUNT }} sources, last checked {{ services_live.LAST_CHECKED }}</p>{% if services_live.CARDS %}<ul>{% for card in services_live.CARDS %}<li><h3>{{ card.what }}</h3><p>{{ card.who }}</p><p>{{ card.fix }}</p><p>{{ card.date }}</p>{% for link in card.source_links %}<a href="{{ link }}">Source</a>{% endfor %}</li>{% endfor %}</ul>{% else %}<p>No problems to show right now.</p>{% endif %}</section>
+  </main>
+  <footer class="site-footer">
+    <p><a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="/limits">Limits</a> &middot; <a href="/sponsor">Sponsor</a> &middot; VacuaInterval</p>
+  </footer>
+</body>
+</html>

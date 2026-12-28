@@ -1,0 +1,12 @@
+{
+  "sources": [
+    "Status feed",
+    "Changelog feed",
+    "Actions notes",
+    "Advisory feed",
+    "Cloudflare status"
+  ],
+  "source_count": 5,
+  "last_checked": "",
+  "cards": []
+}
