@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from app import _main_base as _base
 from app import game_web as _game_web
 from app import sponsor as _sponsor
+from app import services_live as _services_live
 
 _base.logger = _logging.getLogger("app.main")
 
@@ -34,6 +35,7 @@ _base.PUBLIC_PAGES = tuple(path for path, _template in _base.PAGE_ROUTES)
 
 _base.templates.env.globals["sponsor_slot"] = _sponsor.slot
 _base.templates.env.globals["sponsor_rates"] = _sponsor.rates
+_base.templates.env.globals["services_live"] = _services_live
 
 for _path, _template in _EXTRA_ROUTES:
     _base.app.add_api_route(
