@@ -2389,3 +2389,23 @@ Did not work: reusing one SSH deploy key across repositories (GitHub rejects a k
 Guard: P57 - `scripts/check_shared_drift.py` compares every shared file byte-for-byte against canonical `KingVacua/pre-push-audit` main and fails on any drift, missing copy, or unlisted copy; runs as step 38 "Check every repository" in `.github/workflows/check-workflows.yml`.
 
 Prevention (K-122): whenever `hooks/pre-push-audit.sh` changes on canonical main, sync the canonical copy to every repository that ships it and rerun `python3 scripts/check_shared_drift.py <canonical-root> --clones clones` (or the workflow checker step 38) before declaring the change done; a repository whose hook differs from canonical by even one byte blocks the push. Run `python3 scripts/check_shared_drift.py . --repo-name KingVacua/pre-push-audit --skip-p26` and `python3 scripts/knowledge_check.py` after editing this file.
+
+## 2026-12-28 - CodeQL bad HTML filtering regexp in scripts/game_build.py (K-123) - vacua-site
+
+Seen: 2026-12-28.
+
+Symptom: the weekly security alert guard failed on main with 2 open CodeQL alerts (8 and 9), rule py/bad-tag-filter, in scripts/game_build.py lines 37 and 89. Both regexes stripped HTML script tags in a way that missed end tags such as </script foo="bar">, so a crafted string could survive the filter and run as script in a browser.
+
+Status: closed.
+
+Cause (K-123): both script-tag regexes used `</script\s*>`, which only allows whitespace before the closing `>`. End tags carrying attributes such as `</script foo="bar">` (and `</script\t\n bar>`) were not matched, so a crafted string like `<script>alert(1)</script foo="bar">` could survive `html_csp_problems` and `harden_export_html` and run as script in a browser. CodeQL flags this as `py/bad-tag-filter`.
+
+Evidence: CodeQL alerts 8 (line 37, columns 32-66) and 9 (line 89, columns 11-45) of `scripts/game_build.py`; rule text lists `</script >`, `</script foo="bar">`, `</script\t\n bar>` as missed forms. Both calls already used `re.I`, so case sensitivity was not the cause; the attack shape is an end tag with attributes, not an unclosed tag.
+
+Fixed by: tightened both script regexes from `</script\s*>` to `</script[^>]*>` (end tag accepts any non-`>` characters). Output unchanged for clean input. Extended `tests/test_game_build.py` to feed `<script>alert(1)</script foo="bar">` and assert `html_csp_problems` flags it as an inline script tag.
+
+Did not work: keeping `</script\s*>` could not match end tags carrying attributes; dismissing the alerts would not fix the code.
+
+Guard: manual - no automated check yet for regex HTML tag filters that accept only whitespace before `>`.
+
+Prevention (K-123): never write an HTML tag filter that allows only whitespace before `>` in a closing tag. End tags can carry attributes; match `</tag[^>]*>` or, better, parse HTML with a standard-library parser (`html.parser.HTMLParser`) instead of hand-written regex. Every tag-stripping regex must be tested against `</script foo="bar">` and `</script\t\n bar>`.
