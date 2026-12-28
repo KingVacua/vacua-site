@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+    sys.path.insert(0, SCRIPTS)
 
 import game_build  # noqa: E402
 import godot_check  # noqa: E402
@@ -68,6 +68,9 @@ def test_html_csp_check_finds_inline_code_and_accepts_external_files():
     )
     assert game_build.html_csp_problems(clean) == []
     assert "inline script tag" in game_build.html_csp_problems("<script>alert(1)</script>")
+    assert "inline script tag" in game_build.html_csp_problems(
+        '<script>alert(1)</script foo="bar">'
+    )
     assert "inline style tag" in game_build.html_csp_problems("<style>body{}</style>")
     assert "inline event handler" in game_build.html_csp_problems('<img onclick="x()">')
     assert "inline style attribute" in game_build.html_csp_problems('<div style="color:red">')
