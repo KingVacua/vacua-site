@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "81044200b924b456562d691962ecc59fb2db692ade8d3186121220fd86355240",
+  "source_sha256": "11719e7c6e3d081ad5f5ec97310ba6519a632690cb3d2f56e5734b891c519c20",
   "families": [
     {
       "key": "checkout",
@@ -1215,6 +1215,16 @@
       "symptom": "after a change landed the pytest exit-5 skip into the hook on the repository main, the workflow checker run went red on step 38 \"Check every repository\" because 16 repositories still carried the old.",
       "cause": "the shared hook changed (a check added the pytest exit-5 skip) but the shared copy in 16 repositories was not updated in the same change: another repository, another repository, another repository, another repository, the.",
       "fix": "whenever the hook changes on shared main, sync the shared copy to every repository that ships it and rerun the file (or the workflow checker step 38) before declaring the change done; a repository whose hook differs from shared."
+    },
+    {
+      "number": 123,
+      "id": "K-123",
+      "anchor": "k-123",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: CodeQL bad HTML filtering regexp in the file file",
+      "symptom": "the weekly security alert guard failed on main with 2 open CodeQL alerts (8 and 9), rule py/bad-tag-filter, in the file file lines 37 and 89.",
+      "cause": "both script-tag regexes used the file, which only allows whitespace before the closing >.",
+      "fix": "never write an HTML tag filter that allows only whitespace before > in a closing tag."
     }
   ]
 }
