@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "9117dd40671773acda8ff47a0765f5c227797f24a3afec4df9c224a31a0ad437",
+  "source_sha256": "d751f47b600fb546cd47ef2f10d703daf0fa9bbb8dbbc255689048b6d1260b21",
   "families": [
     {
       "key": "checkout",
@@ -1495,6 +1495,156 @@
       "symptom": "the godot workflow job headless failed at the blocking step Load check (blocking) at 12:32:00 UTC on main a commit, and the rerun of the same run id passed with no code change.",
       "cause": "the load check is timing based.",
       "fix": "a timing-based check must not fail on a slow runner alone."
+    },
+    {
+      "number": 151,
+      "id": "K-151",
+      "anchor": "k-151",
+      "family": "pytest",
+      "title": "GitHub Actions: Workflow timing check failed only because the runner was slow",
+      "symptom": "a workflow step or check that compares elapsed wall time with a fixed budget reports failure on a shared runner, then the same commit passes on rerun with no code change.",
+      "cause": "a timing-based workflow step treated wall-clock duration as a product assertion.",
+      "fix": "a new workflow step or check that is timing based must not report failure when only the runner was slow."
+    },
+    {
+      "number": 152,
+      "id": "K-152",
+      "anchor": "k-152",
+      "family": "checkout",
+      "title": "GitHub Actions: Organizer report flagged the file as an unclear top-level file",
+      "symptom": "the daily Repository Organizer report lists the notes for both live repositories, the repository and the repository, even though the file is an instruction file both repositories are required to.",
+      "cause": "the shared organizer rule a protected setting in the helper script had an allow list for docs and config files (README, LICENSE, CHANGELOG, the file and similar), but it did not allow the file.",
+      "fix": "docs and instruction files like README, CONTRIBUTING and the file are allowed at the repository root because they tell people and agents how the repository works and are not stray files."
+    },
+    {
+      "number": 153,
+      "id": "K-153",
+      "anchor": "k-153",
+      "family": "pytest",
+      "title": "GitHub Actions: Red runs audit exhausted the GitHub service quota before writing its report",
+      "symptom": "the red runs audit workflow ran for about 38 minutes, then stopped with HTTP 403 and remaining 0 while reading the repository runs and wrote no report.",
+      "cause": "the audit had no overall request cap and no quota-floor stop.",
+      "fix": "budget the service before collecting, take jobs only for failed runs, and report quota skips in plain words."
+    },
+    {
+      "number": 154,
+      "id": "K-154",
+      "anchor": "k-154",
+      "family": "hooks",
+      "title": "GitHub Actions: Before-push check blocked because Git LFS files were raw blobs and made the checkout dirty",
+      "symptom": "the novel project before-push check failed with PUSH BLOCKED - 1 failure(s), 0 warning(s) and ✓ tests unittest passed after the checkout printed Encountered 48 files that should have been pointers.",
+      "cause": "the branch stored 48 the file files as raw PNG blobs even though.gitattributes marks.png as Git LFS (a protected setting).",
+      "fix": "commit LFS pointer files for files matched by.gitattributes, not raw binary blobs; check git lfs ls-files and git status --short after checkout and before push, and do not bypass the clean-tree gate."
+    },
+    {
+      "number": 155,
+      "id": "K-155",
+      "anchor": "k-155",
+      "family": "caching",
+      "title": "GitHub Actions: Art review doc the file is stale on the branch",
+      "symptom": "the novel project the job file checks failed in Panel art checks with the file after listing missing panel images such as the file.",
+      "cause": "the branch changed panel art or the missing-panel set but did not regenerate the notes.",
+      "fix": "after panel art changes, run the file and commit the updated the notes with the panel change; run the helper script before push."
+    },
+    {
+      "number": 156,
+      "id": "K-156",
+      "anchor": "k-156",
+      "family": "checkout",
+      "title": "GitHub Actions: Reader build failed because a script page panel is missing its image",
+      "symptom": "the novel project the job file checks failed in Reader build with the file or...",
+      "cause": "the branch the notes names a page panel image that does not exist in the checkout, so the job file step Reader build (the helper script) stops.",
+      "fix": "add every panel image named by the notes before pushing, or update the script to reference an existing panel; run the helper script before push."
+    },
+    {
+      "number": 157,
+      "id": "K-157",
+      "anchor": "k-157",
+      "family": "pytest",
+      "title": "GitHub Actions: Doc truth check failed because a the file line was too long",
+      "symptom": "the novel project the job file failed in checks (Doc truth check) and the records-live (Live the records reference checks) with the file and the file.",
+      "cause": "line 15 of the notes grew to 2473 characters, above the 2000-character doc truth limit.",
+      "fix": "keep every the notes line at or under 2000 characters; after status or panel changes run the helper script and the file before push."
+    },
+    {
+      "number": 158,
+      "id": "K-158",
+      "anchor": "k-158",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Weekly audit treated real a check findings as a crashed check",
+      "symptom": "the weekly-audit a run failed at step 8 with A check-a check check did not run in this audit.",
+      "cause": "the crash guard used grep -qE \": (a check-a check|a check) \" on the log, which matched every real a check finding such as the repository, set a protected setting, and failed the run.",
+      "fix": "a crash marker is a sentence a workflow writes itself, not any finding from a rule."
+    },
+    {
+      "number": 159,
+      "id": "K-159",
+      "anchor": "k-159",
+      "family": "caching",
+      "title": "GitHub Actions: Schedule health called normal GitHub scheduler gaps STALE",
+      "symptom": "schedule health a run failed with 6 STALE workflows and exited 1 at 09:58 UTC, while every one of the 6 had recent successful runs and no service errors.",
+      "cause": "a check compared the last run age only with the cron gap (2 expected gaps plus fixed grace), but GitHub Actions runs these 15 minute and 30 minute schedules every 2 to 4 hours in normal operation.",
+      "fix": "when a scheduled workflow's real cadence is slower than its cron because of GitHub scheduler delay, compare the last run with its recent observed cadence as well as the cron gap."
+    },
+    {
+      "number": 160,
+      "id": "K-160",
+      "anchor": "k-160",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled check dispatched runs that already existed outside its 30-run window",
+      "symptom": "the base repository scheduled check at 09: reported last: null, cause: \"no run on main\" for several scheduled workflows and dispatched weekly-audit, schedule health, repository organizer report.",
+      "cause": "scheduled check assessed workflows from one repository-wide call, the file.",
+      "fix": "never treat absence from a repository-wide newest-runs page as proof a workflow never ran."
+    },
+    {
+      "number": 161,
+      "id": "K-161",
+      "anchor": "k-161",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: The automation source automation failed after shared scheduled check sync",
+      "symptom": "main a run of workflow automation failed at 13: in job test step Run tests after a change synced the shared scheduled check scripts from shared.",
+      "cause": "a change updated the helper script to the shared expected-gap rule (a protected setting) and kept the legacy threshold, but the test still pinned the old exact line a protected setting.",
+      "fix": "before a carrier sync lands a shared file into a repository, run that repository's full automation test command on the sync branch (for the automation source, npm test, including both Node and Python tests) and landing only when."
+    },
+    {
+      "number": 162,
+      "id": "K-162",
+      "anchor": "k-162",
+      "family": "pytest",
+      "title": "GitHub Actions: Shared-file carrier sync could landing with a red target test or red main run",
+      "symptom": "a shared-file sync could pass its own diff checks and landing while the target repository's own tests or newest main run were red, because the carrier-sync rule lived only in words.",
+      "cause": "the earlier cause rule was manual.",
+      "fix": "before a shared-file sync lands, run the file and require steps a and b to pass; after landing rerun it or pass the new main SHA so step c passes."
+    },
+    {
+      "number": 163,
+      "id": "K-163",
+      "anchor": "k-163",
+      "family": "checkout",
+      "title": "GitHub Actions: Daily organizer report repeated the same findings with no change from day to day",
+      "symptom": "the daily Repository Organizer report repeated the same findings each day.",
+      "cause": "the helper script saved each day's report as a snapshot only.",
+      "fix": "a daily report must show what changed since the last report: new findings, fixed findings and still-open findings."
+    },
+    {
+      "number": 164,
+      "id": "K-164",
+      "anchor": "k-164",
+      "family": "checkout",
+      "title": "GitHub Actions: Organizer could only report missing templates and could not add them safely",
+      "symptom": "the daily Repository Organizer report lists missing templates: issue template, proposed change template for the repository and the repository, but the organizer had no way to show the exact files it.",
+      "cause": "the organizer only printed a report.",
+      "fix": "before a tool writes content into another repository, give the maintainer a preview that prints the exact files, paths and full content, keep the write switch off by default in config, and require the switch to be turned on after."
+    },
+    {
+      "number": 165,
+      "id": "K-165",
+      "anchor": "k-165",
+      "family": "checkout",
+      "title": "GitHub Actions: Organizer report showed issue numbers with no title or link",
+      "symptom": "the daily Repository Organizer report listed issues with no label: #66, #89 for a repository, so a reader had to open every issue by hand to know what each number was about.",
+      "cause": "the helper script kept only the issue number for an open issue with no label, the helper script printed only the numbers, and the saved JSON report had no issue title or link next to the number.",
+      "fix": "a report line that names an issue should show the issue title and a link, not only its number, and the JSON report should carry the same title and url next to the number."
     }
   ]
 }

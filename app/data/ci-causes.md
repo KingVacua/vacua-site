@@ -2950,3 +2950,303 @@ Guard: P58
 Prevention (K-150): a timing-based check must not fail on a slow runner alone. Use a fake or injected clock, check invariants or a marker, or put any reviewed wall-clock timing line behind `# P58 allowed: <reason>` and keep timing signal advisory. Run `python3 scripts/check_test_timing.py <repo-root> --repo-name KingVacua/<repo>` after editing a GDScript or Python test that reads the wall clock.
 
 Status: closed.
+
+## 2026-12-27 - workflow timing check failed only because the runner was slow (K-151) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a workflow step or check that compares elapsed wall time with a fixed budget reports failure on a shared runner, then the same commit passes on rerun with no code change.
+
+Cause (K-151): a timing-based workflow step treated wall-clock duration as a product assertion. A shared runner can pause between the measurement points, so the check turns red when only the runner was slow. P58 covered test files, but no rule checked inline workflow steps or checks that measure elapsed time and exit nonzero over a threshold.
+
+Evidence: run 52108575413 (`godot`, push, head d4ad13a0bd7fe3c38473b836c8e320fd58e202c1) attempt 1 failed in job 161126038767 at step `Load check (blocking)` at 12:32:00 UTC, and attempt 2 of the same run id passed the same step from 12:40:37 UTC to 12:40:53 UTC with no code change; the flake is recorded in K-150. The P58 scan of the 17 non-excluded contract repositories on 2026-12-27 shows existing findings in five repositories, so the weekly all-repo scan reports P58 findings instead of failing the nightly workflow checker; RiftWardens is the one named exclusion in `config/test-timing-scan.json`.
+
+Fixed by: added rule P114 in `scripts/check_timing_failure_guard.py`; it scans every workflow `run:` step and fails when a step measures elapsed wall time, compares it with a threshold, and exits nonzero, returns nonzero, raises or asserts, unless the comparison line carries a reviewed `# P114 allowed: <reason>` marker; a marker without a reason fails too. Timing logs and real non-timing failures pass. Added `tests/test_timing_failure_guard.py`, wired P114 into `scripts/check_all.py` and `.github/workflows/pre-push-audit.yml`, added `config/test-timing-scan.json` with one named exclusion for RiftWardens, and extended P58 with `--all-repos` plus the weekly all-repo scan step. Updated `README.md`, `docs/OPERATIONS.md`, `docs/SERVICE-RUNBOOK.md`, the guard-break report and the generated runbook. No other repository was edited and no existing check was weakened.
+
+Did not work: rerunning the failed job cleared the red run but did not prevent the next slow runner from failing the same check; changing or removing the timing threshold without a reviewed guard either left the flake or hid a real regression; excluding only RiftWardens did not hide the other repositories' existing P58 findings from the report.
+
+Guard: P114
+
+Prevention (K-151): a new workflow step or check that is timing based must not report failure when only the runner was slow. Use a fake or injected clock, an invariant or a signal, log timing as advisory only, and keep the real product assertions separate. If a reviewed wall-clock comparison is required, put it behind `# P114 allowed: <reason>` on the same line. Run `python3 scripts/check_timing_failure_guard.py <repo-root> --repo-name KingVacua/<repo>` after adding or changing a timing-based workflow step, and run `python3 scripts/check_test_timing.py --all-repos --contract contract/contract.json` for the P58 cross-repo scan.
+
+Status: closed.
+
+## 2026-12-28 - organizer report flagged AGENTS.md as an unclear top-level file (K-152) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report lists `top-level files with no clear place: AGENTS.md` for both live repositories, KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, even though AGENTS.md is an instruction file both repositories are required to carry.
+
+Cause (K-152): the shared organizer rule `unclear_top_level` in `scripts/organizer_core.py` had an allow list for docs and config files (README, LICENSE, CHANGELOG, package.json and similar), but it did not allow AGENTS.md. The organizer runs from KingVacua/pre-push-audit and reads both repositories through the same core, so the same missing entry flagged AGENTS.md in both audit reports.
+
+Evidence: reports/organizer/2026-12-25.md, reports/organizer/2026-12-26.md and reports/organizer/2026-12-27.md each show `top-level files with no clear place: AGENTS.md` under both KingVacua/db-hygiene-audit and KingVacua/pre-push-audit. `scripts/organizer_core.py` had no `agents.md` entry in `CLEAR_TOP_LEVEL_NAMES` or its prefixes, and a direct call returned `['AGENTS.md']`.
+
+Fixed by: added `agents.md` to `CLEAR_TOP_LEVEL_NAMES` in `scripts/organizer_core.py`, the one allow list shared by the pre-push-audit and db-hygiene-audit organizer runs, so AGENTS.md at the repository root is allowed and a subfolder AGENTS.md is not read as a top-level file; no other flag rule changed. Added three tests in `tests/test_repo_organizer_hosts.py`: a root AGENTS.md is clean, a subfolder AGENTS.md is clean, and a stray editor swap file and a credentials-like file are still flagged. Updated `docs/RUNBOOK.md` and `reports/no-automated-guard.md` from this entry.
+
+Did not work: removing the rule or ignoring its report line would hide real problem files such as swap files and credentials-like files; copying a separate allow list into each audit repository would let one repository flag a file the other allows.
+
+Guard: manual - tests/test_repo_organizer_hosts.py locks AGENTS.md at the root and in a subfolder as clean and keeps swap and credentials-like files flagged; no P rule covers the organizer allow list yet.
+
+Prevention (K-152): docs and instruction files like README, CONTRIBUTING and AGENTS.md are allowed at the repository root because they tell people and agents how the repository works and are not stray files. Both audit repositories, KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, use the same organizer core in `KingVacua/pre-push-audit`, so keep one allow list there and never fork it into a repository; after changing it, run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` and `python3 scripts/repo_organizer.py --dry-run`.
+
+Status: closed.
+
+## 2026-12-28 - red runs audit exhausted the GitHub API quota before writing its report (K-153) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the `red runs audit` workflow ran for about 38 minutes, then stopped with HTTP 403 and `remaining 0` while reading `vacua-site` runs and wrote no report.
+
+Cause (K-153): the audit had no overall request cap and no quota-floor stop. It read `/jobs` and logs for every failed run, once for quota classification and again for evidence collection, so it burned the hourly GitHub API quota before it could finish the 18-repo report.
+
+Evidence: dispatch run 52231242351 on main `1dca211c0b2f19b36aa7a6dd5a579ad72c0c547a` failed at 06:02 UTC with `Error: GitHub API rate limit reached (HTTP 403 on GET /repos/KingVacua/vacua-site/actions/runs/51225664553/jobs, remaining 0). Retried once and stopped. No report was written.` The earlier proof run 52224533925 had collected 1463 runs in the 7-day window, so per-run jobs calls could not fit the default token limit.
+
+Fixed by: added `config/red-runs-budget.json` with `request_cap` and `quota_floor`, enforced by the API client and a two-phase collector in `scripts/red_runs.py`. The collector stops at the cap or when `X-RateLimit-Remaining` falls under the floor, writes the partial report, and prints `Skipped <N> runs for quota: <reason>.` It exits 0 only when at least one repo was fully checked, and exits 1 with a clear error when none was checked. `/jobs` is read only for `failure`, `timed_out` or `cancelled` runs and only once per run in a report. The honest API failure behavior from #288 and #289 stays: a failed API call with no data exits 1 and never prints `No findings.` The workflow `days` input (default 7) is passed through to the script. Added `tests/test_red_runs_budget.py`.
+
+Did not work: retrying once after a rate limit and stopping with no report left the audit empty, and letting per-run jobs calls run without a budget exhausted the hourly quota before the report was written.
+
+Guard: manual - `scripts/red_runs.py` enforces the request budget, jobs filter and plain quota-skip line; only a higher-limit read-only token or a shorter `days` window lets a full 7-day scan finish without quota skips.
+
+Prevention (K-153): budget the API before collecting, take jobs only for failed runs, and report quota skips in plain words. Keep `request_cap` and `quota_floor` in `config/red-runs-budget.json`, stop before the quota is empty, write the report from what was collected, and name how many runs were skipped for quota. Keep a real API error fatal with no clean pass.
+
+Status: closed.
+
+## 2026-12-28 - pre-push audit blocked because Git LFS files were raw blobs and made the checkout dirty (K-154) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-25
+
+Symptom: GraphicNovel `pre-push audit` failed with `PUSH BLOCKED — 1 failure(s), 0 warning(s)` and `✓ tests unittest passed` after the checkout printed `Encountered 48 files that should have been pointers, but weren't:`.
+
+Cause (K-154): the branch stored 48 `panels/issue-01/issue-01_p*-inks.png` files as raw PNG blobs even though `.gitattributes` marks `*.png` as Git LFS (`filter=lfs`). The workflow `.github/workflows/pre-push-audit.yml` uses `actions/checkout` with the default `lfs: false`; checkout warns that the files should have been pointers, and the audit's clean-tree gate sees `M panels/issue-01/...` lines in `git diff` and fails with `✗ working tree uncommitted changes present`, even though the unit tests pass. Possible causes checked: (1) raw PNG blobs committed in place of LFS pointers; (2) a build or test step modified tracked files; (3) line-ending or file-mode drift. Evidence picks (1): the checkout warning names the same 48 panel PNG paths, `.gitattributes` applies `filter=lfs` to `*.png`, tests pass, and the audit reports no other gate failure.
+
+Evidence: push run 51749805633 and PR run 51749810868 on `c0-checks-and-issue-01` commit 59c6360890b9765ca8bd6812918d0925ed0aaa30, and push run 51749469143 and PR run 51749475010 on the same branch at ae0fe04b266c28532ef73b7605b93cbb13720d21. Logs show `Encountered 48 files that should have been pointers, but weren't:` followed by `✗ unstaged changes (git diff)`, `M panels/issue-01/issue-01_p19_inks.png` through `p48_inks.png`, `✗ working tree uncommitted changes present`, `✓ tests unittest passed`, and `PUSH BLOCKED — 1 failure(s), 0 warning(s)`.
+
+Fixed by: `scripts/red_runs.py` matches the Git LFS pointer warning together with the dirty working-tree gate and names K-154; `tests/test_red_runs.py` has a test with the real run 51749805633 log sample. The audit gate was not weakened.
+
+Did not work: classifying every `PUSH BLOCKED` run as K-41 gave a wrong cause when tests passed and only the working-tree gate failed.
+
+Guard: manual - `scripts/red_runs.py` recognizes the Git LFS pointer mismatch and dirty-tree gate; only fixing the branch files makes the gate pass.
+
+Prevention (K-154): commit LFS pointer files for files matched by `.gitattributes`, not raw binary blobs; check `git lfs ls-files` and `git status --short` after checkout and before push, and do not bypass the clean-tree gate.
+
+Status: closed.
+
+## 2026-12-28 - art review doc missing-panels.md is stale on the branch (K-155) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-28
+
+Symptom: GraphicNovel `ci.yml` `checks` failed in `Panel art checks` with `Error: docs/art-review/missing-panels.md is out of date; run python scripts/art_review.py --write` after listing missing panel images such as `- panels/issue-03: issue-03 page 6 panel 4: missing panel image for panel p24 (expected like issue-03_p24_inks.png)`.
+
+Cause (K-155): the branch changed panel art or the missing-panel set but did not regenerate `docs/art-review/missing-panels.md`. `.github/workflows/ci.yml` runs `python scripts/art_check.py` in the `Panel art checks` step; that check compares the current panel list with the generated doc and fails when the doc is stale. Possible causes checked: (1) panel changes without regenerating the doc; (2) a change to the art review script or panel list; (3) missing LFS panel files on the runner making the list differ. Evidence picks (1): four runs on two panel branches fail at the `art_check.py` step with the exact out-of-date message; the missing-panel lines match the stale generated doc, and the runs fail after the panel art step rather than in tests or LFS setup.
+
+Evidence: push run 52194949613 and PR run 52194956484 on `c18-panels-p04-p06` commit e5440f0ceff0eb6ab7b97008bc522bab96867dd3; push run 52193109215 and PR run 52193129498 on the same branch at 2e6e43d053a51221e88f1da0a52e9d26f9870a1f. Logs show the missing panel list and `Error: docs/art-review/missing-panels.md is out of date; run python scripts/art_review.py --write`.
+
+Fixed by: `scripts/red_runs.py` matches the exact out-of-date error and names K-155; test uses the real run 52194949613 log sample. The panel art check stays unchanged.
+
+Did not work: grouping the run by the panel list line `- panels/issue-03... p24` left it unclassified; that line only shows the panel list, not the failing gate.
+
+Guard: manual - `scripts/red_runs.py` matches the stale generated doc error; regenerate the doc on the branch before push.
+
+Prevention (K-155): after panel art changes, run `python scripts/art_review.py --write` and commit the updated `docs/art-review/missing-panels.md` with the panel change; run `python scripts/art_check.py` before push.
+
+Status: closed.
+
+## 2026-12-28 - reader build failed because a script page panel is missing its image (K-156) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-27
+
+Symptom: GraphicNovel `ci.yml` `checks` failed in `Reader build` with `Error: script/issue-02/script.md: page 1 panel 1 is missing its image` or `... page 1 panel 4 is missing its image`.
+
+Cause (K-156): the branch `script/issue-02/script.md` names a page panel image that does not exist in the checkout, so `.github/workflows/ci.yml` step `Reader build` (`python scripts/build_reader.py`) stops. Possible causes checked: (1) the branch added or changed a script page before adding the matching panel image file; (2) LFS materialization did not provide the image on the runner; (3) a file rename or wrong path in `script.md`. Evidence picks (1): the error names a specific script page and panel, the earlier `Panel art checks` output lists the same issue-02 panels as missing images, and the run fails only when `build_reader.py` opens the absent image.
+
+Evidence: push run 52186610944 and PR run 52186659951 on `c17-first-drawn-panels` commit 89919b3a9db468db7a2e2a8b3f7a6f4c4b9f4654; push run 51786686404 and PR run 51786706300 on `c4-issues-02-03` commit b531cf394c553c41f8d60527be79b2749fc0332a. Logs show `Error: script/issue-02/script.md: page 1 panel 4 is missing its image` and `... page 1 panel 1 is missing its image`.
+
+Fixed by: `scripts/red_runs.py` matches the exact reader-build missing-image error and names K-156; test uses the real run 52186610944 log sample. The reader build check stays unchanged.
+
+Did not work: mapping the whole group to one cause by its p24 key line hid that Reader build and Doc truth check failed for different reasons.
+
+Guard: manual - `scripts/red_runs.py` matches the reader-build missing-image error; add the named panel image or fix the script reference on the branch.
+
+Prevention (K-156): add every panel image named by `script/<issue>/script.md` before pushing, or update the script to reference an existing panel; run `python scripts/build_reader.py` before push.
+
+Status: closed.
+
+## 2026-12-28 - Doc truth check failed because a STATUS.md line was too long (K-157) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-27
+
+Symptom: GraphicNovel `ci.yml` failed in `checks` (`Doc truth check`) and `canon-live` (`Live canon reference checks`) with `1 problem(s): - docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` and `Error: docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)`.
+
+Cause (K-157): line 15 of `docs/STATUS.md` grew to 2473 characters, above the 2000-character doc truth limit. `.github/workflows/ci.yml` runs `python scripts/doc_truth_check.py` in `Doc truth check` and `python scripts/canon_live_check.py --canon ../canon` in `canon-live`; both checks read the same `docs/STATUS.md` line and reject it. Possible causes checked: (1) the generated or edited STATUS.md line exceeded the limit; (2) stale main/canon status content; (3) line-ending or encoding change in STATUS.md. Evidence picks (1): the log gives the exact line number, length and limit, and both independent jobs report the same single problem.
+
+Evidence: push run 52187806951 and PR run 52187810537 on `c17-first-drawn-panels` commit 7c4b71cb9d4735409483eb817226913648e8f62f. Logs show `- docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` in `canon-live` and `Error: docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` in `checks`.
+
+Fixed by: `scripts/red_runs.py` matches the exact docs/STATUS.md line-too-long error and names K-157; test uses the real run 52187806951 log sample. Both checks stay unchanged.
+
+Did not work: treating the key line `- panels/issue-03... p24` as the cause left the run unclassified; the failure is the overlong STATUS.md line.
+
+Guard: manual - `scripts/red_runs.py` matches the overlong STATUS.md line; wrap or regenerate the line on the branch before push.
+
+Prevention (K-157): keep every `docs/STATUS.md` line at or under 2000 characters; after status or panel changes run `python scripts/doc_truth_check.py` and `python scripts/canon_live_check.py --canon ../canon` before push.
+
+Status: closed.
+
+## 2026-12-28 - weekly audit treated real P58 findings as a crashed check (K-158) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the weekly-audit run 52271024908 failed at step 8 with `A P1-P20 check did not run in this audit.` even though steps 3 to 7 succeeded and the audit had real findings.
+
+Cause (K-158): the crash guard used `grep -qE ": (P1-P20|P58) "` on `findings-only.txt`, which matched every real P58 finding such as `KingVacua/Orca/tests/...: P58 ...`, set `crashed=1`, and failed the run. The crash marker is only the line `: P58 the check did not run (exit N)`.
+
+Evidence: job log for run 52271024908, job 161647808593, step 3 shows real P58 findings for ApollyonCore, Helios, Orca, VacuaInterval-GraphicNovel and vacua-site, with no `P58 the check did not run` line and no P1-P20 crash line; step 8 then failed with `A P1-P20 check did not run in this audit.` The workflow line was `if grep -qE ": (P1-P20|P58) " "$work/findings-only.txt"; then`.
+
+Fixed by: narrowed the crash guard in `.github/workflows/weekly-audit.yml` to `if grep -qE ": (P1-P20|P58) the check did not run " "$work/findings-only.txt"; then`, so only the real crash marker sets `crashed=1`. Added `tests/test_check_all.py::WeeklyStepTest::test_a_real_p58_finding_is_not_a_crash_but_a_p58_crash_is`, which extracts the exact guard pattern and proves a real P58 finding does not match while P1-P20 and P58 `the check did not run` lines do.
+
+Did not work: weakening step 8 or removing P58 crash detection would hide a P58 check that actually failed to run; matching only `: P58 ` treated all normal P58 findings as crashes.
+
+Guard: manual - `tests/test_check_all.py::WeeklyStepTest::test_a_real_p58_finding_is_not_a_crash_but_a_p58_crash_is` locks the exact crash marker pattern; keep the crash guard matching `the check did not run`, not a rule name alone.
+
+Prevention (K-158): a crash marker is a sentence a workflow writes itself, not any finding from a rule. Match `: P1-P20 the check did not run ` or `: P58 the check did not run `, and test both a real finding and a real crash after changing the weekly workflow.
+
+Status: closed.
+
+## 2026-12-28 - schedule health called normal GitHub scheduler gaps STALE (K-159) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: schedule health run 52271016054 failed with 6 STALE workflows and exited 1 at 09:58 UTC, while every one of the 6 had recent successful runs and no API errors.
+
+Cause (K-159): P61 compared the last run age only with the cron gap (2 expected gaps plus fixed grace), but GitHub Actions runs these 15 minute and 30 minute schedules every 2 to 4 hours in normal operation. The fixed 2 hour grace was below the observed normal cadence, so all six quiet-for-2-to-4-hours workflows were reported STALE.
+
+Evidence: run 52271016054 job 161647790118 step 3 printed `77 scheduled workflows across 18 repositories: 71 OK, 6 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.` and `Allow-list hid 0 workflows.` The six STALE lines had ages 2h56m to 3h53m with thresholds 2h30m (15 minute crons) and 3h (30 minute crons). Their newest runs were at 06:05Z to 07:02Z and were alternating `schedule` and `workflow_dispatch` successes about every 2 to 4 hours; historical gaps over 50 runs had a median of about 2 to 2.6 hours and a p90 of about 4 to 4.8 hours.
+
+Fixed by: kept the grace constants (1 hour, 2 hours for gaps of 1 hour or under) and the empty allow-list, and changed `scripts/schedule_health.py` to record `observed_gap_minutes` from the median of the three gaps between the four newest readable runs when at least four runs exist. The effective gap is the larger of the cron gap and the observed gap, and the stale threshold, grace and JSON fields use that effective gap. A dead workflow whose normal history is 15 minutes still fails after 2 hours 30 minutes, while a workflow whose normal history is about 2.6 hours is not called STALE between its normal runs. Added `tests/test_schedule_health.py::ScheduleHealthTest::test_observed_scheduler_cadence_prevents_false_stale` and updated the P61 docs and README rows; the shipped allow-list stays empty and the pinned grace-window test stays unchanged.
+
+Did not work: widening the fixed grace again or adding the six workflows to `contract/schedule-health-allow.json` would hide a truly dead schedule later; keeping the cron-only threshold repeated the same false STALE that K-80 had already tried to fix with a fixed grace.
+
+Guard: manual - `tests/test_schedule_health.py` pins the grace constants, the empty allow-list and the observed-cadence regression; keep the effective gap from observed runs instead of widening the fixed grace.
+
+Prevention (K-159): when a scheduled workflow's real cadence is slower than its cron because of GitHub scheduler delay, compare the last run with its recent observed cadence as well as the cron gap. Do not widen fixed grace constants or add allow-list entries to hide a healthy workflow; prove a dead workflow still turns STALE with the new boundary.
+
+Status: closed.
+
+## 2026-12-28 - self-check dispatched runs that already existed outside its 30-run window (K-160) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: pre-push-audit self-check at 09:57:56Z reported `last: null, reason: "no run on main"` for several scheduled workflows and dispatched `weekly-audit`, `schedule health`, `repository organizer report`, `schedule-reliability` and `stale recycler` in the same minute, though those workflows already had runs on main.
+
+Cause (K-160): self-check assessed workflows from one repo-wide call, `/repos/<repo>/actions/runs?branch=main&per_page=30`. That newest-30 list fills with high-frequency runs, so older weekly and daily workflow runs fall outside it and look absent. The assess step then marks them `no run on main` and `heal` dispatches them by hand, which is why both failed workflows started at the same minute.
+
+Evidence: `status/health.json` on the status branch shows the 09:57:56Z pre-push-audit self-check entry with `last: null, reason: "no run on main"` and dispatches for those workflows, and the two failed runs 52271024908 and 52271016054 both have event `workflow_dispatch` by `github-actions[bot]` at 09:58 UTC. The self-check script had the single global query at `_run_locked`.
+
+Fixed by: added `fill_missing_main_runs` in `.github/self-check/self_check.py` and `scripts/self_check.py`; after the repo-wide list it makes one bounded per-workflow list-runs call on `main` (`per_page=5`) only for scheduled workflows missing from that list, then merges and sorts the runs by time before `assess`. A workflow with a recent run is no longer dispatched, while a workflow whose fetched newest run is really quiet still is. Added `tests/test_self_check.py::RunTest::test_a_workflow_missed_by_the_repo_wide_window_is_not_dispatched` and `test_a_quiet_workflow_outside_the_window_is_still_dispatched`.
+
+Did not work: enlarging the single repo-wide list still drops older workflows on a busy repository, and removing the dispatch path would stop real missed schedules from healing.
+
+Guard: manual - `tests/test_self_check.py::RunTest::test_a_workflow_missed_by_the_repo_wide_window_is_not_dispatched` and `test_a_quiet_workflow_outside_the_window_is_still_dispatched` lock the per-workflow fill behavior; keep both self-check script copies identical.
+
+Prevention (K-160): never treat absence from a repo-wide newest-runs page as proof a workflow never ran. Query each missing scheduled workflow by file with a small bounded page, and prove both "already ran, do not dispatch" and "really quiet, still dispatch" in tests.
+
+Status: closed.
+
+## 2026-12-28 - automations ci failed after shared self-check sync (K-161) - automations
+
+Seen: 2026-12-28
+
+Symptom: `main` run 52305236084 of workflow `ci` failed at 13:30:15Z in job `test` step `Run tests` after PR #58 synced the shared self-check scripts from canonical.
+
+Cause (K-161): PR #58 updated `.github/self-check/heal_missed_schedules.py` to the canonical expected-gap rule (`gap = workflow["period_minutes"]; if age <= gap:`) and kept the legacy threshold, but `tests/scheduler.test.mjs` still pinned the old exact line `age <= 2 * workflow["period_minutes"]`. The synced copy was right; the repo test checked old bytes instead of the rule.
+
+Evidence: run 52305236084 job `test` failed at step 4 `Run tests`; `npm test` locally failed `tests/scheduler.test.mjs` test `catch-up rules stay in the self-check scheduler scripts` with `AssertionError [ERR_ASSERTION]: heal staleness threshold was removed`, expected `/age <= 2 \* workflow\["period_minutes"\]/`. The Python suite ran 24 tests OK, and `events` and `self-check template` passed on the same head.
+
+Fixed by: changed the `tests/scheduler.test.mjs` assertion to check the expected-gap rule and the legacy threshold by rule, not exact old bytes, and added a test that the healer skips inside the expected gap before dispatch. The carrier-sync check for this class is to run the target repo's full test command on the sync branch before merge. No check was weakened, no skip was added, and other workflows were left alone.
+
+Did not work: no separate failed attempt was recorded; retrying the same sync without running the target repo's tests on the sync branch repeats the same red.
+
+Guard: manual - `tests/scheduler.test.mjs` guards the catch-up rules and the expected-gap skip order; automations `ci` runs `npm test` on every pull request and push.
+
+Prevention (K-161): before a carrier sync merges a shared file into a repo, run that repo's full CI test command on the sync branch (for automations, `npm test`, including both Node and Python tests) and merge only when every job passes; then check the newest `main` run after merge. Never merge on shared-drift checks alone.
+
+Status: closed.
+
+## 2026-12-28 - shared-file carrier sync could merge with a red target test or red main run (K-162) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: a shared-file sync could pass its own diff checks and merge while the target repository's own tests or newest main run were red, because the carrier-sync rule lived only in words.
+
+Cause (K-162): the K-161 rule was manual. Nothing proved the sync branch changed only the shared file plus its expected generated docs, detected and ran the target repository's own test command on a fresh clone of the sync branch under a time cap, or read the newest main workflow runs on the new main SHA after merge. A sync with a second changed file, no test command, a skipped step, or a main run that was failure, timed_out or startup_failure could merge unnoticed.
+
+Evidence: K-161 records the red automations main run after PR #58 synced the shared self-check file while the repository test still pinned old bytes; Orca #62/#63, Stocks #33/#34, VacuaInterval #126/#127, Canon #48/#49, automations #57/#58, bridge #30/#31 and site #184 each changed one shared file with no repo workflow running the target test command on the sync branch. Guard dry runs on KingVacua/automations, KingVacua/Orca and KingVacua/Stocks-Financial each printed the branch scope, detected test command (`npm test`, `make test` and `python3 -m pytest`) and the step c main-run plan without touching a repository.
+
+Fixed by: added `scripts/carrier_sync_guard.py` with three ordered steps that stop on the first failure: branch existence and changed-file scope against `config/shared-files.json`; test command detection and execution in a fresh sync-branch clone with a time cap; and newest main workflow runs on the new main SHA failing on failure, timed_out or startup_failure. Added headless guard tests for a second changed file, a missing test command, a red main run, dry-run output and a self-break extra file that fails then passes after restore. Documented the commands, the missing-test-command path and the no-merge-with-red-or-skipped-step rule in the generated runbook source, added rule P115, updated the guard-break report and the knowledge script-rule list, and regenerated the runbook and no-automated-guard report. No existing check was weakened and no other workflow was changed.
+
+Did not work: relying on the words of K-161 let the next sync skip the target test command and the main-run check; checking only shared-file drift does not run the target repository's tests or read the new main runs.
+
+Guard: P115
+
+Prevention (K-162): before a shared-file sync merges, run `python3 scripts/carrier_sync_guard.py --repo KingVacua/<repo> --branch <sync-branch>` and require steps a and b to pass; after merge rerun it or pass the new main SHA so step c passes. When step b finds no test command, add a real test command to the target repository and do not merge; never merge with a red or skipped step, and use `--dry-run` first to print the plan.
+
+Status: closed.
+
+## 2026-12-28 - daily organizer report repeated the same findings with no change from day to day (K-163) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report repeated the same findings each day. A reader could not tell which findings were new, which were fixed since the last report and which were still open.
+
+Cause (K-163): `scripts/repo_organizer.py` saved each day's report as a snapshot only. It kept `reports/organizer/<date>.json` with the report lines and a finding count, but it kept no list of findings by rule and target and did not read an earlier report. It also had no match key, so a finding that moved could not be compared across days.
+
+Evidence: reports/organizer/2026-12-24.json to 2026-12-28.json each hold only `schema_version`, `date`, `summary`, `repositories` and `guard_lines`; the Markdown report has a title, one summary line and repository sections with no change part. Parsing the 2026-12-28 report finds 11 findings, equal to its `summary.findings` of 11.
+
+Fixed by: added `finding_items`, `guard_finding_items`, `finding_key` and `compare_findings` in `scripts/organizer_core.py`; a finding is keyed by repository, rule and target (issue number, file path, label, branch name or template name), never by line position. `scripts/repo_organizer.py` now reads the newest earlier saved report on main (`reports/organizer/<date>.json` with a date before today), rebuilds its findings from the saved report lines so older reports with no finding list also compare, and writes a "Change since the last report" part with new, fixed and still-open findings to the Markdown and JSON report. When no earlier report exists it says so plainly and lists every finding as new. The existing summary line and every existing report part and line are unchanged. Added six tests in `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` for a fixed finding, a new finding, a still-open finding, no earlier report, matching by rule and target when a finding moves, and matching independent of list order. Updated `docs/REPOSITORY-ORGANIZER.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`.
+
+Did not work: counting findings only cannot say which finding changed; matching by line number or list index breaks when a finding moves or a new one appears above it.
+
+Guard: manual - `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` locks the new, fixed, still-open and no-earlier-report lists and matching by repository, rule and target; no P rule covers the organizer change part yet.
+
+Prevention (K-163): a daily report must show what changed since the last report: new findings, fixed findings and still-open findings. Match findings by repository, rule and the target they flag (issue number or file path), not by line position, so a finding that moves is still the same finding. When there is no earlier report, say so plainly and list every finding as new. Keep the existing summary line and report parts unchanged, and run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` after changing the organizer report.
+
+Status: closed.
+
+## 2026-12-28 - organizer could only report missing templates and could not add them safely (K-164) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report lists `missing templates: issue template, pull request template` for KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, but the organizer had no way to show the exact files it would add or to add them safely under a switch.
+
+Cause (K-164): the organizer only printed a report. `scripts/organizer_hosts.py` sent GET requests only, there was no preview for the two template files, no switch that allows a template pull request, and no write path that refuses an existing template or leaves the merge to a person. A write path added without a preview and a default-off switch would let a tool change another repository before the owner saw the exact file content.
+
+Evidence: reports/organizer/2026-12-28.md lists `missing templates: issue template, pull request template` under both live repositories; `config/organizer.json` had only the master switch and one switch per repository; `scripts/organizer_templates.py` did not exist.
+
+Fixed by: added the top-level switch `allow_template_pull_requests`, `false` by default, to `config/organizer.json` and its check in `scripts/repo_organizer.py`; added `scripts/organizer_templates.py` with `--preview --repo <owner/name>`, which prints both files with full content and path and writes nothing, and `--write --repo <owner/name>`, which opens exactly one pull request on a new branch with `.github/ISSUE_TEMPLATE/issue.md` and `.github/PULL_REQUEST_TEMPLATE.md` only when the switch is true and the repository is on. The write path refuses plainly when the switch is off, when the repository is not listed or is off, when an issue template or a pull request template already exists, or when the branch already exists; it never force-pushes and never overwrites a template. The pull request title and body name the files and say a person must merge it by hand; it has no auto-merge marker and the tool never merges it. Added `tests/test_organizer_templates.py` with `FakeHost` for a preview that writes nothing, the switch off refusal, the switch on one pull request, an existing template refusal, a repository with both templates gets no pull request, an existing branch refusal and the shipped config switch off. Updated `docs/REPOSITORY-ORGANIZER.md`, `README.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`. The daily report path, the label path and every workflow were left alone, and the switch stays `false` in the merged config.
+
+Did not work: no separate failed attempt was recorded; opening a pull request without checking existing files could overwrite a hand-written template, and auto-merging a content change would take the review away from the owner.
+
+Guard: manual - `tests/test_organizer_templates.py::PreviewTest` and `WriteSwitchTest` lock the preview, the default-off switch, one pull request only, the existing-template refusal and the hand-merge body; no P rule covers the template write path yet.
+
+Prevention (K-164): before a tool writes content into another repository, give the owner a preview that prints the exact files, paths and full content, keep the write switch off by default in config, and require the switch to be turned on after the owner sees the preview. Refuse when the target file already exists or the branch already exists; never force-push and never overwrite an existing template. Content changes never auto-merge: open one pull request with a clear title and body that says a person must merge it by hand. Run `python3 scripts/organizer_templates.py --preview --repo KingVacua/pre-push-audit` and `python3 -m unittest tests.test_organizer_templates` after changing the template preview or write path.
+
+Status: closed.
+
+## 2026-12-28 - organizer report showed issue numbers with no title or link (K-165) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report listed `issues with no label: #66, #89` for a repository, so a reader had to open every issue by hand to know what each number was about.
+
+Cause (K-165): `scripts/organizer_hosts.py` kept only the issue number for an open issue with no label, `scripts/organizer_core.py` printed only the numbers, and the saved JSON report had no issue title or link next to the number.
+
+Evidence: `scripts/organizer_core.py` built the unlabeled line with `"#%d" % number` only; `scripts/organizer_hosts.py` stored `unlabeled.append(number)`.
+
+Fixed by: the GitHub host now keeps the title and `html_url` for each open issue with no label from the open issues list. When one issue has no title or link there, the host sends at most one extra GET request for that issue. If the title still cannot be read, the line says `(title was not read)` and the report still finishes. Each line now reads `#66 "Fix the login button" - [open issue #66](https://github.com/KingVacua/pre-push-audit/issues/66)` and each JSON repository entry has `unlabeled_issues` with `number`, `title` and `url`. The finding parser still maps the old and new lines to the same issue number, so the change-since-last-report part is unchanged. Added tests in `tests/test_repo_organizer.py::IssueTitleTest` for a titled issue, an issue whose title is read once from the detail call, an unreadable title, and a report with no issues, plus a line-shape match test in `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest`. Updated `docs/REPOSITORY-ORGANIZER.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`. The template tool and every workflow were left alone.
+
+Did not work: no separate failed attempt was recorded; a report that fails the whole run for one unreadable issue title, or that reads the same issue more than once, hides the other findings or wastes API calls.
+
+Guard: manual - `tests/test_repo_organizer.py::IssueTitleTest` and `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` lock the title and link line, the single issue read, the unreadable-title fallback and the JSON issue entry; no P rule covers organizer issue lines yet.
+
+Prevention (K-165): a report line that names an issue should show the issue title and a link, not only its number, and the JSON report should carry the same title and url next to the number. Read each issue at most once, keep the old and new line shapes matched to the same issue number for the change-since-last-report part, and never fail the whole report for one unreadable issue title: print the number, say plainly that the title was not read, and finish. Run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` after changing organizer issue lines.
+
+Status: closed.
