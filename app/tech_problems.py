@@ -1,11 +1,3 @@
-"""Collect current tech-industry problems from free public feeds.
-
-This module owns the ``app/data/tech_problems.json`` store. A card is written
-only when at least two free feeds support the same item. Cards older than 14
-days are left out when writing, and :func:`visible_cards` hides stale cards at
-render time too.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -17,6 +9,12 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
+try:
+    from zoneinfo import ZoneInfo
+
+    CENTRAL_TZ = ZoneInfo("America/Chicago")
+except Exception:  # pragma: no cover - fallback for minimal Python builds
+    CENTRAL_TZ = timezone(timedelta(hours=-6))
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "app" / "data"
@@ -42,6 +40,8 @@ STOP_WORDS = {
 }
 
 _ALL_CARDS: list[dict] = []
+_DATA_FILE_MISSING: bool = False
+DATA_STALE: bool = False
 CARDS: tuple[dict, ...] = ()
 LAST_CHECKED: str = ""
 LAST_CHECKED_AT: str = ""
@@ -54,6 +54,33 @@ def _now_utc() -> datetime:
 
 def _today() -> date:
     return _now_utc().date()
+
+
+def _central_now(now=None) -> datetime:
+    if now is None:
+        now = _now_utc()
+    if isinstance(now, datetime):
+        dt = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+        return dt.astimezone(CENTRAL_TZ)
+    return _now_utc().astimezone(CENTRAL_TZ)
+
+
+def _central_time(value) -> str:
+    if isinstance(value, datetime):
+        dt = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+        return dt.astimezone(CENTRAL_TZ).strftime("%H:%M")
+    if isinstance(value, str):
+        text = value.strip()
+        if "T" in text:
+            try:
+                dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return dt.astimezone(CENTRAL_TZ).strftime("%H:%M")
+            except ValueError:
+                pass
+        return text
+    return str(value)
 
 
 def _parse_date(value, now: datetime | None = None) -> date:
@@ -292,6 +319,55 @@ def filter_stale(cards=None, now=None, max_age_days: int = MAX_AGE_DAYS):
     return visible_cards(cards, now, max_age_days)
 
 
+def named_source_links(card) -> list[dict]:
+    """Return source links as a list of {name, url} dictionaries."""
+    if not isinstance(card, dict):
+        return []
+    if isinstance(card.get("named_links"), list):
+        result = []
+        for item in card["named_links"]:
+            if isinstance(item, dict):
+                url = item.get("url") or item.get("link") or item.get("href")
+                if url:
+                    result.append({"name": item.get("name") or item.get("source") or "Source", "url": url})
+            elif isinstance(item, str) and item:
+                result.append({"name": item, "url": item})
+        if result:
+            return result
+    links = card.get("source_links")
+    if not isinstance(links, (list, tuple)):
+        links = card.get("links") or card.get("source_urls") or card.get("sources") or []
+    names = card.get("source_names")
+    if not isinstance(names, (list, tuple)):
+        names = card.get("sources") or []
+    result = []
+    seen = set()
+    for index, entry in enumerate(links or []):
+        if isinstance(entry, dict):
+            url = entry.get("url") or entry.get("link") or entry.get("href")
+            name = entry.get("name") or entry.get("source") or "Source"
+        else:
+            url = entry
+            name = None
+            if index < len(names):
+                candidate = names[index]
+                if isinstance(candidate, str):
+                    name = candidate
+                elif isinstance(candidate, dict):
+                    name = candidate.get("name") or candidate.get("source")
+            if not name:
+                name = "Source"
+        if not url or url in seen:
+            continue
+        seen.add(url)
+        result.append({"name": name, "url": url})
+    return result
+
+
+def named_links(card):
+    return named_source_links(card)
+
+
 def _topic_for_group(group_items: list[dict]) -> str:
     token_sets = []
     compound_sets = []
@@ -339,15 +415,20 @@ def build_cards(feeds, now=None, max_age_days: int = MAX_AGE_DAYS):
         now_date = now.date() if isinstance(now, datetime) else now
         if (now_date - card_date).days > max_age_days:
             continue
-        links: list[str] = []
+        named_links: list[dict] = []
+        seen_links: set[str] = set()
         for item in group["items"]:
             link = item.get("link")
-            if link and link not in links:
-                links.append(link)
+            if link and link not in seen_links:
+                seen_links.add(link)
+                named_links.append({"name": item.get("source", "Source"), "url": link})
+        links: list[str] = [entry["url"] for entry in named_links]
         if len(links) < 2:
             for source in sources:
                 url = SOURCE_URLS.get(source)
-                if url and url not in links:
+                if url and url not in seen_links:
+                    seen_links.add(url)
+                    named_links.append({"name": source, "url": url})
                     links.append(url)
         if len(links) < 2:
             continue
@@ -359,15 +440,17 @@ def build_cards(feeds, now=None, max_age_days: int = MAX_AGE_DAYS):
         the_fix = "Follow the linked source guidance and retry after the fix."
         card_id = "card-" + hashlib.sha256((topic + "|" + card_date.isoformat()).encode("utf-8")).hexdigest()[:12]
 
+        last_checked = _central_now(now).strftime("%H:%M") if isinstance(now, datetime) else str(now)
         card = {
             "id": card_id,
             "title": title,
             "what_happened": what_happened,
             "who_it_hurts": who_it_hurts,
             "the_fix": the_fix,
-            "sources": links,
+            "sources": sources,
             "first_seen": card_date.isoformat(),
             "source_count": len(sources),
+            "named_links": named_links,
             # Compatibility aliases used by older callers.
             "what": what_happened,
             "who": who_it_hurts,
@@ -378,7 +461,7 @@ def build_cards(feeds, now=None, max_age_days: int = MAX_AGE_DAYS):
             "source_names": sources,
             "source_links": links,
             "links": links,
-            "last_checked": (now.strftime("%H:%M") if isinstance(now, datetime) else str(now)),
+            "last_checked": last_checked,
         }
         cards.append(card)
 
@@ -391,7 +474,9 @@ def _data_path() -> Path:
 
 
 def _load_data() -> dict:
+    global _DATA_FILE_MISSING
     path = _data_path()
+    _DATA_FILE_MISSING = not path.is_file()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, json.JSONDecodeError):
@@ -410,22 +495,20 @@ def _load_data() -> dict:
 
 
 def _apply_data(data: dict) -> None:
-    global _ALL_CARDS, CARDS, LAST_CHECKED, LAST_CHECKED_AT, DATA
+    global _ALL_CARDS, CARDS, LAST_CHECKED, LAST_CHECKED_AT, DATA, DATA_STALE
     DATA = data if isinstance(data, dict) else {}
     _ALL_CARDS = [card for card in DATA.get("cards", []) if isinstance(card, dict)]
     CARDS = visible_cards(_ALL_CARDS)
     checked = DATA.get("last_checked", "")
     if isinstance(checked, datetime):
-        checked = checked.strftime("%H:%M")
-    if isinstance(checked, str) and "T" in checked:
-        try:
-            checked = datetime.fromisoformat(checked.replace("Z", "+00:00")).strftime("%H:%M")
-        except ValueError:
-            pass
-    if not checked:
-        checked = _now_utc().strftime("%H:%M")
+        checked = _central_time(checked)
+    elif isinstance(checked, str) and "T" in checked:
+        checked = _central_time(checked)
+    elif not checked:
+        checked = _central_now().strftime("%H:%M")
     LAST_CHECKED = str(checked)
     LAST_CHECKED_AT = str(DATA.get("last_checked_at") or DATA.get("last_checked") or "")
+    DATA_STALE = bool(_DATA_FILE_MISSING) or (bool(_ALL_CARDS) and not bool(CARDS))
     globals()["cards"] = CARDS
     globals()["all_cards"] = _ALL_CARDS
     globals()["entries"] = CARDS
@@ -451,7 +534,7 @@ def write_cards(cards_or_data, path=None, output=None, output_path=None, **kwarg
         data = {
             "sources": list(SOURCE_NAMES),
             "source_count": SOURCE_COUNT,
-            "last_checked": _now_utc().strftime("%H:%M"),
+            "last_checked": _central_now().strftime("%H:%M"),
             "cards": cards_or_data,
         }
     elif isinstance(cards_or_data, dict):
@@ -463,12 +546,12 @@ def write_cards(cards_or_data, path=None, output=None, output_path=None, **kwarg
         if "source_count" not in data:
             data["source_count"] = len(data.get("sources") or SOURCE_NAMES)
         if "last_checked" not in data:
-            data["last_checked"] = _now_utc().strftime("%H:%M")
+            data["last_checked"] = _central_now().strftime("%H:%M")
     else:
         data = {
             "sources": list(SOURCE_NAMES),
             "source_count": SOURCE_COUNT,
-            "last_checked": _now_utc().strftime("%H:%M"),
+            "last_checked": _central_now().strftime("%H:%M"),
             "cards": [],
         }
     # Keep stale cards out of the written file.
@@ -504,11 +587,12 @@ def collect(feeds=None, output=None, output_path=None, path=None, now=None, max_
     data = {
         "sources": list(SOURCE_NAMES),
         "source_count": SOURCE_COUNT,
-        "last_checked": now.strftime("%H:%M") if isinstance(now, datetime) else str(now),
-        "last_checked_at": now.isoformat() if isinstance(now, datetime) else str(now),
+        "last_checked": (_central_now(now).strftime("%H:%M") if isinstance(now, datetime) else str(now)),
+        "last_checked_at": (now.isoformat() if isinstance(now, datetime) else str(now)),
         "cards": cards,
     }
     targets = []
+    default_target = output is None and output_path is None and path is None
     if output_path is not None:
         targets.append(Path(output_path))
     elif output is not None:
@@ -519,7 +603,8 @@ def collect(feeds=None, output=None, output_path=None, path=None, now=None, max_
         targets.append(DATA_FILE)
     for target in targets:
         write_cards(data, target)
-    _apply_data(data)
+    if default_target:
+        _apply_data(data)
     return data
 
 
@@ -574,6 +659,10 @@ def make_cards(*args, **kwargs):
     return build_cards(*args, **kwargs)
 
 
+def has_stored_cards() -> bool:
+    return bool(_ALL_CARDS)
+
+
 def load_cards():
     return list(CARDS)
 
@@ -591,6 +680,8 @@ problems = CARDS
 last_checked = LAST_CHECKED
 source_count = SOURCE_COUNT
 sources = SOURCE_NAMES
+data_stale = DATA_STALE
+has_stored = has_stored_cards
 
 _apply_data(_load_data())
 
@@ -605,6 +696,8 @@ __all__ = [
     "LAST_CHECKED",
     "LAST_CHECKED_AT",
     "DATA",
+    "DATA_STALE",
+    "CENTRAL_TZ",
     "parse_feed",
     "normalize_item",
     "build_cards",
@@ -618,6 +711,9 @@ __all__ = [
     "fresh_cards",
     "visible_cards",
     "hide_stale_cards",
+    "named_source_links",
+    "named_links",
+    "has_stored_cards",
     "hide_stale",
     "filter_stale",
     "write_cards",

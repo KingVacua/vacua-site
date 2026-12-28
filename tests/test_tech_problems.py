@@ -100,3 +100,103 @@ def test_stale_card_hidden_at_15_days_and_kept_at_13_days():
     assert visible[0]["title"] == "recent"
     assert tech_problems.is_fresh(old_date, NOW) is False
     assert tech_problems.is_fresh(recent_date, NOW) is True
+
+
+@pytest.fixture
+def site_client(monkeypatch, tmp_path):
+    db_path = tmp_path / "waitlist.db"
+    monkeypatch.setenv("DATABASE_URL", "sqlite://" + str(db_path))
+    monkeypatch.setenv("VACUA_SECRET_KEY", "test-key-0123456789abcdef")
+    monkeypatch.setenv("VACUA_EMAIL_SENDER", "hello@example.com")
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("VACUA_EMAIL_PROVIDER", "log")
+    monkeypatch.setenv("VACUA_EMAIL_LOG", str(tmp_path / "mail.log"))
+    monkeypatch.setenv("VACUA_BASE_URL", "http://testserver")
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
+    monkeypatch.setenv("VACUA_FORM_DAILY_LIMIT", "100")
+    from app import main
+    from fastapi.testclient import TestClient
+
+    with TestClient(main.app) as client:
+        yield client
+
+
+def _card(title, first_seen, stale=False):
+    return {
+        "title": title,
+        "what_happened": "Happened " + title,
+        "who_it_hurts": "Hurts " + title,
+        "the_fix": "Fix " + title,
+        "first_seen": first_seen,
+        "source_names": [tech_problems.SOURCE_NAMES[0]],
+        "source_links": ["https://example.org/" + title.replace(" ", "-")],
+    }
+
+
+def test_services_page_renders_section_with_two_cards(site_client, monkeypatch):
+    from app import tech_problems as app_tech_problems
+
+    today = datetime.now(timezone.utc).date()
+    cards = [
+        _card("Card one", today.isoformat()),
+        _card("Card two", (today - timedelta(days=1)).isoformat()),
+    ]
+    monkeypatch.setattr(app_tech_problems, "CARDS", tuple(cards), raising=False)
+    monkeypatch.setattr(app_tech_problems, "_ALL_CARDS", list(cards), raising=False)
+    monkeypatch.setattr(app_tech_problems, "LAST_CHECKED", "09:41", raising=False)
+    monkeypatch.setattr(app_tech_problems, "SOURCE_COUNT", 4, raising=False)
+
+    answer = site_client.get("/services")
+
+    assert answer.status_code == 200
+    assert "Card one" in answer.text
+    assert "Happened Card one" in answer.text
+    assert "Hurts Card one" in answer.text
+    assert "Fix Card one" in answer.text
+    assert "Card two" in answer.text
+    assert "watching 4 sources, last checked 09:41" in answer.text
+
+
+def test_services_page_renders_empty_sentence_with_no_cards(site_client, monkeypatch):
+    from app import tech_problems as app_tech_problems
+
+    monkeypatch.setattr(app_tech_problems, "CARDS", (), raising=False)
+    monkeypatch.setattr(app_tech_problems, "_ALL_CARDS", [], raising=False)
+    monkeypatch.setattr(app_tech_problems, "LAST_CHECKED", "09:41", raising=False)
+    monkeypatch.setattr(app_tech_problems, "SOURCE_COUNT", 4, raising=False)
+
+    answer = site_client.get("/services")
+
+    assert answer.status_code == 200
+    assert "The list is clear right now." in answer.text
+
+
+def test_services_page_does_not_render_stale_card(site_client, monkeypatch):
+    from app import tech_problems as app_tech_problems
+
+    today = datetime.now(timezone.utc).date()
+    stale_date = (today - timedelta(days=15)).isoformat()
+    card = _card("Stale card", stale_date)
+    monkeypatch.setattr(app_tech_problems, "CARDS", (card,), raising=False)
+    monkeypatch.setattr(app_tech_problems, "_ALL_CARDS", [card], raising=False)
+    monkeypatch.setattr(app_tech_problems, "LAST_CHECKED", "09:41", raising=False)
+    monkeypatch.setattr(app_tech_problems, "SOURCE_COUNT", 4, raising=False)
+
+    answer = site_client.get("/services")
+
+    assert answer.status_code == 200
+    assert "Stale card" not in answer.text
+
+
+def test_services_page_watching_line_shows_count_and_time(site_client, monkeypatch):
+    from app import tech_problems as app_tech_problems
+
+    monkeypatch.setattr(app_tech_problems, "CARDS", (), raising=False)
+    monkeypatch.setattr(app_tech_problems, "_ALL_CARDS", [], raising=False)
+    monkeypatch.setattr(app_tech_problems, "LAST_CHECKED", "12:34", raising=False)
+    monkeypatch.setattr(app_tech_problems, "SOURCE_COUNT", 7, raising=False)
+
+    answer = site_client.get("/services")
+
+    assert answer.status_code == 200
+    assert "watching 7 sources, last checked 12:34" in answer.text

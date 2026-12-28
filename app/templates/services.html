@@ -33,9 +33,31 @@
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>
-
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
-  <section id="industry-problems"><h2>Problems in the tech industry right now</h2><p>watching {{ services_live.SOURCE_COUNT }} sources, last checked {{ services_live.LAST_CHECKED }}</p>{% if services_live.CARDS %}<ul>{% for card in services_live.CARDS %}<li><h3>{{ card.what }}</h3><p>{{ card.who }}</p><p>{{ card.fix }}</p><p>{{ card.date }}</p>{% for link in card.source_links %}<a href="{{ link }}">Source</a>{% endfor %}</li>{% endfor %}</ul>{% else %}<p>There are no cards to show right now. No problems to show right now.</p>{% endif %}</section>
+  <section class="content-section" id="industry-problems">
+<h2>Problems in the tech industry right now</h2>
+{% set industry_cards = tech_problems.visible_cards(tech_problems.CARDS) %}
+<p>watching {{ tech_problems.SOURCE_COUNT }} sources, last checked {{ tech_problems.LAST_CHECKED }}{% if industry_cards|length == 0 and tech_problems.CARDS|length > 0 %}. The list may be behind.{% endif %}</p>
+{% if industry_cards %}
+<ul class="plain-list">
+{% for card in industry_cards %}
+<li>
+<h3>{{ card.title|default(card.what) }}</h3>
+<p>{{ card.what_happened|default(card.what) }}</p>
+<p>{{ card.who_it_hurts|default(card.who) }}</p>
+<p>{{ card.the_fix|default(card.fix) }}</p>
+<p>{{ card.first_seen|default(card.date) }}</p>
+<p>{% for link in tech_problems.named_source_links(card) %}<a href="{{ link.url }}">{{ link.name }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+</li>
+{% endfor %}
+</ul>
+<p>These are checked facts from the named sources, in our own words. The fix lines are what the service does.</p>
+{% elif tech_problems.CARDS|length > 0 %}
+<p>The list may be behind.</p>
+{% else %}
+<p>The list is clear right now.</p>
+{% endif %}
+  </section>
 
   {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
   <p><a href="/fixes">{{ content.services.fixes_link }}</a></p>
