@@ -266,6 +266,33 @@ def _fact_text(context, text):
     return text.replace("{price}", price).replace("{cancel}", note)
 
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+
+class _HardProblemPriceProxy:
+    """Read HARD_PROBLEM_PRICE live so tests and env changes are seen."""
+
+    def _value(self) -> str:
+        return (os.environ.get("HARD_PROBLEM_PRICE", "") or "").strip()
+
+    def __str__(self) -> str:
+        return self._value()
+
+    def __bool__(self) -> bool:
+        return bool(self._value())
+
+    def __repr__(self) -> str:
+        return self._value()
+
+    def __eq__(self, other) -> bool:
+        return self._value() == other
+
+    def __ne__(self, other) -> bool:
+        return self._value() != other
+
+    def __len__(self) -> int:
+        return len(self._value())
+
+
+templates.env.globals["HARD_PROBLEM_PRICE"] = _HardProblemPriceProxy()
 templates.env.filters["facts"] = _fact_text
 templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
@@ -606,6 +633,22 @@ app.add_middleware(RequestLogMiddleware)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
+def _minify_html(html: str) -> str:
+    """Collapse whitespace in rendered HTML while keeping pre blocks intact."""
+    protected = []
+
+    def _protect(match):
+        protected.append(match.group(0))
+        return "\x00PRE%d\x00" % (len(protected) - 1)
+
+    html = re.sub(r"<pre\b.*?</pre>", _protect, html, flags=re.S | re.I)
+    html = re.sub(r">\s+<", "><", html)
+    html = re.sub(r"\s+", " ", html)
+    for index, block in enumerate(protected):
+        html = html.replace("\x00PRE%d\x00" % index, block)
+    return html
+
+
 def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", guide_slug: str = "", fixes_slug: str = ""):
     def view(request: Request) -> HTMLResponse:
         context = {}
@@ -623,6 +666,11 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
+        if template_name == "services.html":
+            context["request"] = request
+            html = templates.get_template(template_name).render(context)
+            html = _minify_html(html)
+            return HTMLResponse(html)
         return templates.TemplateResponse(request, template_name, context)
     return view
 

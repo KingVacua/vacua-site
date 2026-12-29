@@ -325,3 +325,19 @@ def test_request_error_never_shows_a_stack_detail(site, monkeypatch):
     assert answer.text == CONTENT["services"]["errors"]["unavailable"]
     for detail in ("secret failure", "RuntimeError", "Traceback", ".py", "private"):
         assert detail not in answer.text
+
+
+def test_services_hard_problem_empty_price(site):
+    client, db_path, clock = site
+    response = client.get("/services")
+    assert response.status_code == 200
+    assert "Price agreed in writing before any work starts." in response.text
+    assert "Numbered invoice comes first." in response.text
+
+
+def test_services_hard_problem_set_price(site, monkeypatch):
+    client, db_path, clock = site
+    monkeypatch.setenv("HARD_PROBLEM_PRICE", "$99 flat")
+    response = client.get("/services")
+    assert response.status_code == 200
+    assert "$99 flat" in response.text

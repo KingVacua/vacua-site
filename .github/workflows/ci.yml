@@ -212,6 +212,7 @@ jobs:
               "VACUA_INTAKE_URL": "",
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
+              "HARD_PROBLEM_PRICE": "",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []
