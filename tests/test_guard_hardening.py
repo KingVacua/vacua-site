@@ -164,6 +164,16 @@ def test_public_words_catches_response_header_leaks():
     assert any("headers" in item and "workflow" in item for item in findings)
 
 
+def test_public_words_allows_long_standard_header_name_but_catches_token_value():
+    clean = {
+        "content-security-policy-report-only": "default-src 'self'",
+        "content-type": "text/html",
+    }
+    assert "token-shaped" not in public_words_check.find_header_leaks(clean)
+    leaked = {"content-type": "Q" * 40}
+    assert "token-shaped" in public_words_check.find_header_leaks(leaked)
+
+
 def test_public_words_reports_a_template_it_cannot_read(monkeypatch, tmp_path):
     templates = tmp_path / "templates"
     templates.mkdir()

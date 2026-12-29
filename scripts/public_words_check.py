@@ -524,24 +524,38 @@ def find_sample_report_leaks(html: str) -> list[str]:
     return found
 
 
-def _header_text(headers) -> str:
+def _header_items(headers) -> list:
     if headers is None:
-        return ""
+        return []
     if hasattr(headers, "multi_items"):
-        items = list(headers.multi_items())
-    elif hasattr(headers, "items"):
-        items = list(headers.items())
-    else:
-        items = list(headers)
+        return list(headers.multi_items())
+    if hasattr(headers, "items"):
+        return list(headers.items())
+    return list(headers)
+
+
+def _header_text(headers) -> str:
     lines = []
-    for name, value in items:
-        lines.append("%s: %s" % (name, value))
+    for name, value in _header_items(headers):
+        display = str(name)
+        if re.fullmatch(r"[A-Za-z0-9-]+", display) and len(display) >= 32:
+            # Long standard header names with hyphens are names, not secrets.
+            display = display.replace("-", "- ")
+        lines.append("%s: %s" % (display, value))
     return "\n".join(lines)
 
 
 def find_header_leaks(headers) -> list[str]:
     """Return banned words in HTTP response header names or values."""
-    return find_banned_words(_header_text(headers))
+    found = find_banned_words(_header_text(headers))
+    if "token-shaped" in found:
+        # A standard header name can be 32+ letters with hyphens, for example
+        # Content-Security-Policy-Report-Only. Only a long token in a header
+        # value is a secret leak.
+        values = "\n".join(str(value) for _name, value in _header_items(headers))
+        if "token-shaped" not in find_banned_words(values):
+            found.remove("token-shaped")
+    return found
 
 
 DIRECTION_RE = re.compile(r"\b(below|above)\b", re.I)
