@@ -313,7 +313,7 @@ templates.env.globals["guide_faq"] = structured_data.guide_faq
 templates.env.globals["last_updated"] = dates.LAST_UPDATED
 try:
     import json as _json
-    _vh = _json.loads((BASE / "app" / "data" / "version_history.json").read_text(encoding="utf-8"))
+    _vh = _json.loads((BASE / "data" / "version_history.json").read_text(encoding="utf-8"))
     templates.env.globals["version_history"] = _vh if isinstance(_vh, list) else []
 except Exception:
     templates.env.globals["version_history"] = []
