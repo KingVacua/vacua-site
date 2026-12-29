@@ -3,8 +3,8 @@
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.terms.title }}{% endblock %}
 {% block head_extra %}
-<meta name="date" content="{{ legal_date_iso }}">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Terms of Service","dateModified":"{{ legal_date_iso }}"}</script>
+<meta name="date" content="{{ legal_date_iso }}T00:00:00-06:00">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Terms of Service","dateModified":"{{ legal_date_iso }}T00:00:00-06:00"}</script>
 {% endblock %}
 {% block description %}{{ content.terms.description }}{% endblock %}
 {% block content %}
