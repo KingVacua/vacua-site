@@ -41,8 +41,8 @@
 <link rel="stylesheet" href="{{ asset_url('style.css') }}">
 <link rel="alternate" type="application/ld+json" href="/structured-data.json">
 <link rel="alternate" type="application/atom+xml" title="VacuaInterval updates" href="/feed.xml">
-{% if not noindex %}
-<script type="application/ld+json">{{ webpage_jsonld(content, page_title, page_description, page_url) | tojson }}</script>
+{% if not noindex and not has_jsonld|default(false) %}
+<script type="application/ld+json">{{ webpage_jsonld(content, page_title, page_description, page_url) | compact_json }}</script>
 {% endif %}
 {% block head_extra %}{% endblock %}
 </head>

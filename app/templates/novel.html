@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% set has_jsonld = true %}
 {% set page_path = "/novel" %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.novel.title }}{% endblock %}
 {% block description %}{{ content.novel.description }}{% endblock %}
 {% block head_extra %}
-<script type="application/ld+json">{{ book_jsonld(content) | tojson }}</script>
+<script type="application/ld+json">{{ book_jsonld(content) | compact_json }}</script>
 {% endblock %}
 {% block content %}
   {{ intro(content.novel.eyebrow, content.novel.heading, content.novel.lead) }}

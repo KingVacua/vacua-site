@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% set page_path = "/services" %}
+{% set has_jsonld = true %}
 {% from "partials/blocks.html" import intro, section_paragraph, section_list, cta_link %}
 {% block title %}{{ content.services.title }}{% endblock %}
 {% block description %}{{ content.services.description|facts }}{% endblock %}
 {% block head_extra %}
-<script type="application/ld+json">{{ service_jsonld(content) | tojson }}</script>
+<script type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
 {% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
