@@ -25,8 +25,9 @@
 <section class="content-section">
   <h2>How to book</h2>
   <p>Use the link to pay for a spot. Send a note from the contact page with the spot you want and the start date.</p>
-  <p><a href="{{ content.payments.paypal }}">PayPal: @Jermontpowell (paypal.me/Jermontpowell)</a></p>
-  <p><a href="{{ content.payments.cashapp }}">Cash App: $Jermontpowell6 (cash.app/$Jermontpowell6)</a></p>
+  {% set links = payment_links() %}
+  {% if links.paypal %}<p><a href="{{ links.paypal }}">Pay with PayPal</a></p>{% endif %}
+  {% if links.cashapp %}<p><a href="{{ links.cashapp }}">Pay with Cash App</a></p>{% endif %}
 </section>
 <section class="content-section">
   <h2>No ads and no tracking</h2>
