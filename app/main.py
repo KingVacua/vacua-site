@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from app import _main_base as _base
 from app import game_web as _game_web
+from app import payments as _payments
 from app import sponsor as _sponsor
 from app import services_live as _services_live
 from app import tech_problems as _tech_problems
@@ -34,6 +35,7 @@ if not any(_path == "/sponsor" for _path, _template in _route_list):
 _base.PAGE_ROUTES = tuple(_route_list)
 _base.PUBLIC_PAGES = tuple(path for path, _template in _base.PAGE_ROUTES)
 
+_base.templates.env.globals["payment_links"] = _payments.links
 _base.templates.env.globals["sponsor_slot"] = _sponsor.slot
 _base.templates.env.globals["sponsor_rates"] = _sponsor.rates
 _base.templates.env.globals["services_live"] = _services_live

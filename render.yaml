@@ -76,6 +76,12 @@ services:
       # Optional. Repository that receives service request dispatches.
       - key: VACUA_INTAKE_REPO
         value: KingVacua/pre-push-audit
+      # Optional. Paste the PayPal Business payment link address. Empty hides the PayPal button.
+      - key: VACUA_PAYPAL_LINK
+        sync: false
+      # Optional. Paste the Square payment link address with Cash App Pay. Empty hides the Cash App button.
+      - key: VACUA_SQUARE_LINK
+        sync: false
 
 databases:
   - name: vacua-waitlist
