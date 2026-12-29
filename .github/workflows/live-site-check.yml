@@ -31,8 +31,7 @@ jobs:
           python-version: "3.12"
       - name: Check the live site
         env:
-          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_API_URL: ${{ github.api_url }}
-        run: python3 scripts/live_site_check.py --check
+        run: python3 scripts/live_site_check.py --base-url https://vacuainterval.com --check
