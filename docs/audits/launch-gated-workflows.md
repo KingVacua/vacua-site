@@ -16,6 +16,7 @@ list. Every gated job calls this helper as its first step after checkout.
 | `domain cutover` | `.github/workflows/cutover.yml` | `cutover` | `VACUA_BASE_URL`, `VACUA_EMAIL_SENDER` | The live site and DNS apex pointing at Render. The `freshness` job in the same file needs no launch value and is not gated. |
 | `launch readiness` | `.github/workflows/launch-readiness.yml` | `readiness` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_EMAIL_SENDER` | The live site. Before all three are set, the gate summary names what is missing and the existing issue is left unchanged. |
 | `live watch` | `.github/workflows/live-watch.yml` | `watch` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN` | The live site at `VACUA_BASE_URL`. |
+| `live site check` | `.github/workflows/live-site-check.yml` | `check` | `VACUA_BASE_URL` | The live site at `VACUA_BASE_URL`. |
 | `owner digest` | `.github/workflows/owner-digest.yml` | `digest` | `DATABASE_URL`, `VACUA_EMAIL_SENDER`, `RESEND_API_KEY` | The owner digest recipient is fixed in the digest code. |
 | `retention` | `.github/workflows/retention.yml` | `retention` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `DATABASE_URL`, `VACUA_BACKUP_KEY` | The live store, today's encrypted backup artifact and the key that unlocks it. |
 | `store backup` | `.github/workflows/store-backup.yml` | `backup` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_BACKUP_KEY` | The live site at `VACUA_BASE_URL` and the key that encrypts each backup. |
@@ -95,7 +96,7 @@ under **Settings → Secrets and variables → Actions**:
    notices go to the sender address.
 9. Secret `VACUA_BACKUP_KEY` = the key that encrypts the daily store backup.
    Make one with `python scripts/backup_crypto.py keygen --out backup-key.txt`
-   and keep the key file in a safe place off GitHub.
+   and keep the key file safe in a safe place off GitHub.
 
 The live site and its domain must also be up and pointed at Render. Then the
 next scheduled run of each workflow runs its normal work. To prove one at once,
