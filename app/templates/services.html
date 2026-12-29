@@ -6,7 +6,6 @@
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   {{ cta_link() }}
-  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}" alt="flow">
   {% include "partials/pricing.html" %}
   <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
 
