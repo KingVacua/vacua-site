@@ -633,6 +633,22 @@ app.add_middleware(RequestLogMiddleware)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
+def _minify_html(html: str) -> str:
+    """Collapse whitespace in rendered HTML while keeping pre blocks intact."""
+    protected = []
+
+    def _protect(match):
+        protected.append(match.group(0))
+        return "\x00PRE%d\x00" % (len(protected) - 1)
+
+    html = re.sub(r"<pre\b.*?</pre>", _protect, html, flags=re.S | re.I)
+    html = re.sub(r">\s+<", "><", html)
+    html = re.sub(r"\s+", " ", html)
+    for index, block in enumerate(protected):
+        html = html.replace("\x00PRE%d\x00" % index, block)
+    return html
+
+
 def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", guide_slug: str = "", fixes_slug: str = ""):
     def view(request: Request) -> HTMLResponse:
         context = {}
@@ -653,8 +669,7 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
         if template_name == "services.html":
             context["request"] = request
             html = templates.get_template(template_name).render(context)
-            html = re.sub(r">\s+<", "><", html)
-            html = re.sub(r"\s+", " ", html)
+            html = _minify_html(html)
             return HTMLResponse(html)
         return templates.TemplateResponse(request, template_name, context)
     return view
