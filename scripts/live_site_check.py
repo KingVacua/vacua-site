@@ -39,6 +39,11 @@ MAX_FETCH_BYTES = 1_000_000
 MAX_URL_LENGTH = 2048
 MAX_TIMEOUT_SECONDS = 30
 TIMEOUT_SECONDS = 20
+ASSET_MAX_BYTES = 200 * 1024
+MAX_STYLESHEETS_AND_SCRIPTS = 12
+TREND_LIMIT = 90
+TREND_DAYS = 7
+TREND_FILE = ROOT / "docs" / "live" / "site-weight.json"
 ISSUE_TITLE = "Live site check"
 ASSIGNEE = "KingVacua"
 MAX_RESPONSE_BYTES = 2_000_000
@@ -163,6 +168,44 @@ def _same_site(url: str, base_netloc: str) -> bool:
     return parts.netloc.lower() == base_netloc.lower()
 
 
+def _tag_attr(tag: str, name: str) -> str:
+    match = re.search(r'\b' + re.escape(name) + r'\s*=\s*"([^"]*)"', tag, re.I)
+    if match:
+        return match.group(1).strip()
+    match = re.search(r"\b" + re.escape(name) + r"\s*=\s*'([^']*)'", tag, re.I)
+    if match:
+        return match.group(1).strip()
+    return ""
+
+
+def _stylesheet_urls(html: str, page_url: str) -> list[str]:
+    result = []
+    for tag in re.findall(r"<link\b[^>]*>", html, re.I):
+        href = _tag_attr(tag, "href")
+        rel = _tag_attr(tag, "rel")
+        if href and re.search(r"stylesheet", rel, re.I):
+            result.append(urljoin(page_url, href))
+    return result
+
+
+def _script_urls(html: str, page_url: str) -> list[str]:
+    result = []
+    for tag in re.findall(r"<script\b[^>]*>", html, re.I):
+        src = _tag_attr(tag, "src")
+        if src:
+            result.append(urljoin(page_url, src))
+    return result
+
+
+def _image_urls(html: str, page_url: str) -> list[str]:
+    result = []
+    for tag in re.findall(r"<img\b[^>]*>", html, re.I):
+        src = _tag_attr(tag, "src")
+        if src:
+            result.append(urljoin(page_url, src))
+    return result
+
+
 def _parse_sitemap(text: str) -> list[str]:
     try:
         root = ET.fromstring(text)
@@ -178,6 +221,90 @@ def _parse_sitemap(text: str) -> list[str]:
                 paths.append(urlsplit(loc).path or "/")
     return paths
 
+
+def _read_trend_file(path=None):
+    target = TREND_FILE if path is None else Path(path)
+    if not target.exists():
+        return []
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for key in ("rows", "entries", "trend"):
+            if isinstance(data.get(key), list):
+                return data[key]
+        for value in data.values():
+            if isinstance(value, list):
+                return value
+    return []
+
+
+def _cap_trend_rows(rows):
+    pages = list(dict.fromkeys(row.get("page") for row in rows))
+    result = []
+    for page in pages:
+        page_rows = [row for row in rows if row.get("page") == page]
+        result.extend(page_rows[-TREND_LIMIT:])
+    return result
+
+
+def _update_trend_file(new_rows, trend_file=None):
+    target = TREND_FILE if trend_file is None else Path(trend_file)
+    existing = _read_trend_file(target)
+    combined = [
+        row for row in existing
+        if not any(
+            row.get("date") == new_row.get("date") and row.get("page") == new_row.get("page")
+            for new_row in new_rows
+        )
+    ]
+    combined.extend(new_rows)
+    capped = _cap_trend_rows(combined)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(capped, indent=2) + "\n", encoding="utf-8")
+    return capped
+
+
+def _print_trend(out=print, trend_file=None):
+    rows = _read_trend_file(trend_file)
+    if not rows:
+        out("No trend data.")
+        return 0
+    pages = list(dict.fromkeys(row.get("page") for row in rows))
+    for page in pages:
+        out(str(page))
+        page_rows = [row for row in rows if row.get("page") == page][-TREND_DAYS:]
+        for row in page_rows:
+            out(
+                "  %s html=%s stylesheets=%s scripts=%s asset_bytes=%s images=%s image_bytes=%s"
+                % (
+                    row.get("date"),
+                    row.get("html_bytes"),
+                    row.get("stylesheet_count"),
+                    row.get("script_count"),
+                    row.get("asset_bytes"),
+                    row.get("image_count"),
+                    row.get("image_bytes"),
+                )
+            )
+    return 0
+
+
+# Compatibility aliases for tests and callers.
+read_trend_file = _read_trend_file
+write_trend_file = _update_trend_file
+update_trend_file = _update_trend_file
+record_trend_file = _update_trend_file
+save_trend_file = _update_trend_file
+print_trend = _print_trend
+update_trend = _update_trend_file
+write_trend = _update_trend_file
+record_trend = _update_trend_file
+save_trend = _update_trend_file
+cap_trend_rows = _cap_trend_rows
 
 def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -> int:
     base_url = _clean_base(base_url)
@@ -221,6 +348,13 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
 
     internal_link_cache: dict[str, int] = {}
     external_link_count = 0
+    asset_size_cache: dict[str, int] = {}
+    trend_entries: list[dict] = []
+
+    def fetch_asset_bytes(url: str) -> int:
+        if url not in asset_size_cache:
+            asset_size_cache[url] = len(_fetch(url, timeout=timeout)["body"])
+        return asset_size_cache[url]
 
     for path in page_paths:
         result = _fetch(base_url + path, timeout=timeout)
@@ -231,6 +365,14 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
         size = len(body)
         title_count = _count_title(html)
         canonical_count = _count_canonical(html)
+        page_url = base_url + path
+        stylesheets = _stylesheet_urls(html, page_url)
+        scripts = _script_urls(html, page_url)
+        images = _image_urls(html, page_url)
+        stylesheet_bytes = sum(fetch_asset_bytes(url) for url in stylesheets)
+        script_bytes = sum(fetch_asset_bytes(url) for url in scripts)
+        asset_bytes = stylesheet_bytes + script_bytes
+        image_bytes = sum(fetch_asset_bytes(url) for url in images)
         final_parts = urlsplit(final_url)
         final_path = final_parts.path or "/"
         if final_parts.query:
@@ -248,6 +390,13 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
             page_failures.append("redirect -> %s" % final_path)
         if size > MAX_BYTES:
             page_failures.append("size %d" % size)
+        asset_count = len(stylesheets) + len(scripts)
+        if asset_count > MAX_STYLESHEETS_AND_SCRIPTS:
+            page_failures.append("stylesheets+scripts %d > %d" % (asset_count, MAX_STYLESHEETS_AND_SCRIPTS))
+        for asset_url in stylesheets + scripts:
+            asset_size = fetch_asset_bytes(asset_url)
+            if asset_size > ASSET_MAX_BYTES:
+                page_failures.append("asset %s is %d bytes > %d" % (asset_url, asset_size, ASSET_MAX_BYTES))
 
         rows.append(
             {
@@ -258,13 +407,30 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 "size": size,
                 "redirect": "ok" if not redirected else final_path,
                 "failures": page_failures,
+                "stylesheets": len(stylesheets),
+                "scripts": len(scripts),
+                "asset_bytes": asset_bytes,
+                "images": len(images),
+                "image_bytes": image_bytes,
             }
         )
         for item in page_failures:
             failures.append("%s: %s" % (path, item))
 
+        trend_entries.append(
+            {
+                "date": datetime.now(timezone.utc).date().isoformat(),
+                "page": path,
+                "html_bytes": size,
+                "stylesheet_count": len(stylesheets),
+                "script_count": len(scripts),
+                "asset_bytes": asset_bytes,
+                "image_count": len(images),
+                "image_bytes": image_bytes,
+            }
+        )
+
         # Check internal links found on this page.
-        page_url = base_url + path
         for link in _page_links(html, page_url):
             if not _same_site(link, base_netloc):
                 external_link_count += 1
@@ -280,6 +446,8 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 internal_link_cache[link_path] = code
             if code >= 400:
                 failures.append("%s: internal link %s returned HTTP %s" % (path, link_path, code))
+
+    _update_trend_file(trend_entries)
 
     # Print the table.
     out("Live site check: %s" % base_url)
@@ -454,12 +622,16 @@ def main(argv=None, out=print) -> int:
     parser = PlainArgumentParser(description="Check the live site.")
     parser.add_argument("--base-url", default=None, help="site address; default comes from VACUA_BASE_URL")
     parser.add_argument("--check", action="store_true", help="print the table and exit non-zero on failure")
+    parser.add_argument("--trend", action="store_true", help="print the last 7 days per page from the trend file")
     parser.add_argument("--timeout", type=int, default=TIMEOUT_SECONDS, help="seconds to wait for one answer")
     try:
         args = parser.parse_args(argv)
     except BadArguments:
         out("Error: bad arguments.")
         return 1
+    if args.trend:
+        return _print_trend(out=out)
+
     env = dict(os.environ)
     if args.base_url is not None:
         env["VACUA_BASE_URL"] = args.base_url
