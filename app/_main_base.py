@@ -1442,8 +1442,9 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     plan = raw_plan.strip().lower()
-    if plan not in ("monthly", "one_time", "pack"):
-        plan = "monthly"
+    if plan not in ("monthly", "one_time", "pack", "hard_problem"):
+        _record_refusal("request")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     if plan == "pack":
         if not name:
             name = "Pack request"

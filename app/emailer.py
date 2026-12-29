@@ -1209,6 +1209,10 @@ def send_owner_digest(records=None, to="powellmonty13@gmail.com", force=False, *
                 if age >= 3:
                     row += " | needs a reminder"
             lines.append(row)
+            if str(_record_value(record, "plan") or "").strip().lower() == "hard_problem":
+                lines.append(
+                    "Hard problem solving request: price to be agreed in writing, numbered invoice before any work starts"
+                )
         lines.append("")
     text = "\n".join(lines)
     html = "<pre>" + html_lib.escape(text, quote=True) + "</pre>"

@@ -2797,7 +2797,7 @@ def add_service_request_with_id(
         or not _valid_text(mail_status, 100)
         or not _valid_text(status_key_hash, 64)
         or not _valid_text(plan, 20)
-        or plan not in ("monthly", "one_time", "pack")
+        or plan not in ("monthly", "one_time", "pack", "hard_problem")
         or (
             status_key_hash
             and (
@@ -4042,6 +4042,8 @@ def _invoice_price(plan: str = "monthly") -> str:
             value = pricing.get('pack', '')
         elif plan == "one_time":
             value = pricing.get('one_time', '')
+        elif plan == "hard_problem":
+            value = ""
         else:
             value = pricing.get('price', '')
         if isinstance(value, str) and value.strip():
