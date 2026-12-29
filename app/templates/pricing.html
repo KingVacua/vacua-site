@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% set page_path = "/pricing" %}
+{% set has_jsonld = true %}
 {% block title %}Pricing — VacuaInterval{% endblock %}
 {% block description %}The VacuaInterval audit price and what it covers.{% endblock %}
+{% block head_extra %}
+<script type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
+{% endblock %}
 {% block content %}
 <div class="page-intro">
   <p class="eyebrow">Pricing</p>

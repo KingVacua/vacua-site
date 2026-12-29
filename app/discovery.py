@@ -98,11 +98,17 @@ def breadcrumb(items, base_url=None) -> dict:
 def organization(base_url=None) -> dict:
     site = CONTENT["site"]
     base = _base(base_url)
+    same_as = []
+    for value in (CONTENT.get("payments", {}).get("paypal"), CONTENT.get("payments", {}).get("cashapp")):
+        if isinstance(value, str) and value.strip():
+            same_as.append(value.strip())
     return {
         "@context": SCHEMA,
         "@type": "Organization",
         "name": site["name"],
         "url": base + "/",
+        "logo": base + "/static/uo-logo.jpg",
+        "sameAs": same_as,
         "contactPoint": {
             "@type": "ContactPoint",
             "contactType": "customer service",

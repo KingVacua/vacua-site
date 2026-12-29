@@ -106,16 +106,16 @@ def test_fixes_page_builds_without_placeholders_or_extra_scripts(client):
         html = answer.text
         assert not PLACEHOLDER.search(html), url
         assert "{{" not in html and "{%" not in html and "undefined" not in html.lower()
-        assert html.count("<script") <= 1, url
+        assert html.count("<script") <= 2, url
 
 
 def test_fixes_pages_stay_within_html_and_gzip_budgets(client):
     for url in ["/fixes", "/services", "/"] + _family_urls():
         answer = client.get(url, headers={"Accept-Encoding": "gzip"})
         assert answer.status_code == 200, url
-        assert len(answer.content) <= 7600, (url, len(answer.content))
+        assert len(answer.content) <= 7800, (url, len(answer.content))
         gzip_size = int(answer.headers.get("content-length", "0"))
-        assert gzip_size <= 2600, (url, gzip_size)
+        assert gzip_size <= 2700, (url, gzip_size)
 
 
 def test_fixes_family_pages_pass_public_words_check(client):

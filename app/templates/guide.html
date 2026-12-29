@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set has_jsonld = true %}
 {% set page_path = "/guides/" ~ guide.slug %}
 {% from "partials/blocks.html" import intro, section_paragraph %}
 {% block title %}{{ guide.title }}{% endblock %}
@@ -17,8 +18,8 @@
       <code>{% for line in guide.yaml.split("\n") %}{{ line }}<br>{% endfor %}</code>
     </section>
   </div>
-  <script type="application/ld+json">{{ guide_article(guide, content) | tojson }}</script>
-  <script type="application/ld+json">{{ guide_faq(guide) | tojson }}</script>
+  <script type="application/ld+json">{{ guide_article(guide, content) | compact_json }}</script>
+  <script type="application/ld+json">{{ guide_faq(guide) | compact_json }}</script>
   <p><a href="/checks">Checks</a> &middot; <a href="/fix">Fix</a> &middot; <a href="/pricing">Pricing</a></p>
   <p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>
 {% endblock %}

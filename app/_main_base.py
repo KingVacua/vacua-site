@@ -310,6 +310,18 @@ templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
 templates.env.globals["guide_article"] = structured_data.guide_article
 templates.env.globals["guide_faq"] = structured_data.guide_faq
+templates.env.globals["organization_jsonld"] = structured_data.organization_jsonld
+templates.env.globals["website_jsonld"] = structured_data.website_jsonld
+templates.env.globals["service_jsonld"] = structured_data.service_jsonld
+templates.env.globals["book_jsonld"] = structured_data.book_jsonld
+templates.env.globals["webpage_jsonld"] = structured_data.webpage_jsonld
+try:
+    from jinja2.utils import htmlsafe_json_dumps as _htmlsafe_json_dumps
+    templates.env.filters["compact_json"] = lambda value: _htmlsafe_json_dumps(
+        value, separators=(",", ":")
+    )
+except Exception:
+    pass
 templates.env.globals["last_updated"] = dates.LAST_UPDATED
 try:
     import json as _json

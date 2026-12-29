@@ -74,7 +74,7 @@ def test_home_uses_no_script_for_its_message(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
     html_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         html.lower(),
         flags=re.S,
