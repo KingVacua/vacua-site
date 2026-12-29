@@ -338,6 +338,7 @@ PAGE_ROUTES = (
     ("/faq", "faq.html"),
     ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
+    ("/terms", "terms.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
@@ -1873,6 +1874,7 @@ def llms_txt() -> str:
         "/faq": "faq",
         "/limits": "limits",
         "/privacy": "privacy",
+        "/terms": "terms",
         "/contact": "contact",
     }
     for path, template in PAGE_ROUTES:
