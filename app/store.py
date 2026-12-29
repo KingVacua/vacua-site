@@ -2797,7 +2797,7 @@ def add_service_request_with_id(
         or not _valid_text(mail_status, 100)
         or not _valid_text(status_key_hash, 64)
         or not _valid_text(plan, 20)
-        or plan not in ("monthly", "one_time", "pack")
+        or plan not in ("monthly", "one_time", "pack", "hard_problem")
         or (
             status_key_hash
             and (

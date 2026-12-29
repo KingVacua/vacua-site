@@ -7,6 +7,7 @@ module so existing imports of ``app.main`` keep working.
 """
 from __future__ import annotations
 
+import os as _os
 import logging as _logging
 import sys as _sys
 from xml.sax.saxutils import escape as _xml_escape
@@ -37,6 +38,9 @@ _base.PUBLIC_PAGES = tuple(path for path, _template in _base.PAGE_ROUTES)
 _base.templates.env.globals["sponsor_slot"] = _sponsor.slot
 _base.templates.env.globals["sponsor_rates"] = _sponsor.rates
 _base.templates.env.globals["services_live"] = _services_live
+_base.templates.env.trim_blocks = True
+_base.templates.env.lstrip_blocks = True
+_base.HARD_PROBLEM_PRICE = _os.environ.get("HARD_PROBLEM_PRICE", "").strip()
 class _TechProblemsProxy:
     _names = ("app.tech_problems", "tech_problems", "app.main")
 
@@ -52,6 +56,38 @@ class _TechProblemsProxy:
         return getattr(_tech_problems, name)
 
 _base.templates.env.globals["tech_problems"] = _TechProblemsProxy()
+
+def _hard_problem_price() -> str:
+    for env_name in ("HARD_PROBLEM_PRICE", "VACUA_HARD_PROBLEM_PRICE"):
+        value = _os.environ.get(env_name, "")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    module = _sys.modules.get("app.main")
+    if module is not None:
+        value = getattr(module, "HARD_PROBLEM_PRICE", None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    value = getattr(_base, "HARD_PROBLEM_PRICE", None)
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    try:
+        value = _base.CONTENT.get("pricing", {}).get("hard_problem", "")
+    except Exception:
+        value = ""
+    return str(value).strip() if value else ""
+
+class _HardProblemPrice:
+    def __str__(self) -> str:
+        return _hard_problem_price()
+
+    def __bool__(self) -> bool:
+        return bool(_hard_problem_price())
+
+    def __eq__(self, other) -> bool:
+        return _hard_problem_price() == other
+
+_base.templates.env.globals["HARD_PROBLEM_PRICE"] = _HardProblemPrice()
+_base.templates.env.globals["hard_problem_price"] = _hard_problem_price
 
 for _path, _template in _EXTRA_ROUTES:
     _base.app.add_api_route(

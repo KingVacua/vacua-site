@@ -6,7 +6,7 @@
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   {{ cta_link() }}
-  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}" alt="{{ content.services.flow_alt }}" width="640" height="180" loading="lazy" decoding="async">
+  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}"  >
   {% include "partials/pricing.html" %}
   <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
 
@@ -33,6 +33,7 @@
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>
+  <p>You bring a problem that has beaten you (a failing pipeline, a slow page, a leak, a migration that keeps breaking). We research it, name the cause, send the fix with steps. No promise of speed or a fix for every problem. We say so early if we can't find the cause. {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before work starts. Numbered invoice comes first.{% endif %}</p>
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
   <section class="content-section" id="industry-problems">
 <h2>Problems in the tech industry right now</h2>

@@ -73,6 +73,9 @@ services:
       # Optional. Repository that receives service request dispatches.
       - key: VACUA_INTAKE_REPO
         value: KingVacua/pre-push-audit
+      # Optional. Price for a hard problem solving request. Empty means the price is agreed in writing before work starts.
+      - key: HARD_PROBLEM_PRICE
+        sync: false
 
 databases:
   - name: vacua-waitlist
