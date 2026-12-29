@@ -597,7 +597,11 @@ def test_other_workflows_have_no_write_permissions():
                 continue
             if path.name == "heal-backstop.yml":
                 assert job_name == "backstop", (path.name, job_name)
-                assert job_permissions == {"contents": "read", "actions": "write"}, (
+                assert job_permissions == {
+                    "contents": "read",
+                    "actions": "write",
+                    "issues": "write",
+                }, (
                     path.name,
                     job_name,
                     job_permissions,
