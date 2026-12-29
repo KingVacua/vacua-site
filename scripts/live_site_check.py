@@ -206,6 +206,23 @@ def _image_urls(html: str, page_url: str) -> list[str]:
     return result
 
 
+
+def _header_value(headers: dict, name: str) -> str:
+    target = name.lower()
+    for key, value in (headers or {}).items():
+        if str(key).lower() == target:
+            return str(value).strip()
+    return ""
+
+
+REQUIRED_RESPONSE_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "X-Frame-Options": "DENY",
+}
+
 def _parse_sitemap(text: str) -> list[str]:
     try:
         root = ET.fromstring(text)
@@ -382,6 +399,14 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
         page_failures = []
         if status != 200:
             page_failures.append("status %s" % status)
+        for header_name, expected in REQUIRED_RESPONSE_HEADERS.items():
+            actual = _header_value(result.get("headers", {}), header_name)
+            if actual == "":
+                page_failures.append("missing header %s" % header_name)
+            elif actual != expected:
+                page_failures.append("header %s %r != %r" % (header_name, actual, expected))
+        if _header_value(result.get("headers", {}), "Content-Security-Policy-Report-Only") == "":
+            page_failures.append("missing header Content-Security-Policy-Report-Only")
         if title_count != 1:
             page_failures.append("title %s" % title_count)
         if canonical_count != 1:

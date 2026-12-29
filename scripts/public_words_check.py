@@ -535,7 +535,10 @@ def _header_text(headers) -> str:
         items = list(headers)
     lines = []
     for name, value in items:
-        lines.append("%s: %s" % (name, value))
+        # Header names are standard protocol identifiers, not page copy.
+        # Scanning them only creates false positives such as the long
+        # Content-Security-Policy-Report-Only name.
+        lines.append(str(value))
     return "\n".join(lines)
 
 
