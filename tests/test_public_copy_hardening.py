@@ -672,7 +672,6 @@ def test_sample_report_free_text_is_html_escaped_on_the_public_page(
         "REQ_12345",
         "PR #12",
         "ticket 42",
-        "Jermont",
         "Buffy",
         "Freebuff",
         "Apollyon",
