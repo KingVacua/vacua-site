@@ -15,3 +15,8 @@ game/build/
 # Godot web export slot (build output only; keep the slot note)
 app/game_web/*
 !app/game_web/README.md
+
+# Private trade-secret register and derived local files
+private/
+.private/
+trade_secrets.json
