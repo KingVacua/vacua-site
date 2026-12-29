@@ -2,9 +2,15 @@
 {% set page_path = "/terms" %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.terms.title }}{% endblock %}
+{% block head_extra %}
+<meta name="date" content="{{ legal_date_iso }}">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Terms of Service","dateModified":"{{ legal_date_iso }}"}</script>
+{% endblock %}
 {% block description %}{{ content.terms.description }}{% endblock %}
 {% block content %}
   {{ intro(content.terms.eyebrow, content.terms.heading, content.terms.lead) }}
+  <p>Effective date: {{ legal_date_iso }} (Central Time).</p>
+  <p class="last-updated">Last updated: {{ legal_updated_central }}.</p>
   <p class="last-updated">{{ content.limits.updated_label }} {{ last_updated }}</p>
   <p>Trademarks: VacuaInterval, VacuaInterval.com, Unacceptable Online and .WannaApocalypse. are trademarks of Jermont Arthur Powell. All rights reserved.</p>
 
@@ -73,5 +79,13 @@
   </section>
 
   <p>© 2026 Jermont Arthur Powell. All rights reserved.</p>
+  <section class="content-section">
+    <h2>Version history</h2>
+    <ul class="plain-list">
+    {%- for entry in version_history if entry.page == "/terms" %}
+      <li>{{ entry.date }} — {{ entry.change }}</li>
+    {%- endfor %}
+    </ul>
+  </section>
   <p><a href="/privacy">Privacy</a></p>
 {% endblock %}

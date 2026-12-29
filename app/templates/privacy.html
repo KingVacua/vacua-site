@@ -2,11 +2,25 @@
 {% set page_path = "/privacy" %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.privacy.title }}{% endblock %}
+{% block head_extra %}
+<meta name="date" content="{{ legal_date_iso }}">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Privacy","dateModified":"{{ legal_date_iso }}"}</script>
+{% endblock %}
 {% block description %}{{ content.privacy.description }}{% endblock %}
 {% block content %}
   {{ intro(content.privacy.eyebrow, content.privacy.heading, content.privacy.lead) }}
+  <p>Effective date: {{ legal_date_iso }} (Central Time).</p>
+  <p class="last-updated">Last updated: {{ legal_updated_central }}.</p>
   <p>{{ content.privacy.what_happens }}</p>
   <p>{{ content.privacy.service_form }}</p>
   <p>{{ content.privacy.payments }}</p>
   <p>{{ content.privacy.how_to_remove }}</p>
+  <section class="content-section">
+    <h2>Version history</h2>
+    <ul class="plain-list">
+    {%- for entry in version_history if entry.page == "/privacy" %}
+      <li>{{ entry.date }} — {{ entry.change }}</li>
+    {%- endfor %}
+    </ul>
+  </section>
 {% endblock %}
