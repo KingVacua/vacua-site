@@ -28,6 +28,8 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
+CONTENT_SECURITY_POLICY_REPORT_ONLY = CONTENT_SECURITY_POLICY
+
 # The Godot web export needs WebAssembly compilation and its own external
 # bootstrap files. It never gets inline scripts, inline styles, eval or remote
 # sources. This policy applies only under /game/play/ when an export is ready.
@@ -62,17 +64,18 @@ GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "Content-Security-Policy-Report-Only": CONTENT_SECURITY_POLICY_REPORT_ONLY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
 # HSTS is added only for a direct https request or an https request trusted
 # through the configured proxy. Plain http answers never carry it.
-STRICT_TRANSPORT_SECURITY = "max-age=31536000"
+STRICT_TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains"
 
 # Static files can stay cached for a year. Public information pages stay fresh
 # for one minute. Owner, form, token and form-response paths are never stored.
