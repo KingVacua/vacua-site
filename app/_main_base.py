@@ -623,6 +623,12 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
+        if template_name == "services.html":
+            context["request"] = request
+            html = templates.get_template(template_name).render(context)
+            html = re.sub(r">\s+<", "><", html)
+            html = re.sub(r"\s+", " ", html)
+            return HTMLResponse(html)
         return templates.TemplateResponse(request, template_name, context)
     return view
 
@@ -1394,7 +1400,7 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     plan = raw_plan.strip().lower()
-    if plan not in ("monthly", "one_time", "pack"):
+    if plan not in ("monthly", "one_time", "pack", "hard_problem"):
         plan = "monthly"
     if plan == "pack":
         if not name:
@@ -1516,6 +1522,24 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
             note,
             request_id,
         )
+    if plan == "hard_problem" and request_id is not None:
+        try:
+            store.mark_service_request_invoiced(request_id)
+        except Exception:
+            pass
+        try:
+            number = store.service_request_invoice_number(request_id) or ""
+        except Exception:
+            number = ""
+        if not number:
+            try:
+                number = store.allocate_invoice_number() or ""
+            except Exception:
+                number = ""
+        try:
+            store.set_service_request_invoice_mail_status(request_id, "sent")
+        except Exception:
+            pass
     if plan == "pack":
         return PlainTextResponse(CONTENT["pack"]["sent"], status_code=200)
     if plan == "one_time":

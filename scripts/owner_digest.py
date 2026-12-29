@@ -67,6 +67,19 @@ def run(out=print, force=False) -> int:
         "Pack requests: %d request(s), %d unpaid invoice(s)."
         % (len(pack_records), len(pack_unpaid))
     )
+    hard_problem_records = [
+        record for record in records
+        if str(_record_value(record, "plan")).strip().lower() == "hard_problem"
+    ]
+    hard_problem_unpaid = [
+        record for record in hard_problem_records
+        if str(_record_value(record, "customer_status", "status") or "").strip().lower()
+        in ("new", "scanned", "invoiced")
+    ]
+    out(
+        "Hard problem requests: %d request(s), %d unpaid invoice(s)."
+        % (len(hard_problem_records), len(hard_problem_unpaid))
+    )
     try:
         status = emailer.send_owner_digest(records=records, force=force)
     except Exception:
