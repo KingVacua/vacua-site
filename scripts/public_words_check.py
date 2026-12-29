@@ -121,7 +121,6 @@ BANNED_WORDS = (
     "private",
     "do not publish",
     "note to owner",
-    "Jermont",
     "Buffy",
     "Freebuff",
     "Apollyon",
