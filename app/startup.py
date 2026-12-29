@@ -44,6 +44,8 @@ MAX_ENV_LENGTHS = {
     "VACUA_INTAKE_URL": 2048,
     "VACUA_INTAKE_TOKEN": 4096,
     "VACUA_INTAKE_REPO": 512,
+    "VACUA_PAYPAL_LINK": 500,
+    "VACUA_SQUARE_LINK": 500,
 }
 
 # All known keys are checked for hostile text, but only the values below have
@@ -178,6 +180,21 @@ def _valid_base_url(value: str) -> bool:
     return parts.path in ("", "/")
 
 
+def _valid_payment_link(value: str) -> bool:
+    if any(char.isspace() for char in value):
+        return False
+    try:
+        parts = urlsplit(value)
+        parts.port
+    except ValueError:
+        return False
+    if parts.scheme.lower() != "https":
+        return False
+    if not parts.hostname or parts.username is not None or parts.password is not None:
+        return False
+    return True
+
+
 def _invalid_settings(env) -> list[str]:
     invalid: list[str] = []
     for key in KNOWN_KEYS:
@@ -196,6 +213,9 @@ def _invalid_settings(env) -> list[str]:
             invalid.append(key)
         elif key == "VACUA_INTAKE_URL" and not audit.valid_url(text):
             invalid.append(key)
+        elif key in ("VACUA_PAYPAL_LINK", "VACUA_SQUARE_LINK"):
+            if not _valid_payment_link(text):
+                invalid.append(key)
         elif key == "VACUA_OWNER_TOKEN":
             if (
                 len(text) < owner.TOKEN_MIN_LENGTH
