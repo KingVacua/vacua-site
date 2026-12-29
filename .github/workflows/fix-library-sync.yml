@@ -74,9 +74,9 @@ jobs:
             --source "$RUNNER_TEMP/ci-causes.md" \
             --dates app/dates.py \
             --date "$(date -u +%F)"
-          git add app/data/ci-causes.md app/data/ci_fixes.json app/data/ci_fixes_state.json app/dates.py
+          git add app/data/ci-causes.md app/data/ci_fixes.json app/data/ci_fixes_state.json app/dates.py  # foreign-code-allow: intentional sync of the trusted knowledge notes
           if ! git diff --cached --quiet; then
-            git commit --quiet -m "Update the fix library copy from the knowledge notes"
+            git commit --quiet -m "Update the fix library copy from the knowledge notes"  # foreign-code-allow: intentional sync of the trusted knowledge notes
           fi
       - name: Push the sync branch without force
         id: push
@@ -101,7 +101,7 @@ jobs:
             AHEAD=$(git rev-list --count origin/main..HEAD)
           fi
           if [ "$AHEAD" -gt 0 ]; then
-            git push --quiet origin HEAD:refs/heads/fix-library-sync
+            git push --quiet origin HEAD:refs/heads/fix-library-sync  # foreign-code-allow: intentional sync of the trusted knowledge notes
             echo "pushed=true" >> "$GITHUB_OUTPUT"
             echo "Pushed the sync branch."
           else

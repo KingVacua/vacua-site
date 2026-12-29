@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "11719e7c6e3d081ad5f5ec97310ba6519a632690cb3d2f56e5734b891c519c20",
+  "source_sha256": "ed11c8e25afa0bac51511145eef9d28dbb8f9294d019c35bee4ba40ef0f6c347",
   "families": [
     {
       "key": "checkout",
@@ -1225,6 +1225,16 @@
       "symptom": "the weekly security alert guard failed on main with 2 open CodeQL alerts (8 and 9), rule py/bad-tag-filter, in the file file lines 37 and 89.",
       "cause": "both script-tag regexes used the file, which only allows whitespace before the closing >.",
       "fix": "never write an HTML tag filter that allows only whitespace before > in a closing tag."
+    },
+    {
+      "number": 124,
+      "id": "K-124",
+      "anchor": "k-124",
+      "family": "pytest",
+      "title": "GitHub Actions: Workflow foreign code audit",
+      "symptom": "a workflow could check out or run code it did not write, or store unreviewed network content, without a failing check.",
+      "cause": "workflows could use untrusted triggers, unpinned actions, inline event text expressions in run: blocks, downloaded scripts, or network downloads followed by commits.",
+      "fix": "run the file before push; a new foreign-code pattern must be removed or marked with a same-line # foreign-code-allow: cause comment that names the cause."
     }
   ]
 }
