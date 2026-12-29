@@ -119,16 +119,23 @@ def test_missing_number_gives_404(site):
     assert answer.text == unknown.text
 
 
-def test_page_shows_price_and_both_payment_links(site):
+def test_page_shows_price_and_both_payment_links(site, monkeypatch):
     client, db_path = site
+    paypal_link = "https://www.paypal.com/ncp/payment/SAMPLE123"
+    square_link = "https://square.link/u/SAMPLE456"
+    monkeypatch.setenv("VACUA_PAYPAL_LINK", paypal_link)
+    monkeypatch.setenv("VACUA_SQUARE_LINK", square_link)
     rid = create_request(db_path)
     assert store.set_service_request_customer_status(rid, "invoiced") is True
     number = store.service_request_invoice_number(rid)
     page = client.get("/invoice/" + number)
     assert page.status_code == 200
     assert "$9.77" in page.text
-    assert "https://paypal.me/Jermontpowell" in page.text
-    assert "https://cash.app/$Jermontpowell6" in page.text
+    assert 'href="%s"' % paypal_link in page.text
+    assert 'href="%s"' % square_link in page.text
+    assert "Jermontpowell" not in page.text
+    assert "paypal.me" not in page.text
+    assert "cash.app" not in page.text
     assert CONTENT["payments"]["invoice_note"] in page.text
     # no email or private note
     assert "sam.reader@example.com" not in page.text
