@@ -32,8 +32,6 @@ CONTENT = {
         "person_check": "What color is the sky on a clear day?",
     },
     "payments": {
-        "paypal": "https://paypal.me/Jermontpowell",
-        "cashapp": "https://cash.app/$Jermontpowell6",
         "heading": "How to pay",
         "before_charge": "An invoice comes before any charge.",
         "note": "Put your email address in the payment note. This helps match the payment to your order.",
