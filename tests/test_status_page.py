@@ -150,7 +150,7 @@ def test_good_key_shows_only_repo_name_status_word_and_day(site):
     assert key not in page.text
     assert "/status/" not in page.text
     page_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         page.text.lower(),
         flags=re.S,

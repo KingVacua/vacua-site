@@ -724,7 +724,9 @@ def test_public_words_render_keeps_the_real_canon_panel_off_the_home_page(
     assert "Leak" not in panel_page
     assert "canon-panel" not in panel_page
     assert "github.com" not in panel_page.lower()
-    assert checker.scan([("page: canon panel", panel_page)]) == []
+    assert checker.scan(
+        [("page: canon panel", panel_page)], checker.active_allow_entries()
+    ) == []
 
 
 def test_corrupt_canon_file_fails_public_words_check_and_names_page(

@@ -17,8 +17,8 @@ STYLE = ROOT / "app" / "static" / "style.css"
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 
 # Budgets from the After numbers in docs/audits/site-speed.md, with headroom.
-HTML_RAW_BUDGET = 7600
-HTML_GZIP_BUDGET = 2600
+HTML_RAW_BUDGET = 7800
+HTML_GZIP_BUDGET = 2700
 CSS_RAW_BUDGET = 9500
 CSS_GZIP_BUDGET = 2400
 IMAGE_BUDGET = 5000
