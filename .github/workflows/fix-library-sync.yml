@@ -60,7 +60,7 @@ jobs:
           git fetch --quiet origin refs/heads/main:refs/remotes/origin/main
           if git fetch --quiet origin refs/heads/fix-library-sync:refs/remotes/origin/fix-library-sync 2>/dev/null; then
             git checkout --quiet -B fix-library-sync origin/fix-library-sync
-            git merge --no-edit --quiet origin/main
+            git merge --no-edit --quiet -X theirs origin/main
           else
             git checkout --quiet -B fix-library-sync origin/main
           fi
