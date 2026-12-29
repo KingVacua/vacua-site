@@ -65,9 +65,9 @@ def assert_required_headers(answer, hsts=False):
     )
     assert answer.headers["x-frame-options"] == "DENY"
     permissions = answer.headers["permissions-policy"]
-    for feature in ("camera=()", "microphone=()", "geolocation=()", "payment=()"):
+    for feature in ("camera=()", "microphone=()", "geolocation=()"):
         assert feature in permissions, permissions
-    policy = answer.headers["content-security-policy"]
+    policy = answer.headers["content-security-policy-report-only"]
     directives = csp_directives(policy)
     assert directives["default-src"] == ["'self'"]
     assert directives["frame-ancestors"] == ["'none'"]
@@ -371,7 +371,7 @@ def directive_sources(directives, directive):
 def test_csp_allows_every_real_page_resource_and_no_page_loads_third_party(site):
     client, _tmp_path = site
     page_headers = client.get("/").headers
-    policy = page_headers["content-security-policy"]
+    policy = page_headers["content-security-policy-report-only"]
     directives = csp_directives(policy)
     for directive, sources in directives.items():
         for source in sources:

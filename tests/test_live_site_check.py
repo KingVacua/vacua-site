@@ -6,6 +6,15 @@ import pytest
 
 from scripts import live_site_check as check
 
+REQUIRED_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy-Report-Only": "default-src 'self'",
+}
+
 
 def _make_server(pages):
     class Handler(BaseHTTPRequestHandler):
@@ -19,6 +28,9 @@ def _make_server(pages):
                 self.wfile.write(b"<title>Not found</title>")
                 return
             status, body, headers = item
+            merged = dict(REQUIRED_HEADERS)
+            merged.update(headers or {})
+            headers = merged
             self.send_response(status)
             for key, value in headers.items():
                 self.send_header(key, value)
