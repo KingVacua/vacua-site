@@ -55,6 +55,7 @@ PUBLIC_PATHS = (
     "/faq",
     "/limits",
     "/privacy",
+    "/terms",
     "/contact",
     "/fix",
     "/fixes",
