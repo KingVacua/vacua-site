@@ -61,7 +61,7 @@ CONTENT = {
                 "summary": "One repository, scanned each month. Fixes arrive as small changes you review and accept.",
                 "traits": (
                     "One repository",
-                    "Six checks each month",
+                    "Covered checks are listed in your report",
                     "Small changes you review and accept",
                 ),
                 "link": "/services#request",
@@ -375,7 +375,7 @@ CONTENT = {
         "questions": (
             {
                 "q": "What does a scan check?",
-                "a": "A scan reads the automation files in one repository and runs six checks:",
+                "a": "A scan reads the automation files in one repository and finds problems you can fix. Covered checks are listed in the report you receive.",
             },
             {
                 "q": "How long does a fix take?",

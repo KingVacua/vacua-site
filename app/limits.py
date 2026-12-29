@@ -75,7 +75,7 @@ SERVICE_LIMITS = (
 
 # Service promises that the FAQ repeats. Keep each line in step with the site copy.
 SERVICE_PROMISES = (
-    "A scan reads the automation files in one repository and runs six checks.",
+    "A scan reads the automation files in one repository and finds problems you can fix. Covered checks are listed in the report you receive.",
     "There is no set time for a fix.",
     "Fixes are sent as small changes you review and accept.",
     "Each month you get a new report with the same checks and a list of new findings.",
