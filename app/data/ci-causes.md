@@ -2409,3 +2409,21 @@ Did not work: keeping `</script\s*>` could not match end tags carrying attribute
 Guard: manual - no automated check yet for regex HTML tag filters that accept only whitespace before `>`.
 
 Prevention (K-123): never write an HTML tag filter that allows only whitespace before `>` in a closing tag. End tags can carry attributes; match `</tag[^>]*>` or, better, parse HTML with a standard-library parser (`html.parser.HTMLParser`) instead of hand-written regex. Every tag-stripping regex must be tested against `</script foo="bar">` and `</script\t\n bar>`.
+
+## 2026-12-29 - workflow foreign code audit (K-124) - vacua-site
+
+Seen: 2026-12-29.
+
+Symptom: a workflow could check out or run code it did not write, or store unreviewed network content, without a failing check.
+
+Status: closed.
+
+Cause (K-124): workflows could use untrusted triggers, unpinned actions, inline `${{ }}` expressions in `run:` blocks, downloaded scripts, or network downloads followed by commits. No scanner failed on these patterns.
+
+Evidence: `.github/workflows` contained unpinned action refs or network-driven commits before this change; `scripts/workflow_foreign_code_check.py` now reports them.
+
+Fixed by: added `scripts/workflow_foreign_code_check.py`, `tests/test_workflow_foreign_code_check.py`, a `Workflow foreign code` job in `.github/workflows/ci.yml`, and `docs/workflow-foreign-code.md`.
+
+Guard: manual - `python3 scripts/workflow_foreign_code_check.py --check` scans every workflow file and fails on each pattern.
+
+Prevention (K-124): run `python3 scripts/workflow_foreign_code_check.py --check` before push; a new foreign-code pattern must be removed or marked with a same-line `# foreign-code-allow: reason` comment that names the reason.
