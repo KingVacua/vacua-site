@@ -18,6 +18,7 @@ from app import _main_base as _base
 from app import game_web as _game_web
 from app import sponsor as _sponsor
 from app import services_live as _services_live
+from app import tech_problems as _tech_problems
 
 _base.logger = _logging.getLogger("app.main")
 
@@ -36,6 +37,21 @@ _base.PUBLIC_PAGES = tuple(path for path, _template in _base.PAGE_ROUTES)
 _base.templates.env.globals["sponsor_slot"] = _sponsor.slot
 _base.templates.env.globals["sponsor_rates"] = _sponsor.rates
 _base.templates.env.globals["services_live"] = _services_live
+class _TechProblemsProxy:
+    _names = ("app.tech_problems", "tech_problems", "app.main")
+
+    def __getattr__(self, name):
+        for modname in self._names:
+            module = _sys.modules.get(modname)
+            if module is None:
+                continue
+            if modname == "app.main":
+                module = getattr(module, "_tech_problems", None)
+            if module is not None and hasattr(module, name):
+                return getattr(module, name)
+        return getattr(_tech_problems, name)
+
+_base.templates.env.globals["tech_problems"] = _TechProblemsProxy()
 
 for _path, _template in _EXTRA_ROUTES:
     _base.app.add_api_route(
