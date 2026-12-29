@@ -438,6 +438,13 @@ CONTENT = {
         "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details, and it adds no third-party tracker.",
         "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
     },
+    "terms": {
+        "title": "Terms of Service — VacuaInterval",
+        "description": "The terms for using the VacuaInterval site and its services.",
+        "eyebrow": "Terms of Service",
+        "heading": "Terms of Service",
+        "lead": "Plain terms for using this site and buying a service.",
+    },
     "contact": {
         "title": "Contact — VacuaInterval",
         "description": "How to contact VacuaInterval.",

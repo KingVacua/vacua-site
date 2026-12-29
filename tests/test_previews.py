@@ -29,6 +29,7 @@ PAGE_CONTENT = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
+    "/terms": "terms",
     "/contact": "contact",
 }
 

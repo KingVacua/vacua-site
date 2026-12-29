@@ -25,6 +25,7 @@ PAGE_CONTENT = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
+    "/terms": "terms",
     "/contact": "contact",
 }
 PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}

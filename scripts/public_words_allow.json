@@ -1,5 +1,10 @@
 [
   {
+    "word": "owner",
+    "route": "/terms",
+    "reason": "Legal section heading about ownership of code and site content."
+  },
+  {
     "word": "workflow",
     "route": "/fix",
     "reason": "The page links to a fix page whose slug names the GitHub Actions workflow term."

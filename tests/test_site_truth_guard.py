@@ -39,6 +39,7 @@ PAGE_CONTENT_KEYS = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
+    "/terms": "terms",
     "/contact": "contact",
 }
 
