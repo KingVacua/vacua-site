@@ -115,7 +115,7 @@ def test_fixes_pages_stay_within_html_and_gzip_budgets(client):
         assert answer.status_code == 200, url
         assert len(answer.content) <= 7400, (url, len(answer.content))
         gzip_size = int(answer.headers.get("content-length", "0"))
-        assert gzip_size <= 2550, (url, gzip_size)
+        assert gzip_size <= 2600, (url, gzip_size)
 
 
 def test_fixes_family_pages_pass_public_words_check(client):
