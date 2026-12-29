@@ -25,6 +25,7 @@ EXPECTED_KEYS = {
     "VACUA_INTAKE_URL",
     "VACUA_INTAKE_TOKEN",
     "VACUA_INTAKE_REPO",
+    "HARD_PROBLEM_PRICE",
 }
 
 
@@ -49,7 +50,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 17 app settings match render.yaml."]
+    assert lines == ["PASS: 18 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -214,7 +215,7 @@ def test_list_names_every_setting_with_default_and_required_flag():
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 17
+    assert len(lines) == 18
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
