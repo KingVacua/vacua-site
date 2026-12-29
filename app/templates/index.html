@@ -4,6 +4,10 @@
 {% set framed_page = true %}
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
+{% block head_extra %}
+<script type="application/ld+json">{{ organization_jsonld(content) | tojson }}</script>
+<script type="application/ld+json">{{ website_jsonld(content) | tojson }}</script>
+{% endblock %}
 {% block content %}
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>

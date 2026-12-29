@@ -50,8 +50,8 @@ def _make_server(pages):
 
 @pytest.fixture
 def clean_site():
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
-    about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"></head><body>ok</body></html>"""
+    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json">{}</script></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
+    about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"><script type="application/ld+json">{}</script></head><body>ok</body></html>"""
     robots = b"User-agent: *\nAllow: /\nAllow: /about\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url><url><loc>http://127.0.0.1/about</loc></url></urlset>"""
     pages = {
@@ -100,7 +100,7 @@ def test_live_site_check_catches_planted_failures(capsys):
 
 
 def test_live_site_check_reports_external_links_without_failing(capsys):
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"></head><body><a href="https://example.com/missing">external</a></body></html>"""
+    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json">{}</script></head><body><a href="https://example.com/missing">external</a></body></html>"""
     robots = b"User-agent: *\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>"""
     pages = {

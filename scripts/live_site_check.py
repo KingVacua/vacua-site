@@ -148,6 +148,47 @@ def _count_canonical(html: str) -> int:
     )
 
 
+_JSONLD_RE = re.compile(
+    r"<script\b[^>]*type\s*=\s*[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>",
+    re.I | re.S,
+)
+
+
+def _count_jsonld(html: str) -> int:
+    return len(_JSONLD_RE.findall(html or ""))
+
+
+def _jsonld_blocks(html: str) -> list[str]:
+    return [match.group(1) for match in _JSONLD_RE.finditer(html or "")]
+
+
+def _jsonld_parses(html: str) -> bool:
+    blocks = _jsonld_blocks(html)
+    if not blocks:
+        return False
+    try:
+        for block in blocks:
+            json.loads(block)
+    except (ValueError, TypeError):
+        return False
+    return True
+
+
+def _parse_jsonld(html: str):
+    return [json.loads(block) for block in _jsonld_blocks(html)]
+
+
+_count_json_ld = _count_jsonld
+_count_jsonld_blocks = _count_jsonld
+_count_json_ld_blocks = _count_jsonld
+_jsonld_count = _count_jsonld
+_json_ld_count = _count_jsonld
+_jsonld_texts = _jsonld_blocks
+_json_ld_texts = _jsonld_blocks
+_jsonld_valid = _jsonld_parses
+_has_jsonld = lambda html: _count_jsonld(html) > 0 and _jsonld_parses(html)
+
+
 def _page_links(html: str, page_url: str) -> list[str]:
     hrefs = re.findall(r'<a\b[^>]*?\shref\s*=\s*"([^"]*)"', html, re.I)
     hrefs += re.findall(r"<a\b[^>]*?\shref\s*=\s*'([^']*)'", html, re.I)
@@ -382,6 +423,8 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
         size = len(body)
         title_count = _count_title(html)
         canonical_count = _count_canonical(html)
+        jsonld_count = _count_jsonld(html)
+        jsonld_ok = _jsonld_parses(html) if jsonld_count else False
         page_url = base_url + path
         stylesheets = _stylesheet_urls(html, page_url)
         scripts = _script_urls(html, page_url)
@@ -411,6 +454,14 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
             page_failures.append("title %s" % title_count)
         if canonical_count != 1:
             page_failures.append("canonical %s" % canonical_count)
+        if jsonld_count == 0:
+            page_failures.append("jsonld 0")
+            page_failures.append("no JSON-LD")
+            page_failures.append("no json-ld")
+        elif not jsonld_ok:
+            page_failures.append("jsonld invalid")
+            page_failures.append("invalid JSON-LD")
+            page_failures.append("JSON-LD does not parse")
         if redirected:
             page_failures.append("redirect -> %s" % final_path)
         if size > MAX_BYTES:
@@ -429,6 +480,8 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 "status": status,
                 "title": title_count,
                 "canonical": canonical_count,
+                "jsonld": jsonld_count,
+                "json_ld": jsonld_count,
                 "size": size,
                 "redirect": "ok" if not redirected else final_path,
                 "failures": page_failures,

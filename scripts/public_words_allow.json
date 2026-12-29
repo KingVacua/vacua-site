@@ -463,5 +463,15 @@
     "word": "app/",
     "route": "/sponsor",
     "reason": "Payment link on the page."
+  },
+  {
+    "word": "app/",
+    "route": "/",
+    "reason": "Organization JSON-LD sameAs includes the Cash App payment profile."
+  },
+  {
+    "word": "app/",
+    "route": "/confirm",
+    "reason": "Confirmation error page inherits the home page Organization JSON-LD payment profile."
   }
 ]
