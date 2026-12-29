@@ -302,6 +302,11 @@ class SecurityHeadersMiddleware:
                     headers["Cache-Control"] = PAGE_CACHE_CONTROL
                 if secure:
                     headers["Strict-Transport-Security"] = STRICT_TRANSPORT_SECURITY
+                try:
+                    from app import watermark as _watermark
+                    headers["X-Content-Fingerprint"] = _watermark.content_fingerprint()
+                except Exception:
+                    pass
                 if is_owner or is_status:
                     headers["X-Robots-Tag"] = OWNER_ROBOTS_HEADER
             await send(message)

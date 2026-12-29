@@ -242,9 +242,19 @@ class RequestLogMiddleware:
                 elapsed,
                 type(error).__name__,
             )
+            try:
+                from app import request_log as _request_log
+                _request_log._write_line(_request_log.format_line(method, path, 500))
+            except Exception:
+                pass
             raise
         elapsed = (time.perf_counter() - started) * 1000.0
         status = seen["status"]
+        try:
+            from app import request_log as _request_log
+            _request_log._write_line(_request_log.format_line(method, path, status))
+        except Exception:
+            pass
         line = (
             "request id=%s method=%s path=%s status=%s duration_ms=%.1f"
         )
@@ -301,6 +311,24 @@ templates.env.globals["structured_data"] = structured_data.build
 templates.env.globals["guide_article"] = structured_data.guide_article
 templates.env.globals["guide_faq"] = structured_data.guide_faq
 templates.env.globals["last_updated"] = dates.LAST_UPDATED
+try:
+    import json as _json
+    _vh = _json.loads((BASE / "app" / "data" / "version_history.json").read_text(encoding="utf-8"))
+    templates.env.globals["version_history"] = _vh if isinstance(_vh, list) else []
+except Exception:
+    templates.env.globals["version_history"] = []
+try:
+    from app import timezone as _clock
+    templates.env.globals["legal_date_iso"] = _clock.central_date()
+    templates.env.globals["legal_updated_central"] = _clock.central_display()
+except Exception:
+    templates.env.globals["legal_date_iso"] = ""
+    templates.env.globals["legal_updated_central"] = ""
+try:
+    from app import watermark as _watermark
+    templates.env.globals["content_fingerprint"] = _watermark.content_fingerprint()
+except Exception:
+    templates.env.globals["content_fingerprint"] = ""
 templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
 templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
@@ -1834,9 +1862,11 @@ def robots(request: Request) -> str:
 def sitemap(request: Request) -> Response:
     base = site_address.public_base(request, CONTENT)
     image_url = xml_escape(base + CONTENT["site"]["preview_image"])
+    from app import timezone as _clock
+    lastmod = _clock.central_date()
     urls = [
-        "<url><loc>%s</loc><image:image><image:loc>%s</image:loc></image:image></url>"
-        % (xml_escape(base + path), image_url)
+        "<url><loc>%s</loc><lastmod>%s</lastmod><image:image><image:loc>%s</image:loc></image:image></url>"
+        % (xml_escape(base + path), lastmod, image_url)
         for path in PUBLIC_PAGES
     ]
     body = (

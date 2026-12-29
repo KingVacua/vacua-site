@@ -35,11 +35,13 @@
 <meta name="twitter:description" content="{{ page_description }}">
 <meta name="twitter:image" content="{{ preview_url }}">
 <meta name="twitter:image:alt" content="{{ content.site.default_description }}">
+<meta name="content-fingerprint" content="{{ content_fingerprint }}">
 {% endif %}
 <script src="{{ asset_url('theme.js') }}"></script>
 <link rel="stylesheet" href="{{ asset_url('style.css') }}">
 <link rel="alternate" type="application/ld+json" href="/structured-data.json">
 <link rel="alternate" type="application/atom+xml" title="VacuaInterval updates" href="/feed.xml">
+{% block head_extra %}{% endblock %}
 </head>
 <body>
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
@@ -51,5 +53,6 @@
 {% block content %}{% endblock %}
 </main>
 {% if not noindex %}{% set sponsor = sponsor_slot("footer") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}{% include "partials/footer.html" %}
+<!-- Content fingerprint: {{ content_fingerprint }} -->
 </body>
 </html>

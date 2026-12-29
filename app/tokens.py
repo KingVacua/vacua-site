@@ -98,6 +98,77 @@ def make_status_key() -> str:
     return secrets.token_urlsafe(STATUS_KEY_BYTES)
 
 
+def make_signed(purpose: str, value: str, ttl: int = TTL_SECONDS, now=None) -> str:
+    """Return one signed, expiring token for any purpose and value."""
+    if not isinstance(purpose, str) or not purpose:
+        raise BadToken("bad purpose")
+    if not isinstance(value, str):
+        raise BadToken("bad value")
+    stamp = int(time.time() if now is None else now)
+    payload = "%s|%s|%d" % (purpose, value, stamp + int(ttl))
+    raw = payload + "|" + _sign(payload)
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def parse_signed(token: str, purpose: str, now=None) -> tuple[str, int]:
+    """Return (value, expires). Raise BadToken or ExpiredToken."""
+    if not configured():
+        raise BadToken("no signing key")
+    if not isinstance(token, str) or not token or len(token) > MAX_TOKEN_LENGTH:
+        raise BadToken("not a token")
+    if not isinstance(purpose, str) or not purpose:
+        raise BadToken("bad purpose")
+    try:
+        padded = token + "=" * (-len(token) % 4)
+        raw = base64.b64decode(
+            padded.encode("ascii"), altchars=b"-_", validate=True
+        ).decode("ascii")
+    except (ValueError, UnicodeError, binascii.Error):
+        raise BadToken("not a token") from None
+    payload, _, signature = raw.rpartition("|")
+    if not payload or not signature:
+        raise BadToken("no signature")
+    if not hmac.compare_digest(_sign(payload), signature):
+        raise BadToken("bad signature")
+    bits = payload.split("|")
+    if len(bits) < 3 or bits[0] != purpose:
+        raise BadToken("not a %s token" % purpose)
+    value = "|".join(bits[1:-1])
+    if not value:
+        raise BadToken("not a %s token" % purpose)
+    try:
+        expires = int(bits[-1])
+    except ValueError:
+        raise BadToken("bad expiry") from None
+    if expires <= int(time.time() if now is None else now):
+        raise ExpiredToken("out of date")
+    return value, expires
+
+
+def make_approval_token(value: str, ttl: int = TTL_SECONDS, now=None) -> str:
+    return make_signed("approval", value, ttl, now)
+
+
+def parse_approval_token(token: str, now=None) -> tuple[str, int]:
+    return parse_signed(token, "approval", now)
+
+
+def make_reset_token(value: str, ttl: int = TTL_SECONDS, now=None) -> str:
+    return make_signed("reset", value, ttl, now)
+
+
+def parse_reset_token(token: str, now=None) -> tuple[str, int]:
+    return parse_signed(token, "reset", now)
+
+
+def make_request_token(value: str, ttl: int = TTL_SECONDS, now=None) -> str:
+    return make_signed("request", value, ttl, now)
+
+
+def parse_request_token(token: str, now=None) -> tuple[str, int]:
+    return parse_signed(token, "request", now)
+
+
 def fingerprint(token: str) -> str:
     """What the database stores: a hash, not the token itself."""
     if not isinstance(token, str) or not token or len(token) > MAX_TOKEN_LENGTH:
