@@ -1157,7 +1157,7 @@ Fixed by: rewording `KingVacua/apollyon-core` `README.md` to say `Its scope docu
 
 Did not work: rerunning the checker did not change the README wording or add the missing doc.
 
-Guard: manual - the workflow checker already runs P42 across all contract repositories; `KingVacua/apollyon-core` now describes the scope document in `KingVacua/ApollyonCore` without a bare path that points at the placeholder repository.
+Guard: P42 - the workflow checker runs P42 across all contract repositories; `KingVacua/apollyon-core` now describes the scope document in `KingVacua/ApollyonCore` without a bare path that points at the placeholder repository.
 
 Prevention (K-59): in a README that points to another repository, name the other repository with the file or describe it without a bare repository-relative path; before linking a repository file from README, add the file in the same change, and run `python3 scripts/check_all.py <repo> --repo-name KingVacua/<name> --skip-p26` or `python3 scripts/check_doc_commands.py . --repo-name KingVacua/<name>` after moving, renaming or rewording docs.
 
@@ -2390,228 +2390,1003 @@ Guard: P57 - `scripts/check_shared_drift.py` compares every shared file byte-for
 
 Prevention (K-122): whenever `hooks/pre-push-audit.sh` changes on canonical main, sync the canonical copy to every repository that ships it and rerun `python3 scripts/check_shared_drift.py <canonical-root> --clones clones` (or the workflow checker step 38) before declaring the change done; a repository whose hook differs from canonical by even one byte blocks the push. Run `python3 scripts/check_shared_drift.py . --repo-name KingVacua/pre-push-audit --skip-p26` and `python3 scripts/knowledge_check.py` after editing this file.
 
-## 2026-12-28 - CodeQL bad HTML filtering regexp in scripts/game_build.py (K-123) - vacua-site
+## 2026-12-26 - site PR #174 failed the permission allowlist test on two new daily workflows (K-123) - vacua-site
 
-Seen: 2026-12-28.
+Seen: 2026-12-26.
 
-Symptom: the weekly security alert guard failed on main with 2 open CodeQL alerts (8 and 9), rule py/bad-tag-filter, in scripts/game_build.py lines 37 and 89. Both regexes stripped HTML script tags in a way that missed end tags such as </script foo="bar">, so a crafted string could survive the filter and run as script in a browser.
-
-Status: closed.
-
-Cause (K-123): both script-tag regexes used `</script\s*>`, which only allows whitespace before the closing `>`. End tags carrying attributes such as `</script foo="bar">` (and `</script\t\n bar>`) were not matched, so a crafted string like `<script>alert(1)</script foo="bar">` could survive `html_csp_problems` and `harden_export_html` and run as script in a browser. CodeQL flags this as `py/bad-tag-filter`.
-
-Evidence: CodeQL alerts 8 (line 37, columns 32-66) and 9 (line 89, columns 11-45) of `scripts/game_build.py`; rule text lists `</script >`, `</script foo="bar">`, `</script\t\n bar>` as missed forms. Both calls already used `re.I`, so case sensitivity was not the cause; the attack shape is an end tag with attributes, not an unclosed tag.
-
-Fixed by: tightened both script regexes from `</script\s*>` to `</script[^>]*>` (end tag accepts any non-`>` characters). Output unchanged for clean input. Extended `tests/test_game_build.py` to feed `<script>alert(1)</script foo="bar">` and assert `html_csp_problems` flags it as an inline script tag.
-
-Did not work: keeping `</script\s*>` could not match end tags carrying attributes; dismissing the alerts would not fix the code.
-
-Guard: manual - no automated check yet for regex HTML tag filters that accept only whitespace before `>`.
-
-Prevention (K-123): never write an HTML tag filter that allows only whitespace before `>` in a closing tag. End tags can carry attributes; match `</tag[^>]*>` or, better, parse HTML with a standard-library parser (`html.parser.HTMLParser`) instead of hand-written regex. Every tag-stripping regex must be tested against `</script foo="bar">` and `</script\t\n bar>`.
-
-## 2026-12-29 - workflow foreign code audit (K-124) - vacua-site
-
-Seen: 2026-12-29.
-
-Symptom: a workflow could check out or run code it did not write, or store unreviewed network content, without a failing check.
+Symptom: site PR #174 failed the site's Unit tests job and the pre-push audit job on tests/test_live_watch.py::test_other_workflows_have_no_write_permissions with AssertionError ('fix-library-stale.yml', 'issues', 'write').
 
 Status: closed.
 
-Cause (K-124): workflows could use untrusted triggers, unpinned actions, inline `${{ }}` expressions in `run:` blocks, downloaded scripts, or network downloads followed by commits. No scanner failed on these patterns.
+Cause (K-123): the two new daily workflows needed write scopes, and the site's permission test allows write scopes only through explicit named maps per workflow. The new workflows were not in that map, so the whole suite failed. The general rule: a new workflow with any write scope breaks a strict permission allowlist until it is named.
 
-Evidence: `.github/workflows` contained unpinned action refs or network-driven commits before this change; `scripts/workflow_foreign_code_check.py` now reports them.
+Evidence: vacua-site PR #174 run 51994712000 job 160760776810 (Unit tests) and run 51994712011 job 160760776897 (audit); local pytest of that test failed with the assertion above.
 
-Fixed by: added `scripts/workflow_foreign_code_check.py`, `tests/test_workflow_foreign_code_check.py`, a `Workflow foreign code` job in `.github/workflows/ci.yml`, and `docs/workflow-foreign-code.md`.
+Fixed by: an exact named permissions map for the two new workflows in tests/test_live_watch.py, every other workflow left strict; merged in site PR #174, site main 8fb05076dd748cdd0e86f029e11aad8a0cca9fa1.
 
-Guard: manual - `python3 scripts/workflow_foreign_code_check.py --check` scans every workflow file and fails on each pattern.
+Did not work: widening the allowlist globally; dropping the needed write scopes; skipping the failure.
 
-Prevention (K-124): run `python3 scripts/workflow_foreign_code_check.py --check` before push; a new foreign-code pattern must be removed or marked with a same-line `# foreign-code-allow: reason` comment that names the reason.
+Guard: manual - `tests/test_live_watch.py::test_other_workflows_have_no_write_permissions`
 
-## 2026-12-30 - live site still sent a report-only CSP beside the enforced one (K-125) - vacua-site
+Prevention (K-123): when adding a workflow that needs a write scope, add its exact job permissions to the named map in the same change and run the permission test, then the full site tests and the pre-push audit, before merging; never loosen the default read rule for other workflows.
 
-Seen: 2026-12-30.
+## 2026-12-26 - vacua-site commit step ran git commit without identity set in that step (K-124) - vacua-site
 
-Symptom: every response carried both `Content-Security-Policy` and `Content-Security-Policy-Report-Only`. The report-only copy hid which policy was real and added dead weight.
+Seen: 2026-12-26.
 
-Status: closed.
-
-Cause (K-125): the enforced policy and the report-only policy were defined as the same constant, and `SECURITY_HEADERS` sent the report-only copy on every response.
-
-Evidence: `app/security.py` defined `CONTENT_SECURITY_POLICY_REPORT_ONLY` equal to `CONTENT_SECURITY_POLICY` and included it in `SECURITY_HEADERS`; `content_security_policy(nonce)` only changed the enforced header.
-
-Fixed by: removed the report-only constant and header. The enforced header now stands alone. Updated `docs/content-security-policy.md`. Updated the live check and tests to require the enforced header and to fail if a report-only header appears.
-
-Did not work: keeping both headers and checking only the report-only one in the live check.
-
-Guard: `python3 -m pytest tests/test_response_headers.py tests/test_live_site_check.py` and the daily live check.
-
-Prevention (K-125): when the CSP changes, update only the enforced header and run the live check and response-header tests before merging.
-
-## 2026-12-30 - /csp-report returned an empty 400 body (K-126) - vacua-site
-
-Seen: 2026-12-30.
-
-Symptom: the `Check private route access` step failed with three findings: `POST /csp-report [public form] (...) answered with an empty body`.
+Symptom: P45 (K-37) flagged `KingVacua/vacua-site/.github/workflows/fix-library-sync.yml:77`: "runs git commit/rebase without full git identity" on the `Compare and update the copy` step, which ran `git commit` while the identity was set only in an earlier step.
 
 Status: closed.
 
-Cause (K-126): `/csp-report` returned `Response(status_code=400)` with no body for malformed or non-object JSON. The access check requires a non-empty body for every non-204 public form response, so the empty 400 failed.
+Cause (K-124): the workflow set `git config user.name` and `git config user.email` in an earlier step ("Prepare the sync branch") but ran `git commit` in a later step ("Compare and update the copy"). P45 checks each step on its own, so the commit step had no identity in its own text and no workflow, job or step env identity, and failed. This is the cross-step form of K-37: setting identity in an earlier step does not carry into a later step for P45's per-step check.
 
-Evidence: `scripts/access_check.py` reported `FAIL Access check: POST /csp-report [public form] (...) answered with an empty body`; `app/_main_base.py` returned `Response(status_code=400)`.
+Evidence: vacua-site PR #174 added fix-library-sync.yml with identity in the prepare step; pre-push-audit run 52001167360 step 38 reported 1 P45 finding on vacua-site line 77; vacua-site PR #176 (site main 2634e030) moved `git config user.name` and `git config user.email` into the same step before `git commit`, taking the guard from 1 finding to 0 across all four main runs.
 
-Fixed by: changed both 400 returns to `PlainTextResponse("Bad request.", status_code=400)`.
+Fixed by: vacua-site PR #176 sets `git config user.name` and `git config user.email` inside the commit step, immediately before `git commit`; P45 passes (0 findings) on the site.
 
-Did not work: returning 204 for empty body, which would hide malformed JSON.
+Did not work: setting identity only in the earlier "Prepare the sync branch" step; relying on it to carry into the later commit step.
 
-Guard: `python3 scripts/access_check.py` and `python3 -m pytest tests/test_access_check.py`.
+Guard: P45
 
-Prevention (K-126): every non-2xx response from a public form endpoint must carry a non-empty body; use `PlainTextResponse` for 4xx.
+Prevention (K-124): if a step runs `git commit`, `git rebase` or `git pull --rebase`, set the identity in that same step (via `git config user.name` and `git config user.email` before the command, or the four `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` env keys in workflow, job or step env); never set it only in an earlier step. Run `python3 scripts/check_workflow_git.py <repo-root> --repo-name KingVacua/<repo>` after an identity change.
 
-## 2026-12-30 - supply-chain protections for malicious packages and secrets (K-127) - vacua-site
+## 2026-12-27 - GitHub installation rate limit failed jobs that were fine (K-125) - pre-push-audit
 
-Seen: 2026-12-30.
+Seen: 2026-12-27.
 
-Symptom: a vulnerable, known-bad or unpinned Python dependency, or a secret token, key or password in the repository, page text or logs, could reach the site unchecked.
-
-Status: closed.
-
-Cause (K-127): Python dependencies were declared as loose ranges without hashes, no dependency vulnerability scan ran in CI, and no secrets scan covered the repository, page text or logs.
-
-Evidence: `requirements.txt` and `requirements-dev.txt` used `>=`/`<` ranges; `tests/test_dependency_pins.py` only checked for an upper bound; CI had no dependency or secrets scan job.
-
-Fixed by: pinned every Python dependency to an exact version with SHA-256 hashes in `requirements.txt` and `requirements-dev.txt`; added `scripts/dependency_scan.py` using pip-audit; added `scripts/secrets_scan.py` and aliases; added dependency-scan and secrets-scan jobs to `.github/workflows/ci.yml`; added secret checks to `scripts/live_site_check.py`; added `docs/supply-chain.md`.
-
-Did not work: keeping loose ranges and relying on manual review, or scanning only source files without the site's own environment values.
-
-Guard: `python3 scripts/dependency_scan.py`, `python3 scripts/secrets_scan.py`, `python3 -m pytest tests/test_dependency_pins.py`, and the daily live site check.
-
-Prevention (K-127): every Python dependency must be pinned to an exact version with hashes; update a pin only by changing the version and regenerating hashes on purpose, then run the dependency scan, secrets scan, pin tests and CI before merging.
-
-## 2026-12-30 - job-specific access tokens without scope or audit (K-128) - vacua-site
-
-Seen: 2026-12-30.
-
-Symptom: a shared or over-broad token could reach site routes without a
-scope check, a revoked token could keep working, or token use could go
-unaudited.
+Symptom: PR #284 checks failed with HTTP 403 `API rate limit exceeded for installation` while the change was correct.
 
 Status: closed.
 
-Cause (K-128): job access was not split into per-job tokens with a
-salted hash, a scope check on every route, revocation that takes effect
-on the next request, and one audit line per use.
+Cause (K-125): the GitHub App installation that runs the workflow and its API calls hit the GitHub API installation rate limit. Jobs that call the API failed with `API rate limit exceeded for installation`. The diff was not the cause, and no code change could fix it.
 
-Fixed by: added job-specific access tokens with a salted hash, a short
-prefix and last four characters, per-token scopes, revocation, an audit
-line per use in Minneapolis time with UTC, and an owner page list with a
-revoke button. Refuse to create a token with no scope.
+Evidence: PR #284 head `2c4783453db23dc1a2fc106f52d889848caef91f`: workflow checker run 52072615388 jobs 161010664923 and 161010664670 and CodeQL run 52072611335 jobs 161010657621 and 161010657202 all showed HTTP 403 `API rate limit exceeded for installation`; pre-push audit run 52072615333 audit job 161010663976 and self-check template run 52072615365 job 161010664115 passed on the same head.
 
-Guard: `python3 -m pytest tests/test_owner.py` and the access check.
+Fixed by: retry the failed jobs on the same head after the installation rate limit clears; no code change, no weakened check, and no secret or token change. `scripts/quota_failure.py` already marks rate-limit-only failed logs as quota so live-break and repeat reports do not call them a code break.
 
-Prevention (K-128): every job token must carry at least one scope, every
-route that uses a token must check the scope and refuse with 403, a
-revoked token must stop working on the next request, and every use must
-write one audit line with the token name, scope, route, result, client
-address and the Minneapolis time with UTC behind it.
+Did not work: changing code or weakening checks to get past the rate limit; the jobs failed on the GitHub API before reading the change.
 
-## 2026-12-30 - missing browser guard headers or private caching (K-129) - vacua-site
+Guard: manual - the branch owner checks the failed job log for an installation rate limit and reruns only the failed jobs; `scripts/quota_failure.py` keeps quota failures out of live-break and repeat reports.
 
-Seen: 2026-12-30.
+Prevention (K-125): when a job fails with an installation rate limit (HTTP 403 `API rate limit exceeded for installation`, or a secondary rate limit), retry the failed job; never "fix" it by changing code, weakening a check, or changing secrets or tokens. CI must not treat that failure as a code break.
 
-Symptom: a page shipped without the shared browser guard header set, or a
-signed-in, admin, token, owner, waitlist or payment page could be cached.
 
-Status: closed.
+## 2026-12-27 - unpinned pip requirement can change between runs (K-126) - pre-push-audit
 
-Cause (K-129): the browser guard headers were not all set in one shared
-place, or a route bypassed that shared set, or private pages did not send
-no-store.
+Seen: 2026-12-27
 
-Fixed by: set Permissions-Policy, Cross-Origin-Opener-Policy,
-Cross-Origin-Resource-Policy, X-Permitted-Cross-Domain-Policies and the
-no-store cache rule together with the existing CSP, HSTS, nosniff, frame
-and referrer headers in app/security.py. Added a live check row for each
-header and a no-store check for a private page. Added a route test that
-fails when a new route lacks the shared header set.
+Symptom: a job installs a package from a version range and later installs a different release, so the same commit can pass one day and fail the next with no repository change.
 
-Guard: python3 scripts/live_site_check.py --check and
-python3 -m pytest tests/test_response_headers.py.
+Cause (K-126): a workflow ran `pip install` with a requirement that had no `==` pin, so pip chose the newest release that fit the range or no range. A new upstream release can then break install or tests without any change in the repository. This is the backfill entry for prevention rule P3; no separate live incident was recorded for it.
 
-Prevention (K-129): every response must carry the shared guard header set
-from app/security.py, and every signed-in, admin, token, owner, waitlist
-or payment page must send Cache-Control: no-store. A new route must not
-bypass that shared set.
+Evidence: README rule P3 (`scripts/check_workflows.py`); `check_p3` in `scripts/check_workflows.py` reads every workflow `pip install` step and reports each requirement line that lacks `==`.
 
-## 2026-12-30 - uncontrolled page growth or missing scout honesty (K-130) - vacua-site
+Fixed by: `scripts/check_workflows.py` now enforces P3 in the workflow checker and in `scripts/check_all.py`, so an unpinned pip requirement fails the check before it reaches main.
 
-Seen: 2026-12-30.
+Did not work: leaving the requirement unpinned and relying on a warm pip cache, an earlier job, or a separate lock file did not stop the installed version from changing.
 
-Symptom: a new public page shipped with no stated reason, no "what it
-adds" line, a duplicate intent, or a scout report invented data.
+Guard: P3
+
+Prevention (K-126): pin every pip requirement in a workflow `pip install` command with `==`, for example `package==1.2.3`, and run `python3 scripts/check_workflows.py <repo-root> --repo-name KingVacua/<repo>` after a requirement change.
 
 Status: closed.
 
-Cause (K-130): page growth was not enforced as code, and the scout was
-not constrained to real evidence.
+## 2026-12-27 - workflow script is not executable in git (K-127) - pre-push-audit
 
-Fixed by: added docs/page-growth-rules.md, data/page-register.yml with
-one entry per public page, scripts/page_growth_check.py, and
-scripts/site_scout.py which writes docs/growth-scout.md and lists nothing
-when it has no real signal.
+Seen: 2026-12-27
 
-Guard: python3 scripts/page_growth_check.py and
-python3 scripts/site_scout.py.
+Symptom: a workflow step that runs `bash script.sh` or `./script.sh` fails with `Permission denied` or `cannot execute` even though the script exists on disk.
 
-Prevention (K-130): every public route must have a register entry with a
-valid reason, a "what it adds" line, a unique intent, and an existing
-route. The scout reports only and never invents data.
+Cause (K-127): a shell script that a workflow runs was committed with mode `100644` instead of `100755`. The checkout writes the file without the execute bit, so the runner cannot run it. This is the backfill entry for prevention rule P4; no separate live incident was recorded for it.
 
-## 2026-12-30 - missing first-party privacy-safe metrics or unguarded metrics (K-131) - vacua-site
+Evidence: README rule P4 (`scripts/check_workflows.py`); `check_p4` in `scripts/check_workflows.py` reads the git mode of every shell script a workflow runs and reports any mode other than `100755`.
 
-Seen: 2026-12-30.
+Fixed by: `scripts/check_workflows.py` enforces P4 in the workflow checker and in `scripts/check_all.py`; a script with the wrong git mode fails the check.
 
-Symptom: the scout had no real evidence, or metrics were readable without
-the right job-token scope.
+Did not work: running `chmod +x` in a later workflow step hid the problem only for that run and left the committed mode wrong for other jobs and clones.
+
+Guard: P4
+
+Prevention (K-127): make every shell script that a workflow runs mode `100755` in git (`git update-index --chmod=+x <script>` and commit it), and run `python3 scripts/check_workflows.py <repo-root> --repo-name KingVacua/<repo>` after adding a script.
 
 Status: closed.
 
-Cause (K-131): the site did not record privacy-safe request signals, and
-the metrics page was not gated by job-token scope.
+## 2026-12-27 - later step reads a step that can be skipped (K-128) - pre-push-audit
 
-Fixed by: added request_events and search_events tables, a cookie-free
-collector in RequestLogMiddleware, /owner/metrics behind a job token, and
-a rewritten site_scout.py that reads those counts.
+Seen: 2026-12-27
 
-Guard: python3 scripts/site_scout.py and the /owner/metrics job-token
-gate.
+Symptom: a later step runs after an earlier step with an `if:` was skipped or failed, reads `steps.<id>.outputs` or `steps.<id>.outcome`, gets an empty value and fails with a missing artifact or a wrong branch.
 
-Prevention (K-131): every metrics read needs a job token with the metrics
-or read scope. The scout reports only counts with at least five
-observations.
+Cause (K-128): a later step used the result of an earlier step that had an `if:` guard, and the later step had no guard of its own. The earlier step can be skipped, so its outputs are empty and the later step runs on whatever empty value remains. This is the backfill entry for prevention rule P5; no separate live incident was recorded for it.
 
-## 2026-12-30 - scout had no outside evidence source (K-132) - vacua-site
+Evidence: README rule P5 (`scripts/check_workflows.py`); `check_p5` in `scripts/check_workflows.py` reports a later step that reads `steps.<id>.` when the step with that id has an `if:` and the later step does not test `steps.<id>.outcome` or `always()`.
 
-Seen: 2026-12-30.
+Fixed by: `scripts/check_workflows.py` enforces P5 in the workflow checker and in `scripts/check_all.py`; duplicate step ids and unguarded reads fail the check.
 
-Symptom: the scout only read its own request counts, so with an empty
-store it proposed nothing and could not find useful additions.
+Did not work: assuming the earlier step always runs because it sits earlier in the job did not stop the skip, and adding `continue-on-error` widened the empty-result path.
+
+Guard: P5
+
+Prevention (K-128): when a later step reads a step that has an `if:`, give the later step a guard such as `if: always() && steps.<id>.outcome == 'success'` or fail plainly when the result is empty; never rely on step order alone.
 
 Status: closed.
 
-Cause (K-132): the scout had no second, outside evidence source and no
-strict check of outside candidates.
+## 2026-12-27 - test job runs where its package is not importable (K-129) - pre-push-audit
 
-Fixed by: added data/outside-demand.yml as a curated outside-demand
-snapshot, plus parsing and strict-rule checks in scripts/site_scout.py.
-The report now lists accepted candidates with topic, evidence URL and
-quote, what it adds, and closest page, and lists rejected candidates
-with reasons. Added tests/test_site_scout.py.
+Seen: 2026-12-27
 
-Guard: python3 scripts/site_scout.py and
-python3 -m pytest tests/test_site_scout.py.
+Symptom: a test job fails at import time with `ModuleNotFoundError` or `ImportError`, or runs zero tests because the package under test is not on the import path from the job's working directory.
 
-Prevention (K-132): an outside candidate must carry a topic, an
-evidence URL and quote, a growth rule, a what-it-adds line, a closest
-registered page, a new intent, a new path, and enough mentions. The
-scout reports only; it never creates a page.
+Cause (K-129): a test job ran tests from a directory where the package could not be imported, or without installing the package or setting the working directory that the tests need. This is the backfill entry for prevention rule P6; no separate live incident was recorded for it.
+
+Evidence: README rule P6 (`scripts/check_workflows.py`); `check_p6` in `scripts/check_workflows.py` checks test jobs against the package locations in the checkout and reports a job that runs where the package is not importable.
+
+Fixed by: `scripts/check_workflows.py` enforces P6 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: adding ad-hoc `sys.path` edits or a fallback test runner inside the test job hid the setup gap instead of fixing the job's working directory or install step.
+
+Guard: P6
+
+Prevention (K-129): run a test job from the directory where its package is importable, or install the package first, and run `python3 scripts/check_workflows.py <repo-root> --repo-name KingVacua/<repo>` after changing a test job.
+
+Status: closed.
+
+## 2026-12-27 - paths filter does not include the tests it gates (K-130) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a change to tested code starts the workflow, or a change to the tests starts nothing, so the test job is skipped while the files it covers change.
+
+Cause (K-130): a workflow `paths:` filter listed the source paths but not the test files that the workflow runs. A pull request that changes only a test file starts no job, and a path outside the list can skip the test gate. This is the backfill entry for prevention rule P7; no separate live incident was recorded for it.
+
+Evidence: README rule P7 (`scripts/check_workflows.py`); `check_p7` in `scripts/check_workflows.py` compares the workflow's test targets with its `paths:` patterns and reports a missing test path.
+
+Fixed by: `scripts/check_workflows.py` enforces P7 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: adding only the top-level tests folder to one trigger or relying on the branch protection rule did not cover the test files that the job actually runs.
+
+Guard: P7
+
+Prevention (K-130): include the test files a workflow runs in every `push` and `pull_request` `paths:` filter that gates it, or remove the filter; run `python3 scripts/check_workflows.py <repo-root> --repo-name KingVacua/<repo>` after editing `paths:`.
+
+Status: closed.
+
+## 2026-12-27 - empty token passes a guarded step (K-131) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a step that needs a token runs with an empty secret, makes an unauthenticated or empty-token call, and either reports a misleading error or passes as if the work was done.
+
+Cause (K-131): a step that reads a secret had no empty-value failure: the check exited 0 on an empty token or the step set `continue-on-error: true` while it needed the secret. This is the backfill entry for prevention rule P8; no separate live incident was recorded for it.
+
+Evidence: README rule P8 (`scripts/check_workflows.py`); `check_p8` in `scripts/check_workflows.py` reports a step that continues on error while it needs a secret or that exits 0 when the secret value is empty.
+
+Fixed by: `scripts/check_workflows.py` enforces P8 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: printing a warning and continuing, or exiting 0 on an empty token, hid the missing credential and let the job look green.
+
+Guard: P8
+
+Prevention (K-131): when a step needs a token, fail with a non-zero exit when the token is empty, do not set `continue-on-error: true` on that step, name the missing secret in the message, and run `python3 scripts/check_workflows.py <repo-root> --repo-name KingVacua/<repo>` after changing a token step.
+
+Status: closed.
+
+## 2026-12-27 - workflow has no permissions block (K-132) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a workflow runs with the repository default token scope instead of the narrow read scope it needs, so a compromised step or a changed repository setting can give the job write access it never asked for.
+
+Cause (K-132): the workflow had no top-level `permissions:` block and one or more jobs had no job-level block, so those jobs inherited the repository default token permissions. This is the backfill entry for prevention rule P11; no separate live incident was recorded for it.
+
+Evidence: README rule P11 (`scripts/hardening_rules.py`); `check_p11` in `scripts/hardening_rules.py` reports a workflow that has no `permissions:` block and at least one job without its own block.
+
+Fixed by: `scripts/hardening_rules.py` enforces P11 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: relying on the repository's default token setting, or setting permissions only in one job, did not cover the other jobs in the workflow.
+
+Guard: P11
+
+Prevention (K-132): give every workflow an explicit `permissions:` block at the top or on every job, starting from `permissions: {contents: read}` and adding only the scopes a job needs; run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing permissions.
+
+Status: closed.
+
+## 2026-12-27 - job has no timeout-minutes (K-133) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a hung step can hold a runner for hours because the job has no shorter time limit than GitHub's default.
+
+Cause (K-133): housekeeping rule with no recorded live failure. No job was recorded hanging until the default 360-minute limit; the rule exists to keep every job bounded. The cause it prevents is a job with no `timeout-minutes`, or a reusable-workflow call that sets `timeout-minutes` where GitHub rejects it. This is the backfill entry for prevention rule P12.
+
+Evidence: README rule P12 (`scripts/hardening_rules.py`); `check_p12` in `scripts/hardening_rules.py` reports a job with no `timeout-minutes` and a `uses:` reusable-workflow job that also sets one.
+
+Fixed by: `scripts/hardening_rules.py` enforces P12 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: setting a timeout only on the long step or only in one job left the other jobs unbounded.
+
+Guard: P12
+
+Prevention (K-133): set `timeout-minutes` on every job, except a job that calls a reusable workflow with `uses:` at job level (set the timeout in the called workflow instead), and run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing a job.
+
+Status: closed.
+
+## 2026-12-27 - checkout keeps the token in a job that does not push (K-134) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a read-only job leaves the checkout token in `.git/config`, where a later step in the same job can read and use it to write.
+
+Cause (K-134): a checkout step in a job that never runs `git push` did not set `with: persist-credentials: false`, so the action stored the token in the local git config. This is the backfill entry for prevention rule P14; no separate live incident was recorded for it.
+
+Evidence: README rule P14 (`scripts/hardening_rules.py`); `check_p14` in `scripts/hardening_rules.py` reports a checkout in a job that has no `git push` and does not set `persist-credentials: false`.
+
+Fixed by: `scripts/hardening_rules.py` enforces P14 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: removing the token in one later step did not cover a different step or a failure before that cleanup step.
+
+Guard: P14
+
+Prevention (K-134): in every job that never pushes, give each checkout step `with: persist-credentials: false`; run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing a checkout step.
+
+Status: closed.
+
+## 2026-12-27 - secret on the command line or echoed in a step (K-135) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a secret value appears in the workflow command line or in the step log, so it can leak to logs or to any process that can read the process list.
+
+Cause (K-135): a step put `${{ secrets.NAME }}` directly into its `run:` command text or passed a secret through a command-line option, or printed it with echo. A secret must come from an `env:` key instead and must never be echoed. This is the backfill entry for prevention rule P15; no separate live incident was recorded for it.
+
+Evidence: README rule P15 (`scripts/hardening_rules.py`); `check_p15` in `scripts/hardening_rules.py` reports inline `secrets.` expressions in command text, secrets on command-line options and steps that echo a secret.
+
+Fixed by: `scripts/hardening_rules.py` enforces P15 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: masking the value with a log command, or passing the secret as an ordinary environment variable only in one step, did not remove the inline or echoed copy.
+
+Guard: P15
+
+Prevention (K-135): put each secret in an `env:` key and read it as `$NAME` in the step, never put `${{ secrets.NAME }}` directly in `run:` text or a command-line flag, and never echo it; run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing a secret step.
+
+Status: closed.
+
+## 2026-12-27 - secret guard does not name the missing secret (K-136) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a step stops because a secret is missing, but its failure text does not say which secret is missing, so the owner has to read the workflow to find out.
+
+Cause (K-136): a step guarded on a secret failed without naming that secret in its failure message. This is the backfill entry for prevention rule P16; no separate live incident was recorded for it.
+
+Evidence: README rule P16 (`scripts/hardening_rules.py`); `check_p16` in `scripts/hardening_rules.py` reports a step that guards on a secret but whose failure text does not name that secret.
+
+Fixed by: `scripts/hardening_rules.py` enforces P16 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: printing a generic "missing token" line did not tell the owner which repository secret to add.
+
+Guard: P16
+
+Prevention (K-136): when a step checks that a secret is present, print the secret name in the failure message and exit non-zero; run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing the guard.
+
+Status: closed.
+
+## 2026-12-27 - two scheduled workflows start on the same minute (K-137) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: two scheduled workflows in one repository start at the same minute, so their jobs compete for runners and make the schedule report harder to read.
+
+Cause (K-137): housekeeping rule with no recorded live failure. No failure was recorded from a minute clash; the rule keeps scheduled starts in one repository apart so they do not pile up on the same runner moment. This is the backfill entry for prevention rule P17.
+
+Evidence: README rule P17 (`scripts/hardening_rules.py`); `check_p17` in `scripts/hardening_rules.py` compares the cron minutes of every scheduled workflow in one repository and reports two workflows that start on the same minute.
+
+Fixed by: `scripts/hardening_rules.py` enforces P17 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: moving one schedule by a few minutes without checking the other crons in the repository could create a new clash.
+
+Guard: P17
+
+Prevention (K-137): give each scheduled workflow in a repository its own start minute, check the ecosystem schedule map with `python3 scripts/schedule_map.py` before adding a schedule, and run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>`.
+
+Status: closed.
+
+## 2026-12-27 - scheduled repository has no keepalive (K-138) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: GitHub switches off a scheduled workflow after 60 days without repository activity, so the schedule stops running with no error.
+
+Cause (K-138): a repository used a `schedule:` trigger but had no `.github/keepalive.md` file, no scheduled job that commits, and no step or workflow text that writes a keepalive file. GitHub disables an inactive schedule after 60 days. This is the backfill entry for prevention rule P18; no separate live incident was recorded for it.
+
+Evidence: README rule P18 (`scripts/hardening_rules.py`); `check_p18` in `scripts/hardening_rules.py` reports a repository with a scheduled workflow and no keepalive file, committing scheduled job or keepalive step.
+
+Fixed by: `scripts/hardening_rules.py` enforces P18 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: relying on the workflow history page to notice the stop after 60 days did not prevent it, and a manual run did not keep the schedule enabled.
+
+Guard: P18
+
+Prevention (K-138): in a repository that depends on a schedule, keep a monthly job that appends to `.github/keepalive.md` or let a scheduled job commit, and run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after changing schedules.
+
+Status: closed.
+
+## 2026-12-27 - pinned action SHA has no release comment (K-139) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: an action is pinned to a full commit SHA, but a reader cannot tell which release that SHA belongs to.
+
+Cause (K-139): housekeeping rule with no recorded live failure. No failure was recorded from a missing release comment; the rule keeps each SHA pin readable so a pin update can be checked against the release it names. This is the backfill entry for prevention rule P19.
+
+Evidence: README rule P19 (`scripts/hardening_rules.py`); `check_p19` in `scripts/hardening_rules.py` reports an action `uses:` pinned to a 40-character SHA without a `# v<version>` comment.
+
+Fixed by: `scripts/hardening_rules.py` enforces P19 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: writing the release only in a separate document, or only on one pin, did not make each pin line readable on its own.
+
+Guard: P19
+
+Prevention (K-139): write `# v<version>` after every action pin that uses a 40-character SHA, for example `uses: owner/action@<sha>  # v4.2.2`, and run `python3 scripts/hardening_rules.py <repo-root> --repo-name KingVacua/<repo>` after updating a pin.
+
+Status: closed.
+
+## 2026-12-27 - test class or function is not collected by the runner (K-140) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a test class or test function exists in the repository, runs nowhere, prints no error, and the suite stays green without running it.
+
+Cause (K-140): a class that holds `test*` methods did not start with `Test` and did not subclass `unittest.TestCase`, or a test function sat in a file whose name is not `test_*.py` or `*_test.py`. The runner silently skips it. This is the backfill entry for prevention rule P20; no separate live incident was recorded for it.
+
+Evidence: README rule P20 (`scripts/collect_rules.py`); `check_p20` in `scripts/collect_rules.py` reports a class or test function the runner will not collect, and `tests/test_collect_rules.py` covers it.
+
+Fixed by: `scripts/collect_rules.py` enforces P20 in the workflow checker and in `scripts/check_all.py`.
+
+Did not work: trusting a green suite count or adding the class to only one runner configuration did not make the runner collect it.
+
+Guard: P20
+
+Prevention (K-140): give every test class a name that starts with `Test` or subclass `unittest.TestCase`, put every test function in a `test_*.py` or `*_test.py` file, and run `python3 scripts/collect_rules.py <repo-root> --repo-name KingVacua/<repo>` after adding tests.
+
+Status: closed.
+
+## 2026-12-27 - root ci-audit.yml action pins drift from the canonical workflows (K-141) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: the root `ci-audit.yml` template still points at an old action commit after Dependabot updates the actions in `.github/workflows`, so a workflow copied from the template uses a stale pin or a pin that no canonical workflow uses.
+
+Cause (K-141): the root `ci-audit.yml` is a copy-and-go template. Dependabot updates actions in `.github/workflows`, but it does not update this root template, so its action pins can go stale. A pin can also be a moving tag instead of a full 40-character SHA, or name an action no canonical workflow pins. This is the cause recorded from `scripts/check_ci_audit_drift.py` itself; no separate live run was recorded, and the drift is caught by the P23 check.
+
+Evidence: README rule P23 and the guard script `scripts/check_ci_audit_drift.py` (its docstring says the root template can go stale because Dependabot does not update it); `tests/test_check_ci_audit_drift.py` covers the pin drift, moving pin, missing workflow and check-error paths. `.github/workflows/check-workflows.yml` runs P23 every workflow checker pass and fails the run when the script or the check itself cannot run.
+
+Fixed by: `scripts/check_ci_audit_drift.py` compares every action pin in the root `ci-audit.yml` with the pins for the same action in `.github/workflows/*.yml` and fails on a moving pin, a stale pin, an action no workflow pins, a missing workflow or a check error. P23 is wired into the nightly workflow checker and `scripts/pr_preflight.py`.
+
+Did not work: relying on Dependabot to update the root template, or skipping the root check when the template cannot be read, let the stale pin pass. The whole guard is automated; no manual step remains.
+
+Guard: P23
+
+Prevention (K-141): after every action update, update the root `ci-audit.yml` pin to the same full 40-character SHA as the canonical workflow and run `python3 scripts/check_ci_audit_drift.py <repo-root> --repo-name KingVacua/<repo>`; the P23 check runs in the workflow checker and fails the run when it cannot run.
+
+Status: closed.
+
+## 2026-12-27 - privileged writer workflow could run outside its owner-only dispatch gate (K-142) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a VacuaInterval workflow that writes with an environment secret, a branch write or a GitHub API update to `main` can run on a push, pull request or schedule instead of only by hand, or sits in a registry tier that is not owner-only, or carries no plain review note of what it writes and which token it uses.
+
+Cause (K-142): a privileged writer path was not limited to `workflow_dispatch`, or its registry tier or review note did not match the write it performs. K-32 recorded the same class of gap when new VacuaInterval workflows landed without registry cards or reviewed-writer entries; P48 now checks the privileged write path directly. This is the backfill entry for the P48 guard; no separate new live incident was recorded for it.
+
+Evidence: README rule P48 (`scripts/check_privileged_writers.py`); the script's docstring lists the three checks (dispatch-only privileged path, `owner-only` tier, plain review note naming the write and token) and `tests/test_privileged_writers.py` covers them. K-32 records the earlier VacuaInterval failure that P47 and P48 guard.
+
+Fixed by: `scripts/check_privileged_writers.py` enforces P48 in the workflow checker and in `scripts/check_all.py`; findings include the declared permissions block as evidence and name the file, line, workflow and K-32.
+
+Did not work: relying on the registry card alone, or keeping a read-only job on `push` without a dispatch condition on every privileged write job, did not satisfy P48.
+
+Guard: P48
+
+Prevention (K-142): run every privileged write job only on `workflow_dispatch`, use the `owner-only` tier, write a plain review note naming what it writes and which token or secret it uses, and run `python3 scripts/check_privileged_writers.py <repo-root> --repo-name KingVacua/VacuaInterval` after changing such a workflow.
+
+Status: closed.
+
+## 2026-12-27 - one job runs the same command twice (K-143) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a job repeats the same script with the same arguments, the same test or checker command or the same step command twice, wastes job time and can hit the job timeout or repeat a side effect.
+
+Cause (K-143): one job ran the same build or check command twice. K-71 recorded this shape for the book checks job, which hit its 10-minute limit from the duplicate command; P55 now checks the repeated command shape directly. This is the backfill entry for prevention rule P55.
+
+Evidence: README rules P55 (`scripts/check_workflow_shape.py`) and K-71; `check_workflow_shape.py` reports a job that runs the same script with the same arguments, the same test or checker command or the same step command twice, and `tests/test_workflow_shape.py` covers the bad and good cases. K-71 records the duplicate-command incident and the 10-minute limit.
+
+Fixed by: `scripts/check_workflow_shape.py` enforces P55 in the workflow checker and in `scripts/check_all.py`; multi-mode calls with different arguments, distinct scripts, heredoc bodies, shell control lines, mutually exclusive `if:` steps and literal `if: false` steps pass.
+
+Did not work: copying the same command into two steps with different names, or relying on the job timeout to stop it, did not remove the duplicate work.
+
+Guard: P55
+
+Prevention (K-143): run each script, test command or step command once per job; use different arguments, separate jobs or mutually exclusive `if:` steps for multi-mode runs, and run `python3 scripts/check_workflow_shape.py <repo-root> --repo-name KingVacua/<repo>` after editing a job's steps.
+
+Status: closed.
+
+## 2026-12-27 - shared-path copy differs from canonical or is not in the table (K-144) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a contract repository holds a copy of a shared file at a path in `config/shared-files.json` that differs from the canonical copy, or holds an existing copy at a shared path that the table does not list for it, and the drift goes unseen because P57 checks only listed repositories.
+
+Cause (K-144): P57 compares copies only for repositories listed under each shared-file entry. A contract repository that carries a file at a shared path but is not listed under that entry, or whose copy differs from the canonical `KingVacua/pre-push-audit` main copy (or rendered self-check template), can drift with no finding. This is the backfill entry for prevention rule P65; no separate live incident was recorded for it.
+
+Evidence: README rule P65 (`scripts/check_shared_drift.py`); `tests/test_shared_drift_p65.py` covers matching copies, byte drift, unlisted copies and missing clones; `.github/workflows/pre-push-audit.yml` runs P65 every Wednesday at 10:33 UTC and by hand on fresh clones of all 18 contract repositories.
+
+Fixed by: `scripts/check_shared_drift.py --clones DIR --p65` checks every contract repository that has a file at every table path, fails with repository, path and byte difference on drift or an unlisted copy, and fails plainly when a clone or table cannot be read.
+
+Did not work: adding only the one drifted repository to its table entry, or editing another repository from this checker, did not cover the other unlisted copies and would hide the shared-file contract.
+
+Guard: P65
+
+Prevention (K-144): for every path in canonical `config/shared-files.json`, keep every contract repository's copy byte-identical to canonical `KingVacua/pre-push-audit` main (or rendered from the canonical self-check template), list every repository that carries the file in that entry, never auto-edit another repository from this check, and sync through a PR after `python3 scripts/check_all.py <repo> --repo-name KingVacua/<name> --skip-p26` passes; run `P65` weekly and before merging a shared-file change.
+
+Status: closed.
+
+## 2026-12-27 - weapon forging server is the likely cause of a later forge failure (K-145) - VacuaInterval-RiftWardens
+
+Seen: 2026-12-27
+
+Symptom: a later Godot or audit job fails while loading weapon data, rolling a forged weapon, checking the gun rule, or checking weapon-smithing skill gain, and the failure traces to the server-side weapon forging piece that landed today.
+
+Cause (K-145): the server-side weapon forging and gun rule piece landed on `VacuaInterval-RiftWardens` main in PR #128. It added `game/world/weapons.json` and `game/server/world_weapons.gd` with 90,720,000 forgeable builds, three parts, three materials, heat, quench, maker marks, forge quality, hardening, three forge designs, the gun rule, wear, repair, enhance and weapon-smithing skill gain. No failure was recorded when the piece landed. This entry points a later failure in that area at the PR and the evidence run.
+
+Evidence: PR #128 (`Add server-side weapon forging and gun rule`), head a5e1ccb34ee48c7371b3963e86dc212a784a1f6e, merge 98e38434e8263655e42f150d625bae6c425871f9; PR workflow runs 52073193666 (`audit`), 52073193625 (`render3d`) and 52073193662 (`godot`) all completed success. Main push runs 52074210176 (`godot`), 52074210067 (`audit`) and 52074210135 (`render3d`) all completed success.
+
+Fixed by: no repair was needed at landing; PR #128 merged with every job green. Read the failing forge or world check output first and compare it with PR #128 before changing any other game system.
+
+Did not work: guessing from an older weapon or skill failure did not identify the forge piece, and a red rerun without checking the forge log did not separate a regression from a flake.
+
+Guard: manual - a later Godot check failure in weapon forging points to PR #128; read the forge check log first.
+
+Prevention (K-145): when a weapon forging check fails after this piece, read the forge, world and contract logs first, confirm whether the failure names `game/world/weapons.json` or `game/server/world_weapons.gd`, and run the same check locally before you edit an unrelated system.
+
+Status: closed.
+
+## 2026-12-27 - forge station and weapon panel is the likely cause of a later forge UI failure (K-146) - VacuaInterval-RiftWardens
+
+Seen: 2026-12-27
+
+Symptom: a later Godot or render job fails while opening the town forge station, loading the forge, weapons, enhance or harden panel, checking the gun law refusal, or comparing the four 3d-forge screenshots.
+
+Cause (K-146): the town forge station and weapon panel landed on `VacuaInterval-RiftWardens` main in PR #129. It added the hearth, anvil and quench barrel station from palette shapes, opened the forge view from the use prompt, and added the forge, weapons, enhance and harden panel with plain stat words, trait lists, cost and risk lines, gun law refusal, no guns in shops or forge designs, eight 3d-forge screenshots under `docs/screenshots/3d` and headless panel and world checks. No failure was recorded when the piece landed.
+
+Evidence: PR #129 (`Add the town forge station and weapon panel`), head bb4a8c951c69b91ace6ce314209b6be2a961bbf6, merge 057cda491809d29578610ae901131f08eed469b5; PR workflow runs 52080234391 (`audit`), 52080234418 (`render3d`) and 52080234419 (`godot`) all completed success. Main push runs 52081381585 (`render3d`), 52081373223 (`godot`) and 52081372991 (`audit`) all completed success.
+
+Fixed by: no repair was needed at landing; PR #129 merged with every job green. Read the panel or screenshot check output first and compare it with PR #129.
+
+Did not work: assuming a panel failure is a server forge failure did not separate the station and panel piece from the server piece in K-145.
+
+Guard: manual - a later Godot check failure in the forge station or weapon panel points to PR #129; read the panel check log first.
+
+Prevention (K-146): when a forge station, weapon panel, gun refusal or 3d-forge screenshot check fails, read the panel log first, confirm whether the failure names the forge panel or station files, and compare the screenshot or panel output with PR #129 before you edit the server forge rules.
+
+Status: closed.
+
+## 2026-12-27 - pet house and pets is the likely cause of a later pet failure (K-147) - VacuaInterval-RiftWardens
+
+Seen: 2026-12-27
+
+Symptom: a later Godot, render or audit job fails while loading the pet house outside town, checking loyalty or bond over time, taming or capturing a stray, opening the pet panel, or saving a pet with a character.
+
+Cause (K-147): the pets piece landed on `VacuaInterval-RiftWardens` main in PR #130. It added `game/world/pets.json`, `game/server/world_pets.gd`, the pet house outside town on the wild map, pet records with owner, loyalty, bond and state, stray timers, tame steps, capture rolls, catching another player's stray with a journal line for the old owner, six intelligence ranks, the pet panel with My Pets, Tame, Capture and Catch Stray tabs, and pet checks in the pet, panel, world and 3D suites. No failure was recorded when the piece landed.
+
+Evidence: PR #130 (`Add the pet house, pets, tame, capture and pet panel`), head d474bdebb9280c2217dc2cc58f41ab74a409d979, merge c4152405feaddbf8800cf3ea50ad8ae92dc88f4f; PR workflow runs 52087804079 (`audit`), 52087804003 (`render3d`) and 52087804000 (`godot`) all completed success. Main push runs 52088859225 (`audit`), 52088859166 (`godot`) and 52088859154 (`render3d`) all completed success.
+
+Fixed by: no repair was needed at landing; PR #130 merged with every job green. Read the pet, pet panel or world check output first and compare it with PR #130.
+
+Did not work: treating a pet panel failure as a panel-only bug did not check the server pet record, stray timer or save path added in the same PR.
+
+Guard: manual - a later Godot check failure in pets, the pet house or the pet panel points to PR #130; read the pet check log first.
+
+Prevention (K-147): when a pet check fails, read the pet, pet panel, world or 3D check log first, confirm whether the failure names `game/world/pets.json`, `game/server/world_pets.gd` or the pet panel, and compare the failing case with PR #130 before you edit another system.
+
+Status: closed.
+
+## 2026-12-27 - hidden magic ways and spells is the likely cause of a later magic failure (K-148) - VacuaInterval-RiftWardens
+
+Seen: 2026-12-27
+
+Symptom: a later Godot, render or audit job fails while checking a hidden way into magic, a study roll, a rank-gated spell, the magic panel, a 3D magic site, or the magic playthrough check.
+
+Cause (K-148): the magic piece landed on `VacuaInterval-RiftWardens` main in PR #131. It added `game/world/magic.json` with three hidden ways in, the hidden mark on the shore, the wood teacher and the wild old text, `game/server/world_magic.gd` with hour, price and risk checks, study rolls, failed lessons, practice steps, rank proof gates and four spells (lock, light, wound and sound), the magic panel opened at a hidden way, 3D sites and active effect shapes, no trainer in town and no magic menu, and `game/tests/magic_playthrough_check.gd` with panel, world and 3D checks. No failure was recorded when the piece landed.
+
+Evidence: PR #131 (`Add hidden magic ways, four rank-gated spells and the magic panel`), head d93c86b8a16f8fcfc65f82b915dfa65e746f5e24, merge a2f381a14c1d45c55d63ca7b80df718458d7edd0; PR workflow runs 52096797371 (`audit`), 52096797316 (`render3d`) and 52096797362 (`godot`) all completed success. Main push runs 52097771520 (`render3d`), 52097771542 (`godot`) and 52097771543 (`audit`) all completed success.
+
+Fixed by: no repair was needed at landing; PR #131 merged with every job green. Read the magic playthrough, panel or world check output first and compare it with PR #131.
+
+Did not work: checking only the magic panel did not cover the hidden ways, study rolls, rank proof gates, spell prices or cooldowns added on the server.
+
+Guard: manual - a later Godot check failure in hidden magic ways, spells or the magic panel points to PR #131; read the magic check log first.
+
+Prevention (K-148): when a magic check fails, read the magic playthrough, panel, world or 3D check log first, confirm whether the failure names `game/world/magic.json`, `game/server/world_magic.gd`, the magic panel or `game/tests/magic_playthrough_check.gd`, and compare the failing case with PR #131.
+
+Status: closed.
+
+## 2026-12-27 - skill tiers and strong enemy profile is the likely cause of a later fight failure (K-149) - VacuaInterval-RiftWardens
+
+Seen: 2026-12-27
+
+Symptom: a later Godot, render or audit job fails while checking a skill tier, proof in play, practice gain falloff, tier progress in the skills panel, attack growth, or one of the basic, mastery or careless-mastery fight outcomes against the strong enemy profile.
+
+Cause (K-149): skill tiers with attack growth landed on `VacuaInterval-RiftWardens` main in PR #132. It added `game/rpg/skill_tiers.json` with five named skill tiers for every skill, server-owned proof in play, small practice gain with falloff, tier progress in the skills panel, attack growth and a strong enemy profile, plus headless checks for the three fight outcomes: basic loses, mastery with good reads wins, careless mastery loses. The forge, pets, shore and magic pieces were untouched. No failure was recorded when the piece landed.
+
+Evidence: PR #132 (`Add skill tiers with proof in play and strong enemy balance`), head 66a2c065ed595da36bd891030e89f811d25fc51a, merge d4ad13a0bd7fe3c38473b836c8e320fd58e202c1; PR workflow runs 52107421187 (`audit`), 52107421142 (`render3d`) and 52107421150 (`godot`) all completed success. Main push runs 52108575401 (`audit`), 52108575354 (`render3d`) and 52108575413 (`godot`) completed success on attempt 2; attempt 1 failed in the headless load check, recorded as the flake in K-150.
+
+Fixed by: no repair was needed for the skill tier code; PR #132 merged with every job green. The attempt 1 `godot` failure was the separate load-check flake in K-150. Read the skill tier, fight or panel check output first and compare it with PR #132.
+
+Did not work: treating the attempt 1 `godot` failure as a skill tier regression did not match the log; the same run id passed on rerun with no code change, so the red job was the timing flake in K-150.
+
+Guard: manual - a later Godot check failure in skill tiers, proof in play, attack growth or the strong enemy profile points to PR #132; read the fight or skill check log first.
+
+Prevention (K-149): when a skill or fight check fails, read the skill tier, skills panel or fight check log first, confirm whether the failure names `game/rpg/skill_tiers.json` or the fight outcome checks, compare it with PR #132, and check whether the load check flake in K-150 also ran in the same job before you edit the tier numbers.
+
+Status: closed.
+
+## 2026-12-27 - godot headless load check failed on a slow runner and passed on rerun (K-150) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: the `godot` workflow job `headless` failed at the blocking step `Load check (blocking)` at 12:32:00 UTC on main d4ad13a0, and the rerun of the same run id passed with no code change.
+
+Cause (K-150): the load check is timing based. `game/tests/load_check.gd` reads wall-clock time with `Time.get_ticks_msec()` and `Time.get_ticks_usec()` and fails when a tick or the total check time passes a fixed budget. A slow shared runner adds a scheduling pause, so a timing check turns red with no code change. This was a flake, not a product regression. The existing P58 test timing guard scanned only Python test files and did not scan GDScript test files, so it did not catch this shape.
+
+Evidence: run 52108575413 (`godot`, push, head d4ad13a0bd7fe3c38473b836c8e320fd58e202c1) attempt 1 job 161126038767 (`headless`) failed at 12:32:00 UTC; step `Load check (blocking)` started 12:31:40 UTC and failed at 12:32:00 UTC. Attempt 2 of the same run id, job 161129601592, passed the same step from 12:40:37 UTC to 12:40:53 UTC with no code change. The other jobs in attempt 1 (`gdscript`, `fight-rules`, `world-coverage`, `headless-fight-play`, `contracts`) passed, and the workflow run finished success on attempt 2.
+
+Fixed by: no product code change was needed; the rerun passed. The flake is recorded here as K-150. The P58 guard in `scripts/check_test_timing.py` now scans GDScript test files under `tests/` and `game/tests/` for wall-clock reads and raw sleeps, with a reviewed `# P58 allowed: <reason>` marker on the same line; `tests/test_test_timing.py` proves both the GDScript finding and the reviewed marker.
+
+Did not work: rerunning the failed job cleared the red run but did not prevent the next slow runner from failing the same check, and changing a timing threshold without a reviewed guard did not remove dependence on wall-clock time.
+
+Guard: P58
+
+Prevention (K-150): a timing-based check must not fail on a slow runner alone. Use a fake or injected clock, check invariants or a marker, or put any reviewed wall-clock timing line behind `# P58 allowed: <reason>` and keep timing signal advisory. Run `python3 scripts/check_test_timing.py <repo-root> --repo-name KingVacua/<repo>` after editing a GDScript or Python test that reads the wall clock.
+
+Status: closed.
+
+## 2026-12-27 - workflow timing check failed only because the runner was slow (K-151) - pre-push-audit
+
+Seen: 2026-12-27
+
+Symptom: a workflow step or check that compares elapsed wall time with a fixed budget reports failure on a shared runner, then the same commit passes on rerun with no code change.
+
+Cause (K-151): a timing-based workflow step treated wall-clock duration as a product assertion. A shared runner can pause between the measurement points, so the check turns red when only the runner was slow. P58 covered test files, but no rule checked inline workflow steps or checks that measure elapsed time and exit nonzero over a threshold.
+
+Evidence: run 52108575413 (`godot`, push, head d4ad13a0bd7fe3c38473b836c8e320fd58e202c1) attempt 1 failed in job 161126038767 at step `Load check (blocking)` at 12:32:00 UTC, and attempt 2 of the same run id passed the same step from 12:40:37 UTC to 12:40:53 UTC with no code change; the flake is recorded in K-150. The P58 scan of the 17 non-excluded contract repositories on 2026-12-27 shows existing findings in five repositories, so the weekly all-repo scan reports P58 findings instead of failing the nightly workflow checker; RiftWardens is the one named exclusion in `config/test-timing-scan.json`.
+
+Fixed by: added rule P114 in `scripts/check_timing_failure_guard.py`; it scans every workflow `run:` step and fails when a step measures elapsed wall time, compares it with a threshold, and exits nonzero, returns nonzero, raises or asserts, unless the comparison line carries a reviewed `# P114 allowed: <reason>` marker; a marker without a reason fails too. Timing logs and real non-timing failures pass. Added `tests/test_timing_failure_guard.py`, wired P114 into `scripts/check_all.py` and `.github/workflows/pre-push-audit.yml`, added `config/test-timing-scan.json` with one named exclusion for RiftWardens, and extended P58 with `--all-repos` plus the weekly all-repo scan step. Updated `README.md`, `docs/OPERATIONS.md`, `docs/SERVICE-RUNBOOK.md`, the guard-break report and the generated runbook. No other repository was edited and no existing check was weakened.
+
+Did not work: rerunning the failed job cleared the red run but did not prevent the next slow runner from failing the same check; changing or removing the timing threshold without a reviewed guard either left the flake or hid a real regression; excluding only RiftWardens did not hide the other repositories' existing P58 findings from the report.
+
+Guard: P114
+
+Prevention (K-151): a new workflow step or check that is timing based must not report failure when only the runner was slow. Use a fake or injected clock, an invariant or a signal, log timing as advisory only, and keep the real product assertions separate. If a reviewed wall-clock comparison is required, put it behind `# P114 allowed: <reason>` on the same line. Run `python3 scripts/check_timing_failure_guard.py <repo-root> --repo-name KingVacua/<repo>` after adding or changing a timing-based workflow step, and run `python3 scripts/check_test_timing.py --all-repos --contract contract/contract.json` for the P58 cross-repo scan.
+
+Status: closed.
+
+## 2026-12-28 - organizer report flagged AGENTS.md as an unclear top-level file (K-152) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report lists `top-level files with no clear place: AGENTS.md` for both live repositories, KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, even though AGENTS.md is an instruction file both repositories are required to carry.
+
+Cause (K-152): the shared organizer rule `unclear_top_level` in `scripts/organizer_core.py` had an allow list for docs and config files (README, LICENSE, CHANGELOG, package.json and similar), but it did not allow AGENTS.md. The organizer runs from KingVacua/pre-push-audit and reads both repositories through the same core, so the same missing entry flagged AGENTS.md in both audit reports.
+
+Evidence: reports/organizer/2026-12-25.md, reports/organizer/2026-12-26.md and reports/organizer/2026-12-27.md each show `top-level files with no clear place: AGENTS.md` under both KingVacua/db-hygiene-audit and KingVacua/pre-push-audit. `scripts/organizer_core.py` had no `agents.md` entry in `CLEAR_TOP_LEVEL_NAMES` or its prefixes, and a direct call returned `['AGENTS.md']`.
+
+Fixed by: added `agents.md` to `CLEAR_TOP_LEVEL_NAMES` in `scripts/organizer_core.py`, the one allow list shared by the pre-push-audit and db-hygiene-audit organizer runs, so AGENTS.md at the repository root is allowed and a subfolder AGENTS.md is not read as a top-level file; no other flag rule changed. Added three tests in `tests/test_repo_organizer_hosts.py`: a root AGENTS.md is clean, a subfolder AGENTS.md is clean, and a stray editor swap file and a credentials-like file are still flagged. Updated `docs/RUNBOOK.md` and `reports/no-automated-guard.md` from this entry.
+
+Did not work: removing the rule or ignoring its report line would hide real problem files such as swap files and credentials-like files; copying a separate allow list into each audit repository would let one repository flag a file the other allows.
+
+Guard: manual - tests/test_repo_organizer_hosts.py locks AGENTS.md at the root and in a subfolder as clean and keeps swap and credentials-like files flagged; no P rule covers the organizer allow list yet.
+
+Prevention (K-152): docs and instruction files like README, CONTRIBUTING and AGENTS.md are allowed at the repository root because they tell people and agents how the repository works and are not stray files. Both audit repositories, KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, use the same organizer core in `KingVacua/pre-push-audit`, so keep one allow list there and never fork it into a repository; after changing it, run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` and `python3 scripts/repo_organizer.py --dry-run`.
+
+Status: closed.
+
+## 2026-12-28 - red runs audit exhausted the GitHub API quota before writing its report (K-153) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the `red runs audit` workflow ran for about 38 minutes, then stopped with HTTP 403 and `remaining 0` while reading `vacua-site` runs and wrote no report.
+
+Cause (K-153): the audit had no overall request cap and no quota-floor stop. It read `/jobs` and logs for every failed run, once for quota classification and again for evidence collection, so it burned the hourly GitHub API quota before it could finish the 18-repo report.
+
+Evidence: dispatch run 52231242351 on main `1dca211c0b2f19b36aa7a6dd5a579ad72c0c547a` failed at 06:02 UTC with `Error: GitHub API rate limit reached (HTTP 403 on GET /repos/KingVacua/vacua-site/actions/runs/51225664553/jobs, remaining 0). Retried once and stopped. No report was written.` The earlier proof run 52224533925 had collected 1463 runs in the 7-day window, so per-run jobs calls could not fit the default token limit.
+
+Fixed by: added `config/red-runs-budget.json` with `request_cap` and `quota_floor`, enforced by the API client and a two-phase collector in `scripts/red_runs.py`. The collector stops at the cap or when `X-RateLimit-Remaining` falls under the floor, writes the partial report, and prints `Skipped <N> runs for quota: <reason>.` It exits 0 only when at least one repo was fully checked, and exits 1 with a clear error when none was checked. `/jobs` is read only for `failure`, `timed_out` or `cancelled` runs and only once per run in a report. The honest API failure behavior from #288 and #289 stays: a failed API call with no data exits 1 and never prints `No findings.` The workflow `days` input (default 7) is passed through to the script. Added `tests/test_red_runs_budget.py`.
+
+Did not work: retrying once after a rate limit and stopping with no report left the audit empty, and letting per-run jobs calls run without a budget exhausted the hourly quota before the report was written.
+
+Guard: manual - `scripts/red_runs.py` enforces the request budget, jobs filter and plain quota-skip line; only a higher-limit read-only token or a shorter `days` window lets a full 7-day scan finish without quota skips.
+
+Prevention (K-153): budget the API before collecting, take jobs only for failed runs, and report quota skips in plain words. Keep `request_cap` and `quota_floor` in `config/red-runs-budget.json`, stop before the quota is empty, write the report from what was collected, and name how many runs were skipped for quota. Keep a real API error fatal with no clean pass.
+
+Status: closed.
+
+## 2026-12-28 - pre-push audit blocked because Git LFS files were raw blobs and made the checkout dirty (K-154) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-25
+
+Symptom: GraphicNovel `pre-push audit` failed with `PUSH BLOCKED — 1 failure(s), 0 warning(s)` and `✓ tests unittest passed` after the checkout printed `Encountered 48 files that should have been pointers, but weren't:`.
+
+Cause (K-154): the branch stored 48 `panels/issue-01/issue-01_p*-inks.png` files as raw PNG blobs even though `.gitattributes` marks `*.png` as Git LFS (`filter=lfs`). The workflow `.github/workflows/pre-push-audit.yml` uses `actions/checkout` with the default `lfs: false`; checkout warns that the files should have been pointers, and the audit's clean-tree gate sees `M panels/issue-01/...` lines in `git diff` and fails with `✗ working tree uncommitted changes present`, even though the unit tests pass. Possible causes checked: (1) raw PNG blobs committed in place of LFS pointers; (2) a build or test step modified tracked files; (3) line-ending or file-mode drift. Evidence picks (1): the checkout warning names the same 48 panel PNG paths, `.gitattributes` applies `filter=lfs` to `*.png`, tests pass, and the audit reports no other gate failure.
+
+Evidence: push run 51749805633 and PR run 51749810868 on `c0-checks-and-issue-01` commit 59c6360890b9765ca8bd6812918d0925ed0aaa30, and push run 51749469143 and PR run 51749475010 on the same branch at ae0fe04b266c28532ef73b7605b93cbb13720d21. Logs show `Encountered 48 files that should have been pointers, but weren't:` followed by `✗ unstaged changes (git diff)`, `M panels/issue-01/issue-01_p19_inks.png` through `p48_inks.png`, `✗ working tree uncommitted changes present`, `✓ tests unittest passed`, and `PUSH BLOCKED — 1 failure(s), 0 warning(s)`.
+
+Fixed by: `scripts/red_runs.py` matches the Git LFS pointer warning together with the dirty working-tree gate and names K-154; `tests/test_red_runs.py` has a test with the real run 51749805633 log sample. The audit gate was not weakened.
+
+Did not work: classifying every `PUSH BLOCKED` run as K-41 gave a wrong cause when tests passed and only the working-tree gate failed.
+
+Guard: manual - `scripts/red_runs.py` recognizes the Git LFS pointer mismatch and dirty-tree gate; only fixing the branch files makes the gate pass.
+
+Prevention (K-154): commit LFS pointer files for files matched by `.gitattributes`, not raw binary blobs; check `git lfs ls-files` and `git status --short` after checkout and before push, and do not bypass the clean-tree gate.
+
+Status: closed.
+
+## 2026-12-28 - art review doc missing-panels.md is stale on the branch (K-155) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-28
+
+Symptom: GraphicNovel `ci.yml` `checks` failed in `Panel art checks` with `Error: docs/art-review/missing-panels.md is out of date; run python scripts/art_review.py --write` after listing missing panel images such as `- panels/issue-03: issue-03 page 6 panel 4: missing panel image for panel p24 (expected like issue-03_p24_inks.png)`.
+
+Cause (K-155): the branch changed panel art or the missing-panel set but did not regenerate `docs/art-review/missing-panels.md`. `.github/workflows/ci.yml` runs `python scripts/art_check.py` in the `Panel art checks` step; that check compares the current panel list with the generated doc and fails when the doc is stale. Possible causes checked: (1) panel changes without regenerating the doc; (2) a change to the art review script or panel list; (3) missing LFS panel files on the runner making the list differ. Evidence picks (1): four runs on two panel branches fail at the `art_check.py` step with the exact out-of-date message; the missing-panel lines match the stale generated doc, and the runs fail after the panel art step rather than in tests or LFS setup.
+
+Evidence: push run 52194949613 and PR run 52194956484 on `c18-panels-p04-p06` commit e5440f0ceff0eb6ab7b97008bc522bab96867dd3; push run 52193109215 and PR run 52193129498 on the same branch at 2e6e43d053a51221e88f1da0a52e9d26f9870a1f. Logs show the missing panel list and `Error: docs/art-review/missing-panels.md is out of date; run python scripts/art_review.py --write`.
+
+Fixed by: `scripts/red_runs.py` matches the exact out-of-date error and names K-155; test uses the real run 52194949613 log sample. The panel art check stays unchanged.
+
+Did not work: grouping the run by the panel list line `- panels/issue-03... p24` left it unclassified; that line only shows the panel list, not the failing gate.
+
+Guard: manual - `scripts/red_runs.py` matches the stale generated doc error; regenerate the doc on the branch before push.
+
+Prevention (K-155): after panel art changes, run `python scripts/art_review.py --write` and commit the updated `docs/art-review/missing-panels.md` with the panel change; run `python scripts/art_check.py` before push.
+
+Status: closed.
+
+## 2026-12-28 - reader build failed because a script page panel is missing its image (K-156) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-27
+
+Symptom: GraphicNovel `ci.yml` `checks` failed in `Reader build` with `Error: script/issue-02/script.md: page 1 panel 1 is missing its image` or `... page 1 panel 4 is missing its image`.
+
+Cause (K-156): the branch `script/issue-02/script.md` names a page panel image that does not exist in the checkout, so `.github/workflows/ci.yml` step `Reader build` (`python scripts/build_reader.py`) stops. Possible causes checked: (1) the branch added or changed a script page before adding the matching panel image file; (2) LFS materialization did not provide the image on the runner; (3) a file rename or wrong path in `script.md`. Evidence picks (1): the error names a specific script page and panel, the earlier `Panel art checks` output lists the same issue-02 panels as missing images, and the run fails only when `build_reader.py` opens the absent image.
+
+Evidence: push run 52186610944 and PR run 52186659951 on `c17-first-drawn-panels` commit 89919b3a9db468db7a2e2a8b3f7a6f4c4b9f4654; push run 51786686404 and PR run 51786706300 on `c4-issues-02-03` commit b531cf394c553c41f8d60527be79b2749fc0332a. Logs show `Error: script/issue-02/script.md: page 1 panel 4 is missing its image` and `... page 1 panel 1 is missing its image`.
+
+Fixed by: `scripts/red_runs.py` matches the exact reader-build missing-image error and names K-156; test uses the real run 52186610944 log sample. The reader build check stays unchanged.
+
+Did not work: mapping the whole group to one cause by its p24 key line hid that Reader build and Doc truth check failed for different reasons.
+
+Guard: manual - `scripts/red_runs.py` matches the reader-build missing-image error; add the named panel image or fix the script reference on the branch.
+
+Prevention (K-156): add every panel image named by `script/<issue>/script.md` before pushing, or update the script to reference an existing panel; run `python scripts/build_reader.py` before push.
+
+Status: closed.
+
+## 2026-12-28 - Doc truth check failed because a STATUS.md line was too long (K-157) - VacuaInterval-GraphicNovel
+
+Seen: 2026-12-27
+
+Symptom: GraphicNovel `ci.yml` failed in `checks` (`Doc truth check`) and `canon-live` (`Live canon reference checks`) with `1 problem(s): - docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` and `Error: docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)`.
+
+Cause (K-157): line 15 of `docs/STATUS.md` grew to 2473 characters, above the 2000-character doc truth limit. `.github/workflows/ci.yml` runs `python scripts/doc_truth_check.py` in `Doc truth check` and `python scripts/canon_live_check.py --canon ../canon` in `canon-live`; both checks read the same `docs/STATUS.md` line and reject it. Possible causes checked: (1) the generated or edited STATUS.md line exceeded the limit; (2) stale main/canon status content; (3) line-ending or encoding change in STATUS.md. Evidence picks (1): the log gives the exact line number, length and limit, and both independent jobs report the same single problem.
+
+Evidence: push run 52187806951 and PR run 52187810537 on `c17-first-drawn-panels` commit 7c4b71cb9d4735409483eb817226913648e8f62f. Logs show `- docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` in `canon-live` and `Error: docs/STATUS.md: line 15: line is too long (2473 characters; max 2000)` in `checks`.
+
+Fixed by: `scripts/red_runs.py` matches the exact docs/STATUS.md line-too-long error and names K-157; test uses the real run 52187806951 log sample. Both checks stay unchanged.
+
+Did not work: treating the key line `- panels/issue-03... p24` as the cause left the run unclassified; the failure is the overlong STATUS.md line.
+
+Guard: manual - `scripts/red_runs.py` matches the overlong STATUS.md line; wrap or regenerate the line on the branch before push.
+
+Prevention (K-157): keep every `docs/STATUS.md` line at or under 2000 characters; after status or panel changes run `python scripts/doc_truth_check.py` and `python scripts/canon_live_check.py --canon ../canon` before push.
+
+Status: closed.
+
+## 2026-12-28 - weekly audit treated real P58 findings as a crashed check (K-158) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the weekly-audit run 52271024908 failed at step 8 with `A P1-P20 check did not run in this audit.` even though steps 3 to 7 succeeded and the audit had real findings.
+
+Cause (K-158): the crash guard used `grep -qE ": (P1-P20|P58) "` on `findings-only.txt`, which matched every real P58 finding such as `KingVacua/Orca/tests/...: P58 ...`, set `crashed=1`, and failed the run. The crash marker is only the line `: P58 the check did not run (exit N)`.
+
+Evidence: job log for run 52271024908, job 161647808593, step 3 shows real P58 findings for ApollyonCore, Helios, Orca, VacuaInterval-GraphicNovel and vacua-site, with no `P58 the check did not run` line and no P1-P20 crash line; step 8 then failed with `A P1-P20 check did not run in this audit.` The workflow line was `if grep -qE ": (P1-P20|P58) " "$work/findings-only.txt"; then`.
+
+Fixed by: narrowed the crash guard in `.github/workflows/weekly-audit.yml` to `if grep -qE ": (P1-P20|P58) the check did not run " "$work/findings-only.txt"; then`, so only the real crash marker sets `crashed=1`. Added `tests/test_check_all.py::WeeklyStepTest::test_a_real_p58_finding_is_not_a_crash_but_a_p58_crash_is`, which extracts the exact guard pattern and proves a real P58 finding does not match while P1-P20 and P58 `the check did not run` lines do.
+
+Did not work: weakening step 8 or removing P58 crash detection would hide a P58 check that actually failed to run; matching only `: P58 ` treated all normal P58 findings as crashes.
+
+Guard: manual - `tests/test_check_all.py::WeeklyStepTest::test_a_real_p58_finding_is_not_a_crash_but_a_p58_crash_is` locks the exact crash marker pattern; keep the crash guard matching `the check did not run`, not a rule name alone.
+
+Prevention (K-158): a crash marker is a sentence a workflow writes itself, not any finding from a rule. Match `: P1-P20 the check did not run ` or `: P58 the check did not run `, and test both a real finding and a real crash after changing the weekly workflow.
+
+Status: closed.
+
+## 2026-12-28 - schedule health called normal GitHub scheduler gaps STALE (K-159) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: schedule health run 52271016054 failed with 6 STALE workflows and exited 1 at 09:58 UTC, while every one of the 6 had recent successful runs and no API errors.
+
+Cause (K-159): P61 compared the last run age only with the cron gap (2 expected gaps plus fixed grace), but GitHub Actions runs these 15 minute and 30 minute schedules every 2 to 4 hours in normal operation. The fixed 2 hour grace was below the observed normal cadence, so all six quiet-for-2-to-4-hours workflows were reported STALE.
+
+Evidence: run 52271016054 job 161647790118 step 3 printed `77 scheduled workflows across 18 repositories: 71 OK, 6 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.` and `Allow-list hid 0 workflows.` The six STALE lines had ages 2h56m to 3h53m with thresholds 2h30m (15 minute crons) and 3h (30 minute crons). Their newest runs were at 06:05Z to 07:02Z and were alternating `schedule` and `workflow_dispatch` successes about every 2 to 4 hours; historical gaps over 50 runs had a median of about 2 to 2.6 hours and a p90 of about 4 to 4.8 hours.
+
+Fixed by: kept the grace constants (1 hour, 2 hours for gaps of 1 hour or under) and the empty allow-list, and changed `scripts/schedule_health.py` to record `observed_gap_minutes` from the median of the three gaps between the four newest readable runs when at least four runs exist. The effective gap is the larger of the cron gap and the observed gap, and the stale threshold, grace and JSON fields use that effective gap. A dead workflow whose normal history is 15 minutes still fails after 2 hours 30 minutes, while a workflow whose normal history is about 2.6 hours is not called STALE between its normal runs. Added `tests/test_schedule_health.py::ScheduleHealthTest::test_observed_scheduler_cadence_prevents_false_stale` and updated the P61 docs and README rows; the shipped allow-list stays empty and the pinned grace-window test stays unchanged.
+
+Did not work: widening the fixed grace again or adding the six workflows to `contract/schedule-health-allow.json` would hide a truly dead schedule later; keeping the cron-only threshold repeated the same false STALE that K-80 had already tried to fix with a fixed grace.
+
+Guard: manual - `tests/test_schedule_health.py` pins the grace constants, the empty allow-list and the observed-cadence regression; keep the effective gap from observed runs instead of widening the fixed grace.
+
+Prevention (K-159): when a scheduled workflow's real cadence is slower than its cron because of GitHub scheduler delay, compare the last run with its recent observed cadence as well as the cron gap. Do not widen fixed grace constants or add allow-list entries to hide a healthy workflow; prove a dead workflow still turns STALE with the new boundary.
+
+Status: closed.
+
+## 2026-12-28 - self-check dispatched runs that already existed outside its 30-run window (K-160) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: pre-push-audit self-check at 09:57:56Z reported `last: null, reason: "no run on main"` for several scheduled workflows and dispatched `weekly-audit`, `schedule health`, `repository organizer report`, `schedule-reliability` and `stale recycler` in the same minute, though those workflows already had runs on main.
+
+Cause (K-160): self-check assessed workflows from one repo-wide call, `/repos/<repo>/actions/runs?branch=main&per_page=30`. That newest-30 list fills with high-frequency runs, so older weekly and daily workflow runs fall outside it and look absent. The assess step then marks them `no run on main` and `heal` dispatches them by hand, which is why both failed workflows started at the same minute.
+
+Evidence: `status/health.json` on the status branch shows the 09:57:56Z pre-push-audit self-check entry with `last: null, reason: "no run on main"` and dispatches for those workflows, and the two failed runs 52271024908 and 52271016054 both have event `workflow_dispatch` by `github-actions[bot]` at 09:58 UTC. The self-check script had the single global query at `_run_locked`.
+
+Fixed by: added `fill_missing_main_runs` in `.github/self-check/self_check.py` and `scripts/self_check.py`; after the repo-wide list it makes one bounded per-workflow list-runs call on `main` (`per_page=5`) only for scheduled workflows missing from that list, then merges and sorts the runs by time before `assess`. A workflow with a recent run is no longer dispatched, while a workflow whose fetched newest run is really quiet still is. Added `tests/test_self_check.py::RunTest::test_a_workflow_missed_by_the_repo_wide_window_is_not_dispatched` and `test_a_quiet_workflow_outside_the_window_is_still_dispatched`.
+
+Did not work: enlarging the single repo-wide list still drops older workflows on a busy repository, and removing the dispatch path would stop real missed schedules from healing.
+
+Guard: manual - `tests/test_self_check.py::RunTest::test_a_workflow_missed_by_the_repo_wide_window_is_not_dispatched` and `test_a_quiet_workflow_outside_the_window_is_still_dispatched` lock the per-workflow fill behavior; keep both self-check script copies identical.
+
+Prevention (K-160): never treat absence from a repo-wide newest-runs page as proof a workflow never ran. Query each missing scheduled workflow by file with a small bounded page, and prove both "already ran, do not dispatch" and "really quiet, still dispatch" in tests.
+
+Status: closed.
+
+## 2026-12-28 - automations ci failed after shared self-check sync (K-161) - automations
+
+Seen: 2026-12-28
+
+Symptom: `main` run 52305236084 of workflow `ci` failed at 13:30:15Z in job `test` step `Run tests` after PR #58 synced the shared self-check scripts from canonical.
+
+Cause (K-161): PR #58 updated `.github/self-check/heal_missed_schedules.py` to the canonical expected-gap rule (`gap = workflow["period_minutes"]; if age <= gap:`) and kept the legacy threshold, but `tests/scheduler.test.mjs` still pinned the old exact line `age <= 2 * workflow["period_minutes"]`. The synced copy was right; the repo test checked old bytes instead of the rule.
+
+Evidence: run 52305236084 job `test` failed at step 4 `Run tests`; `npm test` locally failed `tests/scheduler.test.mjs` test `catch-up rules stay in the self-check scheduler scripts` with `AssertionError [ERR_ASSERTION]: heal staleness threshold was removed`, expected `/age <= 2 \* workflow\["period_minutes"\]/`. The Python suite ran 24 tests OK, and `events` and `self-check template` passed on the same head.
+
+Fixed by: changed the `tests/scheduler.test.mjs` assertion to check the expected-gap rule and the legacy threshold by rule, not exact old bytes, and added a test that the healer skips inside the expected gap before dispatch. The carrier-sync check for this class is to run the target repo's full test command on the sync branch before merge. No check was weakened, no skip was added, and other workflows were left alone.
+
+Did not work: no separate failed attempt was recorded; retrying the same sync without running the target repo's tests on the sync branch repeats the same red.
+
+Guard: manual - `tests/scheduler.test.mjs` guards the catch-up rules and the expected-gap skip order; automations `ci` runs `npm test` on every pull request and push.
+
+Prevention (K-161): before a carrier sync merges a shared file into a repo, run that repo's full CI test command on the sync branch (for automations, `npm test`, including both Node and Python tests) and merge only when every job passes; then check the newest `main` run after merge. Never merge on shared-drift checks alone.
+
+Status: closed.
+
+## 2026-12-28 - shared-file carrier sync could merge with a red target test or red main run (K-162) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: a shared-file sync could pass its own diff checks and merge while the target repository's own tests or newest main run were red, because the carrier-sync rule lived only in words.
+
+Cause (K-162): the K-161 rule was manual. Nothing proved the sync branch changed only the shared file plus its expected generated docs, detected and ran the target repository's own test command on a fresh clone of the sync branch under a time cap, or read the newest main workflow runs on the new main SHA after merge. A sync with a second changed file, no test command, a skipped step, or a main run that was failure, timed_out or startup_failure could merge unnoticed.
+
+Evidence: K-161 records the red automations main run after PR #58 synced the shared self-check file while the repository test still pinned old bytes; Orca #62/#63, Stocks #33/#34, VacuaInterval #126/#127, Canon #48/#49, automations #57/#58, bridge #30/#31 and site #184 each changed one shared file with no repo workflow running the target test command on the sync branch. Guard dry runs on KingVacua/automations, KingVacua/Orca and KingVacua/Stocks-Financial each printed the branch scope, detected test command (`npm test`, `make test` and `python3 -m pytest`) and the step c main-run plan without touching a repository.
+
+Fixed by: added `scripts/carrier_sync_guard.py` with three ordered steps that stop on the first failure: branch existence and changed-file scope against `config/shared-files.json`; test command detection and execution in a fresh sync-branch clone with a time cap; and newest main workflow runs on the new main SHA failing on failure, timed_out or startup_failure. Added headless guard tests for a second changed file, a missing test command, a red main run, dry-run output and a self-break extra file that fails then passes after restore. Documented the commands, the missing-test-command path and the no-merge-with-red-or-skipped-step rule in the generated runbook source, added rule P115, updated the guard-break report and the knowledge script-rule list, and regenerated the runbook and no-automated-guard report. No existing check was weakened and no other workflow was changed.
+
+Did not work: relying on the words of K-161 let the next sync skip the target test command and the main-run check; checking only shared-file drift does not run the target repository's tests or read the new main runs.
+
+Guard: P115
+
+Prevention (K-162): before a shared-file sync merges, run `python3 scripts/carrier_sync_guard.py --repo KingVacua/<repo> --branch <sync-branch>` and require steps a and b to pass; after merge rerun it or pass the new main SHA so step c passes. When step b finds no test command, add a real test command to the target repository and do not merge; never merge with a red or skipped step, and use `--dry-run` first to print the plan.
+
+Status: closed.
+
+## 2026-12-28 - daily organizer report repeated the same findings with no change from day to day (K-163) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report repeated the same findings each day. A reader could not tell which findings were new, which were fixed since the last report and which were still open.
+
+Cause (K-163): `scripts/repo_organizer.py` saved each day's report as a snapshot only. It kept `reports/organizer/<date>.json` with the report lines and a finding count, but it kept no list of findings by rule and target and did not read an earlier report. It also had no match key, so a finding that moved could not be compared across days.
+
+Evidence: reports/organizer/2026-12-24.json to 2026-12-28.json each hold only `schema_version`, `date`, `summary`, `repositories` and `guard_lines`; the Markdown report has a title, one summary line and repository sections with no change part. Parsing the 2026-12-28 report finds 11 findings, equal to its `summary.findings` of 11.
+
+Fixed by: added `finding_items`, `guard_finding_items`, `finding_key` and `compare_findings` in `scripts/organizer_core.py`; a finding is keyed by repository, rule and target (issue number, file path, label, branch name or template name), never by line position. `scripts/repo_organizer.py` now reads the newest earlier saved report on main (`reports/organizer/<date>.json` with a date before today), rebuilds its findings from the saved report lines so older reports with no finding list also compare, and writes a "Change since the last report" part with new, fixed and still-open findings to the Markdown and JSON report. When no earlier report exists it says so plainly and lists every finding as new. The existing summary line and every existing report part and line are unchanged. Added six tests in `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` for a fixed finding, a new finding, a still-open finding, no earlier report, matching by rule and target when a finding moves, and matching independent of list order. Updated `docs/REPOSITORY-ORGANIZER.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`.
+
+Did not work: counting findings only cannot say which finding changed; matching by line number or list index breaks when a finding moves or a new one appears above it.
+
+Guard: manual - `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` locks the new, fixed, still-open and no-earlier-report lists and matching by repository, rule and target; no P rule covers the organizer change part yet.
+
+Prevention (K-163): a daily report must show what changed since the last report: new findings, fixed findings and still-open findings. Match findings by repository, rule and the target they flag (issue number or file path), not by line position, so a finding that moves is still the same finding. When there is no earlier report, say so plainly and list every finding as new. Keep the existing summary line and report parts unchanged, and run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` after changing the organizer report.
+
+Status: closed.
+
+## 2026-12-28 - organizer could only report missing templates and could not add them safely (K-164) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report lists `missing templates: issue template, pull request template` for KingVacua/pre-push-audit and KingVacua/db-hygiene-audit, but the organizer had no way to show the exact files it would add or to add them safely under a switch.
+
+Cause (K-164): the organizer only printed a report. `scripts/organizer_hosts.py` sent GET requests only, there was no preview for the two template files, no switch that allows a template pull request, and no write path that refuses an existing template or leaves the merge to a person. A write path added without a preview and a default-off switch would let a tool change another repository before the owner saw the exact file content.
+
+Evidence: reports/organizer/2026-12-28.md lists `missing templates: issue template, pull request template` under both live repositories; `config/organizer.json` had only the master switch and one switch per repository; `scripts/organizer_templates.py` did not exist.
+
+Fixed by: added the top-level switch `allow_template_pull_requests`, `false` by default, to `config/organizer.json` and its check in `scripts/repo_organizer.py`; added `scripts/organizer_templates.py` with `--preview --repo <owner/name>`, which prints both files with full content and path and writes nothing, and `--write --repo <owner/name>`, which opens exactly one pull request on a new branch with `.github/ISSUE_TEMPLATE/issue.md` and `.github/PULL_REQUEST_TEMPLATE.md` only when the switch is true and the repository is on. The write path refuses plainly when the switch is off, when the repository is not listed or is off, when an issue template or a pull request template already exists, or when the branch already exists; it never force-pushes and never overwrites a template. The pull request title and body name the files and say a person must merge it by hand; it has no auto-merge marker and the tool never merges it. Added `tests/test_organizer_templates.py` with `FakeHost` for a preview that writes nothing, the switch off refusal, the switch on one pull request, an existing template refusal, a repository with both templates gets no pull request, an existing branch refusal and the shipped config switch off. Updated `docs/REPOSITORY-ORGANIZER.md`, `README.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`. The daily report path, the label path and every workflow were left alone, and the switch stays `false` in the merged config.
+
+Did not work: no separate failed attempt was recorded; opening a pull request without checking existing files could overwrite a hand-written template, and auto-merging a content change would take the review away from the owner.
+
+Guard: manual - `tests/test_organizer_templates.py::PreviewTest` and `WriteSwitchTest` lock the preview, the default-off switch, one pull request only, the existing-template refusal and the hand-merge body; no P rule covers the template write path yet.
+
+Prevention (K-164): before a tool writes content into another repository, give the owner a preview that prints the exact files, paths and full content, keep the write switch off by default in config, and require the switch to be turned on after the owner sees the preview. Refuse when the target file already exists or the branch already exists; never force-push and never overwrite an existing template. Content changes never auto-merge: open one pull request with a clear title and body that says a person must merge it by hand. Run `python3 scripts/organizer_templates.py --preview --repo KingVacua/pre-push-audit` and `python3 -m unittest tests.test_organizer_templates` after changing the template preview or write path.
+
+Status: closed.
+
+## 2026-12-28 - organizer report showed issue numbers with no title or link (K-165) - pre-push-audit
+
+Seen: 2026-12-28
+
+Symptom: the daily Repository Organizer report listed `issues with no label: #66, #89` for a repository, so a reader had to open every issue by hand to know what each number was about.
+
+Cause (K-165): `scripts/organizer_hosts.py` kept only the issue number for an open issue with no label, `scripts/organizer_core.py` printed only the numbers, and the saved JSON report had no issue title or link next to the number.
+
+Evidence: `scripts/organizer_core.py` built the unlabeled line with `"#%d" % number` only; `scripts/organizer_hosts.py` stored `unlabeled.append(number)`.
+
+Fixed by: the GitHub host now keeps the title and `html_url` for each open issue with no label from the open issues list. When one issue has no title or link there, the host sends at most one extra GET request for that issue. If the title still cannot be read, the line says `(title was not read)` and the report still finishes. Each line now reads `#66 "Fix the login button" - [open issue #66](https://github.com/KingVacua/pre-push-audit/issues/66)` and each JSON repository entry has `unlabeled_issues` with `number`, `title` and `url`. The finding parser still maps the old and new lines to the same issue number, so the change-since-last-report part is unchanged. Added tests in `tests/test_repo_organizer.py::IssueTitleTest` for a titled issue, an issue whose title is read once from the detail call, an unreadable title, and a report with no issues, plus a line-shape match test in `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest`. Updated `docs/REPOSITORY-ORGANIZER.md`, `docs/RUNBOOK.md` and `reports/no-automated-guard.md`. The template tool and every workflow were left alone.
+
+Did not work: no separate failed attempt was recorded; a report that fails the whole run for one unreadable issue title, or that reads the same issue more than once, hides the other findings or wastes API calls.
+
+Guard: manual - `tests/test_repo_organizer.py::IssueTitleTest` and `tests/test_repo_organizer_report.py::ChangeSinceLastReportTest` lock the title and link line, the single issue read, the unreadable-title fallback and the JSON issue entry; no P rule covers organizer issue lines yet.
+
+Prevention (K-165): a report line that names an issue should show the issue title and a link, not only its number, and the JSON report should carry the same title and url next to the number. Read each issue at most once, keep the old and new line shapes matched to the same issue number for the change-since-last-report part, and never fail the whole report for one unreadable issue title: print the number, say plainly that the title was not read, and finish. Run `python3 -m unittest tests.test_repo_organizer tests.test_repo_organizer_hosts tests.test_repo_organizer_report` after changing organizer issue lines.
+
+Status: closed.
+
+## 2026-12-29 - dropped high-frequency schedule left healer quiet and a rate-limited token made PR preflight fail (K-166) - pre-push-audit
+
+Seen: 2026-12-29
+
+Symptom: the schedule health run 52408663587 failed at the step "Check every scheduled workflow" with three STALE schedules: `.github/workflows/heal-schedules.yml`, `.github/workflows/heartbeat.yml` and `.github/workflows/live-breaks.yml`. The pr preflight run 52404972226 failed at the step "Check every open pull request in every contract repo" with HTTP 403 for all 18 contract repositories, so the run said `PR preflight: 18 repositories could not all be checked; not marked clean.` and exited 2.
+
+Cause (K-166): GitHub drops high-frequency schedules on a busy repository. The 30-minute heal-schedules workflow was dropped with the other high-frequency schedules, and the healer had no independent trigger path, so it could not heal itself. In the same window the shared GitHub token hit its rate limit: the shared request layer had no retry that treats HTTP 403 or 429 as a rate-limit response, did not read `x-ratelimit-remaining` or `retry-after`, and did not back off before retrying. The API-heavy schedules also sat close together.
+
+Evidence: schedule health run 52408663587 attempt 2 job 162146039060 printed `KingVacua/pre-push-audit .github/workflows/heal-schedules.yml cron='1,31 * * * *' expected_gap=30m last_run=2026-12-28T21:26:52Z last_success=2026-12-28T21:26:52Z state=STALE reason='last run is 3h 7m old, older than 2 gaps (cron 30m, observed normal gap 1h 1m) plus 1h grace (3h 2m)'`, `KingVacua/pre-push-audit .github/workflows/heartbeat.yml cron='2,17,32,47 * * * *' expected_gap=15m last_run=2026-12-28T20:43:47Z state=STALE reason='last run is 3h 50m old'` and `KingVacua/pre-push-audit .github/workflows/live-breaks.yml cron='4,34 * * * *' expected_gap=30m last_run=2026-12-28T20:44:18Z state=STALE reason='last run is 3h 50m old'`. Other schedules in the same repository fired in that window, so the repository was not disabled. pr preflight run 52404972226 attempt 1 job 162102548555 printed `Scan error: api error: HTTP 403 on GET /repos/KingVacua/ApollyonCore/pulls?page=1&per_page=100&state=open` for all 18 repositories, then `PR preflight: 18 repositories could not all be checked; not marked clean.` and `##[error]Process completed with exit code 2.`. The 00:33 attempt 2 job log shows a separate scan conflict on one repository, and attempt 3 passed.
+
+Fixed by: added `scripts/github_request.py` with bounded retry for HTTP 403, 429 and 5xx responses, exponential backoff, `retry-after` and `x-ratelimit-reset` waits, and case-insensitive reads of `x-ratelimit-remaining` and `retry-after`; after the last attempt a 403 still raises with its reason and header facts. `scripts/schedule_health.py`, `scripts/schedule_map.py`, `scripts/ecosystem_report.py` (the read client used by `scripts/pr_preflight.py`) and `scripts/open_repeat_issues.py` now use this shared layer. Added a `heal-backstop` job to `.github/workflows/check-workflows.yml` on pushes to main and the twice-daily schedule that runs `scripts/dispatch_heal_schedule.py` to dispatch `.github/workflows/heal-schedules.yml`, so a dropped 30-minute schedule still gets dispatched. Staggered pr preflight to 01:56, 07:56, 13:56 and 19:56 UTC and schedule health to 16:41 UTC. Added tests for 403 retry and final failure, header parsing, schedule health and pr preflight retries, a dropped high-frequency schedule dispatched from the check-workflows backstop, and schedule spacing. No check was weakened or deleted and only the trigger path, schedule times and shared request code were changed in workflows.
+
+Did not work: retrying only 429 and 5xx errors left HTTP 403 rate limits unanswered; a plain retry with no header wait can hit the same limit again; keeping the healer only on its own high-frequency schedule lets it stay dropped when GitHub drops that schedule; a failed read still must not mark a repository clean.
+
+Guard: manual - `tests/test_github_request.py`, `tests/test_heal_backstop.py` and `tests/test_schedule_stagger.py` lock the 403/429 retry, header reads, final 403 failure, backstop dispatch and schedule spacing; no P rule covers this request path yet.
+
+Prevention (K-166): put the healer on an independent low-frequency path that still fires, such as a backstop job in the twice-daily workflow checker, and keep a test that proves dispatch from that path. Shared GitHub API requests must retry 403 and 429 with backoff, read `x-ratelimit-remaining` and `retry-after`, and still fail with the HTTP reason after the last attempt; never mark a repository clean when a request was not read. Keep API-heavy schedules staggered, and run `python3 -m unittest tests.test_github_request tests.test_heal_backstop tests.test_schedule_stagger tests.test_schedule_health tests.test_pr_preflight` after changing this path.
+
+Status: closed.
+
+## 2026-12-29 - stale external schedules looked like a scheduler-window fault (K-167) - pre-push-audit
+
+Seen: 2026-12-29
+
+Symptom: schedule health run 52484723604 on main 3772b67 failed at the step "Check every scheduled workflow" with `79 scheduled workflows across 18 repositories: 76 OK, 3 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.` The three STALE workflows were `KingVacua/VacuaInterval-Canon` `heal-schedules.yml` and `self-check.yml` and `KingVacua/vacua-site` `services-live.yml`.
+
+Cause (K-167): GitHub dropped the scheduled triggers in two external repositories; the checker was right. Canon last ran both workflows at 03:53Z and vacua-site `services-live.yml` last ran at 04:55Z, while the check started at 08:47Z and read the run list at 08:48Z. The cron gap was already used (30m for the 30-minute cron and 15m for the 15-minute cron), the observed normal gap of 37m was already used, the threshold was 3h 14m for Canon and 3h for vacua-site, and there were 0 API errors. Canon's own heal run at 03:53Z was 4h 54m before the check, not after it started. The external repos had no independent path for their own healer, so their dropped schedules stayed quiet until their healer workflows were dispatched by hand at 09:12Z.
+
+Evidence: run 52484723604 job log line `KingVacua/VacuaInterval-Canon .github/workflows/heal-schedules.yml cron='1,31 * * * *' expected_gap=30m last_run=2026-12-29T03:53:06Z last_success=2026-12-29T03:53:06Z state=STALE reason='last run is 4h 54m old, older than 2 gaps (cron 30m, observed normal gap 37m) plus 2h grace (3h 14m)'`, line `KingVacua/VacuaInterval-Canon .github/workflows/self-check.yml cron='9,24,39,54 * * * *; 7 4 1 * *' expected_gap=15m last_run=2026-12-29T03:53:17Z state=STALE reason='last run is 4h 54m old, older than 2 gaps (cron 15m, observed normal gap 37m) plus 2h grace (3h 14m)'` and line `KingVacua/vacua-site .github/workflows/services-live.yml cron='14,44 * * * *' expected_gap=30m last_run=2026-12-29T04:55:52Z last_success=2026-12-29T04:55:52Z state=STALE reason='last run is 3h 52m old, older than 2 expected gaps plus 2h grace (3h)'`. The summary line had 0 UNKNOWN and 0 API errors. Canon run history showed no run after 03:53Z until the manual dispatch run 52488724992 at 09:12:43Z.
+
+Fixed by: `scripts/schedule_health.py` now reads the scan start time and, when a workflow is STALE, reads the repo's own `heal-schedules.yml` and `self-check.yml` run lists; a successful healer run at or after the scan start rechecks the stale workflow and forgives that stale snapshot for this scan, while a quiet repo with no post-start healer run stays STALE. An HTTP 403 or 429 refusal is still an `UNKNOWN` error with the clear line `GitHub API refused the request (HTTP 403); not marked clean or stale`, never a STALE result. No grace, threshold or allow-list was widened. Added tests for the real Canon cadence still failing when quiet, the post-start self-heal recheck and forgiveness, and the clear API refusal error. Dispatched the existing `heal-schedules.yml` workflows in `VacuaInterval-Canon` and `vacua-site` to recover their schedules; no workflow in either repo was edited.
+
+Did not work: blaming the freshness window, the check start time or an API refusal did not match the log; the log showed fresh run reads, the observed gap already in use and 0 API errors. Widening the window or allow-listing the three workflows would hide real silence next time.
+
+Guard: P61
+
+Prevention (K-167): when P61 reports STALE, first compare each `last_run` with the check start and read the repo's healer run history before changing thresholds; check the summary line for `0 API errors`. Never widen the grace, expected gap or allow-list to clear a STALE line. Compare the repo's own cron gap with the observed gap and keep the check failing when the schedule really went quiet. An external repo whose healer schedule can be dropped needs its own independent low-frequency backstop, which is the owner's decision. Run `python3 -m unittest tests.test_schedule_health` after changing schedule health.
+
+Status: closed.
+
+## 2026-12-29 - four external repos had no low-frequency backstop for a dropped healer schedule (K-168) - pre-push-audit, VacuaInterval-Canon, vacua-site, vacua-bridge, Orca
+
+Seen: 2026-12-29
+
+Symptom: when GitHub dropped the high-frequency schedules in `VacuaInterval-Canon`, `vacua-site`, `vacua-bridge` and `Orca`, their 30-minute `heal-schedules.yml` healer stayed quiet with no independent trigger path. Only a hand dispatch of each healer recovered the missing runs, so the same drop could leave every schedule in those repos silent again.
+
+Cause (K-168): `pre-push-audit` had a low-frequency `heal-backstop` job in its twice-daily workflow checker after K-166, but the four external repos had only the 30-minute healer schedule and the 15-minute self-check schedule. Both are high-frequency schedules that GitHub can drop together. No low-frequency workflow in those repos dispatched the healer on its own, so a dropped healer schedule had no path back until a person dispatched it by hand.
+
+Evidence: schedule health run 52484723604 showed `KingVacua/VacuaInterval-Canon` healer and self-check STALE since 2026-12-29T03:53Z and `KingVacua/vacua-site` `services-live.yml` STALE since 2026-12-29T04:55Z, and run 52493002975 found `KingVacua/vacua-bridge` healer and self-check STALE since 2026-12-29T03:59Z. Recovery needed hand dispatches of `heal-schedules.yml` in `VacuaInterval-Canon` (09:12Z), `vacua-site` (09:12Z), `vacua-bridge` (09:43Z) and `Orca` (09:47Z). The four repos held `.github/workflows/heal-schedules.yml` and `.github/self-check/heal_missed_schedules.py`, and each healer run was healthy when dispatched; none held a low-frequency backstop workflow.
+
+Fixed by: added the canonical `.github/workflows/heal-backstop.yml` template as `templates/heal-backstop.yml` in `pre-push-audit`, and copied it to the four repos with only the cron minute changed: `VacuaInterval-Canon` at `12 4,16 * * *`, `vacua-site` at `20 4,16 * * *`, `Orca` at `21 4,16 * * *` and `vacua-bridge` at `34 4,16 * * *` UTC. Each workflow runs twice a day, on pushes to `main` and by hand, and holds only `contents: read` and `actions: write` to dispatch that repository's own `heal-schedules.yml` through the shared `scripts/dispatch_heal_schedule.py` and `scripts/github_request.py`. The existing healer decides which scheduled workflows are truly missing and never dispatches a fresh one; no healer check, threshold, timeout or existing workflow was changed. The shared-files table now lists the backstop workflow, the dispatch script and the shared request layer, and the four repos stay in step on the shared-drift check. Added tests in `tests/test_heal_backstop.py` that lock the low-frequency template shape and prove the backstop dispatches a stale workflow and does nothing when every workflow is fresh. Regenerated `docs/RUNBOOK.md`.
+
+Did not work: no separate failed attempt was recorded; copying only the healer workflow did not help because its own 30-minute schedule was the path that GitHub dropped, and raising the healer frequency or grace would not add an independent trigger.
+
+Guard: manual - `tests/test_heal_backstop.py` locks the low-frequency template shape, the stale dispatch and the fresh no-op; no P rule covers the backstop dispatch path yet.
+
+Prevention (K-168): every repository that relies on an own-repo healer keeps one low-frequency backstop workflow that dispatches the healer on an independent schedule, on pushes to `main` and by hand, with a staggered cron minute. Change the shared template and scripts once in `pre-push-audit`, sync every carrier copy so the shared-drift check stays clean, and keep only the cron minute different per repository. Never weaken the healer or widen its gap to hide a dropped schedule. Run `python3 scripts/check_shared_drift.py <repo> --table config/shared-files.json --canonical-dir .` and `python3 -m unittest tests.test_heal_backstop tests.test_heal_own_schedules tests.test_shared_drift` after changing this path.
+
+Status: closed.
+
+## 2026-12-29 - stale workflows waited twice their gap before a backstop could dispatch them (K-169) - pre-push-audit, VacuaInterval-Canon, vacua-site, vacua-bridge, Orca
+
+Seen: 2026-12-29
+
+Symptom: the healer on `KingVacua/vacua-site` reported `audit-poll.yml`, `live-watch.yml`, `services-live.yml` and `tech-problems.yml` each 2 h 24 m old against a 15 or 30 minute gap, and had to dispatch all four. The low-frequency backstops from K-168 ran only twice a day and only dispatched `heal-schedules.yml`, so a dropped schedule could sit well past twice its expected gap before any dispatch.
+
+Cause (K-169): each backstop only posted a dispatch for `heal-schedules.yml` and did not check scheduled workflows itself. The backstop cadence was twice a day while the shortest watched gaps were 15 minutes, so a stale workflow or a dropped healer could wait hours. There was also no per-dispatch run summary line and no `Schedule drift dispatch` issue to record what the backstop dispatched.
+
+Evidence: the `KingVacua/vacua-site` healer run on 2026-12-29 reported `audit-poll.yml`, `live-watch.yml`, `services-live.yml` and `tech-problems.yml` each 2 h 24 m old against 15 or 30 minute gaps and dispatched all four. The four backstop workflows used `12 4,16 * * *`, `20 4,16 * * *`, `21 4,16 * * *` and `34 4,16 * * *` UTC, and `scripts/dispatch_heal_schedule.py` only dispatched `heal-schedules.yml`.
+
+Fixed by: extended `scripts/dispatch_heal_schedule.py` (shared exact to the four carrier backstops) to read every scheduled workflow in its own checkout, read each newest `main` run through the built-in token, dispatch only a workflow older than twice its expected cron gap, skip fresh, active, skipped and never-run workflows, write one line per dispatch to the run summary with repo, workflow, last run age and expected gap, upsert exactly one issue titled `Schedule drift dispatch` and never write a comment, and report an unreadable repository or workflow without failing the run. Replaced `templates/heal-backstop.yml` with a short-cadence backstop that grants `issues: write` on its job only and uses clash-free explicit cron minute lists that also satisfy P34 (no range with a step): `VacuaInterval-Canon` `0,5,10,15,20,25,30,35,40,45,50,55 * * * *` (5 min against a 15 min shortest gap), `vacua-site` `4,10,16,22,28,34,40,46,52,58 * * * *` (6 min against a 15 min shortest gap), `Orca` `2,8,14,20,26,32,38,44,50,56 * * * *` (6 min against a 15 min shortest gap) and `vacua-bridge` `3,8,13,18,23,28,33,38,43,48,53,58 * * * *` (5 min against a 15 min shortest gap); the canonical template keeps `1,11,21,31,41,51 * * * *` as a reference phase that overlaps none of the copies. Updated `scripts/check_shared_drift.py` P57 to compare expanded minute sets for comma and stepped cron phases so a copy passes only when its firing minutes are disjoint from the canonical minute field, and added P57 tests for disjoint and overlapping stepped minutes. Added four tests in `tests/test_heal_backstop.py`, one per backstop repo, that feed a fake workflow list with one workflow stale beyond twice its gap, one just inside it and one with no runs ever, assert exactly one dispatch for the stale workflow, assert the summary line and the single issue, and assert an unreadable repository is reported without failing the run. Updated the `heal-backstop` job in `.github/workflows/check-workflows.yml` with `issues: write` and the same stale dispatch script. Regenerated `docs/RUNBOOK.md`.
+
+Did not work: no separate failed attempt was recorded; the K-168 twice-daily healer-only backstop was the path that left the four vacua-site workflows 2 h 24 m old.
+
+Guard: manual - `tests/test_heal_backstop.py` locks the template shape, the per-repo cadence coverage, the stale-only dispatch, the single issue and the unreadable-repo path; `tests/test_shared_drift.py` locks disjoint stepped-minute phases.
+
+Prevention (K-169): a schedule backstop must itself read every scheduled workflow in its repository including the collector workflows, dispatch only workflows older than twice their expected gap, and run on a cadence at most half the shortest watched gap so no stale workflow waits longer than needed before a dispatch. Write one run-summary line per dispatch with repo, workflow, last run age and expected gap; open or update exactly one `Schedule drift dispatch` issue and never write a comment; report unreadable repos without failing the run. When half the shortest gap is not a valid cron period, say so and use the closest clash-free cron phase. Sync the shared template and script across the four carriers and rerun P57, P60 and `python3 -m unittest tests.test_heal_backstop tests.test_shared_drift tests.test_heal_own_schedules` after changing this path.
+
+Status: closed.
+
+## 2026-12-29 - schedule healer trusted a hand-listed gap and dispatched 1-minute overruns (K-170) - pre-push-audit, VacuaInterval-Canon, vacua-site, vacua-bridge, Orca
+
+Seen: 2026-12-29
+
+Symptom: the `KingVacua/vacua-site` healer dispatched `audit-poll.yml` and `live-watch.yml` when their newest run was 16 minutes old against a 15 minute cron gap. A one-minute scheduler overrun is not a real missed schedule, and both workflows still had their normal next run due.
+
+Cause (K-170): the shared own-repo healer and low-frequency backstop trusted the workflow record's hand-listed `period_minutes` value and did not recompute the expected gap from the workflow's own cron expression. The own-repo healer also dispatched whenever `age > gap`, so a 1-minute overrun counted as a miss. A missing, unparsable or stale hand-listed gap number was not reported as an error.
+
+Evidence: `scripts/heal_missed_schedules.py` used `gap = workflow["period_minutes"]` and `if age <= gap:`, and `scripts/dispatch_heal_schedule.py` parsed `workflow.get("period_minutes")` without comparing it with the workflow's `crons`. `KingVacua/vacua-site` `audit-poll.yml` had cron `'8,23,38,53 * * * *'` and `live-watch.yml` had cron `'*/15 * * * *'`; both give a 15 minute expected gap, and both were dispatched at 16 minutes old.
+
+Fixed by: added `workflow_gap_minutes()` and `parse_listed_gap_minutes()` to the shared `scripts/heal_missed_schedules.py`. The helper derives the expected gap from the workflow's own `crons` with the existing cron expansion and takes the smallest gap across multiple crons. It parses the hand-listed `period_minutes` (a number or a short `15m`, `6h`, `1d` duration) and raises a plain error when it is missing, cannot be parsed, or differs from the cron gap by more than one minute. The own-repo healer and `scripts/dispatch_heal_schedule.py` now call this one shared helper, print a plain error and fail the check without dispatching on a bad hand-listed gap. The own-repo healer skips a run inside `gap + 1 minute`, so 16 minutes old against a 15 minute gap is skipped, while twice the gap (30 minutes old) still prints `would dispatch` in dry-run and dispatches. Synced the canonical healer and backstop scripts to the shared-file carrier copies. Added fixture tests in `tests/test_heal_own_schedules.py` for a workflow twice its cron gap old that is flagged and would dispatch, and a workflow one minute over its gap that is not flagged, plus tests that a missing, unparsable or mismatched hand-listed gap fails the check. Added backstop validation tests in `tests/test_heal_backstop.py` and regenerated `docs/RUNBOOK.md`.
+
+Did not work: no separate failed attempt was recorded; widening the gap or adding a workflow exemption would hide a real missed run, and trusting the hand-listed number would let the reported gap drift away from the cron expression.
+
+Guard: manual - `tests/test_heal_own_schedules.py` locks the cron-derived gap, the one-minute tolerance, the twice-gap dispatch fixture, the one-minute-overrun fixture and the failure cases; `tests/test_heal_backstop.py` locks the same rule in the shared backstop script; no P rule covers the gap value yet.
+
+Prevention (K-170): derive every scheduled workflow's expected gap from its own cron expression. Keep a hand-listed gap only as a checked value and fail the check when it is missing, cannot be parsed, or differs from the cron by more than one minute. Do not dispatch a run that is only one minute over its gap; GitHub scheduler jitter and the 30-minute healer cadence can see a 15-minute job at 16 minutes. Change the shared helper once in `pre-push-audit`, sync every shared-file copy, and run `python3 scripts/check_shared_drift.py <repo> --table config/shared-files.json --canonical-dir .` and `python3 -m unittest tests.test_heal_own_schedules tests.test_heal_backstop tests.test_shared_drift` after changing this path.
+
+Status: closed.
+
+## 2026-12-29 - schedule health flaked when live run history changed between runs (K-171) - pre-push-audit
+
+Seen: 2026-12-29
+
+Symptom: the flake report issue #310 named `schedule health (check)` as the worst test, with 2 flakes in 30 days and last seen 2026-12-29 09:38 UTC. Two red runs on `main` that day (08:47 UTC and 09:38 UTC) went green on a later run of the external workflows they watched.
+
+Cause (K-171): the check reads live run history through the API, so its verdict changes when external runs land between attempts. The checker was right at the snapshot it took. Run 52484723604 at 08:47 UTC reported `KingVacua/VacuaInterval-Canon` `heal-schedules.yml` and `self-check.yml` STALE since 03:53 UTC and `KingVacua/vacua-site` `services-live.yml` STALE since 04:55 UTC; the Canon healer was dispatched by hand at 09:12:43 UTC (run 52488724992) and made the same workflows fresh. Run 52493002975 at 09:38 UTC reported `KingVacua/vacua-bridge` `heal-schedules.yml` and `self-check.yml` STALE since 03:58 UTC; the vacua-bridge healer was dispatched by hand at 09:43:54 UTC (run 52493816315) and rerun 52495181544 on the same commit `d772620` at 09:52 UTC passed. The older ledger flake on commit `da3d6b80` (runs 51461655819 at 23:16 UTC and 51463811631 at 23:29 UTC on 2026-12-23) has the same shape: 9 STALE became 54 OK. The red logs had 0 UNKNOWN and 0 API errors, and the ages were well past their thresholds (4h 54m vs 3h 14m, 5h 40m vs 4h 52m, 3h 52m vs 3h), so a tight boundary tolerance, a mid-read dispatch error or a hand-listed period was not the cause; the period is derived from the cron since K-80 and K-170. The remaining weakness was implicit clock reads in helper entry points and an undocumented one-minute future timestamp tolerance.
+
+Evidence: run 52484723604 job log line `KingVacua/VacuaInterval-Canon .github/workflows/heal-schedules.yml cron='1,31 * * * *' expected_gap=30m last_run=2026-12-29T03:53:06Z last_success=2026-12-29T03:53:06Z state=STALE reason='last run is 4h 54m old, older than 2 gaps (cron 30m, observed normal gap 37m) plus 2h grace (3h 14m)'`, line `KingVacua/vacua-site .github/workflows/services-live.yml cron='14,44 * * * *' expected_gap=30m last_run=2026-12-29T04:55:52Z last_success=2026-12-29T04:55:52Z state=STALE reason='last run is 3h 52m old, older than 2 expected gaps plus 2h grace (3h)'`, summary `79 scheduled workflows across 18 repositories: 76 OK, 3 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.` and `##[error]Process completed with exit code 1.`. Run 52493002975 job log line `KingVacua/vacua-bridge .github/workflows/heal-schedules.yml cron='1,31 * * * *' expected_gap=30m last_run=2026-12-29T03:59:23Z last_success=2026-12-29T03:59:23Z state=STALE reason='last run is 5h 40m old, older than 2 gaps (cron 30m, observed normal gap 1h 56m) plus 1h grace (4h 52m)'`, summary `79 scheduled workflows across 18 repositories: 77 OK, 2 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.` and `##[error]Process completed with exit code 1.`. Rerun 52495181544 on commit `d772620` at 09:52 UTC printed `79 scheduled workflows across 18 repositories: 79 OK, 0 STALE, 0 FAILING, 0 NEVER RAN, 0 UNKNOWN, 0 parse errors, 0 API errors.`.
+
+Fixed by: `scripts/schedule_health.py` now resolves one UTC scan timestamp at the entry of each run through `resolve_now()` and passes that same timestamp to every comparison, including `check_findings` (`scan_local` and `build_report`). The tolerance rule is explicit in `beyond_future_tolerance()` and `is_stale_age()`: a run or first-commit timestamp up to `FUTURE_TOLERANCE_MINUTES = 1` minute after the scan start is accepted, a later timestamp is UNKNOWN clock skew, and a last run exactly at the stale threshold is OK while only a strictly older run is STALE. No grace, gap, threshold or allow-list was widened and the check still fails on a genuinely stale workflow. Documented the one-timestamp and tolerance rule in `docs/SCHEDULE-HEALTH.md` and `README.md`. Added `test_repeated_runs_with_same_input_are_stable_and_use_one_timestamp` and `test_scan_timestamp_tolerance_rule` in `tests/test_schedule_health.py`; repeated scans of the same fixture with a ticking fake clock give identical JSON and read the clock once.
+
+Did not work: no separate failed attempt was recorded; changing the run ages, widening the grace, adding an allow entry or marking the stale workflows OK would hide a real missed schedule.
+
+Guard: P61
+
+Prevention (K-171): schedule health reads live external run data; take one UTC timestamp at the start of the run and use it for every age, cron and threshold comparison and for the report. Keep the one-minute future tolerance explicit and keep the stale boundary strict; never widen grace or allow-list to clear a STALE line. Compare a red run's `last_run` and healer run times with the rerun before calling it a code flake: a healer dispatch between runs explains a same-commit red then green. Run `python3 -m unittest tests.test_schedule_health` after changing schedule health.
+
+Status: closed.
+
+## 2026-12-29 - auto-heal could dispatch a healer on every repeated scan (K-172) - pre-push-audit
+
+Seen: 2026-12-29
+
+Symptom: `scripts/schedule_health.py --auto-heal` dispatched a repository healer for each visible STALE workflow on every scan. A STALE workflow that stayed stale until the next run, or a scan that was repeated within the same expected gap window, could dispatch the same healer again and again. The first auto-heal version had no memory of a dispatch inside the gap window and no per-scan guard against duplicate work.
+
+Cause (K-172): `auto_heal_report()` called `dispatch_workflow()` once for every visible STALE record. It did not read the healer workflow's own recent runs before dispatch, so it could not tell that a healer run from the previous scan was still inside the current expected gap window. It also did not deduplicate a target inside one scan. A scan repeated on a schedule, or a stale workflow that stays stale until the healer run lands, could create a dispatch storm. A missing or blocked token also had no dedicated blocked path for every stale workflow.
+
+Evidence: the code in `scripts/schedule_health.py` looped over every STALE record and called `client.dispatch_workflow(repo, target)` without a run-history check. The new tests in `tests/test_schedule_health_heal_guard.py` reproduce the shape: one STALE workflow dispatched once on scan one, skipped on scan two at five minutes inside a 15-minute expected gap, and allowed again only after 16 minutes; three STALE workflows across three repositories dispatch exactly three times, once each; three STALE workflows in one repository share one healer dispatch and the others report a clear skip; and three STALE workflows with a missing or blocked token dispatch nothing and print one failed line for each workflow.
+
+Fixed by: `auto_heal_report()` now reads the newest run of the target healer with `list_runs()` before dispatch. It skips a dispatch when the newest healer run is inside the workflow's expected gap window and the stale finding is not newer than that healer run. A re-dispatch is allowed after one expected gap has elapsed since the last healer run, or when a fresh STALE finding appears after a success (`last_run` newer than the healer run). Within one scan, each `(repo, workflow)` is handled once and each `(repo, target)` is dispatched once; duplicate targets report `heal_action=skipped` with `heal_reason`, and a failed target is not retried in that scan. A missing token marks every affected STALE workflow `heal_action=failed` and makes no dispatch call; a blocked token reports every affected workflow failed and does not retry that target in the scan. STALE still exits 1 and no existing check or threshold was changed. The JSON and plain output add `heal_reason`, and the summary adds `heal_skipped`.
+
+Did not work: no separate failed attempt was recorded; letting the script dispatch again with no healer-history check or re-dispatching each STALE record in one scan would recreate the storm. Adding the secret or hiding STALE would not fix the code loop.
+
+Guard: P61
+
+Prevention (K-172): before auto-dispatching a healer, read that healer's newest run and compare its age with the watched workflow's expected gap window. Within one scan, key dispatch attempts by repository and target, and key stale records by repository and workflow. Keep one clear failed line for every workflow when the token is missing or blocked, and keep STALE failing. Run `python3 -m unittest tests.test_schedule_health tests.test_schedule_health_followups tests.test_schedule_health_heal_guard` after changing auto-heal. A future change that removes the healer-history read, changes the gap comparison to an unguarded dispatch, loops dispatch per STALE record without a target key, or drops the blocked-token line will fail these tests.
+
+Status: closed.
