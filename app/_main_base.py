@@ -493,6 +493,12 @@ class FormBodyLimitMiddleware:
                     "request",
                     limits.REQUEST_TOO_MANY_LINE,
                 ),
+                "/csp-report": (
+                    4096,
+                    limits.TOO_BIG_LINE,
+                    "csp",
+                    limits.TOO_MANY_LINE,
+                ),
             }
             if rules is None
             else rules
@@ -747,6 +753,17 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     return templates.TemplateResponse(request, "404.html", {}, status_code=400)
+
+
+@app.post("/csp-report")
+async def csp_report(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return Response(status_code=204)
+    if isinstance(body, dict):
+        logger.warning("csp report: %s", body)
+    return Response(status_code=204)
 
 
 def _wiring() -> dict:

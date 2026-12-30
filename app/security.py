@@ -7,6 +7,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
+import secrets
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,13 @@ CONTENT_SECURITY_POLICY = (
 )
 
 CONTENT_SECURITY_POLICY_REPORT_ONLY = CONTENT_SECURITY_POLICY
+
+def content_security_policy(nonce=None):
+    policy = CONTENT_SECURITY_POLICY
+    if nonce:
+        policy = policy.replace("script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1)
+        policy = policy.replace("style-src 'self';", "style-src 'self' 'nonce-%s';" % nonce, 1)
+    return policy
 
 # The Godot web export needs WebAssembly compilation and its own external
 # bootstrap files. It never gets inline scripts, inline styles, eval or remote
@@ -274,6 +282,11 @@ class SecurityHeadersMiddleware:
 
             game_web_ready = game_web.export_ready()
         secure = scope_is_secure(scope)
+        nonce = secrets.token_urlsafe(16)
+        try:
+            scope.setdefault("state", {})["csp_nonce"] = nonce
+        except Exception:
+            pass
         response_started = False
 
         async def send_with_headers(message):
@@ -291,6 +304,8 @@ class SecurityHeadersMiddleware:
                     headers[name] = value
                 if game_web_ready:
                     headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
+                else:
+                    headers["Content-Security-Policy"] = content_security_policy(nonce)
                 if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA

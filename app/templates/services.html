@@ -5,7 +5,7 @@
 {% block title %}{{ content.services.title }}{% endblock %}
 {% block description %}{{ content.services.description|facts }}{% endblock %}
 {% block head_extra %}
-<script type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
 {% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}

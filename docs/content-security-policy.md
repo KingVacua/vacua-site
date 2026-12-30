@@ -1,22 +1,31 @@
 # Content Security Policy
 
-The site sends `Content-Security-Policy-Report-Only`. It does not enforce the policy yet.
+The policy is enforced on every HTML response as of 2026-12-30.
+A report-only copy of the same policy stays in place for watching.
 
-## Report-only policy
+## Enforced policy
 
-`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
+`default-src 'self'; script-src 'self' 'nonce-<per-response>'; style-src 'self' 'nonce-<per-response>'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
 
-## Allowances
+## Nonce
 
-- `default-src 'self'`: only first-party resources load by default.
-- `script-src 'self'`: `app/static/theme.js` is the only script. JSON-LD blocks use `application/ld+json` and are not executable scripts.
-- `style-src 'self'`: `app/static/style.css` is the only stylesheet.
-- `img-src 'self'`: images come from `app/static`, such as `uo-logo.jpg`.
-- `font-src 'self'`: no external fonts are used.
-- `connect-src 'self'`: forms and API calls stay on the same origin.
-- `object-src 'none'`: browser plugins are not allowed.
-- `base-uri 'self'`: the base URL cannot be changed by injection.
-- `form-action 'self'`: forms post only to the same origin.
-- `frame-ancestors 'none'`: pages cannot be framed. This matches `X-Frame-Options: DENY`.
+Each response gets a fresh nonce. It goes in `script-src` and `style-src`.
+Inline scripts and inline styles must carry the same nonce attribute.
+`'unsafe-inline'` is not allowed in either directive.
 
-The game page under `/game/play/` uses a separate policy because it needs WebAssembly. That policy is also report-only where this document applies.
+## Allowed origins
+
+- `default-src 'self'`: first-party resources only.
+- `script-src 'self'`: `/static/theme.js` plus nonced inline scripts.
+- `style-src 'self'`: `/static/style.css` plus nonced inline styles.
+- `img-src 'self'`: images from `/static`.
+- `font-src 'self'`: no external fonts.
+- `connect-src 'self'`: same-origin forms and API calls.
+- `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`.
+
+No third-party origin is required.
+
+## Reports
+
+Violation reports POST to `/csp-report`. The body is capped and rate limited.
+Each accepted report writes one log line.
