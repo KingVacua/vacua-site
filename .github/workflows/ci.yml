@@ -54,6 +54,8 @@ jobs:
         run: python -m pytest tests/test_load.py -v -s
       - name: Check private route access
         run: python scripts/access_check.py
+      - name: Check route access tags
+        run: python scripts/access_map.py
       - name: Check page growth
         run: python scripts/page_growth_check.py
       - name: Launch check

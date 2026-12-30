@@ -119,7 +119,7 @@ def clean_site():
     pages = {
         "/": (200, home, {}),
         "/about": (200, about, {}),
-        "/owner": (200, owner, {"Cache-Control": "no-store"}),
+        "/owner": (404, owner, {"Cache-Control": "no-store"}),
         "/universe": (200, universe, {}),
         "/services": (200, services, {}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
@@ -173,7 +173,7 @@ def test_live_site_check_reports_external_links_without_failing(capsys):
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>"""
     pages = {
         "/": (200, home, {}),
-        "/owner": (200, owner, {"Cache-Control": "no-store"}),
+        "/owner": (404, owner, {"Cache-Control": "no-store"}),
         "/universe": (200, universe, {}),
         "/services": (200, services, {}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),

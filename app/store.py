@@ -20,6 +20,10 @@ import stat
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+try:
+    from zoneinfo import ZoneInfo
+except Exception:  # pragma: no cover
+    ZoneInfo = None
 
 import psycopg
 
@@ -372,6 +376,46 @@ create table if not exists job_token_audit (
   result text not null default '',
   client_address text not null default '',
   created_at text not null default (datetime('now'))
+)
+"""
+
+
+
+MEMBER_STATUS_TABLE = """
+create table if not exists member_status (
+  email text primary key,
+  status text not null default 'visitor',
+  updated_at timestamptz not null default now()
+)
+"""
+
+SQLITE_MEMBER_STATUS_TABLE = """
+create table if not exists member_status (
+  email text primary key,
+  status text not null default 'visitor',
+  updated_at text not null default (datetime('now'))
+)
+"""
+
+MEMBER_STATUS_LOG_TABLE = """
+create table if not exists member_status_log (
+  id bigserial primary key,
+  email text not null,
+  status text not null,
+  changed_by text not null default 'owner',
+  changed_at timestamptz not null default now(),
+  changed_at_ct text not null default ''
+)
+"""
+
+SQLITE_MEMBER_STATUS_LOG_TABLE = """
+create table if not exists member_status_log (
+  id integer primary key autoincrement,
+  email text not null,
+  status text not null,
+  changed_by text not null default 'owner',
+  changed_at text not null default (datetime('now')),
+  changed_at_ct text not null default ''
 )
 """
 
@@ -1243,6 +1287,8 @@ def _prepare_schema_locked() -> None:
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
                     cur.execute(SQLITE_JOB_TOKENS_TABLE)
                     cur.execute(SQLITE_JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(SQLITE_MEMBER_STATUS_TABLE)
+                    cur.execute(SQLITE_MEMBER_STATUS_LOG_TABLE)
                     cur.execute(SQLITE_REQUEST_EVENTS_TABLE)
                     cur.execute(REQUEST_EVENTS_INDEX)
                     cur.execute(SQLITE_SEARCH_EVENTS_TABLE)
@@ -1283,6 +1329,8 @@ def _prepare_schema_locked() -> None:
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
                     cur.execute(JOB_TOKENS_TABLE)
                     cur.execute(JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(MEMBER_STATUS_TABLE)
+                    cur.execute(MEMBER_STATUS_LOG_TABLE)
                     cur.execute(REQUEST_EVENTS_TABLE)
                     cur.execute(REQUEST_EVENTS_INDEX)
                     cur.execute(SEARCH_EVENTS_TABLE)
@@ -4643,3 +4691,84 @@ def metrics_summary(days=30) -> dict:
         "search_terms": metrics_top_searches(days=days),
         "waitlist_signups": metrics_waitlist_signups(days=days),
     }
+
+
+MEMBER_STATUSES = frozenset({"owner", "member", "visitor"})
+
+
+def _central_time_text(value: datetime) -> str:
+    if ZoneInfo is None:
+        offset = timedelta(hours=-6)
+        central = value.astimezone(timezone(offset))
+    else:
+        central = value.astimezone(ZoneInfo("America/Chicago"))
+    utc_text = value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    ct_text = central.strftime("%Y-%m-%d %H:%M:%S CT")
+    return "%s (%s)" % (ct_text, utc_text)
+
+
+def member_status(email: str) -> str:
+    """Return owner, member, or visitor for an email. Defaults to visitor."""
+    if not enabled():
+        return "visitor"
+    if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
+        return "visitor"
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select status from member_status where email = %s",
+                    (email,),
+                )
+                row = cur.fetchone()
+        if row and row[0] in MEMBER_STATUSES:
+            return str(row[0])
+    except Exception:
+        return "visitor"
+    return "visitor"
+
+
+def set_member_status(
+    email: str, status: str, changed_by: str = "owner"
+) -> bool:
+    """Set a person's member status. Returns True on success."""
+    if status not in MEMBER_STATUSES:
+        return False
+    if not enabled():
+        return False
+    if not _valid_text(email, limits.EMAIL_MAX_LENGTH, required=True):
+        return False
+    if not _valid_text(changed_by, 128, required=True):
+        changed_by = "owner"
+    try:
+        _ensure_schema_ready()
+        now = _now()
+        stamp = _central_time_text(now)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into member_status (email, status, updated_at) "
+                    "values (%s, %s, %s) "
+                    "on conflict (email) do update set status = %s, updated_at = %s",
+                    (email, status, now, status, now),
+                )
+                cur.execute(
+                    "insert into member_status_log "
+                    "(email, status, changed_by, changed_at, changed_at_ct) "
+                    "values (%s, %s, %s, %s, %s)",
+                    (email, status, changed_by, now, stamp),
+                )
+            conn.commit()
+        import logging
+
+        logging.getLogger("app.store").info(
+            "member status changed: email=%s status=%s by=%s at=%s",
+            email,
+            status,
+            changed_by,
+            stamp,
+        )
+        return True
+    except Exception:
+        return False
