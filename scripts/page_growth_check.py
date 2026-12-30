@@ -2,7 +2,9 @@
 """Fail when the page register and the public routes disagree."""
 from __future__ import annotations
 
+import html
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -23,7 +25,8 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///tmp/page-growth-check.db")
 
 import yaml  # noqa: E402
 
-from app import _main_base as base  # noqa: E402
+from app import main as base  # noqa: E402
+from app import page_register  # noqa: E402
 
 REGISTER = ROOT / "data" / "page-register.yml"
 VALID_REASONS = {
@@ -92,6 +95,51 @@ def main() -> int:
             )
         else:
             seen_intents[intent] = path
+
+    # Every public page must show the page-adds line, and the line must match
+    # its register entry. Render each route and check both the body and the
+    # page-adds meta tag.
+    from fastapi.testclient import TestClient
+
+    base.store.count_confirmed = lambda: None
+    base.store.ping = lambda: True
+    client = TestClient(base.app)
+    meta_re = re.compile(r'<meta name="page-adds" content="([^"]*)"')
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        path = entry.get("path")
+        if not isinstance(path, str) or path not in routes:
+            continue
+        adds = str(entry.get("what_it_adds", entry.get("adds", ""))).strip()
+        reason = str(entry.get("reason", entry.get("why", ""))).strip()
+        date_added = str(entry.get("date_added", entry.get("added", ""))).strip()
+        display_date = date_added
+        try:
+            from datetime import date as _date
+
+            display_date = _date.fromisoformat(date_added).strftime("%-d %B %Y")
+        except (ValueError, TypeError):
+            pass
+        expected = "%s Rule: %s. Added: %s." % (adds, reason, display_date)
+        try:
+            response = client.get(path)
+        except Exception as error:
+            failures.append("%s could not be rendered: %s" % (path, error))
+            continue
+        if response.status_code != 200:
+            failures.append("%s rendered with HTTP %s" % (path, response.status_code))
+            continue
+        body = response.text
+        match = meta_re.search(body)
+        if match is None:
+            failures.append("%s has no page-adds meta line" % path)
+            continue
+        meta_value = html.unescape(match.group(1))
+        if meta_value != expected:
+            failures.append("%s page-adds meta does not match the register entry" % path)
+        if expected not in html.unescape(body):
+            failures.append("%s has no page-adds line in the page body" % path)
 
     if failures:
         print("FAIL: page growth check")

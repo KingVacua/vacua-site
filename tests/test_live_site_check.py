@@ -5,6 +5,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from scripts import live_site_check as check
+from app import page_register
+
+
+def _page_adds_meta(path):
+    return ('<meta name="page-adds" content="%s">' % page_register.page_adds(path)).encode()
 
 REQUIRED_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -92,17 +97,31 @@ def _make_server(pages):
     return server, "http://127.0.0.1:%d" % server.server_port
 
 
+def _html_page(title, path, meta=b"", body=b"ok"):
+    return (
+        b'<!doctype html><html><head><title>' + title + b'</title>'
+        + b'<link rel="canonical" href="http://127.0.0.1' + path.encode() + b'">'
+        + meta
+        + b'<script type="application/ld+json" nonce="__NONCE__">{}</script>'
+        + b'</head><body>' + body + b'</body></html>'
+    )
+
+
 @pytest.fixture
 def clean_site():
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
-    about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>ok</body></html>"""
-    owner = b"""<!doctype html><html><head><title>Owner</title><link rel="canonical" href="http://127.0.0.1/owner"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>private</body></html>"""
+    home = _html_page(b"Home", "/", _page_adds_meta("/"), b'<a href="/about">about</a><a href="https://example.com/x">external</a>')
+    about = _html_page(b"About", "/about")
+    owner = _html_page(b"Owner", "/owner", b"", b"private")
+    universe = _html_page(b"Universe", "/universe", _page_adds_meta("/universe"))
+    services = _html_page(b"Services", "/services", _page_adds_meta("/services"))
     robots = b"User-agent: *\nAllow: /\nAllow: /about\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url><url><loc>http://127.0.0.1/about</loc></url></urlset>"""
     pages = {
         "/": (200, home, {}),
         "/about": (200, about, {}),
         "/owner": (200, owner, {"Cache-Control": "no-store"}),
+        "/universe": (200, universe, {}),
+        "/services": (200, services, {}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
         "/sitemap.xml": (200, sitemap, {"Content-Type": "application/xml"}),
     }
@@ -146,13 +165,17 @@ def test_live_site_check_catches_planted_failures(capsys):
 
 
 def test_live_site_check_reports_external_links_without_failing(capsys):
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="https://example.com/missing">external</a></body></html>"""
-    owner = b"""<!doctype html><html><head><title>Owner</title><link rel="canonical" href="http://127.0.0.1/owner"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>private</body></html>"""
+    home = _html_page(b"Home", "/", _page_adds_meta("/"), b'<a href="https://example.com/missing">external</a>')
+    owner = _html_page(b"Owner", "/owner", b"", b"private")
+    universe = _html_page(b"Universe", "/universe", _page_adds_meta("/universe"))
+    services = _html_page(b"Services", "/services", _page_adds_meta("/services"))
     robots = b"User-agent: *\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>"""
     pages = {
         "/": (200, home, {}),
         "/owner": (200, owner, {"Cache-Control": "no-store"}),
+        "/universe": (200, universe, {}),
+        "/services": (200, services, {}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
         "/sitemap.xml": (200, sitemap, {"Content-Type": "application/xml"}),
     }

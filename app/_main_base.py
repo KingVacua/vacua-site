@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, page_register, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -387,6 +387,7 @@ templates.env.globals["music"] = music_data.RELEASES
 templates.env.globals["checks"] = checks_module.CHECKS
 templates.env.globals["guides"] = guides.GUIDES
 templates.env.globals["guides_index"] = guides.INDEX
+templates.env.globals["page_adds"] = page_register.page_adds
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
 REPOSITORY_RE = re.compile(r"^(?:https?://)?[^\s/]+/\S+$")
