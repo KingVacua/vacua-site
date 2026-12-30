@@ -65,8 +65,21 @@ def assert_required_headers(answer, hsts=False):
     )
     assert answer.headers["x-frame-options"] == "DENY"
     permissions = answer.headers["permissions-policy"]
-    for feature in ("camera=()", "microphone=()", "geolocation=()"):
+    for feature in (
+        "camera=()",
+        "microphone=()",
+        "geolocation=()",
+        "payment=()",
+        "usb=()",
+        "accelerometer=()",
+        "gyroscope=()",
+        "magnetometer=()",
+        "interest-cohort=()",
+    ):
         assert feature in permissions, permissions
+    assert answer.headers["cross-origin-opener-policy"] == "same-origin"
+    assert answer.headers["cross-origin-resource-policy"] == "same-origin"
+    assert answer.headers["x-permitted-cross-domain-policies"] == "none"
     policy = answer.headers["content-security-policy"]
     directives = csp_directives(policy)
     assert directives["default-src"] == ["'self'"]
@@ -516,3 +529,17 @@ def test_wrong_looking_requests_never_leak_internal_details(site, monkeypatch, m
     forced_error = answers[-1]
     assert forced_error.status_code == 500
     assert_required_headers(forced_error, hsts=(mode == "production"))
+
+
+def test_every_route_carries_shared_security_headers(site):
+    client, _tmp_path = site
+    paths = set()
+    for route in main.app.routes:
+        path = getattr(route, "path", None)
+        if not isinstance(path, str) or not path.startswith("/"):
+            continue
+        paths.add(re.sub(r"\{[^}]+\}", "1", path))
+    for path in sorted(paths):
+        answer = client.get(path, follow_redirects=False)
+        for name, value in security.SECURITY_HEADERS.items():
+            assert answer.headers.get(name.lower()) == value, (path, name, answer.status_code)

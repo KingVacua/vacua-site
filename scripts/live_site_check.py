@@ -344,8 +344,11 @@ REQUIRED_RESPONSE_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()",
     "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
 }
 
 def _parse_sitemap(text: str) -> list[str]:
@@ -632,6 +635,12 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 internal_link_cache[link_path] = code
             if code >= 400:
                 failures.append("%s: internal link %s returned HTTP %s" % (path, link_path, code))
+
+    # A private page must never be cached.
+    private_page = _fetch(base_url + "/owner", timeout=timeout)
+    private_cache = _header_value(private_page.get("headers", {}), "Cache-Control")
+    if private_cache != "no-store":
+        failures.append("/owner: missing or wrong header Cache-Control: %r != %r" % (private_cache, "no-store"))
 
     # Two fetches of / must return two different nonces.
     home_one = _fetch(base_url + "/", timeout=timeout)
