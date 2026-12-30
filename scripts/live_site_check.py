@@ -495,6 +495,66 @@ record_trend = _update_trend_file
 save_trend = _update_trend_file
 cap_trend_rows = _cap_trend_rows
 
+def _owner_route_paths() -> list[tuple[str, str]]:
+    """Return (method, path) pairs tagged owner in the access map."""
+    try:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        import access_map
+
+        access_map._ensure_env()
+        app_main = access_map._load_app()
+        paths: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for spec in access_map.route_inventory(app_main):
+            if getattr(spec, "tag", None) != "owner":
+                continue
+            path = re.sub(r"\{[^}]*\}", "1", spec.path)
+            key = (spec.method.upper(), path)
+            if key not in seen:
+                seen.add(key)
+                paths.append(key)
+        if paths:
+            return paths
+    except Exception:
+        pass
+    return [("GET", "/owner")]
+
+
+def _access_sweep(base_url: str, timeout: int = TIMEOUT_SECONDS):
+    """Probe owner routes without a cookie. Return (failures, safe, total)."""
+    failures: list[str] = []
+    safe = 0
+    total = 0
+    for method, path in _owner_route_paths():
+        total += 1
+        url = base_url + path
+        if method == "POST":
+            result = _post(url, b"{}", timeout=timeout)
+        else:
+            result = _fetch(url, timeout=timeout)
+        status = result.get("status", 0)
+        if status in (403, 404) or 300 <= status < 400:
+            safe += 1
+        else:
+            failures.append(
+                "Access sweep: %s %s returned HTTP %s" % (method, path, status)
+            )
+    return failures, safe, total
+
+
+def leak_sweep(base_url: str, timeout: int = TIMEOUT_SECONDS) -> list[str]:
+    failures, _safe, _total = _access_sweep(base_url, timeout=timeout)
+    return failures
+
+
+access_sweep = leak_sweep
+owner_route_sweep = leak_sweep
+
+
+
 def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -> int:
     base_url = _clean_base(base_url)
     if not base_url:
@@ -729,6 +789,10 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
         else:
             failures.append("%s: page-adds meta missing or wrong" % path)
     out("Page adds line: %d/%d sample pages ok" % (page_adds_ok, len(page_adds_samples)))
+
+    sweep_failures, sweep_safe, sweep_total = _access_sweep(base_url, timeout=timeout)
+    failures.extend(sweep_failures)
+    out("Access sweep: %d/%d owner routes safe" % (sweep_safe, sweep_total))
 
     _update_trend_file(trend_entries)
 
