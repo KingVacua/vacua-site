@@ -1,0 +1,21 @@
+# Curated snapshot of public demand for the site's topic.
+# The scout reads this file. It never creates pages.
+candidates:
+  - topic: "GitHub Actions workflow failures on pull requests"
+    suggested_path: "/checks/github-actions-failures"
+    intent: "github-actions-failures"
+    why: "a search term people really use that the site can answer well"
+    adds: "Explains how to read a failing GitHub Actions run and fix the common causes."
+    evidence_url: "https://github.com/search?q=github+actions+workflow+failed+pull+request&type=issues"
+    evidence_quote: "How do I fix a failing GitHub Actions workflow on a pull request?"
+    closest_page: "/checks"
+    mentions: 12
+  - topic: "Audit and repair service requests"
+    suggested_path: "/"
+    intent: "home"
+    why: "a real user need the site answers nowhere else"
+    adds: "Duplicate of the home page."
+    evidence_url: "https://github.com/search?q=audit+repair+service&type=issues"
+    evidence_quote: "Need an audit and repair service."
+    closest_page: "/"
+    mentions: 2
