@@ -1836,7 +1836,12 @@ async def owner_revoke_job_token(request: Request, token_id: int):
 @app.get("/api/job")
 @app.get("/api/jobs")
 def job_token_check(request: Request):
-    job_tokens.require_scope(request, "read")
+    try:
+        job_tokens.require_scope(request, "read")
+    except StarletteHTTPException as exc:
+        if getattr(exc, "status_code", None) == 401:
+            raise StarletteHTTPException(status_code=404)
+        raise
     return PlainTextResponse("ok\n", status_code=200)
 
 
@@ -1949,7 +1954,12 @@ def owner_export(request: Request):
         owner_ok = False
     if not owner_ok:
         # Fall back to a job token carrying the "export" scope.
-        job_tokens.require_scope(request, "export")
+        try:
+            job_tokens.require_scope(request, "export")
+        except StarletteHTTPException as exc:
+            if getattr(exc, "status_code", None) == 401:
+                raise StarletteHTTPException(status_code=404)
+            raise
     try:
         tables = backup_lib.read_tables()
         document = backup_lib.build_document(tables)

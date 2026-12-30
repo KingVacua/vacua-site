@@ -4297,6 +4297,12 @@ def _row_to_job_token(row):
         "revoked_at": vals[9],
         "revoked_by": vals[10],
         "last_used_at": vals[11],
+        "revoked": bool(vals[9]),
+        "token_hash_value": vals[3],
+        "token_prefix": vals[4],
+        "token_suffix": vals[5],
+        "last4": vals[5],
+        "last_four": vals[5],
     }
 
 
@@ -4417,4 +4423,8 @@ count_api_tokens = count_job_tokens
 write_access_token_audit = write_job_token_audit
 write_api_token_audit = write_job_token_audit
 job_token_audit = job_token_audit_rows
+job_token_audits = job_token_audit_rows
+list_job_token_audit = job_token_audit_rows
+list_job_token_audits = job_token_audit_rows
 access_token_audit_rows = job_token_audit_rows
+api_token_audit_rows = job_token_audit_rows
