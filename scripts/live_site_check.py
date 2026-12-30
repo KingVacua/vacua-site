@@ -448,8 +448,8 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 page_failures.append("missing header %s" % header_name)
             elif actual != expected:
                 page_failures.append("header %s %r != %r" % (header_name, actual, expected))
-        if _header_value(result.get("headers", {}), "Content-Security-Policy-Report-Only") == "":
-            page_failures.append("missing header Content-Security-Policy-Report-Only")
+        if _header_value(result.get("headers", {}), "Content-Security-Policy") == "":
+            page_failures.append("missing header Content-Security-Policy")
         if title_count != 1:
             page_failures.append("title %s" % title_count)
         if canonical_count != 1:

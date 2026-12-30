@@ -12,7 +12,7 @@ REQUIRED_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy-Report-Only": "default-src 'self'",
+    "Content-Security-Policy": "default-src 'self'",
 }
 
 

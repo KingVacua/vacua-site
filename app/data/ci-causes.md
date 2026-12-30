@@ -2427,3 +2427,21 @@ Fixed by: added `scripts/workflow_foreign_code_check.py`, `tests/test_workflow_f
 Guard: manual - `python3 scripts/workflow_foreign_code_check.py --check` scans every workflow file and fails on each pattern.
 
 Prevention (K-124): run `python3 scripts/workflow_foreign_code_check.py --check` before push; a new foreign-code pattern must be removed or marked with a same-line `# foreign-code-allow: reason` comment that names the reason.
+
+## 2026-12-30 - guard rails (K-125) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: a visitor could push the site around or run content the site did not intend.
+
+Status: closed.
+
+Cause (K-125): the site sent its content security policy in report-only mode, had no reusable request limiter, no waitlist bot trap, and no single validation/escaping helper set.
+
+Evidence: `app/security.py` sent `Content-Security-Policy-Report-Only`; `app/_main_base.py` limited only two form routes.
+
+Fixed by: added `app/guard.py`, enforced `Content-Security-Policy`, waitlist honeypot and time-to-fill, validation and escaping helpers, tests, a `Guard rails` CI job, live checks and docs.
+
+Guard: manual - `python -m pytest tests/test_guard_rails.py -v`.
+
+Prevention (K-125): run the guard-rails tests and keep every POST behind `app/guard.py`.

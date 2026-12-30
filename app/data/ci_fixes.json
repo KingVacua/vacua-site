@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "ed11c8e25afa0bac51511145eef9d28dbb8f9294d019c35bee4ba40ef0f6c347",
+  "source_sha256": "5ccf3db215d878fc24600eb2722fbc0e805a289051a5769e0fecdc78c3c362a8",
   "families": [
     {
       "key": "checkout",
@@ -1235,6 +1235,16 @@
       "symptom": "a workflow could check out or run code it did not write, or store unreviewed network content, without a failing check.",
       "cause": "workflows could use untrusted triggers, unpinned actions, inline event text expressions in run: blocks, downloaded scripts, or network downloads followed by commits.",
       "fix": "run the file before push; a new foreign-code pattern must be removed or marked with a same-line # foreign-code-allow: cause comment that names the cause."
+    },
+    {
+      "number": 125,
+      "id": "K-125",
+      "anchor": "k-125",
+      "family": "pytest",
+      "title": "GitHub Actions: Guard rails",
+      "symptom": "a visitor could push the site around or run content the site did not intend.",
+      "cause": "the site sent its content security policy in report-only mode, had no reusable request limiter, no waitlist bot trap, and no single validation/escaping helper set.",
+      "fix": "run the guard-rails tests and keep every POST behind the helper script."
     }
   ]
 }

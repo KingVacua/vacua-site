@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, guard, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -506,9 +506,33 @@ class FormBodyLimitMiddleware:
         await response(scope, receive, send)
 
     async def __call__(self, scope, receive, send):
-        rule = None
-        if scope["type"] == "http" and scope.get("method") == "POST":
-            rule = self.rules.get(scope.get("path", ""))
+        if scope.get("type") != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+        path = str(scope.get("path", "") or "")
+        rule = self.rules.get(path)
+        # Guard rails: every POST gets a per-IP and global limit.
+        ip = security.client_address(scope)
+        allowed, retry = guard.check_rate_limit(path, ip)
+        if not allowed:
+            await self._plain(
+                scope,
+                receive,
+                send,
+                limits.TOO_MANY_LINE,
+                429,
+                {"Retry-After": str(retry)},
+            )
+            return
+        headers = {
+            key.decode("latin1").lower(): value.decode("latin1")
+            for key, value in (scope.get("headers", []) or [])
+        }
+        cap = rule[0] if rule is not None else guard.DEFAULT_BODY_LIMIT_BYTES
+        if guard.body_too_large(headers, cap) or guard.hard_body_too_large(headers):
+            line = rule[1] if rule is not None else limits.TOO_BIG_LINE
+            await self._plain(scope, receive, send, line, 413)
+            return
         if rule is None:
             await self.app(scope, receive, send)
             return
@@ -628,6 +652,7 @@ def check_settings() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     check_settings()
+    guard.reset()
     database_state = "ready"
     if not store.startup_database_ready():
         database_state = "not_ready"
@@ -747,6 +772,16 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     return templates.TemplateResponse(request, "404.html", {}, status_code=400)
+
+
+@app.post("/csp-report")
+async def csp_report(request: Request):
+    # Accept browser CSP reports without echoing their contents.
+    try:
+        await request.body()
+    except Exception:
+        pass
+    return Response(status_code=204)
 
 
 def _wiring() -> dict:
@@ -1176,6 +1211,33 @@ def _join_submit(request: Request, form):
     if _form_is_ambiguous(form):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+
+    # Waitlist bot trap: a filled hidden field or an impossibly fast fill is
+    # dropped with the same thank-you response.  Nothing is stored or logged
+    # beyond the fact that a submission was dropped.
+    honeypot_filled = False
+    for field_name in ("website", "url", "homepage", "company", "phone2"):
+        value = form.get(field_name, "")
+        if isinstance(value, str) and value.strip():
+            honeypot_filled = True
+            break
+    raw_token = form.get("form_started", "")
+    opened_at = None
+    if isinstance(raw_token, str):
+        try:
+            opened_at = human._opened_at(raw_token, "waitlist")
+        except Exception:
+            opened_at = None
+    too_fast = False
+    if opened_at is not None:
+        try:
+            now = human._now()
+            too_fast = (float(now) - float(opened_at)) < limits.form_min_seconds()
+        except Exception:
+            too_fast = False
+    if honeypot_filled or too_fast:
+        logger.warning("dropped submission")
+        return RedirectResponse("/?joined=1&mail=off", status_code=303)
 
     raw_email = form.get("email", "")
     raw_source = form.get("source", "landing")
