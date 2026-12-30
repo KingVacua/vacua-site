@@ -201,7 +201,7 @@ def _expected_page_adds(path: str) -> str:
         try:
             from datetime import date as _date
 
-            display_date = _date.fromisoformat(date_added).strftime("%B %-d, %Y")
+            display_date = _date.fromisoformat(date_added).strftime("%-d %B %Y")
         except (ValueError, TypeError):
             pass
         return "%s Rule: %s. Added: %s." % (adds, reason, display_date)

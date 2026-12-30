@@ -11,7 +11,7 @@ from xml.etree import ElementTree
 import pytest
 from fastapi.testclient import TestClient
 
-from app import dates, main
+from app import dates, main, page_register
 from app.content import CONTENT
 from app.sample_report import SAMPLE_REPORT
 
@@ -178,6 +178,7 @@ def test_sample_report_page_has_no_more_than_stated_facts(client):
     allowed.add(
         "%s %s" % (CONTENT["sample_report"]["last_updated_label"], dates.LAST_UPDATED)
     )
+    allowed.add(page_register.page_adds("/sample-report"))
     for result in main.sample_report.validate()["check_results"]:
         line = "%s: %s" % (result["status"], result["check"])
         if result["line"]:

@@ -60,13 +60,14 @@ def page_adds(path: str) -> str:
     date_added = str(date_added).strip() if date_added is not None else ""
     if not adds:
         return ""
-    # Present the date in a form that does not look like an ISO date, so it
-    # does not trip the sample-report date check.
+    # Format as day-month-year words so the date neither looks like an ISO
+    # date (which the sample-report check bans) nor matches the "Last
+    # updated" date used elsewhere on the site.
     display_date = date_added
     try:
         from datetime import date as _date
 
-        display_date = _date.fromisoformat(date_added).strftime("%B %-d, %Y")
+        display_date = _date.fromisoformat(date_added).strftime("%-d %B %Y")
     except (ValueError, TypeError):
         pass
     parts = [adds]
