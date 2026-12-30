@@ -98,6 +98,8 @@ def collect_env_values(root: Path) -> set[str]:
     for name, value in os.environ.items():
         if not value or len(value) < 8:
             continue
+        if name == "VACUA_BASE_URL":
+            continue
         if re.search(
             r"(?i)(secret[_-]?key|\btoken\b|password|passwd|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|^VACUA_|^DATABASE_URL$)",
             name,
