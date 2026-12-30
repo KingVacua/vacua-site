@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "7e04f263e62e0e6716eb2d026ea89e409a552189986224a04d6744c991fb2c46",
+  "source_sha256": "2537ec6d888c540aaa196becb3081f0b4899f10fe06a81f98f1c372602dff2f8",
   "families": [
     {
       "key": "checkout",
@@ -1295,6 +1295,16 @@
       "symptom": "a new public page shipped with no stated cause, no \"what it adds\" line, a duplicate intent, or a scout report invented data.",
       "cause": "page growth was not enforced as code, and the scout was not constrained to real evidence.",
       "fix": "every public route must have a register entry with a valid cause, a \"what it adds\" line, a unique intent, and an existing route."
+    },
+    {
+      "number": 131,
+      "id": "K-131",
+      "anchor": "k-131",
+      "family": "permissions",
+      "title": "GitHub Actions: Missing first-party privacy-safe metrics or unguarded metrics",
+      "symptom": "the scout had no real evidence, or metrics were readable without the right job-token scope.",
+      "cause": "the site did not record privacy-safe request signals, and the metrics page was not gated by job-token scope.",
+      "fix": "every metrics read needs a job token with the metrics or read scope."
     }
   ]
 }

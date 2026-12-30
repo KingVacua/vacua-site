@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, unquote_to_bytes, urlsplit
+from urllib.parse import parse_qsl, unquote, unquote_to_bytes, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -250,6 +250,29 @@ class RequestLogMiddleware:
             raise
         elapsed = (time.perf_counter() - started) * 1000.0
         status = seen["status"]
+        try:
+            from app import metrics as _metrics
+            from app import store as _store
+
+            _headers = {}
+            for key, value in (scope.get("headers") or []):
+                try:
+                    _headers[key.decode("latin1").lower()] = value.decode("latin1")
+                except Exception:
+                    pass
+            _store.record_request_event(
+                path,
+                status,
+                _metrics.referrer_host(_headers.get("referer", "")),
+                _metrics.coarse_country(_headers),
+                _metrics.is_bot(_headers.get("user-agent", "")),
+            )
+            _query = scope.get("query_string", b"").decode("latin1", "replace")
+            for _key, _value in parse_qsl(_query, keep_blank_values=False):
+                if _key.lower() in ("q", "query", "search") and _value.strip():
+                    _store.record_search_event(_value.strip(), found=False)
+        except Exception:
+            pass
         try:
             from app import request_log as _request_log
             _request_log._write_line(_request_log.format_line(method, path, status))
@@ -1828,6 +1851,38 @@ async def owner_revoke_job_token(request: Request, token_id: int):
 
 
 # Also support revoke via /owner/job-tokens/{id}/revoke and /owner/tokens/{id}/revoke (above).
+
+
+@app.get("/owner/metrics")
+def owner_metrics(request: Request, days: int = 30):
+    record = None
+    last_error = None
+    for required in ("metrics", "read"):
+        try:
+            record = job_tokens.require_scope(request, required)
+            break
+        except StarletteHTTPException as exc:
+            last_error = exc
+    if record is None:
+        if last_error is not None and getattr(last_error, "status_code", None) == 401:
+            raise StarletteHTTPException(status_code=404)
+        raise last_error or StarletteHTTPException(status_code=404)
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 30
+    if days < 1:
+        days = 1
+    if days > 365:
+        days = 365
+    from app import store as _store
+
+    data = {"days": days}
+    data["top_pages"] = _store.metrics_top_pages(days=days)
+    data["top_404s"] = _store.metrics_top_404s(days=days)
+    data["search_terms"] = _store.metrics_top_searches(days=days)
+    data["waitlist_signups"] = _store.metrics_waitlist_signups(days=days)
+    return JSONResponse(data, headers={"X-Robots-Tag": "noindex, nofollow"})
 
 
 @app.get("/job-check")
