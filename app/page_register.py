@@ -15,14 +15,30 @@ ROOT = Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "data" / "page-register.yml"
 
 
-def entry_for(path: str) -> dict[str, Any] | None:
-    """Return the register entry for ``path``, or ``None``."""
+_REGISTER_CACHE: dict[str, Any] = {"mtime": None, "data": None}
+
+
+def _load_register() -> Any:
+    """Load and cache the register, reloading only when the file changes."""
     if not REGISTER.is_file():
         return None
     try:
-        data = yaml.safe_load(REGISTER.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
+        mtime = REGISTER.stat().st_mtime
+    except OSError:
         return None
+    if _REGISTER_CACHE["mtime"] != mtime:
+        try:
+            data = yaml.safe_load(REGISTER.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            data = None
+        _REGISTER_CACHE["mtime"] = mtime
+        _REGISTER_CACHE["data"] = data
+    return _REGISTER_CACHE["data"]
+
+
+def entry_for(path: str) -> dict[str, Any] | None:
+    """Return the register entry for ``path``, or ``None``."""
+    data = _load_register()
     if not isinstance(data, dict) or not isinstance(data.get("pages"), list):
         return None
     for entry in data["pages"]:
