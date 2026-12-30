@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "ed11c8e25afa0bac51511145eef9d28dbb8f9294d019c35bee4ba40ef0f6c347",
+  "source_sha256": "2c249f030cb892e810348ba5c273797cd56ad6a5f07d713e29d7c2c10c1d04ff",
   "families": [
     {
       "key": "checkout",
@@ -1235,6 +1235,26 @@
       "symptom": "a workflow could check out or run code it did not write, or store unreviewed network content, without a failing check.",
       "cause": "workflows could use untrusted triggers, unpinned actions, inline event text expressions in run: blocks, downloaded scripts, or network downloads followed by commits.",
       "fix": "run the file before push; a new foreign-code pattern must be removed or marked with a same-line # foreign-code-allow: cause comment that names the cause."
+    },
+    {
+      "number": 125,
+      "id": "K-125",
+      "anchor": "k-125",
+      "family": "deploy",
+      "title": "GitHub Actions: Live site still sent a report-only CSP beside the enforced one",
+      "symptom": "every response carried both Content-Security-Policy and Content-Security-Policy-Report-Only.",
+      "cause": "the enforced policy and the report-only policy were defined as the same constant, and a protected setting sent the report-only copy on every response.",
+      "fix": "when the CSP changes, update only the enforced header and run the live check and response-header tests before landing."
+    },
+    {
+      "number": 126,
+      "id": "K-126",
+      "anchor": "k-126",
+      "family": "pytest",
+      "title": "GitHub Actions: The file returned an empty 400 body",
+      "symptom": "the Check hidden route access step failed with three findings: the file.",
+      "cause": "the file returned a protected setting with no body for malformed or non-object JSON.",
+      "fix": "every non-2xx response from a public form endpoint must carry a non-empty body; use PlainTextResponse for 4xx."
     }
   ]
 }

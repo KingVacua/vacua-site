@@ -2447,3 +2447,23 @@ Did not work: keeping both headers and checking only the report-only one in the 
 Guard: `python3 -m pytest tests/test_response_headers.py tests/test_live_site_check.py` and the daily live check.
 
 Prevention (K-125): when the CSP changes, update only the enforced header and run the live check and response-header tests before merging.
+
+## 2026-12-30 - /csp-report returned an empty 400 body (K-126) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: the `Check private route access` step failed with three findings: `POST /csp-report [public form] (...) answered with an empty body`.
+
+Status: closed.
+
+Cause (K-126): `/csp-report` returned `Response(status_code=400)` with no body for malformed or non-object JSON. The access check requires a non-empty body for every non-204 public form response, so the empty 400 failed.
+
+Evidence: `scripts/access_check.py` reported `FAIL Access check: POST /csp-report [public form] (...) answered with an empty body`; `app/_main_base.py` returned `Response(status_code=400)`.
+
+Fixed by: changed both 400 returns to `PlainTextResponse("Bad request.", status_code=400)`.
+
+Did not work: returning 204 for empty body, which would hide malformed JSON.
+
+Guard: `python3 scripts/access_check.py` and `python3 -m pytest tests/test_access_check.py`.
+
+Prevention (K-126): every non-2xx response from a public form endpoint must carry a non-empty body; use `PlainTextResponse` for 4xx.
