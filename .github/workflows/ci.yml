@@ -483,8 +483,11 @@ jobs:
                       % (label, answer["robots"], expected_robots)
                   )
 
+          import re as _re
+          def _strip_nonce_text(text):
+              return _re.sub(r'nonce="[^"]*"', 'nonce=""', text)
           def expect_404(answer, unknown, label):
-              if answer["status"] != 404 or answer["body"] != unknown["body"]:
+              if answer["status"] != 404 or _strip_nonce_text(answer["body"]) != _strip_nonce_text(unknown["body"]):
                   raise SystemExit(
                       "%s: HTTP %d did not look like the 404 page"
                       % (label, answer["status"])

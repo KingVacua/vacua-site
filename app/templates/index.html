@@ -6,8 +6,8 @@
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block head_extra %}
-<script type="application/ld+json">{{ organization_jsonld(content) | compact_json }}</script>
-<script type="application/ld+json">{{ website_jsonld(content) | compact_json }}</script>
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ organization_jsonld(content) | compact_json }}</script>
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ website_jsonld(content) | compact_json }}</script>
 {% endblock %}
 {% block content %}
 <section class="intro">

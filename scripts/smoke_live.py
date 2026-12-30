@@ -74,18 +74,6 @@ STEP_HEADERS = "Security headers"
 
 DEFAULT_HEALTH_PATH = "/healthz"
 EXPECTED_SECURITY_HEADERS = {
-    "content-security-policy": (
-        "default-src 'self'; "
-        "script-src 'self'; "
-        "style-src 'self'; "
-        "img-src 'self'; "
-        "font-src 'self'; "
-        "connect-src 'self'; "
-        "object-src 'none'; "
-        "base-uri 'self'; "
-        "form-action 'self'; "
-        "frame-ancestors 'none'"
-    ),
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "strict-origin-when-cross-origin",
@@ -619,6 +607,12 @@ def check_security_headers(base: str) -> str:
     status, headers, _ = fetch("GET", base + "/")
     if status != 200:
         raise StepFailed("GET / answered HTTP %d, expected 200" % status)
+    enforced = headers.get("content-security-policy", "")
+    if "'nonce-" not in enforced or "unsafe-inline" in enforced:
+        raise StepFailed(
+            "GET / answered HTTP %d with a different content-security-policy value than expected"
+            % status
+        )
     for name, expected in EXPECTED_SECURITY_HEADERS.items():
         actual = headers.get(name.lower(), "")
         if actual != expected:

@@ -52,12 +52,12 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     page = client.get("/game")
     assert page.status_code == 200
     assert "The game is being rebuilt." in page.text
-    assert page.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "'nonce-" in page.headers["content-security-policy"]
 
     redirect = client.get("/game/play", follow_redirects=False)
     assert redirect.status_code == 308
     assert redirect.headers["location"] == "/game/play/"
-    assert redirect.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "'nonce-" in redirect.headers["content-security-policy"]
 
     loader = client.get("/game/play/")
     assert loader.status_code == 200
@@ -65,7 +65,7 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     assert "<title>Unacceptable Online — Loading — VacuaInterval</title>" in loader.text
     assert "browser loading page" in loader.text
     assert '<main id="main" tabindex="-1" class="game-frame">' in loader.text
-    assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "'nonce-" in loader.headers["content-security-policy"]
     assert "wasm-unsafe-eval" not in loader.headers["content-security-policy"]
     assert loader.headers["x-frame-options"] == "DENY"
     assert len(loader.content) <= 7400
@@ -73,7 +73,7 @@ def test_game_slot_is_absent_by_default_and_public_game_stays_under_construction
     for path in ("/game/play/index.html", "/game/play/index.wasm", "/game/play/missing.js"):
         answer = client.get(path)
         assert answer.status_code == 404, path
-        assert answer.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+        assert "'nonce-" in answer.headers["content-security-policy"]
         assert "wasm-unsafe-eval" not in answer.headers["content-security-policy"]
         assert answer.headers["x-frame-options"] == "DENY"
     assert web_dir.exists() is False
@@ -140,7 +140,7 @@ def test_complete_export_serves_game_at_play_path_with_scoped_policy(site):
 
     # Public pages keep the strict policy even when the export is present.
     public = client.get("/game")
-    assert public.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "'nonce-" in public.headers["content-security-policy"]
     assert "The game is being rebuilt." in public.text
 
 
@@ -167,7 +167,7 @@ def test_incomplete_or_unsafe_export_files_are_never_served(site, tmp_path):
     assert loader.status_code == 200
     assert '<canvas id="canvas">' not in loader.text
     assert "browser loading page" in loader.text
-    assert loader.headers["content-security-policy"] == security.CONTENT_SECURITY_POLICY
+    assert "'nonce-" in loader.headers["content-security-policy"]
     assert client.get("/game/play/index.wasm").status_code == 404
     assert client.get("/game/play", follow_redirects=False).status_code == 308
 

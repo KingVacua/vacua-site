@@ -308,6 +308,18 @@ templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
+# Offline renders (tests, word checks) have no request. Templates read
+# request.state.csp_nonce for the enforced CSP, so provide a stand-in that a
+# real request shadows when present.
+class _OfflineCspRequestState:
+    csp_nonce = "offline-csp-nonce"
+
+
+class _OfflineCspRequest:
+    state = _OfflineCspRequestState()
+
+
+templates.env.globals.setdefault("request", _OfflineCspRequest())
 templates.env.globals["guide_article"] = structured_data.guide_article
 templates.env.globals["guide_faq"] = structured_data.guide_faq
 templates.env.globals["organization_jsonld"] = structured_data.organization_jsonld
@@ -492,6 +504,12 @@ class FormBodyLimitMiddleware:
                     limits.REQUEST_TOO_BIG_LINE,
                     "request",
                     limits.REQUEST_TOO_MANY_LINE,
+                ),
+                "/csp-report": (
+                    4096,
+                    limits.TOO_BIG_LINE,
+                    "csp",
+                    limits.TOO_MANY_LINE,
                 ),
             }
             if rules is None
@@ -747,6 +765,17 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     return templates.TemplateResponse(request, "404.html", {}, status_code=400)
+
+
+@app.post("/csp-report")
+async def csp_report(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return Response(status_code=204)
+    if isinstance(body, dict):
+        logger.warning("csp report: %s", body)
+    return Response(status_code=204)
 
 
 def _wiring() -> dict:

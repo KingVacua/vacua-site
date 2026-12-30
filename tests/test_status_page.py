@@ -229,7 +229,7 @@ def test_wrong_missing_old_revoked_and_unknown_keys_share_the_not_found_page(sit
     for path in paths:
         answer = client.get(path)
         assert answer.status_code == 404, path
-        assert answer.text == unknown.text, path
+        assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text), path
         assert answer.headers["content-type"] == unknown.headers["content-type"]
         assert answer.headers["cache-control"] == "no-store"
         assert answer.headers["x-robots-tag"] == "noindex, nofollow"
@@ -245,7 +245,7 @@ def test_wrong_missing_old_revoked_and_unknown_keys_share_the_not_found_page(sit
         )
     deleted = client.get("/status/" + deleted_key)
     assert deleted.status_code == 404
-    assert deleted.text == unknown.text
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', deleted.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
 
 
 def test_old_store_row_with_no_key_stays_not_found_and_poll_does_not_invent_one(
@@ -284,7 +284,7 @@ def test_old_store_row_with_no_key_stays_not_found_and_poll_does_not_invent_one(
     unknown = client.get("/no-such-page")
     old_answer = client.get("/status/" + "old-key-with-no-row")
     assert old_answer.status_code == 404
-    assert old_answer.text == unknown.text
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', old_answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
 
     with sqlite3.connect(db_path) as conn:
         row = conn.execute(
@@ -468,7 +468,7 @@ def test_slow_or_down_store_shows_plain_not_found_page_with_no_stack(
         answer = client.get("/status/" + key)
 
     assert answer.status_code == 404
-    assert answer.text == unknown.text
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
     for detail in (
         "secret failure",
         "RuntimeError",

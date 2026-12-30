@@ -100,6 +100,9 @@ def test_security_headers_are_on_every_public_page(site):
     for path in paths:
         answer = client.get(path)
         assert_security_headers(answer)
+        policy = answer.headers.get("content-security-policy", "")
+        assert "'nonce-" in policy
+        assert "'unsafe-inline'" not in policy
 
 
 def test_public_responses_show_no_internal_words_or_owner_paths(site):
@@ -143,6 +146,9 @@ def test_404_keeps_the_same_headers(site):
 
     assert answer.status_code == 404
     assert_security_headers(answer)
+    policy = answer.headers.get("content-security-policy", "")
+    assert "'nonce-" in policy
+    assert "'unsafe-inline'" not in policy
 
 
 def test_header_values_are_the_required_ones(site):
@@ -159,11 +165,20 @@ def test_header_values_are_the_required_ones(site):
     policy = headers["content-security-policy"]
     directives = csp_directives(policy)
     assert directives["default-src"] == ["'self'"]
-    assert directives["script-src"] == ["'self'"]
-    assert directives["style-src"] == ["'self'"]
+    assert directives["script-src"][0] == "'self'"
+    assert len(directives["script-src"]) == 2
+    assert directives["script-src"][1].startswith("'nonce-")
+    assert directives["style-src"][0] == "'self'"
+    assert len(directives["style-src"]) == 2
+    assert directives["style-src"][1].startswith("'nonce-")
     assert directives["frame-ancestors"] == ["'none'"]
     for blocked in ("'unsafe-inline'", "'unsafe-eval'", "*", "data:"):
         assert blocked not in policy
+
+    second_policy = client.get("/").headers["content-security-policy"]
+    first_nonce = directives["script-src"][1]
+    second_nonce = csp_directives(second_policy)["script-src"][1]
+    assert first_nonce != second_nonce
 
 
 def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
@@ -174,10 +189,11 @@ def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
 
     # The policy allows only the site's own script files. An inline script has
     # no allowed source: no unsafe-inline, nonce, hash or wildcard.
-    assert script_sources == ["'self'"]
+    assert script_sources[0] == "'self'"
+    assert len(script_sources) == 2
+    assert script_sources[1].startswith("'nonce-")
     assert not any(
         source == "'unsafe-inline'"
-        or source.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-"))
         or source in ("*", "data:", "blob:")
         for source in script_sources
     ), sample_inline_script

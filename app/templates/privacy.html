@@ -5,7 +5,7 @@
 {% block title %}{{ content.privacy.title }}{% endblock %}
 {% block head_extra %}
 <meta name="date" content="{{ legal_date_iso }}T00:00:00-06:00">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Privacy","dateModified":"{{ legal_date_iso }}T00:00:00-06:00"}</script>
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Privacy","dateModified":"{{ legal_date_iso }}T00:00:00-06:00"}</script>
 {% endblock %}
 {% block description %}{{ content.privacy.description }}{% endblock %}
 {% block content %}
