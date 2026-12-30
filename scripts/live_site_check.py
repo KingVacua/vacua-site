@@ -309,7 +309,7 @@ def csp_has_unsafe(csp: str) -> bool:
 
 
 def inline_script_tags(html: str) -> list[str]:
-    tags = re.findall(r"<script\b[^>]*>.*?</script>", html or "", re.I | re.S)
+    tags = re.findall(r"<script\b[^>]*>.*?</script\s*>", html or "", re.I | re.S)
     result = []
     for tag in tags:
         if re.search(r"\bsrc\s*=", tag, re.I):
