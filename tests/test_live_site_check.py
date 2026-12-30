@@ -12,12 +12,35 @@ REQUIRED_HEADERS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy-Report-Only": "default-src 'self'",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'nonce-__NONCE__'; style-src 'self' 'nonce-__NONCE__'",
 }
+
+
+import secrets as _secrets
 
 
 def _make_server(pages):
     class Handler(BaseHTTPRequestHandler):
+        def _nonce(self):
+            return _secrets.token_urlsafe(8)
+
+        def _render(self, status, body, headers):
+            nonce = self._nonce()
+            merged = dict(REQUIRED_HEADERS)
+            merged.update(headers or {})
+            headers = {}
+            for key, value in merged.items():
+                headers[key] = value.replace("__NONCE__", nonce) if isinstance(value, str) else value
+            if isinstance(body, (bytes, bytearray)):
+                body = bytes(body).replace(b"__NONCE__", nonce.encode("ascii"))
+            self.send_response(status)
+            for key, value in headers.items():
+                self.send_header(key, value)
+            if "Content-Type" not in headers:
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             item = pages.get(path)
@@ -28,16 +51,34 @@ def _make_server(pages):
                 self.wfile.write(b"<title>Not found</title>")
                 return
             status, body, headers = item
-            merged = dict(REQUIRED_HEADERS)
-            merged.update(headers or {})
-            headers = merged
-            self.send_response(status)
-            for key, value in headers.items():
-                self.send_header(key, value)
-            if "Content-Type" not in headers:
-                self.send_header("Content-Type", "text/html; charset=utf-8")
+            self._render(status, body, headers)
+
+        def do_POST(self):
+            path = self.path.split("?", 1)[0]
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            raw = self.rfile.read(length) if length else b""
+            if path != "/csp-report":
+                self.send_response(404)
+                self.end_headers()
+                return
+            if length > 4096:
+                self.send_response(413)
+                self.end_headers()
+                return
+            try:
+                import json as _json
+
+                parsed = _json.loads(raw.decode("utf-8", "replace") or "{}")
+            except Exception:
+                self.send_response(400)
+                self.end_headers()
+                return
+            if not isinstance(parsed, dict):
+                self.send_response(400)
+                self.end_headers()
+                return
+            self.send_response(204)
             self.end_headers()
-            self.wfile.write(body)
 
         def log_message(self, *args):
             pass
@@ -50,8 +91,8 @@ def _make_server(pages):
 
 @pytest.fixture
 def clean_site():
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json">{}</script></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
-    about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"><script type="application/ld+json">{}</script></head><body>ok</body></html>"""
+    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
+    about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>ok</body></html>"""
     robots = b"User-agent: *\nAllow: /\nAllow: /about\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url><url><loc>http://127.0.0.1/about</loc></url></urlset>"""
     pages = {
@@ -100,7 +141,7 @@ def test_live_site_check_catches_planted_failures(capsys):
 
 
 def test_live_site_check_reports_external_links_without_failing(capsys):
-    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json">{}</script></head><body><a href="https://example.com/missing">external</a></body></html>"""
+    home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="https://example.com/missing">external</a></body></html>"""
     robots = b"User-agent: *\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>"""
     pages = {
@@ -116,3 +157,17 @@ def test_live_site_check_reports_external_links_without_failing(capsys):
         assert "External links reported only: 1" in output
     finally:
         server.shutdown()
+
+
+def test_live_site_check_csp_helpers():
+    csp = "default-src 'self'; script-src 'self' 'nonce-abc123'; style-src 'self' 'nonce-abc123'"
+    assert check.parse_csp_nonce(csp) == "abc123"
+    assert check.csp_script_src(csp) == "script-src 'self' 'nonce-abc123'"
+    assert check.csp_has_unsafe_inline(csp) is False
+    assert check.csp_has_unsafe_eval(csp) is False
+    assert check.csp_has_unsafe(csp) is False
+    unsafe = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    assert check.csp_has_unsafe(unsafe) is True
+    html = '<script nonce="abc123">x()</script><script src="/a.js"></script><script>y()</script>'
+    assert check.scripts_missing_nonce(html, "abc123") == ['<script>y()</script>']
+    assert check.inline_script_tags(html) == ['<script nonce="abc123">x()</script>', '<script>y()</script>']

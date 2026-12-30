@@ -545,7 +545,7 @@ class FormBodyLimitMiddleware:
                 store.allow_form_post,
                 scope_name,
                 address,
-                limits.form_hourly_limit(),
+                max(limits.form_hourly_limit(), 3) if scope_name == "csp" else limits.form_hourly_limit(),
                 limits.form_daily_limit(),
             )
         except Exception:
@@ -772,9 +772,10 @@ async def csp_report(request: Request):
     try:
         body = await request.json()
     except Exception:
-        return Response(status_code=204)
-    if isinstance(body, dict):
-        logger.warning("csp report: %s", body)
+        return Response(status_code=400)
+    if not isinstance(body, dict):
+        return Response(status_code=400)
+    logger.warning("csp report: %s", body)
     return Response(status_code=204)
 
 

@@ -127,6 +127,34 @@ def _fetch(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
     }
 
 
+def _post(url: str, body: bytes = b"", timeout: int = TIMEOUT_SECONDS) -> dict:
+    data = body if isinstance(body, (bytes, bytearray)) else str(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=bytes(data),
+        headers={
+            "Accept": "*/*",
+            "Content-Type": "application/json",
+            "User-Agent": "vacua-live-site-check/1",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            raw = answer.read(MAX_FETCH_BYTES + 1)
+            status = getattr(answer, "status", 200)
+            headers = dict(answer.headers.items())
+    except urllib.error.HTTPError as error:
+        raw = error.read(MAX_FETCH_BYTES + 1)
+        status = getattr(error, "code", 0)
+        headers = dict(getattr(error, "headers", {}).items()) if getattr(error, "headers", None) else {}
+    except Exception as error:  # pragma: no cover
+        return {"status": 0, "body": b"", "headers": {}, "error": str(error)}
+    if len(raw) > MAX_FETCH_BYTES:
+        raw = raw[:MAX_FETCH_BYTES]
+    return {"status": status if isinstance(status, int) else 0, "body": bytes(raw), "headers": headers, "error": ""}
+
+
 def _text(body: bytes) -> str:
     try:
         return body.decode("utf-8", "replace")
@@ -246,6 +274,57 @@ def _image_urls(html: str, page_url: str) -> list[str]:
             result.append(urljoin(page_url, src))
     return result
 
+
+
+def csp_script_src(csp: str) -> str:
+    for part in (csp or "").split(";"):
+        part = part.strip()
+        if part.lower().startswith("script-src"):
+            return part
+    return ""
+
+
+_csp_script_src = csp_script_src
+
+
+def parse_csp_nonce(csp: str) -> str:
+    src = csp_script_src(csp)
+    match = re.search(r"'nonce-([^']+)'", src)
+    return match.group(1).strip() if match else ""
+
+
+_csp_nonce = parse_csp_nonce
+
+
+def csp_has_unsafe_inline(csp: str) -> bool:
+    return "'unsafe-inline'" in csp_script_src(csp).lower()
+
+
+def csp_has_unsafe_eval(csp: str) -> bool:
+    return "'unsafe-eval'" in csp_script_src(csp).lower()
+
+
+def csp_has_unsafe(csp: str) -> bool:
+    return csp_has_unsafe_inline(csp) or csp_has_unsafe_eval(csp)
+
+
+def inline_script_tags(html: str) -> list[str]:
+    tags = re.findall(r"<script\b[^>]*>.*?</script>", html or "", re.I | re.S)
+    result = []
+    for tag in tags:
+        if re.search(r"\bsrc\s*=", tag, re.I):
+            continue
+        result.append(tag)
+    return result
+
+
+def scripts_missing_nonce(html: str, nonce: str) -> list[str]:
+    missing = []
+    for tag in inline_script_tags(html):
+        actual = _tag_attr(tag, "nonce")
+        if actual != (nonce or ""):
+            missing.append(tag)
+    return missing
 
 
 def _header_value(headers: dict, name: str) -> str:
@@ -448,8 +527,24 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 page_failures.append("missing header %s" % header_name)
             elif actual != expected:
                 page_failures.append("header %s %r != %r" % (header_name, actual, expected))
-        if _header_value(result.get("headers", {}), "Content-Security-Policy-Report-Only") == "":
-            page_failures.append("missing header Content-Security-Policy-Report-Only")
+        if _header_value(result.get("headers", {}), "Content-Security-Policy-Report-Only") != "":
+            page_failures.append("unexpected header Content-Security-Policy-Report-Only")
+        csp_header = _header_value(result.get("headers", {}), "Content-Security-Policy")
+        if csp_header == "":
+            page_failures.append("missing header Content-Security-Policy")
+        else:
+            nonce = parse_csp_nonce(csp_header)
+            if not nonce:
+                page_failures.append("CSP has no nonce in script-src")
+            if csp_has_unsafe_inline(csp_header):
+                page_failures.append("CSP script-src has unsafe-inline")
+            if csp_has_unsafe_eval(csp_header):
+                page_failures.append("CSP script-src has unsafe-eval")
+            for tag in scripts_missing_nonce(html, nonce):
+                page_failures.append("inline script missing nonce: %s" % tag[:60])
+        if base_url.startswith("https://"):
+            if _header_value(result.get("headers", {}), "Strict-Transport-Security") == "":
+                page_failures.append("missing header Strict-Transport-Security")
         if title_count != 1:
             page_failures.append("title %s" % title_count)
         if canonical_count != 1:
@@ -524,6 +619,26 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
                 internal_link_cache[link_path] = code
             if code >= 400:
                 failures.append("%s: internal link %s returned HTTP %s" % (path, link_path, code))
+
+    # Two fetches of / must return two different nonces.
+    home_one = _fetch(base_url + "/", timeout=timeout)
+    home_two = _fetch(base_url + "/", timeout=timeout)
+    nonce_one = parse_csp_nonce(_header_value(home_one.get("headers", {}), "Content-Security-Policy"))
+    nonce_two = parse_csp_nonce(_header_value(home_two.get("headers", {}), "Content-Security-Policy"))
+    if not nonce_one or not nonce_two or nonce_one == nonce_two:
+        failures.append("/ returned the same CSP nonce twice")
+
+    # /csp-report behavior.
+    report_url = base_url + "/csp-report"
+    well_formed = _post(report_url, b"{}", timeout=timeout)
+    if well_formed["status"] not in (200, 204):
+        failures.append("/csp-report well-formed returned HTTP %s" % well_formed["status"])
+    malformed = _post(report_url, b"{not json", timeout=timeout)
+    if not (400 <= malformed["status"] < 500):
+        failures.append("/csp-report malformed returned HTTP %s" % malformed["status"])
+    oversized = _post(report_url, b'{"x":"' + (b"x" * 5000) + b'"}', timeout=timeout)
+    if not (400 <= oversized["status"] < 500):
+        failures.append("/csp-report oversized returned HTTP %s" % oversized["status"])
 
     _update_trend_file(trend_entries)
 

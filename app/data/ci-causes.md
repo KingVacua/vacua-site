@@ -2427,3 +2427,23 @@ Fixed by: added `scripts/workflow_foreign_code_check.py`, `tests/test_workflow_f
 Guard: manual - `python3 scripts/workflow_foreign_code_check.py --check` scans every workflow file and fails on each pattern.
 
 Prevention (K-124): run `python3 scripts/workflow_foreign_code_check.py --check` before push; a new foreign-code pattern must be removed or marked with a same-line `# foreign-code-allow: reason` comment that names the reason.
+
+## 2026-12-30 - live site still sent a report-only CSP beside the enforced one (K-125) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: every response carried both `Content-Security-Policy` and `Content-Security-Policy-Report-Only`. The report-only copy hid which policy was real and added dead weight.
+
+Status: closed.
+
+Cause (K-125): the enforced policy and the report-only policy were defined as the same constant, and `SECURITY_HEADERS` sent the report-only copy on every response.
+
+Evidence: `app/security.py` defined `CONTENT_SECURITY_POLICY_REPORT_ONLY` equal to `CONTENT_SECURITY_POLICY` and included it in `SECURITY_HEADERS`; `content_security_policy(nonce)` only changed the enforced header.
+
+Fixed by: removed the report-only constant and header. The enforced header now stands alone. Updated `docs/content-security-policy.md`. Updated the live check and tests to require the enforced header and to fail if a report-only header appears.
+
+Did not work: keeping both headers and checking only the report-only one in the live check.
+
+Guard: `python3 -m pytest tests/test_response_headers.py tests/test_live_site_check.py` and the daily live check.
+
+Prevention (K-125): when the CSP changes, update only the enforced header and run the live check and response-header tests before merging.
