@@ -2566,3 +2566,26 @@ python3 scripts/site_scout.py.
 Prevention (K-130): every public route must have a register entry with a
 valid reason, a "what it adds" line, a unique intent, and an existing
 route. The scout reports only and never invents data.
+
+## 2026-12-30 - missing first-party privacy-safe metrics or unguarded metrics (K-131) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: the scout had no real evidence, or metrics were readable without
+the right job-token scope.
+
+Status: closed.
+
+Cause (K-131): the site did not record privacy-safe request signals, and
+the metrics page was not gated by job-token scope.
+
+Fixed by: added request_events and search_events tables, a cookie-free
+collector in RequestLogMiddleware, /owner/metrics behind a job token, and
+a rewritten site_scout.py that reads those counts.
+
+Guard: python3 scripts/site_scout.py and the /owner/metrics job-token
+gate.
+
+Prevention (K-131): every metrics read needs a job token with the metrics
+or read scope. The scout reports only counts with at least five
+observations.

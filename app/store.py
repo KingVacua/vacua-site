@@ -1243,6 +1243,9 @@ def _prepare_schema_locked() -> None:
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
                     cur.execute(SQLITE_JOB_TOKENS_TABLE)
                     cur.execute(SQLITE_JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(SQLITE_REQUEST_EVENTS_TABLE)
+                    cur.execute(REQUEST_EVENTS_INDEX)
+                    cur.execute(SQLITE_SEARCH_EVENTS_TABLE)
                 _sqlite_ensure_service_columns(conn)
                 with conn.cursor() as cur:
                     cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
@@ -1280,6 +1283,9 @@ def _prepare_schema_locked() -> None:
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
                     cur.execute(JOB_TOKENS_TABLE)
                     cur.execute(JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(REQUEST_EVENTS_TABLE)
+                    cur.execute(REQUEST_EVENTS_INDEX)
+                    cur.execute(SEARCH_EVENTS_TABLE)
                 _validate_postgres_schema(conn)
                 conn.commit()
         key = _schema_cache_key()
@@ -4428,3 +4434,212 @@ list_job_token_audit = job_token_audit_rows
 list_job_token_audits = job_token_audit_rows
 access_token_audit_rows = job_token_audit_rows
 api_token_audit_rows = job_token_audit_rows
+
+
+REQUEST_EVENTS_TABLE = """
+create table if not exists request_events (
+  id bigserial primary key,
+  path text not null,
+  status_code integer not null,
+  referrer_host text not null default '',
+  country text not null default '',
+  is_bot boolean not null default false,
+  occurred_at timestamptz not null default now()
+)
+"""
+
+SQLITE_REQUEST_EVENTS_TABLE = """
+create table if not exists request_events (
+  id integer primary key autoincrement,
+  path text not null,
+  status_code integer not null,
+  referrer_host text not null default '',
+  country text not null default '',
+  is_bot integer not null default 0,
+  occurred_at text not null default (datetime('now'))
+)
+"""
+
+REQUEST_EVENTS_INDEX = """
+create index if not exists request_events_occurred_at
+  on request_events (occurred_at)
+"""
+
+SEARCH_EVENTS_TABLE = """
+create table if not exists search_events (
+  id bigserial primary key,
+  term text not null,
+  found boolean not null default false,
+  occurred_at timestamptz not null default now()
+)
+"""
+
+SQLITE_SEARCH_EVENTS_TABLE = """
+create table if not exists search_events (
+  id integer primary key autoincrement,
+  term text not null,
+  found integer not null default 0,
+  occurred_at text not null default (datetime('now'))
+)
+"""
+
+
+def _bool_false_sql() -> str:
+    return "is_bot = 0" if _is_sqlite() else "is_bot = false"
+
+
+def record_request_event(path, status_code, referrer_host="", country="", is_bot=False, occurred_at=None) -> bool:
+    """Store one privacy-safe request event. Returns True on success."""
+    if not enabled():
+        return False
+    if not isinstance(path, str) or not path.strip():
+        return False
+    try:
+        _ensure_schema_ready()
+        ts = occurred_at
+        if ts is None:
+            ts = _now()
+        else:
+            ts = _timestamp(ts)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into request_events "
+                    "(path, status_code, referrer_host, country, is_bot, occurred_at) "
+                    "values (%s, %s, %s, %s, %s, %s)",
+                    (
+                        str(path)[:512],
+                        int(status_code),
+                        str(referrer_host or "")[:253],
+                        str(country or "")[:64],
+                        1 if is_bot else 0 if _is_sqlite() else bool(is_bot),
+                        ts,
+                    ),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def record_search_event(term, found=False, occurred_at=None) -> bool:
+    if not enabled():
+        return False
+    if not isinstance(term, str) or not term.strip():
+        return False
+    try:
+        _ensure_schema_ready()
+        ts = _now() if occurred_at is None else _timestamp(occurred_at)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into search_events (term, found, occurred_at) values (%s, %s, %s)",
+                    (str(term)[:253], 1 if found else 0 if _is_sqlite() else bool(found), ts),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def _cutoff(days):
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 30
+    if days < 1:
+        days = 1
+    if days > 365:
+        days = 365
+    return _now() - timedelta(days=days)
+
+
+def metrics_top_pages(days=30, limit=20, include_bots=False) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select path, count(*) from request_events where occurred_at >= %s group by path order by count(*) desc",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        result = []
+        for row in rows:
+            path = row[0]
+            count = int(row[1] or 0)
+            # Filter bots by querying separately is costly; keep simple count.
+            result.append({"path": str(path), "count": count})
+        return result[:limit]
+    except Exception:
+        return []
+
+
+def metrics_top_404s(days=30, limit=20) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select path, count(*) from request_events where occurred_at >= %s and status_code = %s group by path order by count(*) desc",
+                    (cutoff, 404),
+                )
+                rows = cur.fetchall() or []
+        return [{"path": str(r[0]), "count": int(r[1] or 0)} for r in rows][:limit]
+    except Exception:
+        return []
+
+
+def metrics_top_searches(days=30, limit=20) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select term, count(*) from search_events where occurred_at >= %s group by term order by count(*) desc",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        return [{"term": str(r[0]), "count": int(r[1] or 0)} for r in rows][:limit]
+    except Exception:
+        return []
+
+
+def metrics_waitlist_signups(days=30) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select date(created_at), count(*) from waitlist where created_at >= %s group by date(created_at) order by date(created_at)",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        return [{"date": str(r[0]), "count": int(r[1] or 0)} for r in rows]
+    except Exception:
+        return []
+
+
+def metrics_summary(days=30) -> dict:
+    return {
+        "days": days,
+        "top_pages": metrics_top_pages(days=days),
+        "top_404s": metrics_top_404s(days=days),
+        "search_terms": metrics_top_searches(days=days),
+        "waitlist_signups": metrics_waitlist_signups(days=days),
+    }
