@@ -382,6 +382,10 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         "title": "Pricing — VacuaInterval",
         "description": "The VacuaInterval audit price and what it covers.",
     }
+    pages["/checks/github-actions-failures"] = {
+        "title": "GitHub Actions workflow failures on pull requests — VacuaInterval",
+        "description": "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes.",
+    }
     for record in fixes_data.FIXES:
         pages["/fixes/" + record["slug"]] = record
     for record in guides.GUIDES:

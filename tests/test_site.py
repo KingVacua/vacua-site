@@ -50,6 +50,8 @@ PUBLIC_DESCRIPTIONS["/sponsor"] = (
 )
 PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
+PUBLIC_TITLES["/checks/github-actions-failures"] = "GitHub Actions workflow failures on pull requests — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/checks/github-actions-failures"] = "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes."
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]

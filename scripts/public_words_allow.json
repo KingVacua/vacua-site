@@ -478,5 +478,25 @@
     "word": "issue number",
     "route": "/fixes",
     "reason": "The fix library lists failure titles that name these common terms."
+  },
+  {
+    "word": "workflow",
+    "route": "/checks/github-actions-failures",
+    "reason": "The page explains GitHub Actions workflow failures on pull requests."
+  },
+  {
+    "word": "pull request",
+    "route": "/checks/github-actions-failures",
+    "reason": "The page explains GitHub Actions workflow failures on pull requests."
+  },
+  {
+    "word": "branch",
+    "route": "/checks/github-actions-failures",
+    "reason": "The page explains GitHub Actions workflow failures on pull requests."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/checks/github-actions-failures",
+    "reason": "The page explains GitHub Actions workflow failures on pull requests."
   }
 ]
