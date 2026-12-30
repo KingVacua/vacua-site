@@ -2589,3 +2589,29 @@ gate.
 Prevention (K-131): every metrics read needs a job token with the metrics
 or read scope. The scout reports only counts with at least five
 observations.
+
+## 2026-12-30 - scout had no outside evidence source (K-132) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: the scout only read its own request counts, so with an empty
+store it proposed nothing and could not find useful additions.
+
+Status: closed.
+
+Cause (K-132): the scout had no second, outside evidence source and no
+strict check of outside candidates.
+
+Fixed by: added data/outside-demand.yml as a curated outside-demand
+snapshot, plus parsing and strict-rule checks in scripts/site_scout.py.
+The report now lists accepted candidates with topic, evidence URL and
+quote, what it adds, and closest page, and lists rejected candidates
+with reasons. Added tests/test_site_scout.py.
+
+Guard: python3 scripts/site_scout.py and
+python3 -m pytest tests/test_site_scout.py.
+
+Prevention (K-132): an outside candidate must carry a topic, an
+evidence URL and quote, a growth rule, a what-it-adds line, a closest
+registered page, a new intent, a new path, and enough mentions. The
+scout reports only; it never creates a page.
