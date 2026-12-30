@@ -197,12 +197,13 @@ def evaluate_candidate(candidate, registered_paths=None, intents=None, adds_by_p
         return False, "suggested path must start with /"
 
     mentions = candidate.get("mentions", candidate.get("count"))
-    if mentions is not None:
-        try:
-            if int(mentions) < MIN_COUNT:
-                return False, "outside evidence count below minimum of %d" % MIN_COUNT
-        except (TypeError, ValueError):
-            return False, "invalid outside evidence count"
+    if mentions is None:
+        return False, "missing mentions: outside evidence count required"
+    try:
+        if int(mentions) < MIN_COUNT:
+            return False, "outside evidence count below minimum of %d" % MIN_COUNT
+    except (TypeError, ValueError):
+        return False, "invalid outside evidence count"
 
     return True, "meets strict page growth rules"
 

@@ -31,6 +31,11 @@ entry, when an entry has no reason or no "what it adds" line, when two
 entries claim the same intent, or when an entry points at a route that no
 longer exists. The register is `data/page-register.yml`.
 
+## Scout
+
+The scout may grow a page only when it passes every rule above, cites a real source, and states one proven fact.
+The scout may never grow a pricing, rating, or paid page without Jermont.
+
 ## Page adds line
 
 Every public page ends with one plain line built from its register entry: its

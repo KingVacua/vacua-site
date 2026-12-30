@@ -707,7 +707,7 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
         failures.append("/csp-report oversized returned HTTP %s" % oversized["status"])
 
     # Page-adds line on three sample pages.
-    page_adds_samples = ["/", "/universe", "/services"]
+    page_adds_samples = ["/", "/universe", "/services", "/checks/github-actions-failures"]
     page_adds_ok = 0
     for path in page_adds_samples:
         result = _fetch(base_url + path, timeout=timeout)

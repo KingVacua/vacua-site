@@ -28,9 +28,9 @@ def test_strict_rules_reject_duplicate_intent():
     accepted, rejected = site_scout.evaluate_outside_candidates(
         candidates, paths, intents, adds
     )
-    assert len(accepted) == 1
-    assert len(rejected) == 1
-    assert "duplicate intent" in rejected[0][1]
+    assert len(accepted) == 0
+    assert len(rejected) == 2
+    assert all("duplicate intent" in r[1] for r in rejected)
 
 
 def test_strict_rules_reject_missing_evidence(tmp_path):
@@ -54,6 +54,31 @@ def test_strict_rules_reject_missing_evidence(tmp_path):
     assert accepted == []
     assert rejected
     assert "evidence" in rejected[0][1].lower()
+
+
+def test_strict_rules_reject_missing_mentions(tmp_path):
+    fixture = tmp_path / "outside.yml"
+    fixture.write_text(
+        "candidates:\n"
+        "  - topic: No mentions\n"
+        "    suggested_path: /checks/no-mentions\n"
+        "    intent: no-mentions\n"
+        "    why: a real user need the site answers nowhere else\n"
+        "    adds: Adds a no-mentions page.\n"
+        "    evidence_url: https://example.com\n"
+        "    evidence_quote: quote\n"
+        "    closest_page: /checks\n",
+        encoding="utf-8",
+    )
+    candidates = site_scout.parse_outside_candidates(fixture)
+    assert len(candidates) == 1
+    paths, intents, adds = site_scout._register_index()
+    accepted, rejected = site_scout.evaluate_outside_candidates(
+        candidates, paths, intents, adds
+    )
+    assert accepted == []
+    assert rejected
+    assert "mentions" in rejected[0][1].lower()
 
 
 def test_strict_rules_reject_unknown_rule(tmp_path):

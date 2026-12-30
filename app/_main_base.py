@@ -408,6 +408,7 @@ PAGE_ROUTES = (
     ("/report", "report.html"),
     ("/pack", "pack.html"),
     ("/checks", "checks.html"),
+    ("/checks/github-actions-failures", "checks_github_actions_failures.html"),
     ("/services/sample", "services_sample.html"),
     ("/sample-report", "sample_report.html"),
     ("/sample-work", "sample_work.html"),
