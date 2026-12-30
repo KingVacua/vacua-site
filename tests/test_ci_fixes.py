@@ -58,7 +58,7 @@ def test_check_fails_when_json_and_markdown_disagree(tmp_path):
 
 def test_every_entry_keeps_its_rule_id_and_has_text():
     entries = ci_fixes.ENTRIES
-    assert len(entries) == 125
+    assert len(entries) == 126
     expected_families = {"checkout", "caching", "permissions", "scheduled-runs", "hooks", "godot", "pytest", "deploy"}
     assert set(ci_fixes.FAMILY_LABELS) == expected_families
     assert {entry["family"] for entry in entries} <= expected_families

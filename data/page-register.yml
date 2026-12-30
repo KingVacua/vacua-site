@@ -1,0 +1,518 @@
+pages:
+- path: /
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: home
+  adds: States what the project is and offers the waitlist signup.
+  what_it_adds: States what the project is and offers the waitlist signup.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /universe
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: universe
+  adds: Explains the story universe and its worlds.
+  what_it_adds: Explains the story universe and its worlds.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /novel
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: novel
+  adds: Explains the graphic novel and how to read it.
+  what_it_adds: Explains the graphic novel and how to read it.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /game
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: game
+  adds: Links to the playable game.
+  what_it_adds: Links to the playable game.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /services
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: services
+  adds: Lists the service and how to request it.
+  what_it_adds: Lists the service and how to request it.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /report
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: report
+  adds: Explains the report a visitor receives.
+  what_it_adds: Explains the report a visitor receives.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /pack
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: pack
+  adds: Offers the field guide pack for purchase.
+  what_it_adds: Offers the field guide pack for purchase.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /checks
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: checks
+  adds: Lists the checks that run on a workflow.
+  what_it_adds: Lists the checks that run on a workflow.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /services/sample
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: services-sample
+  adds: Shows a sample service request and result.
+  what_it_adds: Shows a sample service request and result.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /sample-report
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: sample-report
+  adds: Shows a full sample report.
+  what_it_adds: Shows a full sample report.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: review
+  review: true
+- path: /sample-work
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: sample-work
+  adds: Shows sample work and outcomes.
+  what_it_adds: Shows sample work and outcomes.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: review
+  review: true
+- path: /faq
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: faq
+  adds: Answers common visitor questions.
+  what_it_adds: Answers common visitor questions.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /limits
+  why: a legal or trust need (terms, privacy, security, status)
+  reason: a legal or trust need (terms, privacy, security, status)
+  intent: limits
+  adds: States the service limits and caps.
+  what_it_adds: States the service limits and caps.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /privacy
+  why: a legal or trust need (terms, privacy, security, status)
+  reason: a legal or trust need (terms, privacy, security, status)
+  intent: privacy
+  adds: States the privacy policy.
+  what_it_adds: States the privacy policy.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /terms
+  why: a legal or trust need (terms, privacy, security, status)
+  reason: a legal or trust need (terms, privacy, security, status)
+  intent: terms
+  adds: States the terms of use.
+  what_it_adds: States the terms of use.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /contact
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: contact
+  adds: Gives a way to contact the project.
+  what_it_adds: Gives a way to contact the project.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-index
+  adds: Indexes the fix pages by topic.
+  what_it_adds: Indexes the fix pages by topic.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-index
+  adds: Indexes the fix entries by topic.
+  what_it_adds: Indexes the fix entries by topic.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /music
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: music
+  adds: Shares the project music.
+  what_it_adds: Shares the project music.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix-log
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: fix-log
+  adds: Lets a visitor paste a failed log for help.
+  what_it_adds: Lets a visitor paste a failed log for help.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/scheduled-workflow-never-runs
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-scheduled-workflow-never-runs
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/scheduled-workflow-runs-at-wrong-time
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-scheduled-workflow-runs-at-wrong-time
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/job-works-on-pr-but-fails-on-main
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-job-works-on-pr-but-fails-on-main
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/write-permission-at-top-level
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-write-permission-at-top-level
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/action-not-pinned-to-full-version
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-action-not-pinned-to-full-version
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/missing-workflow-permissions
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-missing-workflow-permissions
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/actions-billing-limit
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-actions-billing-limit
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/duplicate-workflow-runs
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-duplicate-workflow-runs
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/render-deploy-exits
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-render-deploy-exits
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/deploy-health-check-fails
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-deploy-health-check-fails
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/flaky-timeout
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-flaky-timeout
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fix/cache-restore-miss
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fix-cache-restore-miss
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/push-to-protected-main
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-push-to-protected-main
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/concurrency-cancel
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-concurrency-cancel
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/missing-permission
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-missing-permission
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/pinned-tool-too-new
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-pinned-tool-too-new
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/flaky-network-step
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-flaky-network-step
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/cve-strict-audit
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-cve-strict-audit
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/dead-model-id
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-dead-model-id
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/empty-table-regression
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-empty-table-regression
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/one-timeout-in-a-large-suite
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-one-timeout-in-a-large-suite
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /fixes/leftover-node-warning
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: fixes-leftover-node-warning
+  adds: Answers the failure named in the slug.
+  what_it_adds: Answers the failure named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /guides/scheduled-workflow-fails
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: guide-scheduled-workflow-fails
+  adds: Explains the topic named in the slug.
+  what_it_adds: Explains the topic named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /guides/unused-workflow-permissions
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: guide-unused-workflow-permissions
+  adds: Explains the topic named in the slug.
+  what_it_adds: Explains the topic named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /guides/workflow-concurrency
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: guide-workflow-concurrency
+  adds: Explains the topic named in the slug.
+  what_it_adds: Explains the topic named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /guides/workflow-queued-billing
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: guide-workflow-queued-billing
+  adds: Explains the topic named in the slug.
+  what_it_adds: Explains the topic named in the slug.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /guides
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: guides-index
+  adds: Indexes the guide pages by topic.
+  what_it_adds: Indexes the guide pages by topic.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false

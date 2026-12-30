@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "b7417b9b617308d7796bb4af7cb7eeda9f3c0d5b696a0dd68eeefbbc2414b0ba",
+  "source_sha256": "7e04f263e62e0e6716eb2d026ea89e409a552189986224a04d6744c991fb2c46",
   "families": [
     {
       "key": "checkout",
@@ -1285,6 +1285,16 @@
       "symptom": "a page shipped without the shared browser guard header set, or a signed-in, maintainer, token, maintainer, waitlist or payment page could be cached.",
       "cause": "the browser guard headers were not all set in one shared place, or a route bypassed that shared set, or hidden pages did not send no-store.",
       "fix": "every response must carry the shared guard header set from the file file, and every signed-in, maintainer, token, maintainer, waitlist or payment page must send Cache-Control: no-store."
+    },
+    {
+      "number": 130,
+      "id": "K-130",
+      "anchor": "k-130",
+      "family": "checkout",
+      "title": "GitHub Actions: Uncontrolled page growth or missing scout honesty",
+      "symptom": "a new public page shipped with no stated cause, no \"what it adds\" line, a duplicate intent, or a scout report invented data.",
+      "cause": "page growth was not enforced as code, and the scout was not constrained to real evidence.",
+      "fix": "every public route must have a register entry with a valid cause, a \"what it adds\" line, a unique intent, and an existing route."
     }
   ]
 }

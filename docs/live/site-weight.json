@@ -1,6 +1,496 @@
 [
   {
     "date": "2026-12-30",
+    "page": "/static/preview.png",
+    "html_bytes": 3756,
+    "stylesheet_count": 0,
+    "script_count": 0,
+    "asset_bytes": 0,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/universe",
+    "html_bytes": 4047,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/novel",
+    "html_bytes": 4050,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/game",
+    "html_bytes": 4065,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/services",
+    "html_bytes": 7823,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/report",
+    "html_bytes": 5825,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/pack",
+    "html_bytes": 5774,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/checks",
+    "html_bytes": 6788,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/services/sample",
+    "html_bytes": 6402,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/sample-report",
+    "html_bytes": 7802,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/sample-work",
+    "html_bytes": 6852,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/faq",
+    "html_bytes": 7515,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/limits",
+    "html_bytes": 5253,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/privacy",
+    "html_bytes": 5261,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/terms",
+    "html_bytes": 7566,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/contact",
+    "html_bytes": 4590,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix",
+    "html_bytes": 6233,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes",
+    "html_bytes": 6630,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/music",
+    "html_bytes": 3841,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix-log",
+    "html_bytes": 4413,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/sponsor",
+    "html_bytes": 5128,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/pricing",
+    "html_bytes": 6706,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/scheduled-workflow-never-runs",
+    "html_bytes": 6446,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "html_bytes": 6398,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/job-works-on-pr-but-fails-on-main",
+    "html_bytes": 6649,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/write-permission-at-top-level",
+    "html_bytes": 6594,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/action-not-pinned-to-full-version",
+    "html_bytes": 6493,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/missing-workflow-permissions",
+    "html_bytes": 6504,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/actions-billing-limit",
+    "html_bytes": 6463,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/duplicate-workflow-runs",
+    "html_bytes": 6489,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/render-deploy-exits",
+    "html_bytes": 6487,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/deploy-health-check-fails",
+    "html_bytes": 6624,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/flaky-timeout",
+    "html_bytes": 6405,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fix/cache-restore-miss",
+    "html_bytes": 6453,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/push-to-protected-main",
+    "html_bytes": 5080,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/concurrency-cancel",
+    "html_bytes": 4762,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/missing-permission",
+    "html_bytes": 4943,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/pinned-tool-too-new",
+    "html_bytes": 5172,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/flaky-network-step",
+    "html_bytes": 4939,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/cve-strict-audit",
+    "html_bytes": 4976,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/dead-model-id",
+    "html_bytes": 4731,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/empty-table-regression",
+    "html_bytes": 5161,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/one-timeout-in-a-large-suite",
+    "html_bytes": 5061,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/fixes/leftover-node-warning",
+    "html_bytes": 4947,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/guides/scheduled-workflow-fails",
+    "html_bytes": 6459,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/guides/unused-workflow-permissions",
+    "html_bytes": 6314,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/guides/workflow-concurrency",
+    "html_bytes": 6044,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/guides/workflow-queued-billing",
+    "html_bytes": 7518,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/guides",
+    "html_bytes": 5410,
+    "stylesheet_count": 1,
+    "script_count": 1,
+    "asset_bytes": 10411,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
     "page": "/about",
     "html_bytes": 194,
     "stylesheet_count": 0,
