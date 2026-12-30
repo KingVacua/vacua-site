@@ -178,3 +178,15 @@ def test_live_site_check_csp_helpers():
     html = '<script nonce="abc123">x()</script><script src="/a.js"></script><script>y()</script>'
     assert check.scripts_missing_nonce(html, "abc123") == ['<script>y()</script>']
     assert check.inline_script_tags(html) == ['<script nonce="abc123">x()</script>', '<script>y()</script>']
+
+
+def test_parse_sitemap_ignores_image_locs():
+    text = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>http://127.0.0.1/</loc>
+    <image:image><image:loc>http://127.0.0.1/static/preview.png</image:loc></image:image>
+  </url>
+  <url><loc>http://127.0.0.1/about</loc></url>
+</urlset>"""
+    assert check._parse_sitemap(text) == ["/", "/about"]

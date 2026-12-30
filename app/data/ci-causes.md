@@ -2542,3 +2542,27 @@ Prevention (K-129): every response must carry the shared guard header set
 from app/security.py, and every signed-in, admin, token, owner, waitlist
 or payment page must send Cache-Control: no-store. A new route must not
 bypass that shared set.
+
+## 2026-12-30 - uncontrolled page growth or missing scout honesty (K-130) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: a new public page shipped with no stated reason, no "what it
+adds" line, a duplicate intent, or a scout report invented data.
+
+Status: closed.
+
+Cause (K-130): page growth was not enforced as code, and the scout was
+not constrained to real evidence.
+
+Fixed by: added docs/page-growth-rules.md, data/page-register.yml with
+one entry per public page, scripts/page_growth_check.py, and
+scripts/site_scout.py which writes docs/growth-scout.md and lists nothing
+when it has no real signal.
+
+Guard: python3 scripts/page_growth_check.py and
+python3 scripts/site_scout.py.
+
+Prevention (K-130): every public route must have a register entry with a
+valid reason, a "what it adds" line, a unique intent, and an existing
+route. The scout reports only and never invents data.

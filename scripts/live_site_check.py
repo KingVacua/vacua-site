@@ -357,13 +357,16 @@ def _parse_sitemap(text: str) -> list[str]:
     except ET.ParseError:
         return []
     paths = []
-    for element in root.iter():
-        if element.tag.rsplit("}", 1)[-1].lower() != "loc":
+    for url_element in root.iter():
+        if url_element.tag.rsplit("}", 1)[-1].lower() != "url":
             continue
-        if element.text:
-            loc = element.text.strip()
-            if loc:
-                paths.append(urlsplit(loc).path or "/")
+        for child in url_element:
+            if child.tag.rsplit("}", 1)[-1].lower() != "loc":
+                continue
+            if child.text:
+                loc = child.text.strip()
+                if loc:
+                    paths.append(urlsplit(loc).path or "/")
     return paths
 
 
