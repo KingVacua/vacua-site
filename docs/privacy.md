@@ -11,4 +11,3 @@ URL), a coarse country, and whether the visitor looked like a known bot.
 It does not store IP addresses, cross-site ids, or personal data. These
 counts live in the same database as the waitlist and survive a restart.
 They are used only to find useful pages to add or fix.
-"""
