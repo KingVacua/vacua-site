@@ -473,5 +473,10 @@
     "word": "app/",
     "route": "/confirm",
     "reason": "Confirmation error page inherits the home page Organization JSON-LD payment profile."
+  },
+  {
+    "word": "issue number",
+    "route": "/fixes",
+    "reason": "The fix library lists failure titles that name these common terms."
   }
 ]

@@ -1012,6 +1012,18 @@ def http_response_states() -> list[tuple[str, str]]:
             for path in app_main.PUBLIC_PAGES:
                 if path != "/":
                     add("http: %s" % path, client.get(path))
+            try:
+                from app import ci_fixes as _ci_fixes
+
+                for key, _label in getattr(_ci_fixes, "FAMILIES", ()):
+                    first = _ci_fixes.family_page(key, "1")
+                    for number in range(1, getattr(first, "get", lambda x, y: 1)("pages", 1) + 1):
+                        url = "/fixes?family=" + key
+                        if number > 1:
+                            url += "&page=%d" % number
+                        add("http: %s" % url, client.get(url))
+            except Exception:  # noqa: BLE001
+                pass
             add("http: /game/play/", client.get("/game/play/"))
             add("http: /healthz", client.get("/healthz"))
             add("http: /no-such-page", client.get("/no-such-page"))
