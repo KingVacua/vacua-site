@@ -1,0 +1,32 @@
+[
+  {
+    "date": "2026-12-30",
+    "page": "/about",
+    "html_bytes": 194,
+    "stylesheet_count": 0,
+    "script_count": 0,
+    "asset_bytes": 0,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/big",
+    "html_bytes": 409668,
+    "stylesheet_count": 0,
+    "script_count": 0,
+    "asset_bytes": 0,
+    "image_count": 0,
+    "image_bytes": 0
+  },
+  {
+    "date": "2026-12-30",
+    "page": "/",
+    "html_bytes": 236,
+    "stylesheet_count": 0,
+    "script_count": 0,
+    "asset_bytes": 0,
+    "image_count": 0,
+    "image_bytes": 0
+  }
+]

@@ -2427,3 +2427,43 @@ Fixed by: added `scripts/workflow_foreign_code_check.py`, `tests/test_workflow_f
 Guard: manual - `python3 scripts/workflow_foreign_code_check.py --check` scans every workflow file and fails on each pattern.
 
 Prevention (K-124): run `python3 scripts/workflow_foreign_code_check.py --check` before push; a new foreign-code pattern must be removed or marked with a same-line `# foreign-code-allow: reason` comment that names the reason.
+
+## 2026-12-30 - live site still sent a report-only CSP beside the enforced one (K-125) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: every response carried both `Content-Security-Policy` and `Content-Security-Policy-Report-Only`. The report-only copy hid which policy was real and added dead weight.
+
+Status: closed.
+
+Cause (K-125): the enforced policy and the report-only policy were defined as the same constant, and `SECURITY_HEADERS` sent the report-only copy on every response.
+
+Evidence: `app/security.py` defined `CONTENT_SECURITY_POLICY_REPORT_ONLY` equal to `CONTENT_SECURITY_POLICY` and included it in `SECURITY_HEADERS`; `content_security_policy(nonce)` only changed the enforced header.
+
+Fixed by: removed the report-only constant and header. The enforced header now stands alone. Updated `docs/content-security-policy.md`. Updated the live check and tests to require the enforced header and to fail if a report-only header appears.
+
+Did not work: keeping both headers and checking only the report-only one in the live check.
+
+Guard: `python3 -m pytest tests/test_response_headers.py tests/test_live_site_check.py` and the daily live check.
+
+Prevention (K-125): when the CSP changes, update only the enforced header and run the live check and response-header tests before merging.
+
+## 2026-12-30 - /csp-report returned an empty 400 body (K-126) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: the `Check private route access` step failed with three findings: `POST /csp-report [public form] (...) answered with an empty body`.
+
+Status: closed.
+
+Cause (K-126): `/csp-report` returned `Response(status_code=400)` with no body for malformed or non-object JSON. The access check requires a non-empty body for every non-204 public form response, so the empty 400 failed.
+
+Evidence: `scripts/access_check.py` reported `FAIL Access check: POST /csp-report [public form] (...) answered with an empty body`; `app/_main_base.py` returned `Response(status_code=400)`.
+
+Fixed by: changed both 400 returns to `PlainTextResponse("Bad request.", status_code=400)`.
+
+Did not work: returning 204 for empty body, which would hide malformed JSON.
+
+Guard: `python3 scripts/access_check.py` and `python3 -m pytest tests/test_access_check.py`.
+
+Prevention (K-126): every non-2xx response from a public form endpoint must carry a non-empty body; use `PlainTextResponse` for 4xx.

@@ -1,9 +1,8 @@
 # Content Security Policy
 
 The policy is enforced on every HTML response as of 2026-12-30.
-A report-only copy of the same policy stays in place for watching.
 
-## Enforced policy
+## Policy
 
 `default-src 'self'; script-src 'self' 'nonce-<per-response>'; style-src 'self' 'nonce-<per-response>'; img-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`
 

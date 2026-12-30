@@ -29,8 +29,6 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
-CONTENT_SECURITY_POLICY_REPORT_ONLY = CONTENT_SECURITY_POLICY
-
 def content_security_policy(nonce=None):
     policy = CONTENT_SECURITY_POLICY
     if nonce:
@@ -71,7 +69,6 @@ GAME_WEB_ASSET_SUFFIXES = (
 GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
-    "Content-Security-Policy-Report-Only": CONTENT_SECURITY_POLICY_REPORT_ONLY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
