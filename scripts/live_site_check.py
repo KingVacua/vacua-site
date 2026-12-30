@@ -34,6 +34,11 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
 
 from launch_files import BadArguments, PlainArgumentParser
 
+try:
+    import secrets_scan as _secrets_scan
+except Exception:  # pragma: no cover - optional helper
+    _secrets_scan = None
+
 MAX_BYTES = 400 * 1024
 MAX_FETCH_BYTES = 1_000_000
 MAX_URL_LENGTH = 2048
@@ -557,6 +562,14 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
             page_failures.append("jsonld invalid")
             page_failures.append("invalid JSON-LD")
             page_failures.append("JSON-LD does not parse")
+        secret_findings = []
+        if _secrets_scan is not None:
+            secret_findings = _secrets_scan.scan_page_text(
+                html, _secrets_scan.collect_env_values(ROOT)
+            )
+        if secret_findings:
+            page_failures.append("secret in page text")
+
         if redirected:
             page_failures.append("redirect -> %s" % final_path)
         if size > MAX_BYTES:
