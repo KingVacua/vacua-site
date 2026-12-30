@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "2537ec6d888c540aaa196becb3081f0b4899f10fe06a81f98f1c372602dff2f8",
+  "source_sha256": "0f5aae3bf44b21a6d773e2e98ca98e85c34bd4a6d538c2d24b499d754b7ace64",
   "families": [
     {
       "key": "checkout",
@@ -1305,6 +1305,16 @@
       "symptom": "the scout had no real evidence, or metrics were readable without the right job-token scope.",
       "cause": "the site did not record privacy-safe request signals, and the metrics page was not gated by job-token scope.",
       "fix": "every metrics read needs a job token with the metrics or read scope."
+    },
+    {
+      "number": 132,
+      "id": "K-132",
+      "anchor": "k-132",
+      "family": "pytest",
+      "title": "GitHub Actions: Scout had no outside evidence source",
+      "symptom": "the scout only read its own request counts, so with an empty store it proposed nothing and could not find useful additions.",
+      "cause": "the scout had no second, outside evidence source and no strict check of outside candidates.",
+      "fix": "an outside candidate must carry a topic, an evidence URL and quote, a growth rule, a what-it-adds line, a closest registered page, a new intent, a new path, and enough mentions."
     }
   ]
 }
