@@ -90,7 +90,7 @@ def test_break_removing_permission_fails():
         text = target.read_text(encoding="utf-8")
         # Remove the permission block from the test job.
         text = text.replace(
-            "  test:\n    name: Unit tests\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    permissions:\n      contents: read\n",
+            "  test:\n    name: Unit tests\n    runs-on: ubuntu-24.04\n    timeout-minutes: 20\n    permissions:\n      contents: read\n",
             "  test:\n    name: Unit tests\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n",
         )
         target.write_text(text, encoding="utf-8")

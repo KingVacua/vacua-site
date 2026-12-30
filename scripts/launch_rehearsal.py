@@ -54,6 +54,7 @@ PUBLIC_PATHS = (
     "/report",
     "/pack",
     "/checks",
+    "/checks/github-actions-failures",
     "/services/sample",
     "/sample-report",
     "/sample-work",

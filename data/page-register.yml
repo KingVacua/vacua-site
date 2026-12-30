@@ -538,3 +538,14 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
+- path: /checks/github-actions-failures
+  why: a search term people really use that the site can answer well
+  reason: a search term people really use that the site can answer well
+  intent: github-actions-failures
+  adds: Explains how to read a failing GitHub Actions run and fix the common causes.
+  what_it_adds: Explains how to read a failing GitHub Actions run and fix the common causes.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false

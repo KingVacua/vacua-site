@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set page_path = "/checks/github-actions-failures" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}GitHub Actions workflow failures on pull requests — VacuaInterval{% endblock %}
+{% block description %}Explains how to read a failing GitHub Actions run on a pull request and fix the common causes.{% endblock %}
+{% block content %}
+  {{ intro("Fix: GitHub Actions", "GitHub Actions workflow failures on pull requests", "A failing check on a pull request has a cause. Read the run, find the failing step, and fix the smallest thing.") }}
+
+  <h2>What you see</h2>
+  <p>The pull request shows a red check. The workflow run has a failing step.</p>
+
+  <h2>What usually causes it</h2>
+  <ul class="plain-list">
+    <li>A test or lint step fails on the changed code.</li>
+    <li>A secret or permission is missing for the pull request context.</li>
+    <li>The workflow triggers on the wrong event or branch.</li>
+  </ul>
+
+  <h2>The smallest fix in steps</h2>
+  <ol>
+    <li>Open the failing run and read the failing step's log.</li>
+    <li>Reproduce the failure locally with the same command.</li>
+    <li>Fix the smallest cause and push again.</li>
+  </ol>
+
+  <h2>How to prove it is fixed</h2>
+  <p>The check turns green on the pull request and the run completes.</p>
+
+  <p><a href="/checks">Back to checks</a> &middot; <a href="/fixes">Fixes</a></p>
+{% endblock %}
