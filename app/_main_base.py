@@ -772,9 +772,9 @@ async def csp_report(request: Request):
     try:
         body = await request.json()
     except Exception:
-        return Response(status_code=400)
+        return PlainTextResponse("Bad request.", status_code=400)
     if not isinstance(body, dict):
-        return Response(status_code=400)
+        return PlainTextResponse("Bad request.", status_code=400)
     logger.warning("csp report: %s", body)
     return Response(status_code=204)
 
