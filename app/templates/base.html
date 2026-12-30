@@ -13,6 +13,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{% if not noindex %}<meta name="page-adds" content="{{ page_adds(page_path) }}">{% endif %}
 <title>{{ page_title }}</title>
 <meta name="description" content="{{ page_description }}">
 {% if noindex %}
@@ -54,6 +55,7 @@
 {{ start_strip() }}
 {% endif %}
 {% block content %}{% endblock %}
+{% if not noindex %}<p>{{ page_adds(page_path) }}</p>{% endif %}
 </main>
 {% if not noindex %}{% set sponsor = sponsor_slot("footer") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}{% include "partials/footer.html" %}
 <!-- Content fingerprint: {{ content_fingerprint }} -->

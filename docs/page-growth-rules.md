@@ -30,4 +30,13 @@ which rule it meets.
 entry, when an entry has no reason or no "what it adds" line, when two
 entries claim the same intent, or when an entry points at a route that no
 longer exists. The register is `data/page-register.yml`.
+
+## Page adds line
+
+Every public page ends with one plain line built from its register entry: its
+`what_it_adds` sentence, the rule it meets, and its date added. The same text
+is emitted as `<meta name="page-adds" content="...">`. `scripts/page_growth_check.py`
+renders every public page and fails when the line or meta is missing or does
+not match the register. The live site check verifies the meta line on three
+sample pages.
 """

@@ -14,6 +14,7 @@ when a page redirects away from its intended address, or when the HTML is over
 from __future__ import annotations
 
 import argparse
+import html as _html
 import http.client
 import json
 import os
@@ -25,6 +26,16 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+
+try:
+    import yaml as _yaml
+except Exception:  # pragma: no cover - optional helper
+    _yaml = None
+
+try:
+    from app import page_register as _page_register
+except Exception:  # pragma: no cover - optional helper
+    _page_register = None
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -165,6 +176,36 @@ def _text(body: bytes) -> str:
         return body.decode("utf-8", "replace")
     except Exception:
         return ""
+
+
+def _expected_page_adds(path: str) -> str:
+    """Expected page-adds meta content for ``path`` from the register."""
+    if _yaml is None:
+        return ""
+    register = ROOT / "data" / "page-register.yml"
+    if not register.is_file():
+        return ""
+    try:
+        data = _yaml.safe_load(register.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return ""
+    if not isinstance(data, dict) or not isinstance(data.get("pages"), list):
+        return ""
+    for entry in data["pages"]:
+        if not isinstance(entry, dict) or entry.get("path") != path:
+            continue
+        adds = str(entry.get("what_it_adds", entry.get("adds", ""))).strip()
+        reason = str(entry.get("reason", entry.get("why", ""))).strip()
+        date_added = str(entry.get("date_added", entry.get("added", ""))).strip()
+        display_date = date_added
+        try:
+            from datetime import date as _date
+
+            display_date = _date.fromisoformat(date_added).strftime("%B %-d, %Y")
+        except (ValueError, TypeError):
+            pass
+        return "%s Rule: %s. Added: %s." % (adds, reason, display_date)
+    return ""
 
 
 def _count_title(html: str) -> int:
@@ -664,6 +705,27 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
     oversized = _post(report_url, b'{"x":"' + (b"x" * 5000) + b'"}', timeout=timeout)
     if not (400 <= oversized["status"] < 500):
         failures.append("/csp-report oversized returned HTTP %s" % oversized["status"])
+
+    # Page-adds line on three sample pages.
+    page_adds_samples = ["/", "/universe", "/services"]
+    page_adds_ok = 0
+    for path in page_adds_samples:
+        result = _fetch(base_url + path, timeout=timeout)
+        page_html = _text(result["body"])
+        match = re.search(r'<meta name="page-adds" content="([^"]*)"', page_html)
+        if _page_register is not None:
+            expected = _page_register.page_adds(path)
+        else:
+            expected = _expected_page_adds(path)
+        if (
+            result["status"] == 200
+            and match is not None
+            and _html.unescape(match.group(1)) == expected
+        ):
+            page_adds_ok += 1
+        else:
+            failures.append("%s: page-adds meta missing or wrong" % path)
+    out("Page adds line: %d/%d sample pages ok" % (page_adds_ok, len(page_adds_samples)))
 
     _update_trend_file(trend_entries)
 

@@ -80,8 +80,8 @@ pages:
   why: a real user need the site answers nowhere else
   reason: a real user need the site answers nowhere else
   intent: checks
-  adds: Lists the checks that run on a workflow.
-  what_it_adds: Lists the checks that run on a workflow.
+  adds: Lists the checks that run on each job.
+  what_it_adds: Lists the checks that run on each job.
   date_added: '2026-12-30'
   added: '2026-12-30'
   owner: Jermont Powell
@@ -511,6 +511,28 @@ pages:
   intent: guides-index
   adds: Indexes the guide pages by topic.
   what_it_adds: Indexes the guide pages by topic.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /sponsor
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: sponsor
+  adds: Explains the sponsor spots and how to buy one.
+  what_it_adds: Explains the sponsor spots and how to buy one.
+  date_added: '2026-12-30'
+  added: '2026-12-30'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /pricing
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: pricing
+  adds: Shows the audit price and what it covers.
+  what_it_adds: Shows the audit price and what it covers.
   date_added: '2026-12-30'
   added: '2026-12-30'
   owner: Jermont Powell
