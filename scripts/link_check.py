@@ -638,6 +638,8 @@ def non_public_probes(app_main) -> list[tuple[str, str]]:
         path = getattr(route, "path", "")
         if not path or path == "/static" or path.startswith("/static/"):
             continue
+        if path == "/csp-report":
+            continue
         if path in allowed:
             continue
         methods = getattr(route, "methods", None) or set()

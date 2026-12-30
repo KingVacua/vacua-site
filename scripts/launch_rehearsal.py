@@ -40,6 +40,11 @@ for _path in (str(ROOT), str(SCRIPTS_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+def _strip_nonce(text: str) -> str:
+    import re
+    return re.sub(r'nonce="[^"]*"', 'nonce=""', text)
+
+
 PUBLIC_PATHS = (
     "/",
     "/universe",
@@ -554,7 +559,7 @@ def _step_public(base: str):
     status, _, owner_body = _request(
         "GET", base + "/owner", headers={"X-Forwarded-For": "198.51.100.99"}
     )
-    if status != 404 or owner_body != unknown_body:
+    if status != 404 or _strip_nonce(owner_body) != _strip_nonce(unknown_body):
         _fail("public pages", "/owner without the token does not look like the 404 page")
     if OWNER_TOKEN in owner_body or "owner_form" in owner_body:
         _fail("public pages", "/owner without the token showed owner data")

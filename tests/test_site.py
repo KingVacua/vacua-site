@@ -235,7 +235,7 @@ def test_each_guide_page_has_one_article_and_one_faq_jsonld_block(client):
     for record in guides.GUIDES:
         html = client.get("/guides/" + record["slug"]).text
         blocks = re.findall(
-            r'<script type="application/ld\+json">(.*?)</script>',
+            r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
             html,
             re.S,
         )

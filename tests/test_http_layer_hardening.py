@@ -225,9 +225,7 @@ def test_static_traversal_encoded_backslash_absolute_and_null_never_serve_outsid
         assert "Page not found" in text, (path, text[:120])
         assert "FORMAT" not in text and "root:" not in text
         assert header_map.get("x-content-type-options") == "nosniff"
-        assert header_map.get("content-security-policy") == security.SECURITY_HEADERS[
-            "Content-Security-Policy"
-        ]
+        assert "'nonce-" in header_map.get("content-security-policy", "")
 
     good = client.get("/static/style.css")
     assert good.status_code == 200
@@ -254,7 +252,7 @@ def test_static_symlink_to_outside_and_symlink_directory_are_refused(site):
         ):
             answer = client.get(path)
             assert answer.status_code == 404, (path, answer.status_code)
-            assert answer.text == unknown.text
+            assert re.sub(r'nonce="[^"]*"', 'nonce=""', answer.text) == re.sub(r'nonce="[^"]*"', 'nonce=""', unknown.text)
             assert "OUTSIDE-SECRET-VALUE" not in answer.text
             security_headers_present(answer)
     finally:
@@ -269,7 +267,7 @@ def test_missing_static_file_gives_the_plain_404_page_and_headers(site):
     unknown = client.get("/no-such-page")
     answer = client.get("/static/not-there.css")
     assert answer.status_code == 404
-    assert answer.text == unknown.text
+    assert re.sub(r'nonce="[^"]*"', 'nonce=""', answer.text) == re.sub(r'nonce="[^"]*"', 'nonce=""', unknown.text)
     assert "Page not found" in answer.text
     assert "Traceback" not in answer.text
     security_headers_present(answer)

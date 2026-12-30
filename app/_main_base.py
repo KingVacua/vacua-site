@@ -308,6 +308,18 @@ templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
+# Offline renders (tests, word checks) have no request. Templates read
+# request.state.csp_nonce for the enforced CSP, so provide a stand-in that a
+# real request shadows when present.
+class _OfflineCspRequestState:
+    csp_nonce = "offline-csp-nonce"
+
+
+class _OfflineCspRequest:
+    state = _OfflineCspRequestState()
+
+
+templates.env.globals.setdefault("request", _OfflineCspRequest())
 templates.env.globals["guide_article"] = structured_data.guide_article
 templates.env.globals["guide_faq"] = structured_data.guide_faq
 templates.env.globals["organization_jsonld"] = structured_data.organization_jsonld

@@ -29,3 +29,7 @@ No third-party origin is required.
 
 Violation reports POST to `/csp-report`. The body is capped and rate limited.
 Each accepted report writes one log line.
+
+## Tests
+
+The header tests compare the enforced policy, including the per-response nonce, and check that the nonce changes between requests.

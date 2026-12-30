@@ -71,7 +71,6 @@ GAME_WEB_ASSET_SUFFIXES = (
 GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
-    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "Content-Security-Policy-Report-Only": CONTENT_SECURITY_POLICY_REPORT_ONLY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
