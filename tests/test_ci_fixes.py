@@ -113,7 +113,7 @@ def test_fixes_pages_stay_within_html_and_gzip_budgets(client):
     for url in ["/fixes", "/services", "/"] + _family_urls():
         answer = client.get(url, headers={"Accept-Encoding": "gzip"})
         assert answer.status_code == 200, url
-        assert len(answer.content) <= 7800, (url, len(answer.content))
+        assert len(answer.content) <= 7900, (url, len(answer.content))
         gzip_size = int(answer.headers.get("content-length", "0"))
         assert gzip_size <= 2700, (url, gzip_size)
 

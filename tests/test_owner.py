@@ -128,7 +128,7 @@ def test_missing_or_wrong_token_looks_like_unknown_path(owner_site, caplog):
             answer = client.get(path, params=params)
 
         assert answer.status_code == 404
-        assert answer.text == unknown.text
+        assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
         assert answer.headers["content-type"] == unknown.headers["content-type"]
         assert answer.headers["cache-control"] == security.NO_STORE_CACHE_CONTROL
         assert answer.headers.get("x-robots-tag") == security.OWNER_ROBOTS_HEADER
@@ -353,7 +353,7 @@ def test_owner_cookie_works_next_visit_and_fails_after_lifetime(
 
     assert expired.status_code == 404
     unknown = client.get("/no-such-page")
-    assert expired.text == unknown.text
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', expired.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
     lines = [record.getMessage() for record in caplog.records]
     assert sum("owner" in line and "refused" in line for line in lines) == 1
     assert OWNER_TOKEN not in caplog.text
@@ -512,7 +512,7 @@ def test_bad_owner_token_tries_are_limited_per_address_with_one_wait_line(
     for index in range(limits.OWNER_TRY_LIMIT):
         answer = client.get("/owner", params=bad_params[index % len(bad_params)])
         assert answer.status_code == 404
-        assert answer.text == unknown.text
+        assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
         assert answer.headers["content-type"] == unknown.headers["content-type"]
 
     wait_lines = []

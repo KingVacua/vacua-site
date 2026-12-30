@@ -433,7 +433,7 @@ def test_owner_page_bad_tokens_and_cookies_refuse_before_any_read(
         if method != "HEAD":
             assert EMAIL not in answer.text
             assert "sam@example.com" not in answer.text
-            assert answer.text == unknown.text, (method, path, kwargs)
+            assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text), (method, path, kwargs)
         return answer
 
     variants = [
@@ -615,7 +615,7 @@ def test_owner_bad_attempts_hit_rate_limit_but_public_visitors_work(
     for index in range(limits.OWNER_TRY_LIMIT):
         answer = client.get("/owner", params={"token": "wrong-%d" % index})
         assert answer.status_code == 404
-        assert answer.text == unknown.text
+        assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
 
     for method, path, kwargs in (
         ("GET", "/owner", {"params": {"token": OWNER_TOKEN}}),
