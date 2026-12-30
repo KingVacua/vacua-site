@@ -6,6 +6,7 @@
 {% block title %}{{ content.home.title }}{% endblock %}
 {% block description %}{{ content.home.description }}{% endblock %}
 {% block head_extra %}
+<meta name="google-site-verification" content="b45h9R2sFqQekrCq0TNGdWvjN7yxZYDgLSm5r0fLxPg">
 <script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ organization_jsonld(content) | compact_json }}</script>
 <script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ website_jsonld(content) | compact_json }}</script>
 {% endblock %}
@@ -13,13 +14,62 @@
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>
 <a class="game-logo-link" href="{{ content.site.game_link.href }}" aria-label="{{ content.home.logo_link_label }}">
-<img class="game-logo" src="{{ asset_url('uo-logo.jpg') }}" alt="{{ content.home.logo_alt }}" width="1254" height="1254" loading="lazy" decoding="async">
+<picture>
+<source srcset="{{ asset_url('uo-logo.webp') }}" type="image/webp">
+<img class="game-logo" src="{{ asset_url('uo-logo.jpg') }}" alt="{{ content.home.logo_alt }}" width="760" height="760" decoding="async">
+</picture>
 </a>
 <h1>{{ content.home.heading }}</h1>
 <p class="lede">{{ content.home.lead }}</p>
-<p class="cta"><a class="button" href="/services">{{ content.home.services_link }}</a></p>
-<p class="cta-note"><a href="/checks">{{ content.home.checks_link }}</a></p>
+<p class="price">{{ content.pricing.price }}. {{ content.pricing.note }}.</p>
+<p class="cta"><a class="button" href="/services#request">Request a scan</a></p>
+<p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
+<p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
+<p><a href="/checks">See what I check</a> &middot; <a href="/limits">Read the limits</a></p>
 </section>
+
+<section class="content-section">
+<h2>How it works</h2>
+<h3>1. Send the repository.</h3>
+<p>Tell me your name, your email, and the repository address. Do not send secrets.</p>
+<h3>2. Review the fixes.</h3>
+<p>I send small changes for real problems. You review and accept each one.</p>
+<h3>3. Keep the watch.</h3>
+<p>Each month you get a new report with the same checks and a list of new findings.</p>
+</section>
+
+<section class="content-section">
+<h2>Is this for you?</h2>
+<p>For you if:</p>
+<ul class="plain-list">
+<li>You use GitHub Actions on one repository.</li>
+<li>A check fails or a release step stalls, and you want the cause found.</li>
+<li>You want small fixes you review and accept.</li>
+</ul>
+<p>Not for you if:</p>
+<ul class="plain-list">
+<li>You want new features or new automation built.</li>
+<li>You need me to handle secrets or access details.</li>
+<li>You need a guarantee of green checks during a third-party outage.</li>
+</ul>
+<p><a href="/limits">Read the limits</a></p>
+</section>
+
+<section class="content-section">
+<h2>Who you work with</h2>
+<p>Jermont Powell</p>
+<p>I repair and watch GitHub Actions for small teams. You work with me directly. Send me the repository and I will reply by email with the next step.</p>
+<p><a href="/checks">See what I check</a></p>
+</section>
+
+<section class="content-section">
+<h2>See a real sample report</h2>
+<p>Sample repository only. This is not a customer report.</p>
+<p>This is a sample repository, not a customer. Every check, count and line comes from the report code. See the checks, the counts, the three worst findings, and what to fix first.</p>
+<p><a href="/sample-report">Open the sample report</a></p>
+<p><a href="/sample-work">See what a customer gets</a></p>
+</section>
+
 <section class="join{% if state in content.home.states %} done{% endif %}" id="signup"{% if state in content.home.states %} role="status" aria-live="polite"{% endif %}>
 {% if state in content.home.states %}
 <h2>{{ content.home.states[state].heading }}</h2>

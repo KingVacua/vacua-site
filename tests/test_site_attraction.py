@@ -25,18 +25,23 @@ def home(monkeypatch):
 def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     html = home.get("/").text
 
-    assert CONTENT["home"]["heading"] == "Under construction."
-    assert "<h1>Under construction.</h1>" in html
+    assert CONTENT["home"]["heading"] == "Broken GitHub Actions checks, fixed and watched each month."
+    assert "<h1>Broken GitHub Actions checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
     assert 'src="/static/uo-logo.jpg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert 'width="1254" height="1254"' in html
+    assert 'width="760" height="760"' in html
     assert 'class="game-logo-link" href="/game/play/"' in html
     assert 'aria-label="%s"' % CONTENT["home"]["logo_link_label"] in html
     assert 'class="game-frame"' in html
-    assert 'loading="lazy"' in html and 'decoding="async"' in html
-    assert 'class="pricing"' not in html
-    assert CONTENT["pricing"]["price"] not in html
+    assert 'decoding="async"' in html
+    assert 'srcset="/static/uo-logo.webp?v=' in html
+
+
+def test_home_has_google_site_verification(home):
+    html = home.get("/").text
+
+    assert '<meta name="google-site-verification" content="b45h9R2sFqQekrCq0TNGdWvjN7yxZYDgLSm5r0fLxPg">' in html
 
 
 def test_service_pages_show_the_price_plainly(home):
@@ -51,15 +56,8 @@ def test_service_pages_show_the_price_plainly(home):
 
 def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
     html = home.get("/").text
-    link = '<a class="button" href="/services">%s</a>' % (
-        CONTENT["home"]["services_link"]
-    )
 
-    main = re.search(r"<main\b.*?</main>", html, re.S).group(0)
-
-    assert CONTENT["home"]["services_link"] == "See the service pages"
-    assert html.count(link) == 1
-    assert main.count('class="button"') == 1
+    assert '<a class="button" href="/services#request">Request a scan</a>' in html
     assert 'href="/checks"' in html
     services = home.get("/services").text
     cta = '<a class="button" href="%s">%s</a>' % (

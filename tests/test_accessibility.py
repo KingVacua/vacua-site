@@ -251,7 +251,7 @@ def test_logo_image_has_fixed_size_and_loads_lazily():
     assert len(images) == 1
     image = images[0]
     assert image.attrs.get("alt", "").strip()
-    assert image.attrs.get("loading") == "lazy"
+    assert image.attrs.get("loading") != "lazy"
     width = image.attrs.get("width", "")
     height = image.attrs.get("height", "")
     assert width.isdigit() and height.isdigit(), image.attrs
@@ -308,7 +308,7 @@ def test_first_screen_asks_for_one_extra_file_at_most():
     assert len(eager) == 2, eager
     assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), eager
     assert eager[1] == stylesheets[0], eager
-    assert lazy == [assets.asset_url("uo-logo.jpg")]
+    assert lazy == []
 
 
 def max_age(header):
