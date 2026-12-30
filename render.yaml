@@ -38,6 +38,9 @@ services:
       # Optional. Paste the address for service request notices. Empty uses the sender address.
       - key: VACUA_REQUEST_EMAIL
         sync: false
+      # Optional. Price for a hard problem request. Empty means agreed in writing first.
+      - key: HARD_PROBLEM_PRICE
+        sync: false
       # Optional. Paste the public site address, for example https://vacua-site.onrender.com.
       - key: VACUA_BASE_URL
         sync: false

@@ -1,0 +1,50 @@
+# Purpose: Dispatch this repository's stale scheduled workflows on an independent short schedule.
+# State: live
+# The 30-minute heal-schedules workflow can lose its schedule when GitHub drops
+# high-frequency schedules (K-166). This backstop runs at a short cadence on an
+# independent path, on pushes to main and by hand, and dispatches every
+# scheduled workflow that is older than twice its expected cron gap (K-166,
+# K-168, K-169). It skips fresh workflows, active runs and workflows with no
+# run history. The canonical copy of this template lives in
+# KingVacua/pre-push-audit and each repository changes only the cron phase so
+# the carriers do not fire together.
+name: heal schedule backstop
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Short cadence on a phase that does not clash with another scheduled
+    # workflow in this repository. The canonical reference uses minute phase
+    # 1,11,21,31,41,51; each repository changes only the minute field to its own
+    # phase with a period at most half its shortest watched gap (K-169). The
+    # minutes are listed as values because a range with a step is banned (P34).
+    - cron: '4,10,16,22,28,34,40,46,52,58 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heal-backstop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backstop:
+    name: Dispatch stale scheduled workflows
+    permissions:
+      contents: read   # checkout this repository's backstop script
+      actions: write  # dispatch this repository's own scheduled workflows
+      issues: write   # open or update the one schedule drift dispatch issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dispatch stale scheduled workflows
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/dispatch_heal_schedule.py --repo "$GITHUB_REPOSITORY"

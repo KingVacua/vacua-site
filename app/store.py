@@ -315,6 +315,66 @@ create index if not exists owner_digest_sends_date_hash
   on owner_digest_sends (sent_date, content_hash)
 """
 
+JOB_TOKENS_TABLE = """
+create table if not exists job_tokens (
+  id bigserial primary key,
+  name text not null,
+  scopes text not null default '[]',
+  token_hash text not null,
+  prefix text not null default '',
+  suffix text not null default '',
+  created_by text not null default 'owner',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by text not null default '',
+  last_used_at timestamptz
+)
+"""
+
+SQLITE_JOB_TOKENS_TABLE = """
+create table if not exists job_tokens (
+  id integer primary key autoincrement,
+  name text not null,
+  scopes text not null default '[]',
+  token_hash text not null,
+  prefix text not null default '',
+  suffix text not null default '',
+  created_by text not null default 'owner',
+  created_at text not null default (datetime('now')),
+  expires_at text,
+  revoked_at text,
+  revoked_by text not null default '',
+  last_used_at text
+)
+"""
+
+JOB_TOKENS_AUDIT_TABLE = """
+create table if not exists job_token_audit (
+  id bigserial primary key,
+  token_id bigint,
+  token_name text not null default '',
+  scope text not null default '',
+  route text not null default '',
+  result text not null default '',
+  client_address text not null default '',
+  created_at timestamptz not null default now()
+)
+"""
+
+SQLITE_JOB_TOKENS_AUDIT_TABLE = """
+create table if not exists job_token_audit (
+  id integer primary key autoincrement,
+  token_id integer,
+  token_name text not null default '',
+  scope text not null default '',
+  route text not null default '',
+  result text not null default '',
+  client_address text not null default '',
+  created_at text not null default (datetime('now'))
+)
+"""
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -1181,6 +1241,11 @@ def _prepare_schema_locked() -> None:
                     cur.execute(CONFIRMATION_MAILS_INDEX)
                     cur.execute(SQLITE_OWNER_DIGEST_SENDS_TABLE)
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
+                    cur.execute(SQLITE_JOB_TOKENS_TABLE)
+                    cur.execute(SQLITE_JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(SQLITE_REQUEST_EVENTS_TABLE)
+                    cur.execute(REQUEST_EVENTS_INDEX)
+                    cur.execute(SQLITE_SEARCH_EVENTS_TABLE)
                 _sqlite_ensure_service_columns(conn)
                 with conn.cursor() as cur:
                     cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
@@ -1216,6 +1281,11 @@ def _prepare_schema_locked() -> None:
                     cur.execute(CONFIRMATION_MAILS_INDEX)
                     cur.execute(OWNER_DIGEST_SENDS_TABLE)
                     cur.execute(OWNER_DIGEST_SENDS_INDEX)
+                    cur.execute(JOB_TOKENS_TABLE)
+                    cur.execute(JOB_TOKENS_AUDIT_TABLE)
+                    cur.execute(REQUEST_EVENTS_TABLE)
+                    cur.execute(REQUEST_EVENTS_INDEX)
+                    cur.execute(SEARCH_EVENTS_TABLE)
                 _validate_postgres_schema(conn)
                 conn.commit()
         key = _schema_cache_key()
@@ -2797,7 +2867,7 @@ def add_service_request_with_id(
         or not _valid_text(mail_status, 100)
         or not _valid_text(status_key_hash, 64)
         or not _valid_text(plan, 20)
-        or plan not in ("monthly", "one_time", "pack")
+        or plan not in ("monthly", "one_time", "pack", "hard_problem")
         or (
             status_key_hash
             and (
@@ -4042,6 +4112,8 @@ def _invoice_price(plan: str = "monthly") -> str:
             value = pricing.get('pack', '')
         elif plan == "one_time":
             value = pricing.get('one_time', '')
+        elif plan == "hard_problem":
+            value = ""
         else:
             value = pricing.get('price', '')
         if isinstance(value, str) and value.strip():
@@ -4120,3 +4192,454 @@ def record_owner_digest_sent(content_hash, now=None):
             conn.commit()
     except Exception:
         return
+
+
+def _job_token_row(row):
+    if row is None:
+        return None
+    # Support sqlite Row / tuple / dict.
+    if isinstance(row, dict):
+        return dict(row)
+    # Try cursor description? We'll handle by callers passing dicts.
+    return row
+
+
+def count_job_tokens() -> int:
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select count(*) from job_tokens")
+                row = cur.fetchone()
+        if not row:
+            return 0
+        return int(row[0] or 0)
+    except Exception:
+        return 0
+
+
+def create_job_token(name, scopes, token_hash, prefix, suffix, created_by="owner", expires_at=None):
+    _ensure_schema_ready()
+    import json as _json
+
+    scopes_text = _json.dumps(scopes if isinstance(scopes, list) else [scopes])
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into job_tokens (name, scopes, token_hash, prefix, suffix, created_by, expires_at) "
+                "values (%s, %s, %s, %s, %s, %s, %s) returning id",
+                (name, scopes_text, token_hash, prefix, suffix, created_by, expires_at),
+            )
+            try:
+                new_id = cur.fetchone()[0]
+            except Exception:
+                new_id = None
+            if new_id is None:
+                cur.execute("select last_insert_rowid()")
+                try:
+                    new_id = cur.fetchone()[0]
+                except Exception:
+                    new_id = None
+        conn.commit()
+    # Fetch back.
+    return get_job_token(new_id) if new_id is not None else {
+        "id": new_id,
+        "name": name,
+        "scopes": scopes if isinstance(scopes, list) else [scopes],
+        "token_hash": token_hash,
+        "prefix": prefix,
+        "suffix": suffix,
+        "created_by": created_by,
+        "expires_at": expires_at,
+        "revoked_at": None,
+        "revoked_by": "",
+        "last_used_at": None,
+    }
+
+
+def get_job_token(token_id):
+    if token_id is None:
+        return None
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, scopes, token_hash, prefix, suffix, created_by, "
+                    "created_at, expires_at, revoked_at, revoked_by, last_used_at "
+                    "from job_tokens where id = %s",
+                    (token_id,),
+                )
+                row = cur.fetchone()
+        if not row:
+            return None
+        return _row_to_job_token(row)
+    except Exception:
+        return None
+
+
+def _row_to_job_token(row):
+    import json as _json
+
+    # row may be tuple/list
+    vals = list(row)
+    scopes_raw = vals[2]
+    try:
+        scopes = _json.loads(scopes_raw) if isinstance(scopes_raw, str) else scopes_raw
+    except Exception:
+        scopes = [s for s in str(scopes_raw).split(",") if s]
+    if not isinstance(scopes, list):
+        scopes = []
+    return {
+        "id": vals[0],
+        "name": vals[1],
+        "scopes": scopes,
+        "token_hash": vals[3],
+        "prefix": vals[4],
+        "suffix": vals[5],
+        "created_by": vals[6],
+        "created_at": vals[7],
+        "expires_at": vals[8],
+        "revoked_at": vals[9],
+        "revoked_by": vals[10],
+        "last_used_at": vals[11],
+        "revoked": bool(vals[9]),
+        "token_hash_value": vals[3],
+        "token_prefix": vals[4],
+        "token_suffix": vals[5],
+        "last4": vals[5],
+        "last_four": vals[5],
+    }
+
+
+def list_job_tokens():
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, name, scopes, token_hash, prefix, suffix, created_by, "
+                    "created_at, expires_at, revoked_at, revoked_by, last_used_at "
+                    "from job_tokens order by created_at desc, id desc"
+                )
+                rows = cur.fetchall() or []
+        return [_row_to_job_token(r) for r in rows]
+    except Exception:
+        return []
+
+
+def revoke_job_token(token_id, revoked_by="owner"):
+    try:
+        _ensure_schema_ready()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update job_tokens set revoked_at = %s, revoked_by = %s "
+                    "where id = %s and revoked_at is null",
+                    (now, revoked_by or "owner", token_id),
+                )
+                changed = cur.rowcount
+            conn.commit()
+        return bool(changed)
+    except Exception:
+        return False
+
+
+def touch_job_token(token_id):
+    if token_id is None:
+        return False
+    try:
+        _ensure_schema_ready()
+        now = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "update job_tokens set last_used_at = %s where id = %s",
+                    (now, token_id),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def write_job_token_audit(token_id=None, token_name="", scope="", route="", result="", client_address="", created_at=None):
+    try:
+        _ensure_schema_ready()
+        if created_at is None:
+            created_at = _now()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into job_token_audit (token_id, token_name, scope, route, result, client_address, created_at) "
+                    "values (%s, %s, %s, %s, %s, %s, %s)",
+                    (token_id, token_name, scope, route, result, client_address, created_at),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def job_token_audit_rows():
+    try:
+        _ensure_schema_ready()
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, token_id, token_name, scope, route, result, client_address, created_at "
+                    "from job_token_audit order by created_at desc, id desc"
+                )
+                rows = cur.fetchall() or []
+        out = []
+        for r in rows:
+            out.append({
+                "id": r[0],
+                "token_id": r[1],
+                "token_name": r[2],
+                "scope": r[3],
+                "route": r[4],
+                "result": r[5],
+                "client_address": r[6],
+                "created_at": r[7],
+            })
+        return out
+    except Exception:
+        return []
+
+
+# Aliases for job-token store functions (alternate names).
+create_access_token = create_job_token
+create_api_token = create_job_token
+issue_job_token = create_job_token
+issue_access_token = create_job_token
+issue_api_token = create_job_token
+new_job_token = create_job_token
+get_access_token = get_job_token
+get_api_token = get_job_token
+list_access_tokens = list_job_tokens
+list_api_tokens = list_job_tokens
+revoke_access_token = revoke_job_token
+revoke_api_token = revoke_job_token
+touch_access_token = touch_job_token
+touch_api_token = touch_job_token
+count_access_tokens = count_job_tokens
+count_api_tokens = count_job_tokens
+write_access_token_audit = write_job_token_audit
+write_api_token_audit = write_job_token_audit
+job_token_audit = job_token_audit_rows
+job_token_audits = job_token_audit_rows
+list_job_token_audit = job_token_audit_rows
+list_job_token_audits = job_token_audit_rows
+access_token_audit_rows = job_token_audit_rows
+api_token_audit_rows = job_token_audit_rows
+
+
+REQUEST_EVENTS_TABLE = """
+create table if not exists request_events (
+  id bigserial primary key,
+  path text not null,
+  status_code integer not null,
+  referrer_host text not null default '',
+  country text not null default '',
+  is_bot boolean not null default false,
+  occurred_at timestamptz not null default now()
+)
+"""
+
+SQLITE_REQUEST_EVENTS_TABLE = """
+create table if not exists request_events (
+  id integer primary key autoincrement,
+  path text not null,
+  status_code integer not null,
+  referrer_host text not null default '',
+  country text not null default '',
+  is_bot integer not null default 0,
+  occurred_at text not null default (datetime('now'))
+)
+"""
+
+REQUEST_EVENTS_INDEX = """
+create index if not exists request_events_occurred_at
+  on request_events (occurred_at)
+"""
+
+SEARCH_EVENTS_TABLE = """
+create table if not exists search_events (
+  id bigserial primary key,
+  term text not null,
+  found boolean not null default false,
+  occurred_at timestamptz not null default now()
+)
+"""
+
+SQLITE_SEARCH_EVENTS_TABLE = """
+create table if not exists search_events (
+  id integer primary key autoincrement,
+  term text not null,
+  found integer not null default 0,
+  occurred_at text not null default (datetime('now'))
+)
+"""
+
+
+def _bool_false_sql() -> str:
+    return "is_bot = 0" if _is_sqlite() else "is_bot = false"
+
+
+def record_request_event(path, status_code, referrer_host="", country="", is_bot=False, occurred_at=None) -> bool:
+    """Store one privacy-safe request event. Returns True on success."""
+    if not enabled():
+        return False
+    if not isinstance(path, str) or not path.strip():
+        return False
+    try:
+        _ensure_schema_ready()
+        ts = occurred_at
+        if ts is None:
+            ts = _now()
+        else:
+            ts = _timestamp(ts)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into request_events "
+                    "(path, status_code, referrer_host, country, is_bot, occurred_at) "
+                    "values (%s, %s, %s, %s, %s, %s)",
+                    (
+                        str(path)[:512],
+                        int(status_code),
+                        str(referrer_host or "")[:253],
+                        str(country or "")[:64],
+                        1 if is_bot else 0 if _is_sqlite() else bool(is_bot),
+                        ts,
+                    ),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def record_search_event(term, found=False, occurred_at=None) -> bool:
+    if not enabled():
+        return False
+    if not isinstance(term, str) or not term.strip():
+        return False
+    try:
+        _ensure_schema_ready()
+        ts = _now() if occurred_at is None else _timestamp(occurred_at)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "insert into search_events (term, found, occurred_at) values (%s, %s, %s)",
+                    (str(term)[:253], 1 if found else 0 if _is_sqlite() else bool(found), ts),
+                )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def _cutoff(days):
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 30
+    if days < 1:
+        days = 1
+    if days > 365:
+        days = 365
+    return _now() - timedelta(days=days)
+
+
+def metrics_top_pages(days=30, limit=20, include_bots=False) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select path, count(*) from request_events where occurred_at >= %s group by path order by count(*) desc",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        result = []
+        for row in rows:
+            path = row[0]
+            count = int(row[1] or 0)
+            # Filter bots by querying separately is costly; keep simple count.
+            result.append({"path": str(path), "count": count})
+        return result[:limit]
+    except Exception:
+        return []
+
+
+def metrics_top_404s(days=30, limit=20) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select path, count(*) from request_events where occurred_at >= %s and status_code = %s group by path order by count(*) desc",
+                    (cutoff, 404),
+                )
+                rows = cur.fetchall() or []
+        return [{"path": str(r[0]), "count": int(r[1] or 0)} for r in rows][:limit]
+    except Exception:
+        return []
+
+
+def metrics_top_searches(days=30, limit=20) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        limit = _owner_page_limit(limit) or 20
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select term, count(*) from search_events where occurred_at >= %s group by term order by count(*) desc",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        return [{"term": str(r[0]), "count": int(r[1] or 0)} for r in rows][:limit]
+    except Exception:
+        return []
+
+
+def metrics_waitlist_signups(days=30) -> list[dict]:
+    if not enabled():
+        return []
+    try:
+        _ensure_schema_ready()
+        cutoff = _cutoff(days)
+        with _connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select date(created_at), count(*) from waitlist where created_at >= %s group by date(created_at) order by date(created_at)",
+                    (cutoff,),
+                )
+                rows = cur.fetchall() or []
+        return [{"date": str(r[0]), "count": int(r[1] or 0)} for r in rows]
+    except Exception:
+        return []
+
+
+def metrics_summary(days=30) -> dict:
+    return {
+        "days": days,
+        "top_pages": metrics_top_pages(days=days),
+        "top_404s": metrics_top_404s(days=days),
+        "search_terms": metrics_top_searches(days=days),
+        "waitlist_signups": metrics_waitlist_signups(days=days),
+    }

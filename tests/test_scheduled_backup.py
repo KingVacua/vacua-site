@@ -746,7 +746,7 @@ def test_owner_export_needs_auth_and_returns_full_verified_backup(owner_site):
     ):
         answer = client.get("/owner/export", headers=headers)
         assert answer.status_code == 404
-        assert answer.text == unknown.text
+        assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
         assert answer.headers["cache-control"] == "no-store"
         assert "noindex" in answer.headers.get("x-robots-tag", "").lower()
 

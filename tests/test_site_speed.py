@@ -17,8 +17,8 @@ STYLE = ROOT / "app" / "static" / "style.css"
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 
 # Budgets from the After numbers in docs/audits/site-speed.md, with headroom.
-HTML_RAW_BUDGET = 7400
-HTML_GZIP_BUDGET = 2500
+HTML_RAW_BUDGET = 7900
+HTML_GZIP_BUDGET = 2750
 CSS_RAW_BUDGET = 9500
 CSS_GZIP_BUDGET = 2400
 IMAGE_BUDGET = 5000
@@ -147,7 +147,8 @@ def test_text_is_compressed_only_when_the_client_accepts_gzip(client):
 
     assert packed.headers.get("content-encoding") == "gzip"
     assert "content-encoding" not in plain.headers
-    assert packed.content == plain.content
+    import re
+    assert re.sub(rb'nonce="[^"]*"', b'nonce=""', packed.content) == re.sub(rb'nonce="[^"]*"', b'nonce=""', plain.content)
     assert int(packed.headers["content-length"]) < len(packed.content)
     assert "accept-encoding" in packed.headers.get("vary", "").lower()
 

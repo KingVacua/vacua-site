@@ -7,6 +7,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
+import secrets
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,13 @@ CONTENT_SECURITY_POLICY = (
     "form-action 'self'; "
     "frame-ancestors 'none'"
 )
+
+def content_security_policy(nonce=None):
+    policy = CONTENT_SECURITY_POLICY
+    if nonce:
+        policy = policy.replace("script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1)
+        policy = policy.replace("style-src 'self';", "style-src 'self' 'nonce-%s';" % nonce, 1)
+    return policy
 
 # The Godot web export needs WebAssembly compilation and its own external
 # bootstrap files. It never gets inline scripts, inline styles, eval or remote
@@ -61,18 +69,21 @@ GAME_WEB_ASSET_SUFFIXES = (
 GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
-    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": (
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), "
+        "accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()"
+    ),
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
 }
 
 # HSTS is added only for a direct https request or an https request trusted
 # through the configured proxy. Plain http answers never carry it.
-STRICT_TRANSPORT_SECURITY = "max-age=31536000"
+STRICT_TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains"
 
 # Static files can stay cached for a year. Public information pages stay fresh
 # for one minute. Owner, form, token and form-response paths are never stored.
@@ -264,6 +275,8 @@ class SecurityHeadersMiddleware:
         is_static = path.startswith("/static/")
         is_owner = path == "/owner" or path.startswith("/owner/")
         is_status = path == "/status" or path.startswith("/status/")
+        is_token = path.startswith("/job") or path.startswith("/api/job")
+        is_payment = path.startswith("/invoice") or path.startswith("/payment")
         is_game_web_path = path == GAME_WEB_PATH or path.startswith(GAME_WEB_PATH + "/")
         game_web_ready = False
         if is_game_web_path:
@@ -271,6 +284,11 @@ class SecurityHeadersMiddleware:
 
             game_web_ready = game_web.export_ready()
         secure = scope_is_secure(scope)
+        nonce = secrets.token_urlsafe(16)
+        try:
+            scope.setdefault("state", {})["csp_nonce"] = nonce
+        except Exception:
+            pass
         response_started = False
 
         async def send_with_headers(message):
@@ -288,7 +306,16 @@ class SecurityHeadersMiddleware:
                     headers[name] = value
                 if game_web_ready:
                     headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
-                if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
+                else:
+                    headers["Content-Security-Policy"] = content_security_policy(nonce)
+                if (
+                    is_owner
+                    or is_status
+                    or is_token
+                    or is_payment
+                    or has_set_cookie
+                    or path in NO_STORE_PATHS
+                ):
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA
                 elif is_static:
@@ -302,6 +329,11 @@ class SecurityHeadersMiddleware:
                     headers["Cache-Control"] = PAGE_CACHE_CONTROL
                 if secure:
                     headers["Strict-Transport-Security"] = STRICT_TRANSPORT_SECURITY
+                try:
+                    from app import watermark as _watermark
+                    headers["X-Content-Fingerprint"] = _watermark.content_fingerprint()
+                except Exception:
+                    pass
                 if is_owner or is_status:
                     headers["X-Robots-Tag"] = OWNER_ROBOTS_HEADER
             await send(message)

@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
       - name: Test host start and health
         run: python -m pytest tests/test_host_ready.py -v
       - name: Test leaving the list
@@ -54,6 +54,8 @@ jobs:
         run: python -m pytest tests/test_load.py -v -s
       - name: Check private route access
         run: python scripts/access_check.py
+      - name: Check page growth
+        run: python scripts/page_growth_check.py
       - name: Launch check
         run: python scripts/launch_check.py --allow-marked
       - name: Report launch items
@@ -112,7 +114,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
       - name: Save and read a real row
         run: |
           set -o pipefail
@@ -157,7 +159,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
       - name: Run launch rehearsal
         run: python scripts/launch_rehearsal.py
       - name: Test launch rehearsal
@@ -212,6 +214,7 @@ jobs:
               "VACUA_INTAKE_URL": "",
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
+              "HARD_PROBLEM_PRICE": "",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []
@@ -482,8 +485,11 @@ jobs:
                       % (label, answer["robots"], expected_robots)
                   )
 
+          import re as _re
+          def _strip_nonce_text(text):
+              return _re.sub(r'nonce="[^"]*"', 'nonce=""', text)
           def expect_404(answer, unknown, label):
-              if answer["status"] != 404 or answer["body"] != unknown["body"]:
+              if answer["status"] != 404 or _strip_nonce_text(answer["body"]) != _strip_nonce_text(unknown["body"]):
                   raise SystemExit(
                       "%s: HTTP %d did not look like the 404 page"
                       % (label, answer["status"])
@@ -736,3 +742,77 @@ jobs:
         run: python3 scripts/godot_check.py --require-godot
       - name: Smoke run the benchmark in headless mode
         run: python3 scripts/game_bench.py --headless --seconds 1 --out /tmp/godot_benchmark.json
+
+  accessibility:
+    name: Accessibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
+      - name: Check public accessibility
+        run: python scripts/a11y_check.py
+      - name: Test public accessibility check
+        run: python -m pytest tests/test_a11y_check.py -v
+
+  workflow-foreign-code:
+    name: Workflow foreign code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
+      - name: Check workflows for foreign code
+        run: python3 scripts/workflow_foreign_code_check.py --check
+      - name: Test workflow foreign code check
+        run: python3 -m pytest tests/test_workflow_foreign_code_check.py -v
+
+  dependency-scan:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Install scanner
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 pip-audit
+      - name: Check pinned dependencies
+        run: python scripts/dependency_scan.py --requirements requirements-dev.txt
+
+  secrets-scan:
+    name: Secrets scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
+        with:
+          python-version: "3.12"
+      - name: Scan repository for secrets
+        run: python scripts/secrets_scan.py

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% set page_path = "/services" %}
+{% set has_jsonld = true %}
 {% from "partials/blocks.html" import intro, section_paragraph, section_list, cta_link %}
 {% block title %}{{ content.services.title }}{% endblock %}
 {% block description %}{{ content.services.description|facts }}{% endblock %}
+{% block head_extra %}
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
+{% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   {{ cta_link() }}
-  <img class="flow-img" src="{{ asset_url('services-flow.svg') }}" alt="{{ content.services.flow_alt }}" width="640" height="180" loading="lazy" decoding="async">
   {% include "partials/pricing.html" %}
   <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
 
@@ -33,8 +36,35 @@
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>
-
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
+  <section class="content-section" id="hard-problem">
+<h2>Hard problem solving</h2>
+<p>You bring a problem that has beaten you (a failing pipeline, a slow page, a leak, a migration that keeps breaking). We research it, name the cause, and send the fix with the steps to apply it. No promise of speed or a fix for every problem. We say so early when we cannot find the cause. {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before any work starts. Numbered invoice comes first.{% endif %}</p>
+  </section>
+  <section class="content-section" id="industry-problems">
+<h2>Problems in the tech industry right now</h2>
+{% set industry_cards = tech_problems.visible_cards(tech_problems.CARDS) %}
+<p>watching {{ tech_problems.SOURCE_COUNT }} sources, last checked {{ tech_problems.LAST_CHECKED }}{% if industry_cards|length == 0 and tech_problems.CARDS|length > 0 %}. The list may be behind.{% endif %}</p>
+{% if industry_cards %}
+<ul class="plain-list">
+{% for card in industry_cards %}
+<li>
+<h3>{{ card.title|default(card.what) }}</h3>
+<p>{{ card.what_happened|default(card.what) }}</p>
+<p>{{ card.who_it_hurts|default(card.who) }}</p>
+<p>{{ card.the_fix|default(card.fix) }}</p>
+<p>{{ card.first_seen|default(card.date) }}</p>
+<p>{% for link in tech_problems.named_source_links(card) %}<a href="{{ link.url }}">{{ link.name }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+</li>
+{% endfor %}
+</ul>
+{% elif tech_problems.CARDS|length > 0 %}
+<p>The list may be behind.</p>
+{% else %}
+<p>The list is clear right now.</p>
+{% endif %}
+  </section>
+
   {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
   <p><a href="/fixes">{{ content.services.fixes_link }}</a></p>
   <p><a href="/report">One-time report</a> &middot; <a href="/checks">See what I check</a> &middot; <a href="/limits">{{ content.services.limits_link }}</a></p>

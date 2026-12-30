@@ -32,9 +32,9 @@ STALE_WARN_DAYS = 45
 FAQ_CLAIMS = {
     "What does a scan check?": (
         (
-            "runs six checks",
+            "finds problems you can fix",
             "app/limits.py",
-            "A scan reads the automation files in one repository and runs six checks.",
+            "A scan reads the automation files in one repository and finds problems you can fix. Covered checks are listed in the report you receive.",
         ),
     ),
     "How long does a fix take?": (

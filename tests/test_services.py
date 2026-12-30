@@ -325,3 +325,59 @@ def test_request_error_never_shows_a_stack_detail(site, monkeypatch):
     assert answer.text == CONTENT["services"]["errors"]["unavailable"]
     for detail in ("secret failure", "RuntimeError", "Traceback", ".py", "private"):
         assert detail not in answer.text
+
+
+def test_services_hard_problem_empty_price(site):
+    client, db_path, clock = site
+    response = client.get("/services")
+    assert response.status_code == 200
+    assert "Price agreed in writing before any work starts." in response.text
+    assert "Numbered invoice comes first." in response.text
+
+
+def test_services_hard_problem_set_price(site, monkeypatch):
+    client, db_path, clock = site
+    monkeypatch.setenv("HARD_PROBLEM_PRICE", "$99 flat")
+    response = client.get("/services")
+    assert response.status_code == 200
+    assert "$99 flat" in response.text
+
+
+def request_plans(db_path):
+    if not db_path.exists():
+        return []
+    with sqlite3.connect(db_path) as conn:
+        try:
+            return [row[0] for row in conn.execute(
+                "select plan from service_requests order by id"
+            ).fetchall()]
+        except sqlite3.OperationalError:
+            return []
+
+
+def test_request_form_accepts_hard_problem_plan(site):
+    client, db_path, _ = site
+
+    answer = client.post(
+        "/services/request",
+        data=with_form({**REQUEST, "plan": "hard_problem"}, "request"),
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 200
+    assert answer.text == CONTENT["services"]["sent"]
+    assert request_plans(db_path) == ["hard_problem"]
+
+
+def test_bad_plan_kind_is_rejected(site):
+    client, db_path, _ = site
+
+    answer = client.post(
+        "/services/request",
+        data=with_form({**REQUEST, "plan": "not_a_plan"}, "request"),
+        follow_redirects=False,
+    )
+
+    assert answer.status_code == 400
+    assert answer.text == limits.REQUEST_BAD_FORM_LINE
+    assert request_rows(db_path) == []

@@ -61,7 +61,7 @@ CONTENT = {
                 "summary": "One repository, scanned each month. Fixes arrive as small changes you review and accept.",
                 "traits": (
                     "One repository",
-                    "Six checks each month",
+                    "Covered checks are listed in your report",
                     "Small changes you review and accept",
                 ),
                 "link": "/services#request",
@@ -375,7 +375,7 @@ CONTENT = {
         "questions": (
             {
                 "q": "What does a scan check?",
-                "a": "A scan reads the automation files in one repository and runs six checks:",
+                "a": "A scan reads the automation files in one repository and finds problems you can fix. Covered checks are listed in the report you receive.",
             },
             {
                 "q": "How long does a fix take?",
@@ -437,6 +437,13 @@ CONTENT = {
         "service_form": "The service request form keeps your name, email, repository address and optional line so I can reply and run the service. It also keeps the network address used for rate limits.",
         "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details, and it adds no third-party tracker.",
         "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
+    },
+    "terms": {
+        "title": "Terms of Service — VacuaInterval",
+        "description": "The terms for using the VacuaInterval site and its services.",
+        "eyebrow": "Terms of Service",
+        "heading": "Terms of Service",
+        "lead": "Plain terms for using this site and buying a service.",
     },
     "contact": {
         "title": "Contact — VacuaInterval",

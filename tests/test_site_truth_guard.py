@@ -39,6 +39,7 @@ PAGE_CONTENT_KEYS = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
+    "/terms": "terms",
     "/contact": "contact",
 }
 
@@ -318,14 +319,14 @@ def test_staleness_fails_when_a_fix_page_has_a_newer_date():
     pages = dict(render_pages(CONTENT))
     pages["/fix/flaky-timeout"] = pages["/fix/flaky-timeout"].replace(
         "</main>",
-        "<p>Changed December 30, 2026.</p></main>",
+        "<p>Changed December 31, 2026.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 26), date(2026, 12, 26)
+        pages, date(2026, 12, 30), date(2026, 12, 30)
     )
 
     assert failures == [
-        "FAIL: /fix/flaky-timeout: content date 2026-12-30 is newer than Last updated 2026-12-26"
+        "FAIL: /fix/flaky-timeout: content date 2026-12-31 is newer than Last updated 2026-12-30"
     ], failures
 
 
@@ -333,15 +334,15 @@ def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
     pages = dict(render_pages(CONTENT))
     pages["/faq"] = pages["/faq"].replace(
         "</main>",
-        "<p>Changed December 30, 2026.</p></main>",
+        "<p>Changed December 31, 2026.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 26), date(2026, 12, 26)
+        pages, date(2026, 12, 30), date(2026, 12, 30)
     )
 
     assert len(failures) == 1, failures
     assert failures[0] == (
-        "FAIL: /faq: content date 2026-12-30 is newer than Last updated 2026-12-26"
+        "FAIL: /faq: content date 2026-12-31 is newer than Last updated 2026-12-30"
     )
 
 
@@ -351,8 +352,8 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     status = truth_guard.run(
         out=lines.append,
         pages=pages,
-        shown_date=date(2026, 12, 26),
-        today=date(2027, 2, 10),
+        shown_date=date(2026, 12, 30),
+        today=date(2027, 2, 15),
     )
 
     assert status == 0, lines
@@ -360,7 +361,7 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     warnings = [line for line in lines if line.startswith("WARN: ")]
     assert warnings
     assert any(
-        "/faq" in line and "2026-12-26" in line and "45 days" in line
+        "/faq" in line and "2026-12-30" in line and "45 days" in line
         for line in warnings
     ), warnings
 

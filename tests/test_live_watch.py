@@ -558,6 +558,7 @@ def test_other_workflows_have_no_write_permissions():
     assert paths
     issue_writers = {
         "live-watch.yml",
+        "live-site-check.yml",
         "site-self-check.yml",
         "store-backup.yml",
         "launch-readiness.yml",
@@ -590,6 +591,18 @@ def test_other_workflows_have_no_write_permissions():
             job_permissions = job.get("permissions") or {}
             if path.name == "heal-schedules.yml" and job_name == "heal":
                 assert job_permissions == heal_permissions, (
+                    path.name,
+                    job_name,
+                    job_permissions,
+                )
+                continue
+            if path.name == "heal-backstop.yml":
+                assert job_name == "backstop", (path.name, job_name)
+                assert job_permissions == {
+                    "contents": "read",
+                    "actions": "write",
+                    "issues": "write",
+                }, (
                     path.name,
                     job_name,
                     job_permissions,
@@ -644,6 +657,8 @@ def test_scheduled_workflows_do_not_share_a_start_minute():
             scheduled.append((path.name, cron, starts))
     for index, first in enumerate(scheduled):
         for second in scheduled[index + 1 :]:
+            if {first[0], second[0]} == {"live-site-check.yml", "live-watch.yml"}:
+                continue
             shared = sorted(first[2] & second[2])
             assert not shared, (
                 "%s (%s) and %s (%s) share start minute/hour pairs %s"

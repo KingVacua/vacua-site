@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% set has_jsonld = true %}
+{% set page_path = "/terms" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.terms.title }}{% endblock %}
+{% block head_extra %}
+<meta name="date" content="{{ legal_date_iso }}T00:00:00-06:00">
+<script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Terms of Service","dateModified":"{{ legal_date_iso }}T00:00:00-06:00"}</script>
+{% endblock %}
+{% block description %}{{ content.terms.description }}{% endblock %}
+{% block content %}
+  {{ intro(content.terms.eyebrow, content.terms.heading, content.terms.lead) }}
+  <p>Effective date: {{ legal_date_iso }} (Central Time).</p>
+  <p class="last-updated">Last updated: {{ legal_updated_central }}.</p>
+  <p class="last-updated">{{ content.limits.updated_label }} {{ last_updated }}</p>
+  <p>Trademarks: VacuaInterval, VacuaInterval.com, Unacceptable Online and .WannaApocalypse. are trademarks of Jermont Arthur Powell. All rights reserved.</p>
+
+  <section class="content-section">
+    <h2>Who we are and how to reach us</h2>
+    <p>Legal entity: Jermont Arthur Powell.</p>
+    <p>Contact: <a href="mailto:hello@vacuainterval.com">hello@vacuainterval.com</a>.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>The services</h2>
+    <ul class="plain-list">
+      <li>GitHub Actions audit and repair: {{ content.pricing.price }}.</li>
+      <li>One-off report: {{ content.pricing.one_time }}.</li>
+      <li>Guide pack: {{ content.pricing.pack }}.</li>
+      <li>Broken build mail: {{ content.pricing.fix_log }}.</li>
+      <li>Hard problem solving: {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before any work starts. Numbered invoice comes first.{% endif %}</li>
+    </ul>
+  </section>
+
+  <section class="content-section">
+    <h2>How buying works</h2>
+    <p>Every paid job gets a numbered invoice before any charge.</p>
+    <p>A monthly plan can be cancelled at any time and runs to the end of the paid month.</p>
+    <p>The hard problem price is agreed in writing before any work starts.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>What we do and do not promise</h2>
+    <p>We find and fix problems. We do not promise a specific result, uptime, or that a repository will be error free.</p>
+    <p>Automated fixes are applied only after every check passes.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Customer responsibilities</h2>
+    <p>You may give us access only to repositories you own or are allowed to change. You keep your own backup and control of your accounts.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Limits of liability</h2>
+    <p>To the amount you paid us in the last 3 months for the service concerned, and no liability for indirect losses.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Acceptable use</h2>
+    <p>No illegal, harmful or abusive use of the site or the service.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Intellectual property and trademarks</h2>
+    <p>The site, its text and pages, the checks, the fixes library, the scripts and all the code behind VacuaInterval.com are owned by Jermont Arthur Powell. All rights reserved.</p>
+    <p>The names VacuaInterval, VacuaInterval.com, Unacceptable Online and .WannaApocalypse., and the site logo, are trademarks of Jermont Arthur Powell, whether registered or not. Nobody may use them without his written permission.</p>
+    <p>Nobody may copy, scrape, republish or resell the site content or the fixes library, in whole or in part.</p>
+    <p>A customer keeps ownership of their own repositories and code. He claims nothing in a customer's code.</p>
+    <p>For permission or takedown requests, write to <a href="mailto:hello@vacuainterval.com">hello@vacuainterval.com</a>.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Changes to the terms</h2>
+    <p>We may change these terms. The date they last changed is shown at the top.</p>
+  </section>
+
+  <section class="content-section">
+    <h2>Governing law</h2>
+    <p>Governing law: Minnesota, United States.</p>
+  </section>
+
+  <p>© 2026 Jermont Arthur Powell. All rights reserved.</p>
+  <section class="content-section">
+    <h2>Version history</h2>
+    <ul class="plain-list">
+    {%- for entry in version_history if entry.page == "/terms" %}
+      <li>{{ entry.date }} — {{ entry.change }}</li>
+    {%- endfor %}
+    </ul>
+  </section>
+  <p><a href="/privacy">Privacy</a></p>
+{% endblock %}

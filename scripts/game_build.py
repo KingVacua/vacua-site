@@ -34,7 +34,7 @@ def _mb(size: int) -> float:
 def html_csp_problems(html: str) -> list[str]:
     """Return plain problems for inline script, style or handlers in HTML."""
     problems: list[str] = []
-    for match in re.finditer(r"<script\b([^>]*)>(.*?)</script\s*>", html, re.I | re.S):
+    for match in re.finditer(r"<script\b([^>]*)>(.*?)</script[^>]*>", html, re.I | re.S):
         attrs = match.group(1) or ""
         if not re.search(r"\bsrc\s*=", attrs, re.I):
             problems.append("inline script tag")
@@ -86,7 +86,7 @@ def harden_export_html(html: str, out_dir: Path) -> tuple[str, list[str]]:
         return '<script src="%s"></script>' % name
 
     html = re.sub(
-        r"<script\b([^>]*)>(.*?)</script\s*>",
+        r"<script\b([^>]*)>(.*?)</script[^>]*>",
         replace_script,
         html,
         flags=re.I | re.S,

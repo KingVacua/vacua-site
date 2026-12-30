@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import unquote, unquote_to_bytes, urlsplit
+from urllib.parse import parse_qsl, unquote, unquote_to_bytes, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -242,9 +242,42 @@ class RequestLogMiddleware:
                 elapsed,
                 type(error).__name__,
             )
+            try:
+                from app import request_log as _request_log
+                _request_log._write_line(_request_log.format_line(method, path, 500))
+            except Exception:
+                pass
             raise
         elapsed = (time.perf_counter() - started) * 1000.0
         status = seen["status"]
+        try:
+            from app import metrics as _metrics
+            from app import store as _store
+
+            _headers = {}
+            for key, value in (scope.get("headers") or []):
+                try:
+                    _headers[key.decode("latin1").lower()] = value.decode("latin1")
+                except Exception:
+                    pass
+            _store.record_request_event(
+                path,
+                status,
+                _metrics.referrer_host(_headers.get("referer", "")),
+                _metrics.coarse_country(_headers),
+                _metrics.is_bot(_headers.get("user-agent", "")),
+            )
+            _query = scope.get("query_string", b"").decode("latin1", "replace")
+            for _key, _value in parse_qsl(_query, keep_blank_values=False):
+                if _key.lower() in ("q", "query", "search") and _value.strip():
+                    _store.record_search_event(_value.strip(), found=False)
+        except Exception:
+            pass
+        try:
+            from app import request_log as _request_log
+            _request_log._write_line(_request_log.format_line(method, path, status))
+        except Exception:
+            pass
         line = (
             "request id=%s method=%s path=%s status=%s duration_ms=%.1f"
         )
@@ -266,14 +299,83 @@ def _fact_text(context, text):
     return text.replace("{price}", price).replace("{cancel}", note)
 
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+
+class _HardProblemPriceProxy:
+    """Read HARD_PROBLEM_PRICE live so tests and env changes are seen."""
+
+    def _value(self) -> str:
+        return (os.environ.get("HARD_PROBLEM_PRICE", "") or "").strip()
+
+    def __str__(self) -> str:
+        return self._value()
+
+    def __bool__(self) -> bool:
+        return bool(self._value())
+
+    def __repr__(self) -> str:
+        return self._value()
+
+    def __eq__(self, other) -> bool:
+        return self._value() == other
+
+    def __ne__(self, other) -> bool:
+        return self._value() != other
+
+    def __len__(self) -> int:
+        return len(self._value())
+
+
+templates.env.globals["HARD_PROBLEM_PRICE"] = _HardProblemPriceProxy()
 templates.env.filters["facts"] = _fact_text
 templates.env.globals["content"] = CONTENT
 templates.env.globals["sample_report"] = sample_report.report()
 templates.env.globals["asset_url"] = assets.asset_url
 templates.env.globals["structured_data"] = structured_data.build
+# Offline renders (tests, word checks) have no request. Templates read
+# request.state.csp_nonce for the enforced CSP, so provide a stand-in that a
+# real request shadows when present.
+class _OfflineCspRequestState:
+    csp_nonce = "offline-csp-nonce"
+
+
+class _OfflineCspRequest:
+    state = _OfflineCspRequestState()
+
+
+templates.env.globals.setdefault("request", _OfflineCspRequest())
 templates.env.globals["guide_article"] = structured_data.guide_article
 templates.env.globals["guide_faq"] = structured_data.guide_faq
+templates.env.globals["organization_jsonld"] = structured_data.organization_jsonld
+templates.env.globals["website_jsonld"] = structured_data.website_jsonld
+templates.env.globals["service_jsonld"] = structured_data.service_jsonld
+templates.env.globals["book_jsonld"] = structured_data.book_jsonld
+templates.env.globals["webpage_jsonld"] = structured_data.webpage_jsonld
+try:
+    from jinja2.utils import htmlsafe_json_dumps as _htmlsafe_json_dumps
+    templates.env.filters["compact_json"] = lambda value: _htmlsafe_json_dumps(
+        value, separators=(",", ":")
+    )
+except Exception:
+    pass
 templates.env.globals["last_updated"] = dates.LAST_UPDATED
+try:
+    import json as _json
+    _vh = _json.loads((BASE / "data" / "version_history.json").read_text(encoding="utf-8"))
+    templates.env.globals["version_history"] = _vh if isinstance(_vh, list) else []
+except Exception:
+    templates.env.globals["version_history"] = []
+try:
+    from app import timezone as _clock
+    templates.env.globals["legal_date_iso"] = _clock.central_date()
+    templates.env.globals["legal_updated_central"] = _clock.central_display()
+except Exception:
+    templates.env.globals["legal_date_iso"] = ""
+    templates.env.globals["legal_updated_central"] = ""
+try:
+    from app import watermark as _watermark
+    templates.env.globals["content_fingerprint"] = _watermark.content_fingerprint()
+except Exception:
+    templates.env.globals["content_fingerprint"] = ""
 templates.env.globals["service_limits"] = limits.SERVICE_LIMITS
 templates.env.globals["fix_index"] = fix_pages.INDEX
 templates.env.globals["fix_groups"] = fix_pages.grouped()
@@ -311,6 +413,7 @@ PAGE_ROUTES = (
     ("/faq", "faq.html"),
     ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
+    ("/terms", "terms.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
@@ -425,6 +528,12 @@ class FormBodyLimitMiddleware:
                     "request",
                     limits.REQUEST_TOO_MANY_LINE,
                 ),
+                "/csp-report": (
+                    4096,
+                    limits.TOO_BIG_LINE,
+                    "csp",
+                    limits.TOO_MANY_LINE,
+                ),
             }
             if rules is None
             else rules
@@ -459,7 +568,7 @@ class FormBodyLimitMiddleware:
                 store.allow_form_post,
                 scope_name,
                 address,
-                limits.form_hourly_limit(),
+                max(limits.form_hourly_limit(), 3) if scope_name == "csp" else limits.form_hourly_limit(),
                 limits.form_daily_limit(),
             )
         except Exception:
@@ -606,6 +715,22 @@ app.add_middleware(RequestLogMiddleware)
 app.mount("/static", SafeStaticFiles(directory=str(BASE / "static")), name="static")
 
 
+def _minify_html(html: str) -> str:
+    """Collapse whitespace in rendered HTML while keeping pre blocks intact."""
+    protected = []
+
+    def _protect(match):
+        protected.append(match.group(0))
+        return "\x00PRE%d\x00" % (len(protected) - 1)
+
+    html = re.sub(r"<pre\b.*?</pre>", _protect, html, flags=re.S | re.I)
+    html = re.sub(r">\s+<", "><", html)
+    html = re.sub(r"\s+", " ", html)
+    for index, block in enumerate(protected):
+        html = html.replace("\x00PRE%d\x00" % index, block)
+    return html
+
+
 def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", guide_slug: str = "", fixes_slug: str = ""):
     def view(request: Request) -> HTMLResponse:
         context = {}
@@ -623,6 +748,11 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
+        if template_name == "services.html":
+            context["request"] = request
+            html = templates.get_template(template_name).render(context)
+            html = _minify_html(html)
+            return HTMLResponse(html)
         return templates.TemplateResponse(request, template_name, context)
     return view
 
@@ -658,6 +788,18 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
     return templates.TemplateResponse(request, "404.html", {}, status_code=400)
+
+
+@app.post("/csp-report")
+async def csp_report(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return PlainTextResponse("Bad request.", status_code=400)
+    if not isinstance(body, dict):
+        return PlainTextResponse("Bad request.", status_code=400)
+    logger.warning("csp report: %s", body)
+    return Response(status_code=204)
 
 
 def _wiring() -> dict:
@@ -1394,8 +1536,9 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     plan = raw_plan.strip().lower()
-    if plan not in ("monthly", "one_time", "pack"):
-        plan = "monthly"
+    if plan not in ("monthly", "one_time", "pack", "hard_problem"):
+        _record_refusal("request")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
     if plan == "pack":
         if not name:
             name = "Pack request"
@@ -1560,6 +1703,8 @@ def owner_page(request: Request, done: str = ""):
             "intake_on": intake.configured(),
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
             "form_token": owner.form_token(session_value),
+            "job_tokens": job_tokens.list_tokens(),
+            "new_token_plaintext": "",
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
@@ -1567,6 +1712,192 @@ def owner_page(request: Request, done: str = ""):
         _set_owner_cookie(response, request, session_value)
     return response
 
+
+
+@app.api_route("/owner/job-tokens", methods=["GET"], response_class=HTMLResponse)
+@app.api_route("/owner/tokens", methods=["GET"], response_class=HTMLResponse)
+def owner_job_tokens_page(request: Request, done: str = "", new_token_plaintext: str = ""):
+    _owner_guard(request)
+    if request.method == "POST":
+        raise StarletteHTTPException(status_code=405)
+    tokens_list = job_tokens.list_tokens()
+    return templates.TemplateResponse(
+        request,
+        "owner.html",
+        {
+            "customers": [],
+            "customer_error": False,
+            "waitlist": [],
+            "waitlist_total": 0,
+            "requests": [],
+            "request_total": 0,
+            "request_summary": {
+                "not_started": 0,
+                "queued_or_running": 0,
+                "stuck": 0,
+                "ready": 0,
+            },
+            "refused_count": 0,
+            "unverified_count": 0,
+            "done_line": "",
+            "load_error": False,
+            "intake_on": intake.configured(),
+            "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+            "form_token": owner.form_token(request.cookies.get(owner.COOKIE_NAME, "")),
+            "job_tokens": tokens_list,
+            "new_token_plaintext": new_token_plaintext,
+        },
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
+@app.post("/owner/job-tokens")
+@app.post("/owner/tokens")
+async def owner_create_job_token(request: Request):
+    _owner_guard(request)
+    try:
+        form = await request.form()
+    except Exception:
+        raise StarletteHTTPException(status_code=400)
+    name = form.get("name", "")
+    scope_raw = form.get("scope", "")
+    scopes_raw = form.get("scopes", "")
+    expires = form.get("expires_at", "") or form.get("expiry", "")
+    if not isinstance(name, str):
+        name = str(name)
+    # Accept either a single scope field or a list of scopes.
+    scopes = []
+    if isinstance(scope_raw, str) and scope_raw.strip():
+        scopes.append(scope_raw.strip())
+    if isinstance(scopes_raw, str) and scopes_raw.strip():
+        scopes.extend([s.strip() for s in scopes_raw.replace(",", " ").split() if s.strip()])
+    # Also handle multiple form values named scope.
+    try:
+        for value in form.getlist("scope"):
+            if isinstance(value, str) and value.strip():
+                scopes.append(value.strip())
+        for value in form.getlist("scopes"):
+            if isinstance(value, str) and value.strip():
+                scopes.extend([s.strip() for s in value.replace(",", " ").split() if s.strip()])
+    except Exception:
+        pass
+    # De-duplicate while preserving order.
+    deduped = []
+    for s in scopes:
+        if s not in deduped:
+            deduped.append(s)
+    scopes = deduped
+    if not scopes:
+        raise StarletteHTTPException(status_code=400, detail="Scope is required.")
+    expires_at = None
+    if isinstance(expires, str) and expires.strip():
+        try:
+            from datetime import datetime as _dt
+
+            text = expires.strip()
+            # Accept date or iso datetime.
+            if "T" in text:
+                expires_at = _dt.fromisoformat(text.replace("Z", "+00:00"))
+            else:
+                expires_at = _dt.fromisoformat(text + "T00:00:00+00:00")
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+        except Exception:
+            expires_at = None
+    try:
+        record = job_tokens.create_token(name, scopes, expires_at=expires_at)
+    except Exception:
+        raise StarletteHTTPException(status_code=400, detail="Could not create token.")
+    plaintext = record.get("plaintext", "")
+    # Render owner page with the plaintext shown once.
+    tokens_list = job_tokens.list_tokens()
+    response = templates.TemplateResponse(
+        request,
+        "owner.html",
+        {
+            "customers": [],
+            "customer_error": False,
+            "waitlist": [],
+            "waitlist_total": 0,
+            "requests": [],
+            "request_total": 0,
+            "request_summary": {
+                "not_started": 0,
+                "queued_or_running": 0,
+                "stuck": 0,
+                "ready": 0,
+            },
+            "refused_count": 0,
+            "unverified_count": 0,
+            "done_line": "",
+            "load_error": False,
+            "intake_on": intake.configured(),
+            "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+            "form_token": owner.form_token(request.cookies.get(owner.COOKIE_NAME, "")),
+            "job_tokens": tokens_list,
+            "new_token_plaintext": plaintext,
+        },
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+    return response
+
+
+@app.post("/owner/job-tokens/{token_id}/revoke")
+@app.post("/owner/tokens/{token_id}/revoke")
+async def owner_revoke_job_token(request: Request, token_id: int):
+    _owner_guard(request)
+    job_tokens.revoke_token(token_id)
+    return RedirectResponse("/owner", status_code=303)
+
+
+# Also support revoke via /owner/job-tokens/{id}/revoke and /owner/tokens/{id}/revoke (above).
+
+
+@app.get("/owner/metrics")
+def owner_metrics(request: Request, days: int = 30):
+    record = None
+    last_error = None
+    for required in ("metrics", "read"):
+        try:
+            record = job_tokens.require_scope(request, required)
+            break
+        except StarletteHTTPException as exc:
+            last_error = exc
+    if record is None:
+        if last_error is not None and getattr(last_error, "status_code", None) == 401:
+            raise StarletteHTTPException(status_code=404)
+        raise last_error or StarletteHTTPException(status_code=404)
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 30
+    if days < 1:
+        days = 1
+    if days > 365:
+        days = 365
+    from app import store as _store
+
+    data = {"days": days}
+    data["top_pages"] = _store.metrics_top_pages(days=days)
+    data["top_404s"] = _store.metrics_top_404s(days=days)
+    data["search_terms"] = _store.metrics_top_searches(days=days)
+    data["waitlist_signups"] = _store.metrics_waitlist_signups(days=days)
+    return JSONResponse(data, headers={"X-Robots-Tag": "noindex, nofollow"})
+
+
+@app.get("/job-check")
+@app.get("/job")
+@app.get("/jobs")
+@app.get("/api/job")
+@app.get("/api/jobs")
+def job_token_check(request: Request):
+    try:
+        job_tokens.require_scope(request, "read")
+    except StarletteHTTPException as exc:
+        if getattr(exc, "status_code", None) == 401:
+            raise StarletteHTTPException(status_code=404)
+        raise
+    return PlainTextResponse("ok\n", status_code=200)
 
 
 FIX_LOG_MAX_CHARS = 20000
@@ -1669,7 +2000,21 @@ async def fix_log_submit(request: Request):
 
 @app.get("/owner/export")
 def owner_export(request: Request):
-    _owner_guard(request, allow_bearer=True)
+    # Owner token (query/cookie/bearer) first.
+    owner_ok = False
+    try:
+        _owner_guard(request, allow_bearer=True)
+        owner_ok = True
+    except Exception:
+        owner_ok = False
+    if not owner_ok:
+        # Fall back to a job token carrying the "export" scope.
+        try:
+            job_tokens.require_scope(request, "export")
+        except StarletteHTTPException as exc:
+            if getattr(exc, "status_code", None) == 401:
+                raise StarletteHTTPException(status_code=404)
+            raise
     try:
         tables = backup_lib.read_tables()
         document = backup_lib.build_document(tables)
@@ -1784,9 +2129,11 @@ def robots(request: Request) -> str:
 def sitemap(request: Request) -> Response:
     base = site_address.public_base(request, CONTENT)
     image_url = xml_escape(base + CONTENT["site"]["preview_image"])
+    from app import timezone as _clock
+    lastmod = _clock.central_date()
     urls = [
-        "<url><loc>%s</loc><image:image><image:loc>%s</image:loc></image:image></url>"
-        % (xml_escape(base + path), image_url)
+        "<url><loc>%s</loc><lastmod>%s</lastmod><image:image><image:loc>%s</image:loc></image:image></url>"
+        % (xml_escape(base + path), lastmod, image_url)
         for path in PUBLIC_PAGES
     ]
     body = (
@@ -1824,6 +2171,7 @@ def llms_txt() -> str:
         "/faq": "faq",
         "/limits": "limits",
         "/privacy": "privacy",
+        "/terms": "terms",
         "/contact": "contact",
     }
     for path, template in PAGE_ROUTES:

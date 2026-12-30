@@ -84,6 +84,7 @@ PUBLIC_PAGES = frozenset(
         "/faq",
         "/limits",
         "/privacy",
+    "/terms",
         "/contact",
         "/fix",
         "/fixes",
@@ -132,7 +133,7 @@ PUBLIC_SUPPORT = frozenset(
         "/game/play/",
     }
 )
-PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log"})
+PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log", "/csp-report"})
 TOKEN_LINKS = frozenset({"/confirm", "/leave"})
 PUBLIC_STATIC = frozenset({"/static"})
 OWNER_PAGES = frozenset({"/owner"})
@@ -145,7 +146,7 @@ OWNER_ACTIONS = frozenset(
 )
 
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-PUBLIC_FORM_STATUSES = frozenset({200, 303, 400, 413, 422, 429})
+PUBLIC_FORM_STATUSES = frozenset({200, 204, 303, 400, 413, 422, 429})
 
 
 class RouteSpec:
@@ -468,7 +469,7 @@ def _validate_route_case(
                 "FAIL Access check: %s answered HTTP %d, expected a safe form answer"
                 % (label, status)
             )
-        elif not (response.text or "").strip():
+        elif status != 204 and not (response.text or "").strip():
             findings.append(
                 "FAIL Access check: %s answered with an empty body" % label
             )

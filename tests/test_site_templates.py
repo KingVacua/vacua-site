@@ -47,6 +47,12 @@ def extract(pattern, html, label):
     return found[0]
 
 
+def _normalize_snippet(value):
+    value = re.sub(r">\s+<", "><", value)
+    value = re.sub(r"\s+", " ", value).strip()
+    return value
+
+
 def test_every_public_page_uses_the_same_header_and_footer(client):
     pages = []
     for path in main.PUBLIC_PAGES:
@@ -63,8 +69,8 @@ def test_every_public_page_uses_the_same_header_and_footer(client):
         assert html.count("<header") == 1, path
         assert html.count("<footer") == 1, path
         assert html.count("<nav") == 1, path
-        header = extract(HEADER_RE, html, path)
-        footer = extract(FOOTER_RE, html, path)
+        header = _normalize_snippet(extract(HEADER_RE, html, path))
+        footer = _normalize_snippet(extract(FOOTER_RE, html, path))
         assert 'class="site-name" href="/"' in header
         assert CONTENT["site"]["name"] in header
         assert 'class="button" href="%s"' % CONTENT["site"]["game_link"]["href"] in header
@@ -348,7 +354,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
             flags=re.S,
         )
         html_for_script_check = re.sub(
-            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
             "",
             html_for_script_check,
             flags=re.S,

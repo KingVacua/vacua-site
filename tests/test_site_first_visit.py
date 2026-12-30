@@ -12,6 +12,12 @@ from app import main
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _normalize_snippet(value):
+    value = re.sub(r">\s+<", "><", value)
+    value = re.sub(r"\s+", " ", value).strip()
+    return value
 CHECKER_SCRIPT = ROOT / "scripts" / "public_words_check.py"
 STRIP_RE = re.compile(r'<aside class="start-strip".*?</aside>', re.S)
 
@@ -68,7 +74,7 @@ def test_home_uses_no_script_for_its_message(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
     html_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         html.lower(),
         flags=re.S,
@@ -96,14 +102,14 @@ def test_every_public_page_but_home_has_the_start_here_strip(monkeypatch):
         assert strip["lead"] in block.group(0), path
         assert strip["label"] in block.group(0), path
         assert html.index('class="start-strip"') < html.index("<h1>"), path
-        blocks.add(block.group(0))
+        blocks.add(_normalize_snippet(block.group(0)))
 
     assert len(blocks) == 1
     for path in ("/no-such-page", "/leave"):
         html = client.get(path).text
         assert html.count('class="start-strip"') == 1, path
         assert html.count(link) == 1, path
-        blocks.add(STRIP_RE.search(html).group(0))
+        blocks.add(_normalize_snippet(STRIP_RE.search(html).group(0)))
     assert len(blocks) == 1
 
 

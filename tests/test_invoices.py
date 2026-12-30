@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+import re
 from fastapi.testclient import TestClient
 
 from app import main, store
@@ -116,7 +117,7 @@ def test_missing_number_gives_404(site):
     unknown = client.get("/no-such-page")
     answer = client.get("/invoice/VAC-2026-9999")
     assert answer.status_code == 404
-    assert answer.text == unknown.text
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
 
 
 def test_page_shows_price_and_both_payment_links(site):

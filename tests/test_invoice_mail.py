@@ -182,3 +182,18 @@ def test_digest_includes_invoice_details_and_mail_failed(site, monkeypatch):
     assert number in digest["text"]
     assert "$9.77" in digest["text"] or "9.77" in digest["text"]
     assert "mail failed" in digest["text"]
+
+
+def test_digest_line_for_hard_problem_request(site, monkeypatch):
+    client, db_path, log_path, clock = site
+    status, rid = store.add_service_request_with_id(
+        "Sam Reader", "sam.reader@example.com",
+        "https://github.com/example-org/sample-app", "", plan="hard_problem",
+    )
+    assert status == "ok"
+
+    status = emailer.send_owner_digest()
+    assert status == "sent"
+
+    digest = next(record for record in read_log(log_path) if record["to"] == OWNER)
+    assert "Hard problem solving request: price to be agreed in writing, numbered invoice before any work starts" in digest["text"]

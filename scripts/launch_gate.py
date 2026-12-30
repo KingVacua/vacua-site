@@ -57,6 +57,11 @@ WORKFLOW_SPECS = {
         "jobs": ("watch",),
         "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN"),
     },
+    "live site check": {
+        "file": "live-site-check.yml",
+        "jobs": ("check",),
+        "needs": ("VACUA_BASE_URL",),
+    },
     "owner digest": {
         "file": "owner-digest.yml",
         "jobs": ("digest",),

@@ -101,3 +101,90 @@ def guide_faq(guide: dict) -> dict:
         "@type": "FAQPage",
         "mainEntity": main_entity,
     }
+
+
+def _content_root(content, base_url=None):
+    site = (content or {}).get("site") or {}
+    if base_url:
+        text = str(base_url).strip().rstrip("/")
+        if text:
+            if not text.lower().startswith(("http://", "https://")):
+                text = "https://" + text
+            return text
+    return site_root(str(site.get("domain") or ""))
+
+
+def organization_jsonld(content, base_url=None):
+    site = (content or {}).get("site") or {}
+    payments = (content or {}).get("payments") or {}
+    root = _content_root(content, base_url)
+    same_as = []
+    for key in ("paypal", "cashapp"):
+        value = payments.get(key)
+        if isinstance(value, str) and value.strip():
+            same_as.append(value.strip())
+    return {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        "name": str(site.get("name") or ""),
+        "url": root + "/",
+        "logo": root + "/static/uo-logo.jpg",
+        "sameAs": same_as,
+    }
+
+
+def website_jsonld(content, base_url=None):
+    site = (content or {}).get("site") or {}
+    root = _content_root(content, base_url)
+    return {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": str(site.get("name") or ""),
+        "url": root + "/",
+    }
+
+
+def service_jsonld(content, base_url=None):
+    site = (content or {}).get("site") or {}
+    pricing = (content or {}).get("pricing") or {}
+    root = _content_root(content, base_url)
+    amount, currency = price_parts(str(pricing.get("price") or ""))
+    return {
+        "@context": "https://schema.org",
+        "@type": "Service",
+        "name": str(site.get("service_name") or site.get("name") or ""),
+        "description": str(site.get("default_description") or ""),
+        "provider": {"@type": "Organization", "name": str(site.get("name") or "")},
+        "offers": {
+            "@type": "Offer",
+            "price": amount,
+            "priceCurrency": currency,
+            "url": root + "/services",
+        },
+    }
+
+
+def book_jsonld(content, base_url=None):
+    site = (content or {}).get("site") or {}
+    novel = (content or {}).get("novel") or {}
+    root = _content_root(content, base_url)
+    return {
+        "@context": "https://schema.org",
+        "@type": "Book",
+        "name": str(novel.get("title") or "Unacceptable"),
+        "description": str(novel.get("description") or ""),
+        "url": root + "/novel",
+    }
+
+
+def webpage_jsonld(content, title=None, description=None, url=None, base_url=None):
+    site = (content or {}).get("site") or {}
+    root = _content_root(content, base_url)
+    page_url = url if url else root + "/"
+    return {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": str(title if title is not None else site.get("default_title") or ""),
+        "description": str(description if description is not None else site.get("default_description") or ""),
+        "url": str(page_url),
+    }
