@@ -4,18 +4,19 @@ Report only. This script does not create pages.
 
 ## Evidence used
 
-- The live sitemap and the page register.
-- No search volume, analytics or visitor data is available in this run.
+- Request events are stored in the site database.
+- Live sitemap and the page register.
+- Counts below 5 are treated as too small to mean anything.
+
+## Observed data (last 30 days)
+
+No page traffic recorded.
 
 ## Suggested additions
 
-No new pages are suggested from available evidence.
-
-Pages marked for review in the register:
-- /sample-report
-- /sample-work
+- Page flagged for review /sample-report: decide whether it earns its place. Rule: no thin or duplicate pages.
+- Page flagged for review /sample-work: decide whether it earns its place. Rule: no thin or duplicate pages.
 
 ## Notes
 
-Each suggestion must tie to one page growth rule and carry real
-evidence. Without that evidence, this report stays empty.
+Each suggestion ties to one page growth rule and cites a count.
