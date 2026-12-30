@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "81fdd9fe8f0663b15be0c6b7e9a9cb7a31ec2d0e32bd7ce92301d0b9bd5b6621",
+  "source_sha256": "fe15608dd6fee6f643988b7b036c2ad13678ad173fe9c66e02001315ff1bdb1f",
   "families": [
     {
       "key": "checkout",
@@ -1265,6 +1265,16 @@
       "symptom": "a vulnerable, known-bad or unpinned Python dependency, or a secret token, key or password in the repository, page text or logs, could reach the site unchecked.",
       "cause": "Python dependencies were declared as loose ranges without hashes, no dependency vulnerability scan ran in automation, and no secrets scan covered the repository, page text or logs.",
       "fix": "every Python dependency must be pinned to an exact version with hashes; update a pin only by changing the version and regenerating hashes on purpose, then run the dependency scan, secrets scan, pin tests and automation before."
+    },
+    {
+      "number": 128,
+      "id": "K-128",
+      "anchor": "k-128",
+      "family": "permissions",
+      "title": "GitHub Actions: Job-specific access tokens without scope or audit",
+      "symptom": "a shared or over-broad token could reach site routes without a scope check, a revoked token could keep working, or token use could go unaudited.",
+      "cause": "job access was not split into per-job tokens with a salted hash, a scope check on every route, revocation that takes effect on the next request, and one audit line per use.",
+      "fix": "every job token must carry at least one scope, every route that uses a token must check the scope and refuse with 403, a revoked token must stop working on the next request, and every use must write one audit line with the token."
     }
   ]
 }

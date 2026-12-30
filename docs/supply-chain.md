@@ -28,3 +28,8 @@ The daily live site check fails when page text contains a secret.
 4. Run `python scripts/secrets_scan.py`.
 5. Run `python -m pytest tests/test_dependency_pins.py`.
 6. Run the full CI-equivalent checks before merging.
+
+## Job-specific access tokens
+
+See docs/tokens.md. Tokens are created per job with a scope, salted hash
+only, revocation, and one audit line per use.

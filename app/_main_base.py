@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -1680,6 +1680,8 @@ def owner_page(request: Request, done: str = ""):
             "intake_on": intake.configured(),
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
             "form_token": owner.form_token(session_value),
+            "job_tokens": job_tokens.list_tokens(),
+            "new_token_plaintext": "",
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
@@ -1687,6 +1689,155 @@ def owner_page(request: Request, done: str = ""):
         _set_owner_cookie(response, request, session_value)
     return response
 
+
+
+@app.api_route("/owner/job-tokens", methods=["GET"], response_class=HTMLResponse)
+@app.api_route("/owner/tokens", methods=["GET"], response_class=HTMLResponse)
+def owner_job_tokens_page(request: Request, done: str = "", new_token_plaintext: str = ""):
+    _owner_guard(request)
+    if request.method == "POST":
+        raise StarletteHTTPException(status_code=405)
+    tokens_list = job_tokens.list_tokens()
+    return templates.TemplateResponse(
+        request,
+        "owner.html",
+        {
+            "customers": [],
+            "customer_error": False,
+            "waitlist": [],
+            "waitlist_total": 0,
+            "requests": [],
+            "request_total": 0,
+            "request_summary": {
+                "not_started": 0,
+                "queued_or_running": 0,
+                "stuck": 0,
+                "ready": 0,
+            },
+            "refused_count": 0,
+            "unverified_count": 0,
+            "done_line": "",
+            "load_error": False,
+            "intake_on": intake.configured(),
+            "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+            "form_token": owner.form_token(request.cookies.get(owner.COOKIE_NAME, "")),
+            "job_tokens": tokens_list,
+            "new_token_plaintext": new_token_plaintext,
+        },
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+
+
+@app.post("/owner/job-tokens")
+@app.post("/owner/tokens")
+async def owner_create_job_token(request: Request):
+    _owner_guard(request)
+    try:
+        form = await request.form()
+    except Exception:
+        raise StarletteHTTPException(status_code=400)
+    name = form.get("name", "")
+    scope_raw = form.get("scope", "")
+    scopes_raw = form.get("scopes", "")
+    expires = form.get("expires_at", "") or form.get("expiry", "")
+    if not isinstance(name, str):
+        name = str(name)
+    # Accept either a single scope field or a list of scopes.
+    scopes = []
+    if isinstance(scope_raw, str) and scope_raw.strip():
+        scopes.append(scope_raw.strip())
+    if isinstance(scopes_raw, str) and scopes_raw.strip():
+        scopes.extend([s.strip() for s in scopes_raw.replace(",", " ").split() if s.strip()])
+    # Also handle multiple form values named scope.
+    try:
+        for value in form.getlist("scope"):
+            if isinstance(value, str) and value.strip():
+                scopes.append(value.strip())
+        for value in form.getlist("scopes"):
+            if isinstance(value, str) and value.strip():
+                scopes.extend([s.strip() for s in value.replace(",", " ").split() if s.strip()])
+    except Exception:
+        pass
+    # De-duplicate while preserving order.
+    deduped = []
+    for s in scopes:
+        if s not in deduped:
+            deduped.append(s)
+    scopes = deduped
+    if not scopes:
+        raise StarletteHTTPException(status_code=400, detail="Scope is required.")
+    expires_at = None
+    if isinstance(expires, str) and expires.strip():
+        try:
+            from datetime import datetime as _dt
+
+            text = expires.strip()
+            # Accept date or iso datetime.
+            if "T" in text:
+                expires_at = _dt.fromisoformat(text.replace("Z", "+00:00"))
+            else:
+                expires_at = _dt.fromisoformat(text + "T00:00:00+00:00")
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+        except Exception:
+            expires_at = None
+    try:
+        record = job_tokens.create_token(name, scopes, expires_at=expires_at)
+    except Exception:
+        raise StarletteHTTPException(status_code=400, detail="Could not create token.")
+    plaintext = record.get("plaintext", "")
+    # Render owner page with the plaintext shown once.
+    tokens_list = job_tokens.list_tokens()
+    response = templates.TemplateResponse(
+        request,
+        "owner.html",
+        {
+            "customers": [],
+            "customer_error": False,
+            "waitlist": [],
+            "waitlist_total": 0,
+            "requests": [],
+            "request_total": 0,
+            "request_summary": {
+                "not_started": 0,
+                "queued_or_running": 0,
+                "stuck": 0,
+                "ready": 0,
+            },
+            "refused_count": 0,
+            "unverified_count": 0,
+            "done_line": "",
+            "load_error": False,
+            "intake_on": intake.configured(),
+            "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
+            "form_token": owner.form_token(request.cookies.get(owner.COOKIE_NAME, "")),
+            "job_tokens": tokens_list,
+            "new_token_plaintext": plaintext,
+        },
+        headers={"X-Robots-Tag": "noindex, nofollow"},
+    )
+    return response
+
+
+@app.post("/owner/job-tokens/{token_id}/revoke")
+@app.post("/owner/tokens/{token_id}/revoke")
+async def owner_revoke_job_token(request: Request, token_id: int):
+    _owner_guard(request)
+    job_tokens.revoke_token(token_id)
+    return RedirectResponse("/owner", status_code=303)
+
+
+# Also support revoke via /owner/job-tokens/{id}/revoke and /owner/tokens/{id}/revoke (above).
+
+
+@app.get("/job-check")
+@app.get("/job")
+@app.get("/jobs")
+@app.get("/api/job")
+@app.get("/api/jobs")
+def job_token_check(request: Request):
+    job_tokens.require_scope(request, "read")
+    return PlainTextResponse("ok\n", status_code=200)
 
 
 FIX_LOG_MAX_CHARS = 20000
@@ -1789,7 +1940,16 @@ async def fix_log_submit(request: Request):
 
 @app.get("/owner/export")
 def owner_export(request: Request):
-    _owner_guard(request, allow_bearer=True)
+    # Owner token (query/cookie/bearer) first.
+    owner_ok = False
+    try:
+        _owner_guard(request, allow_bearer=True)
+        owner_ok = True
+    except Exception:
+        owner_ok = False
+    if not owner_ok:
+        # Fall back to a job token carrying the "export" scope.
+        job_tokens.require_scope(request, "export")
     try:
         tables = backup_lib.read_tables()
         document = backup_lib.build_document(tables)

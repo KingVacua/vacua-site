@@ -2487,3 +2487,30 @@ Did not work: keeping loose ranges and relying on manual review, or scanning onl
 Guard: `python3 scripts/dependency_scan.py`, `python3 scripts/secrets_scan.py`, `python3 -m pytest tests/test_dependency_pins.py`, and the daily live site check.
 
 Prevention (K-127): every Python dependency must be pinned to an exact version with hashes; update a pin only by changing the version and regenerating hashes on purpose, then run the dependency scan, secrets scan, pin tests and CI before merging.
+
+## 2026-12-30 - job-specific access tokens without scope or audit (K-128) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: a shared or over-broad token could reach site routes without a
+scope check, a revoked token could keep working, or token use could go
+unaudited.
+
+Status: closed.
+
+Cause (K-128): job access was not split into per-job tokens with a
+salted hash, a scope check on every route, revocation that takes effect
+on the next request, and one audit line per use.
+
+Fixed by: added job-specific access tokens with a salted hash, a short
+prefix and last four characters, per-token scopes, revocation, an audit
+line per use in Minneapolis time with UTC, and an owner page list with a
+revoke button. Refuse to create a token with no scope.
+
+Guard: `python3 -m pytest tests/test_owner.py` and the access check.
+
+Prevention (K-128): every job token must carry at least one scope, every
+route that uses a token must check the scope and refuse with 403, a
+revoked token must stop working on the next request, and every use must
+write one audit line with the token name, scope, route, result, client
+address and the Minneapolis time with UTC behind it.

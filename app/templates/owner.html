@@ -82,4 +82,28 @@
     {% else %}
     <p>No requests yet.</p>
     {% endif %}
+
+    <h2>Job access tokens ({{ job_tokens|length }})</h2>
+    {% if new_token_plaintext %}
+    <p role="status" aria-live="polite">New token (shown once): <code>{{ new_token_plaintext }}</code></p>
+    {% endif %}
+    {% if job_tokens %}
+    <ul class="plain-list">
+      {% for t in job_tokens %}
+      <li>
+        <div>{{ t.name }} — {{ t.scopes|join(", ") }}{% if t.revoked_at %} — revoked{% endif %}</div>
+        <p>Created: {{ t.created_at }}{% if t.last_used_at %} — Last used: {{ t.last_used_at }}{% else %} — Never used{% endif %}{% if t.prefix %} — {{ t.prefix }}...{{ t.suffix }}{% endif %}</p>
+        {% if not t.revoked_at %}
+        <form method="post" action="/owner/job-tokens/{{ t.id }}/revoke">
+          <input type="hidden" name="owner_form" value="{{ form_token }}">
+          <button type="submit">Revoke</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No job tokens yet.</p>
+    {% endif %}
+
 {% endblock %}
