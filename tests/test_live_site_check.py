@@ -10,8 +10,11 @@ REQUIRED_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()",
     "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'nonce-__NONCE__'; style-src 'self' 'nonce-__NONCE__'",
 }
 
@@ -93,11 +96,13 @@ def _make_server(pages):
 def clean_site():
     home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="/about">about</a><a href="https://example.com/x">external</a></body></html>"""
     about = b"""<!doctype html><html><head><title>About</title><link rel="canonical" href="http://127.0.0.1/about"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>ok</body></html>"""
+    owner = b"""<!doctype html><html><head><title>Owner</title><link rel="canonical" href="http://127.0.0.1/owner"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>private</body></html>"""
     robots = b"User-agent: *\nAllow: /\nAllow: /about\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url><url><loc>http://127.0.0.1/about</loc></url></urlset>"""
     pages = {
         "/": (200, home, {}),
         "/about": (200, about, {}),
+        "/owner": (200, owner, {"Cache-Control": "no-store"}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
         "/sitemap.xml": (200, sitemap, {"Content-Type": "application/xml"}),
     }
@@ -142,10 +147,12 @@ def test_live_site_check_catches_planted_failures(capsys):
 
 def test_live_site_check_reports_external_links_without_failing(capsys):
     home = b"""<!doctype html><html><head><title>Home</title><link rel="canonical" href="http://127.0.0.1/"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body><a href="https://example.com/missing">external</a></body></html>"""
+    owner = b"""<!doctype html><html><head><title>Owner</title><link rel="canonical" href="http://127.0.0.1/owner"><script type="application/ld+json" nonce="__NONCE__">{}</script></head><body>private</body></html>"""
     robots = b"User-agent: *\nSitemap: http://127.0.0.1/sitemap.xml\n"
     sitemap = b"""<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>"""
     pages = {
         "/": (200, home, {}),
+        "/owner": (200, owner, {"Cache-Control": "no-store"}),
         "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
         "/sitemap.xml": (200, sitemap, {"Content-Type": "application/xml"}),
     }

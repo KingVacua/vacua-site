@@ -72,9 +72,13 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Permissions-Policy": (
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), "
+        "accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()"
+    ),
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
 }
 
 # HSTS is added only for a direct https request or an https request trusted
@@ -271,6 +275,8 @@ class SecurityHeadersMiddleware:
         is_static = path.startswith("/static/")
         is_owner = path == "/owner" or path.startswith("/owner/")
         is_status = path == "/status" or path.startswith("/status/")
+        is_token = path.startswith("/job") or path.startswith("/api/job")
+        is_payment = path.startswith("/invoice") or path.startswith("/payment")
         is_game_web_path = path == GAME_WEB_PATH or path.startswith(GAME_WEB_PATH + "/")
         game_web_ready = False
         if is_game_web_path:
@@ -302,7 +308,14 @@ class SecurityHeadersMiddleware:
                     headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
                 else:
                     headers["Content-Security-Policy"] = content_security_policy(nonce)
-                if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
+                if (
+                    is_owner
+                    or is_status
+                    or is_token
+                    or is_payment
+                    or has_set_cookie
+                    or path in NO_STORE_PATHS
+                ):
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA
                 elif is_static:

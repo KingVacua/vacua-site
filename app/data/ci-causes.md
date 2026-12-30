@@ -2514,3 +2514,31 @@ route that uses a token must check the scope and refuse with 403, a
 revoked token must stop working on the next request, and every use must
 write one audit line with the token name, scope, route, result, client
 address and the Minneapolis time with UTC behind it.
+
+## 2026-12-30 - missing browser guard headers or private caching (K-129) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: a page shipped without the shared browser guard header set, or a
+signed-in, admin, token, owner, waitlist or payment page could be cached.
+
+Status: closed.
+
+Cause (K-129): the browser guard headers were not all set in one shared
+place, or a route bypassed that shared set, or private pages did not send
+no-store.
+
+Fixed by: set Permissions-Policy, Cross-Origin-Opener-Policy,
+Cross-Origin-Resource-Policy, X-Permitted-Cross-Domain-Policies and the
+no-store cache rule together with the existing CSP, HSTS, nosniff, frame
+and referrer headers in app/security.py. Added a live check row for each
+header and a no-store check for a private page. Added a route test that
+fails when a new route lacks the shared header set.
+
+Guard: python3 scripts/live_site_check.py --check and
+python3 -m pytest tests/test_response_headers.py.
+
+Prevention (K-129): every response must carry the shared guard header set
+from app/security.py, and every signed-in, admin, token, owner, waitlist
+or payment page must send Cache-Control: no-store. A new route must not
+bypass that shared set.

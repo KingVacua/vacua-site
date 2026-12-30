@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "fe15608dd6fee6f643988b7b036c2ad13678ad173fe9c66e02001315ff1bdb1f",
+  "source_sha256": "b7417b9b617308d7796bb4af7cb7eeda9f3c0d5b696a0dd68eeefbbc2414b0ba",
   "families": [
     {
       "key": "checkout",
@@ -1275,6 +1275,16 @@
       "symptom": "a shared or over-broad token could reach site routes without a scope check, a revoked token could keep working, or token use could go unaudited.",
       "cause": "job access was not split into per-job tokens with a salted hash, a scope check on every route, revocation that takes effect on the next request, and one audit line per use.",
       "fix": "every job token must carry at least one scope, every route that uses a token must check the scope and refuse with 403, a revoked token must stop working on the next request, and every use must write one audit line with the token."
+    },
+    {
+      "number": 129,
+      "id": "K-129",
+      "anchor": "k-129",
+      "family": "pytest",
+      "title": "GitHub Actions: Missing browser guard headers or hidden caching",
+      "symptom": "a page shipped without the shared browser guard header set, or a signed-in, maintainer, token, maintainer, waitlist or payment page could be cached.",
+      "cause": "the browser guard headers were not all set in one shared place, or a route bypassed that shared set, or hidden pages did not send no-store.",
+      "fix": "every response must carry the shared guard header set from the file file, and every signed-in, maintainer, token, maintainer, waitlist or payment page must send Cache-Control: no-store."
     }
   ]
 }
