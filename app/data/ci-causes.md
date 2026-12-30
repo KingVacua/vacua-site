@@ -2467,3 +2467,23 @@ Did not work: returning 204 for empty body, which would hide malformed JSON.
 Guard: `python3 scripts/access_check.py` and `python3 -m pytest tests/test_access_check.py`.
 
 Prevention (K-126): every non-2xx response from a public form endpoint must carry a non-empty body; use `PlainTextResponse` for 4xx.
+
+## 2026-12-30 - supply-chain protections for malicious packages and secrets (K-127) - vacua-site
+
+Seen: 2026-12-30.
+
+Symptom: a vulnerable, known-bad or unpinned Python dependency, or a secret token, key or password in the repository, page text or logs, could reach the site unchecked.
+
+Status: closed.
+
+Cause (K-127): Python dependencies were declared as loose ranges without hashes, no dependency vulnerability scan ran in CI, and no secrets scan covered the repository, page text or logs.
+
+Evidence: `requirements.txt` and `requirements-dev.txt` used `>=`/`<` ranges; `tests/test_dependency_pins.py` only checked for an upper bound; CI had no dependency or secrets scan job.
+
+Fixed by: pinned every Python dependency to an exact version with SHA-256 hashes in `requirements.txt` and `requirements-dev.txt`; added `scripts/dependency_scan.py` using pip-audit; added `scripts/secrets_scan.py` and aliases; added dependency-scan and secrets-scan jobs to `.github/workflows/ci.yml`; added secret checks to `scripts/live_site_check.py`; added `docs/supply-chain.md`.
+
+Did not work: keeping loose ranges and relying on manual review, or scanning only source files without the site's own environment values.
+
+Guard: `python3 scripts/dependency_scan.py`, `python3 scripts/secrets_scan.py`, `python3 -m pytest tests/test_dependency_pins.py`, and the daily live site check.
+
+Prevention (K-127): every Python dependency must be pinned to an exact version with hashes; update a pin only by changing the version and regenerating hashes on purpose, then run the dependency scan, secrets scan, pin tests and CI before merging.

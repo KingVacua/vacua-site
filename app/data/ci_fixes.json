@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "2c249f030cb892e810348ba5c273797cd56ad6a5f07d713e29d7c2c10c1d04ff",
+  "source_sha256": "81fdd9fe8f0663b15be0c6b7e9a9cb7a31ec2d0e32bd7ce92301d0b9bd5b6621",
   "families": [
     {
       "key": "checkout",
@@ -1255,6 +1255,16 @@
       "symptom": "the Check hidden route access step failed with three findings: the file.",
       "cause": "the file returned a protected setting with no body for malformed or non-object JSON.",
       "fix": "every non-2xx response from a public form endpoint must carry a non-empty body; use PlainTextResponse for 4xx."
+    },
+    {
+      "number": 127,
+      "id": "K-127",
+      "anchor": "k-127",
+      "family": "permissions",
+      "title": "GitHub Actions: Supply-chain protections for malicious packages and secrets",
+      "symptom": "a vulnerable, known-bad or unpinned Python dependency, or a secret token, key or password in the repository, page text or logs, could reach the site unchecked.",
+      "cause": "Python dependencies were declared as loose ranges without hashes, no dependency vulnerability scan ran in automation, and no secrets scan covered the repository, page text or logs.",
+      "fix": "every Python dependency must be pinned to an exact version with hashes; update a pin only by changing the version and regenerating hashes on purpose, then run the dependency scan, secrets scan, pin tests and automation before."
     }
   ]
 }
