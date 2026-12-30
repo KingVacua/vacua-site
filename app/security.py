@@ -7,6 +7,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
+import secrets
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,33 @@ CONTENT_SECURITY_POLICY = (
 )
 
 CONTENT_SECURITY_POLICY_REPORT_ONLY = CONTENT_SECURITY_POLICY
+
+def content_security_policy(nonce: str | None = None) -> str:
+    """Return the enforced policy, with a per-response nonce when given."""
+    policy = CONTENT_SECURITY_POLICY
+    if nonce:
+        policy = policy.replace(
+            "script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1
+        )
+    return policy
+
+
+def content_security_policy_report_only(nonce: str | None = None) -> str:
+    policy = CONTENT_SECURITY_POLICY_REPORT_ONLY
+    if nonce:
+        policy = policy.replace(
+            "script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1
+        )
+    return policy
+
+
+def csp_report_only_enabled() -> bool:
+    return os.environ.get("VACUA_CSP_REPORT_ONLY", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 
 # The Godot web export needs WebAssembly compilation and its own external
 # bootstrap files. It never gets inline scripts, inline styles, eval or remote
@@ -64,7 +92,6 @@ GAME_WEB_PATH = "/game/play"
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": CONTENT_SECURITY_POLICY,
-    "Content-Security-Policy-Report-Only": CONTENT_SECURITY_POLICY_REPORT_ONLY,
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -287,10 +314,21 @@ class SecurityHeadersMiddleware:
                     key.lower() == b"set-cookie" for key, _value in raw_headers
                 )
                 headers = MutableHeaders(scope=message)
+                nonce = secrets.token_urlsafe(16)
+                try:
+                    scope.setdefault("state", {})["csp_nonce"] = nonce
+                except Exception:
+                    pass
                 for name, value in SECURITY_HEADERS.items():
                     headers[name] = value
                 if game_web_ready:
                     headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
+                else:
+                    headers["Content-Security-Policy"] = content_security_policy(nonce)
+                if csp_report_only_enabled():
+                    headers["Content-Security-Policy-Report-Only"] = (
+                        content_security_policy_report_only(nonce)
+                    )
                 if is_owner or is_status or has_set_cookie or path in NO_STORE_PATHS:
                     headers["Cache-Control"] = NO_STORE_CACHE_CONTROL
                     headers["Pragma"] = NO_CACHE_PRAGMA

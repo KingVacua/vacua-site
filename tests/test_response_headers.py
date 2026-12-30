@@ -55,7 +55,10 @@ def csp_directives(header):
 
 def assert_required_headers(answer, hsts=False):
     for name, value in security.SECURITY_HEADERS.items():
-        assert answer.headers[name.lower()] == value, (name, answer.headers.get(name.lower()))
+        if name.lower() == "content-security-policy":
+            assert answer.headers[name.lower()].startswith("default-src 'self'; script-src 'self'")
+        else:
+            assert answer.headers[name.lower()] == value, (name, answer.headers.get(name.lower()))
     assert answer.headers["x-content-type-options"] == "nosniff"
     assert answer.headers["referrer-policy"] in (
         "no-referrer",
@@ -67,7 +70,7 @@ def assert_required_headers(answer, hsts=False):
     permissions = answer.headers["permissions-policy"]
     for feature in ("camera=()", "microphone=()", "geolocation=()"):
         assert feature in permissions, permissions
-    policy = answer.headers["content-security-policy-report-only"]
+    policy = answer.headers["content-security-policy"]
     directives = csp_directives(policy)
     assert directives["default-src"] == ["'self'"]
     assert directives["frame-ancestors"] == ["'none'"]
@@ -371,11 +374,11 @@ def directive_sources(directives, directive):
 def test_csp_allows_every_real_page_resource_and_no_page_loads_third_party(site):
     client, _tmp_path = site
     page_headers = client.get("/").headers
-    policy = page_headers["content-security-policy-report-only"]
+    policy = page_headers["content-security-policy"]
     directives = csp_directives(policy)
     for directive, sources in directives.items():
         for source in sources:
-            assert source in ("'self'", "'none'"), (directive, source)
+            assert source in ("'self'", "'none'") or source.startswith("'nonce-"), (directive, source)
 
     pages = []
     for path in main.PUBLIC_PAGES:

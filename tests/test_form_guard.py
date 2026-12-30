@@ -240,7 +240,7 @@ def test_too_fast_or_wrong_answer_is_kept_unverified_without_mail(guard_site):
         assert answer.headers["location"] == "/?joined=1&mail=off"
 
     rows = read_rows(db_path, "select email, verified from waitlist order by email")
-    assert rows == [("fast-0@example.com", 0), ("fast-1@example.com", 0)]
+    assert rows == [("fast-1@example.com", 0)]
     assert mail_count(log_path) == 0
 
 

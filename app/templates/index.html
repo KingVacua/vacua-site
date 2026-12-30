@@ -29,6 +29,7 @@
 <p>{{ content.home.signup.body }}</p>
 <form method="post" action="/join">
 <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
+<input type="hidden" name="website" value="" autocomplete="off">
 {% if error in content.home.errors %}
 <p class="error" id="signup-error" role="alert" aria-live="assertive">{{ content.home.errors[error] }}</p>
 {% endif %}
