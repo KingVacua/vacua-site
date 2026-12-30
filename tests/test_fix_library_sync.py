@@ -111,7 +111,7 @@ def _fixture_notes() -> str:
         out.append(block)
     assert changed
     added = (
-        "## 2026-12-27 - fixture rule title (K-127) - pre-push-audit\n\n"
+        "## 2026-12-27 - fixture rule title (K-999) - pre-push-audit\n\n"
         "Symptom: The job stops after the new fixture step.\n\n"
         "Cause: The fixture notes added a new rule.\n\n"
         "Fix: Run the fixture step before the job.\n\n"
@@ -139,18 +139,18 @@ def test_sync_adds_changes_and_removes_rules_and_rebuilds_the_json(tmp_path):
     result = sync.sync(source, copy, output, state, "2026-12-27")
 
     assert result["copy_changed"] is True
-    assert result["rule_count"] == 122
-    assert result["summary"]["added"] == ["K-127"]
+    assert result["rule_count"] == 123
+    assert result["summary"]["added"] == ["K-999"]
     assert result["summary"]["removed"] == ["K-123"]
     assert "K-1" in result["summary"]["changed"]
     assert copy.read_text(encoding="utf-8") == fixture
     expected_json = builder.dump_document(builder.build_document(fixture))
     assert output.read_text(encoding="utf-8") == expected_json
     entries = {entry["id"]: entry for entry in json.loads(expected_json)["entries"]}
-    assert "K-127" in entries and "K-123" not in entries
-    assert entries["K-127"]["title"].endswith("Fixture rule title")
-    assert entries["K-127"]["symptom"] == "The job stops after the new fixture step."
-    assert entries["K-127"]["fix"] == "Keep the fixture step in one place."
+    assert "K-999" in entries and "K-123" not in entries
+    assert entries["K-999"]["title"].endswith("Fixture rule title")
+    assert entries["K-999"]["symptom"] == "The job stops after the new fixture step."
+    assert entries["K-999"]["fix"] == "Keep the fixture step in one place."
     assert entries["K-1"]["fix"] == "Run the smallest check before the full suite every time."
     state_data = json.loads(state.read_text(encoding="utf-8"))
     assert state_data["copy_date"] == "2026-12-27"
@@ -182,7 +182,7 @@ def test_sync_cli_runs_on_a_fixture(tmp_path, capsys):
 
     assert code == 0
     assert "118 added" not in capsys.readouterr().out
-    assert json.loads(output.read_text(encoding="utf-8"))["entries"][-1]["id"] == "K-127"
+    assert json.loads(output.read_text(encoding="utf-8"))["entries"][-1]["id"] == "K-999"
 
 
 def test_sync_bumps_the_shared_site_date_when_the_copy_date_is_newer(tmp_path):
@@ -241,7 +241,7 @@ def test_stale_check_exits_non_zero_when_the_copy_is_old(tmp_path):
     assert code == 1
     assert lines and lines[-1].startswith("FAIL:")
     assert "behind the notes by 2 days" in lines[-1]
-    assert "K-127" in lines[-1]
+    assert "K-999" in lines[-1]
 
 
 def test_stale_check_gives_one_day_grace_and_passes_when_current(tmp_path):
@@ -336,7 +336,7 @@ def test_stale_issue_opens_updates_and_closes_by_itself(tmp_path):
     assert len(fake.created) == 1
     assert stale.ISSUE_TITLE == "Fix library behind the notes"
     assert stale.MARKER in fake.created[0]
-    assert "K-127" in fake.created[0]
+    assert "K-999" in fake.created[0]
     assert "Opened issue #77" in lines[-1]
 
     existing = [{"number": 12, "title": stale.ISSUE_TITLE, "body": stale.MARKER}]
@@ -368,7 +368,7 @@ def test_hub_shows_rule_count_and_sync_date(client):
     assert "synced on %s" % label in html
     assert ci_fixes.LAST_CHECKED["date_label"] == label
     [line] = re.findall(r"<p class=\"fix-nav\">Last checked:[^<]*</p>", html)
-    assert "<p class=\"fix-nav\">Last checked: 122 rules, synced on %s.</p>" % label == line
+    assert "<p class=\"fix-nav\">Last checked: 123 rules, synced on %s.</p>" % label == line
 
 
 def test_ci_fixes_check_guard_catches_a_stale_state_file(tmp_path):
