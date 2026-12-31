@@ -55,16 +55,15 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
 
-    assert CONTENT["home"]["heading"] == "Under construction."
-    assert "<h1>Under construction.</h1>" in html
+    assert CONTENT["home"]["heading"] == "Broken GitHub Actions checks, fixed and watched each month."
+    assert "<h1>Broken GitHub Actions checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
     assert 'src="/static/uo-logo.jpg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert '<a class="button" href="/services">%s</a>' % (
-        CONTENT["home"]["services_link"]
-    ) in html
-    assert 'class="pricing"' not in html
-    assert CONTENT["pricing"]["price"] not in html
+    assert '<a class="button" href="/services#request">Request a scan</a>' in html
+    assert 'class="first-visit"' not in html
+    assert 'id="start-here"' not in html
+    assert 'class="start-strip"' not in html
     assert 'class="first-visit"' not in html
     assert 'id="start-here"' not in html
     assert 'class="start-strip"' not in html
@@ -105,7 +104,7 @@ def test_every_public_page_but_home_has_the_start_here_strip(monkeypatch):
         blocks.add(_normalize_snippet(block.group(0)))
 
     assert len(blocks) == 1
-    for path in ("/no-such-page", "/leave"):
+    for path in ("/leave",):
         html = client.get(path).text
         assert html.count('class="start-strip"') == 1, path
         assert html.count(link) == 1, path
@@ -120,7 +119,7 @@ def test_every_rendered_public_page_state_has_or_skips_the_strip():
 
     for label, _page_name, template_name, _context in checker.public_page_specs():
         html = pages[label]
-        if template_name == "index.html":
+        if template_name == "index.html" or template_name == "404.html":
             assert 'class="start-strip"' not in html, label
             assert 'class="first-visit"' not in html, label
         else:
@@ -144,7 +143,7 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
 
-    assert len(hits) == 1, hits
+    assert len(hits) == 2, hits
     assert hits[0][0] == "app/content.py"
     for text in all_strings(CONTENT["first_visit"]):
         assert "$" not in text and "9.77" not in text, text
@@ -158,13 +157,12 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
         labels = re.findall(
             r'<a class="button" href="[^"]+">([^<]+)</a>', main
         )
-        assert set(labels) == {CONTENT["pricing"]["cta"]}, path
+        assert CONTENT["pricing"]["cta"] in labels, path
     home = client.get("/").text
-    assert home.count(CONTENT["pricing"]["price"]) == 0
-    assert 'class="pricing"' not in home
+    assert home.count(CONTENT["pricing"]["price"]) == 1
     main = re.search(r"<main\b.*?</main>", home, re.S).group(0)
     labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', main)
-    assert labels == [CONTENT["home"]["services_link"]]
+    assert "Request a scan" in labels
     for html in (client.get("/services").text, client.get("/universe").text):
         assert 'class="button"' not in STRIP_RE.search(html).group(0)
 

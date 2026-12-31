@@ -9,11 +9,11 @@
 {% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
-  <p class="price">{{ content.pricing.price }}. {{ content.pricing.note }}.</p>
+  {% include "partials/pricing.html" %}
   <p class="cta"><a class="button" href="#request">Request a scan</a></p>
   <p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
   <p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
-  <p><a href="/checks">See what I check</a> &middot; <a href="/limits">Read the limits</a></p>
+  <p><a href="/limits">Read the limits</a></p>
 
   <section class="content-section">
   <h2>How it works</h2>

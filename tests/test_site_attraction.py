@@ -60,11 +60,8 @@ def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
     assert '<a class="button" href="/services#request">Request a scan</a>' in html
     assert 'href="/checks"' in html
     services = home.get("/services").text
-    cta = '<a class="button" href="%s">%s</a>' % (
-        CONTENT["pricing"]["cta_href"], CONTENT["pricing"]["cta"]
-    )
     assert CONTENT["pricing"]["cta"] == "Request a scan"
-    assert services.count(cta) >= 2
+    assert '<a class="button" href="#request">Request a scan</a>' in services
 
 
 def test_game_loader_shares_the_game_theme_frame(home):

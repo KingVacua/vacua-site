@@ -477,7 +477,7 @@ CONTENT = {
         "body": "I sent one mail with one link. Open the link to confirm your address. Until you do, you are not on the list.",
         "keep_line": "Keep this link. You can use it to remove your email from the list.",
         "link": "Remove my email",
-        "status": "Under construction. The service pages are open now.",
+        "status": "The service pages are open now.",
     },
     "leave_result": {
         "title": "VacuaInterval — leave the list",

@@ -117,11 +117,8 @@ def test_fresh_content_prints_one_summary_line_and_one_issue_line_per_item():
     body = issue["body"]
     assert freshness.MARKER in body
     assert "Updated: 2026-12-20T07:29:00Z" in body
-    assert "price: ok - 1 price mention agrees on $9.77 a month" in body
-    assert (
-        "service name: ok - VacuaInterval and GitHub Actions agree across "
-        "public sources"
-    ) in body
+    assert "price: ok - 2 price mentions agree on $9.77 a month" in body
+    assert "service name: ok - VacuaInterval agrees across public sources" in body
     assert (
         "promises: ok - no other mail, cancel any time, one mail and the "
         "status line agree"
@@ -319,7 +316,7 @@ def test_a_log_is_a_one_time_cadence_and_does_not_disagree_with_monthly_price():
 
     assert content["pricing"]["fix_log"] == "$5 a log"
     assert item.ok is True
-    assert "1 price mention agrees on $9.77 a month" in item.detail
+    assert "2 price mentions agree on $9.77 a month" in item.detail
 
 
 def test_real_repo_content_is_fresh_without_templates():

@@ -300,7 +300,7 @@ def test_first_screen_asks_for_one_extra_file_at_most():
     for label, html in all_pages():
         stylesheets, eager, _lazy = resource_requests(html)
         assert_versioned_stylesheet(stylesheets)
-        assert len(eager) == 2, (label, eager)
+        assert len(eager) == 4, (label, eager)
         assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), (label, eager)
         assert eager[1] == stylesheets[0], (label, eager)
     stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: form"])
