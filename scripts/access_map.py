@@ -81,6 +81,7 @@ ROUTE_TAGS = {
     ("GET", "/guides/workflow-queued-billing"): "public",
     ("GET", "/healthz"): "public",
     ("GET", "/robots.txt"): "public",
+    ("GET", "/ads.txt"): "public",
     ("GET", "/sitemap.xml"): "public",
     ("GET", "/structured-data.json"): "public",
     ("GET", "/llms.txt"): "public",

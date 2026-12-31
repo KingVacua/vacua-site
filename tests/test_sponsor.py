@@ -205,7 +205,7 @@ def test_sponsor_page_lists_rates_booking_and_safety(client):
     assert "$10 a month" in html
     assert 'href="https://paypal.me/Jermontpowell"' in html
     assert 'href="https://cash.app/$Jermontpowell6"' in html
-    assert "no third-party ads" in html
+    assert "keeps no tracker of its own" in html
     assert "No data leaves the page" in html
     assert "Sponsored" not in html
 

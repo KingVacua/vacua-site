@@ -513,5 +513,160 @@
     "word": "owner",
     "route": "/static/css/tokens.css",
     "reason": "Page group name for owner and machine routes."
+  },
+  {
+    "word": "commit id",
+    "route": "/checks",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/checks/github-actions-failures",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/action-not-pinned-to-full-version",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/actions-billing-limit",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/cache-restore-miss",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/deploy-health-check-fails",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/duplicate-workflow-runs",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/flaky-timeout",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/job-works-on-pr-but-fails-on-main",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/missing-workflow-permissions",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/render-deploy-exits",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/scheduled-workflow-never-runs",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fix/write-permission-at-top-level",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/concurrency-cancel",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/cve-strict-audit",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/dead-model-id",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/empty-table-regression",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/flaky-network-step",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/leftover-node-warning",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/missing-permission",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/one-timeout-in-a-large-suite",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/pinned-tool-too-new",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/fixes/push-to-protected-main",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/guides",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/guides/scheduled-workflow-fails",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/guides/unused-workflow-permissions",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/guides/workflow-concurrency",
+    "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "commit id",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "Google AdSense publisher id contains a long digit run."
   }
 ]

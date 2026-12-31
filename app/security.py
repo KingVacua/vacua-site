@@ -29,11 +29,32 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
-def content_security_policy(nonce=None):
-    policy = CONTENT_SECURITY_POLICY
-    if nonce:
-        policy = policy.replace("script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1)
-        policy = policy.replace("style-src 'self';", "style-src 'self' 'nonce-%s';" % nonce, 1)
+ADSENSE_SCRIPT_SRC = "https://pagead2.googlesyndication.com"
+ADSENSE_IMG_SRC = "https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net"
+ADSENSE_CONNECT_SRC = "https://pagead2.googlesyndication.com https://ep1.adtrafficquality.google"
+ADSENSE_FRAME_SRC = "https://googleads.g.doubleclick.net https://tpc.googlesyndication.com"
+
+
+def content_security_policy(nonce=None, ads=False):
+    if ads:
+        policy = (
+            "default-src 'self'; "
+            "script-src 'self' " + ("'nonce-%s' " % nonce if nonce else "") + ADSENSE_SCRIPT_SRC + "; "
+            "style-src 'self' " + ("'nonce-%s'; " % nonce if nonce else "; ") +
+            "img-src 'self' " + ADSENSE_IMG_SRC + "; "
+            "font-src 'self'; "
+            "connect-src 'self' " + ADSENSE_CONNECT_SRC + "; "
+            "frame-src " + ADSENSE_FRAME_SRC + "; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self'; "
+            "frame-ancestors 'none'"
+        )
+    else:
+        policy = CONTENT_SECURITY_POLICY
+        if nonce:
+            policy = policy.replace("script-src 'self';", "script-src 'self' 'nonce-%s';" % nonce, 1)
+            policy = policy.replace("style-src 'self';", "style-src 'self' 'nonce-%s';" % nonce, 1)
     return policy
 
 # The Godot web export needs WebAssembly compilation and its own external
@@ -278,6 +299,11 @@ class SecurityHeadersMiddleware:
         is_token = path.startswith("/job") or path.startswith("/api/job")
         is_payment = path.startswith("/invoice") or path.startswith("/payment")
         is_game_web_path = path == GAME_WEB_PATH or path.startswith(GAME_WEB_PATH + "/")
+        is_ad_page = (
+            path == "/fix" or path.startswith("/fix/") or path.startswith("/fixes")
+            or path == "/guides" or path.startswith("/guides/")
+            or path == "/checks" or path.startswith("/checks/")
+        )
         game_web_ready = False
         if is_game_web_path:
             from app import game_web
@@ -307,7 +333,7 @@ class SecurityHeadersMiddleware:
                 if game_web_ready:
                     headers["Content-Security-Policy"] = GAME_WEB_CONTENT_SECURITY_POLICY
                 else:
-                    headers["Content-Security-Policy"] = content_security_policy(nonce)
+                    headers["Content-Security-Policy"] = content_security_policy(nonce, ads=is_ad_page)
                 if (
                     is_owner
                     or is_status

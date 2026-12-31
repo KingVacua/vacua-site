@@ -2114,6 +2114,11 @@ def security_txt() -> str:
     return line.strip() + "\n"
 
 
+@app.get("/ads.txt", response_class=PlainTextResponse)
+def ads_txt() -> str:
+    return "google.com, pub-6339130486319082, DIRECT, f08c47fec0942fa0\n"
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots(request: Request) -> str:
     lines = [CONTENT["robots"]["user_agent"]]

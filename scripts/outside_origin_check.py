@@ -148,6 +148,15 @@ class ResourceParser(html.parser.HTMLParser):
         self.handle_starttag(tag, attrs)
 
 
+# Google AdSense hosts allowed on ad pages only.
+ADSENSE_ALLOWED_HOSTS = {
+    "pagead2.googlesyndication.com",  # Google ads: ad script and image
+    "googleads.g.doubleclick.net",     # Google ads: ad frames and images
+    "tpc.googlesyndication.com",      # Google ads: third-party cookie frame
+    "ep1.adtrafficquality.google",    # Google ads: traffic quality
+}
+
+
 def outside_origin(url: str, hosts: set[str]) -> bool:
     """Return True when url loads from an origin other than our own."""
     text = url.strip()
@@ -158,6 +167,8 @@ def outside_origin(url: str, hosts: set[str]) -> bool:
         return False  # relative URL: same origin
     if parts.scheme in ("http", "https"):
         host = (parts.hostname or "").lower().rstrip(".")
+        if host in ADSENSE_ALLOWED_HOSTS:
+            return False
         return host not in {item.lower().rstrip(".") for item in hosts}
     # data:, blob:, javascript: and protocol-relative URLs are not our origin.
     return True

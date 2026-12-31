@@ -6,6 +6,7 @@
 {% set site_domain = content.site.domain.strip().rstrip("/") %}
 {% set site_root = site_domain if site_domain.startswith("http://") or site_domain.startswith("https://") else "https://" ~ site_domain %}
 {% set page_path = page_path|default("/") %}
+{% set ad_page = page_path == "/fix" or page_path.startswith("/fix/") or page_path.startswith("/fixes") or page_path == "/guides" or page_path.startswith("/guides/") or page_path == "/checks" or page_path.startswith("/checks/") %}
 {% set page_group = page_group|default("") %}
 {% if not page_group %}
 {% if page_path == "/" %}{% set page_group = "landing" %}
@@ -59,6 +60,57 @@
 {% if not noindex and not has_jsonld|default(false) %}
 <script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ webpage_jsonld(content, page_title, page_description, page_url) | compact_json }}</script>
 {% endif %}
+{% if ad_page %}
+<script nonce="{{ request.state.csp_nonce }}">
+(function () {
+  var KEY = "ad_consent";
+  function getCookie(name) {
+    var m = document.cookie.match(new RegExp("(^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[2]) : "";
+  }
+  function setCookie(name, value) {
+    document.cookie = name + "=" + value + "; path=/; max-age=31536000; SameSite=Lax";
+  }
+  function loadAd() {
+    if (window.__adLoaded) return;
+    window.__adLoaded = true;
+    var s = document.createElement("script");
+    s.async = true;
+    s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6339130486319082";
+    s.crossOrigin = "anonymous";
+    document.head.appendChild(s);
+    (window.adsbygoogle = window.adsbygoogle || []).push({});
+  }
+  function showConsent() {
+    var box = document.getElementById("vacua-ad-consent");
+    if (box) box.hidden = false;
+  }
+  var consent = getCookie(KEY);
+  if (consent === "yes") {
+    loadAd();
+  } else if (consent === "no") {
+    // no ad
+  } else {
+    // unknown: treat as needing consent for EEA/UK/CH visitors
+    showConsent();
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.getAttribute && e.target.getAttribute("data-consent");
+    if (!btn) return;
+    if (btn === "accept") {
+      setCookie(KEY, "yes");
+      loadAd();
+      var box = document.getElementById("vacua-ad-consent");
+      if (box) box.hidden = true;
+    } else if (btn === "decline") {
+      setCookie(KEY, "no");
+      var box = document.getElementById("vacua-ad-consent");
+      if (box) box.hidden = true;
+    }
+  });
+})();
+</script>
+{% endif %}
 {% block head_extra %}{% endblock %}
 </head>
 <body class="page-{{ page_group }} layout-{{ page_group }}">
@@ -69,6 +121,15 @@
 {{ start_strip() }}
 {% endif %}
 {% block content %}{% endblock %}
+{% if ad_page %}
+<div id="vacua-ad-consent" hidden class="ad-consent">
+  <p>This page shows Google ads. Google and its partners use cookies to serve ads. <a href="https://policies.google.com/technologies/partner-sites">How Google uses data</a>. <button type="button" data-consent="accept">Accept</button> <button type="button" data-consent="decline">Decline</button></p>
+</div>
+<div class="ad-slot" aria-label="Ad">
+  <p>Ad</p>
+  <ins class="adsbygoogle" data-ad-client="ca-pub-6339130486319082" data-ad-format="auto" data-full-width-responsive="true"></ins>
+</div>
+{% endif %}
 {% if not noindex %}<p>{{ page_adds(page_path) }}</p>{% endif %}
 </main>
 {% if not noindex %}{% set sponsor = sponsor_slot("footer") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}{% include "partials/footer.html" %}

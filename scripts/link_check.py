@@ -53,6 +53,7 @@ ALLOWED_EXTERNAL_URLS = frozenset(
         "https://paypal.me/Jermontpowell",
         "https://cash.app/$Jermontpowell6",
         "https://open.spotify.com/track/67iwvByqBnLRyAR9KmFHK6",
+        "https://policies.google.com/technologies/partner-sites",
     }
 )
 ALLOWED_EXTERNAL_HOSTS = frozenset()
@@ -66,6 +67,7 @@ PUBLIC_SUPPORT_PATHS = frozenset(
         "/llms.txt",
         "/feed.xml",
         "/.well-known/security.txt",
+        "/ads.txt",
         "/game/play/",
         "/join",
         "/services/request",

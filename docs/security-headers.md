@@ -14,3 +14,8 @@ One line per header, and why it exists.
 - `X-Robots-Tag: noindex, nofollow`: keeps owner and status pages out of search results.
 - `X-Content-Fingerprint`: marks each response for our own change tracking.
 - `Content-Security-Policy-Report-Only` is not sent: reports are accepted at `/csp-report`, but the enforced policy stands on its own.
+- `Content-Security-Policy` on ad pages adds `https://pagead2.googlesyndication.com` to script-src, so the Google ad script may run on pages marked Ad.
+- `Content-Security-Policy` on ad pages adds `https://pagead2.googlesyndication.com` and `https://googleads.g.doubleclick.net` to img-src, so ad images may load on pages marked Ad.
+- `Content-Security-Policy` on ad pages adds `https://pagead2.googlesyndication.com` and `https://ep1.adtrafficquality.google` to connect-src, so the ad script may report on pages marked Ad.
+- `Content-Security-Policy` on ad pages adds `https://googleads.g.doubleclick.net` and `https://tpc.googlesyndication.com` to frame-src, so ad frames may load on pages marked Ad.
+- Pages without an ad slot keep the strict own-origin policy unchanged.
