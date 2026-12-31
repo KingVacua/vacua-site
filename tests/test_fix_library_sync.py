@@ -233,7 +233,7 @@ def test_stale_check_exits_non_zero_when_the_copy_is_old(tmp_path):
             "--state",
             str(state),
             "--today",
-            "2027-01-01",
+            "2027-01-02",
         ],
         out=lines.append,
     )
@@ -323,7 +323,7 @@ def _stale_result(tmp_path):
     source = tmp_path / "source.md"
     source.write_text(fixture, encoding="utf-8")
     copy, _output, state = _copy_site_files(tmp_path)
-    return stale.evaluate(source, copy, state, "2027-01-01")
+    return stale.evaluate(source, copy, state, "2027-01-02")
 
 
 def test_stale_issue_opens_updates_and_closes_by_itself(tmp_path):
