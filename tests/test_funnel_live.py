@@ -192,9 +192,9 @@ def test_break_slow_page_turns_live_check_red(tmp_path):
 def test_break_missing_buy_link_turns_live_check_red(tmp_path):
     repo = copy_repo(tmp_path)
     edit(
-        repo / "app" / "templates" / "partials" / "pricing.html",
-        '<p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>',
-        "<p class=\"cta\">No buy link here.</p>",
+        repo / "app" / "templates" / "services.html",
+        "  {{ cta_link() }}\n",
+        "",
     )
     proc, base, token = start_local(repo, tmp_path / "server")
     try:
