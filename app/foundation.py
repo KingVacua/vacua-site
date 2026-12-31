@@ -156,6 +156,7 @@ BUDGET_CAPS = {
 
 REQUIRED_TOKENS = (
     "ground",
+    "surface",
     "text",
     "muted",
     "accent",
