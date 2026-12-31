@@ -3390,3 +3390,23 @@ Guard: P61
 Prevention (K-172): before auto-dispatching a healer, read that healer's newest run and compare its age with the watched workflow's expected gap window. Within one scan, key dispatch attempts by repository and target, and key stale records by repository and workflow. Keep one clear failed line for every workflow when the token is missing or blocked, and keep STALE failing. Run `python3 -m unittest tests.test_schedule_health tests.test_schedule_health_followups tests.test_schedule_health_heal_guard` after changing auto-heal. A future change that removes the healer-history read, changes the gap comparison to an unguarded dispatch, loops dispatch per STALE record without a target key, or drops the blocked-token line will fail these tests.
 
 Status: closed.
+
+## 2026-12-31 - header logo file too heavy and 404 page carried the home page path (K-173) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: the header logo file was 114,351 bytes (docs said 358,926). The 404 page set `page_path = "/"`, so it inherited the home page path and its canonical and page-adds behaviour.
+
+Status: closed.
+
+Cause (K-173): the logo was stored at full 760x760 with no compression budget, and the 404 template reused the home page path instead of its own path.
+
+Evidence: `app/static/uo-logo.jpg` was 114,351 bytes; `app/templates/404.html` set `{% set page_path = "/" %}`.
+
+Fixed by: compressed the logo to 59,437 bytes (JPEG quality 42, progressive) and 59,380 bytes (WebP quality 60); changed the 404 page path to `/404`. Kept `width="760" height="760"` so the header does not jump.
+
+Did not work: adding an AVIF file broke `scripts/link_check.py` because `.avif` is not in `STATIC_TYPES`; removed the AVIF file and kept WebP + JPEG fallback.
+
+Guard: P1, P2 (link check).
+
+Prevention (K-173): when adding a new static asset extension, add it to `STATIC_TYPES` in `scripts/link_check.py` before committing; when compressing an image, keep the file under the budget in the test and keep the width and height attributes so layout does not shift. Run `python3 -m pytest tests/test_link_check.py tests/test_site.py tests/test_site_attraction.py` after changing static assets or the 404 template.
