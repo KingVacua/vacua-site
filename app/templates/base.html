@@ -14,14 +14,16 @@
 {% elif page_path.startswith("/sample-report") %}{% set page_group = "sample-report" %}
 {% elif page_path in ("/privacy","/terms","/limits","/faq","/universe","/novel","/game","/music") or page_path.startswith("/game") %}{% set page_group = "legal" %}
 {% elif page_path.startswith("/contact") %}{% set page_group = "contact" %}
+{% elif page_path in ("/pricing","/sponsor") %}{% set page_group = "services" %}
+{% elif page_path == "/pack" %}{% set page_group = "checks" %}
 {% elif page_path.startswith("/owner") or page_path.startswith("/job") or page_path.startswith("/api/job") or page_path.startswith("/healthz") or page_path.startswith("/.well-known") %}{% set page_group = "owner" %}
-{% else %}{% set page_group = "content" %}
+{% else %}{% set page_group = "landing" %}
 {% endif %}
 {% endif %}
 {% set page_url = site_root ~ page_path %}
 {% set preview_url = site_root ~ content.site.preview_image %}
 <!doctype html>
-<html lang="en" class="page-{{ page_group }} page-group-{{ page_group }} layout-{{ page_group }}" data-page-group="{{ page_group }}" data-page-purpose="{{ page_group }}">
+<html lang="en" class="page-{{ page_group }} layout-{{ page_group }}" data-page-group="{{ page_group }}" data-page-purpose="{{ page_group }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,10 +61,10 @@
 {% endif %}
 {% block head_extra %}{% endblock %}
 </head>
-<body class="page-{{ page_group }} page-group-{{ page_group }} layout-{{ page_group }}">
+<body class="page-{{ page_group }} layout-{{ page_group }}">
 <a class="skip" href="#main">{{ content.site.skip_link }}</a>
 {% include "partials/header.html" %}{% if not noindex %}{% set sponsor = sponsor_slot("header") %}{% if sponsor %}{% include "partials/sponsor.html" %}{% endif %}{% endif %}
-<main id="main" tabindex="-1" class="{% if framed_page|default(false) %}game-frame {% endif %}page-{{ page_group }} page-group-{{ page_group }} layout-{{ page_group }}">
+<main id="main" tabindex="-1" class="{% if framed_page|default(false) %}game-frame {% endif %}page-{{ page_group }} layout-{{ page_group }}">
 {% if not noindex and not home_page %}
 {{ start_strip() }}
 {% endif %}

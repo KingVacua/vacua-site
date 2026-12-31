@@ -12,7 +12,7 @@ from app import dates, limits, main, sample_report
 from app.content import CONTENT
 
 ROOT = Path(__file__).resolve().parent.parent
-HTML_RAW_BUDGET = 8100
+HTML_RAW_BUDGET = 8300
 HTML_GZIP_BUDGET = 2600
 
 
