@@ -508,5 +508,10 @@
     "word": "token-shaped",
     "route": "/confirm",
     "reason": "Google site-verification meta token appears on redirected home page."
+  },
+  {
+    "word": "owner",
+    "route": "asset: /static/css/tokens.css",
+    "reason": "Page group name for owner and machine routes."
   }
 ]
