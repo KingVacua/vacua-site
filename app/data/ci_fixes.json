@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "5b6e7267a72f5ce1833447ebb218ff9ea2a90a02809b77da6b69e6fd37831143",
+  "source_sha256": "8f61d23a0b40d9a1bd24184df8bda3b683b8ffc1a2437cb9e0d189158871a451",
   "families": [
     {
       "key": "checkout",
@@ -1715,6 +1715,16 @@
       "symptom": "the helper script dispatched a repository healer for each visible STALE workflow on every scan.",
       "cause": "a protected setting called a protected setting once for every visible STALE record.",
       "fix": "before auto-dispatching a healer, read that healer's newest run and compare its age with the watched workflow's expected gap window."
+    },
+    {
+      "number": 173,
+      "id": "K-173",
+      "anchor": "k-173",
+      "family": "checkout",
+      "title": "GitHub Actions: Header logo file too heavy and 404 page carried the home page path",
+      "symptom": "the header logo file was 114,351 bytes (docs said 358,926).",
+      "cause": "the logo was stored at full 760x760 with no compression budget, and the 404 template reused the home page path instead of its own path.",
+      "fix": "when adding a new static asset extension, add it to a protected setting in the helper script before committing; when compressing an image, keep the file under the budget in the test and keep the width and height attributes so."
     }
   ]
 }
