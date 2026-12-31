@@ -375,7 +375,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         pages["/fix/" + record["slug"]] = record
     pages["/fixes"] = fixes_data.INDEX
     pages["/music"] = {"title": "Music — VacuaInterval", "description": "Music by .WannaApocalypse."}
-    pages["/fix-log"] = {"title": "Fix log — VacuaInterval", "description": "Paste one failed GitHub Actions log."}
+    pages["/fix-log"] = {"title": "Fix log — VacuaInterval", "description": "Paste one failed build log."}
     pages["/sponsor"] = {
         "title": "Sponsor spots — VacuaInterval",
         "description": "Sponsor spots on VacuaInterval public pages: one header spot and one footer spot. No third-party ads and no tracking.",
