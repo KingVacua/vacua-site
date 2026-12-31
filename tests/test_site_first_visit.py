@@ -55,8 +55,8 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
 
-    assert CONTENT["home"]["heading"] == "Broken GitHub Actions checks, fixed and watched each month."
-    assert "<h1>Broken GitHub Actions checks, fixed and watched each month.</h1>" in html
+    assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
+    assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
     assert 'src="/static/uo-logo.jpg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)

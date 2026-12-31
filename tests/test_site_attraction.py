@@ -25,8 +25,8 @@ def home(monkeypatch):
 def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     html = home.get("/").text
 
-    assert CONTENT["home"]["heading"] == "Broken GitHub Actions checks, fixed and watched each month."
-    assert "<h1>Broken GitHub Actions checks, fixed and watched each month.</h1>" in html
+    assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
+    assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
     assert 'src="/static/uo-logo.jpg?v=' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)

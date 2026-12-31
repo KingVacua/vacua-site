@@ -42,7 +42,7 @@ PUBLIC_DESCRIPTIONS["/fixes"] = fixes_data.INDEX["description"]
 PUBLIC_TITLES["/music"] = "Music — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/music"] = "Music by .WannaApocalypse."
 PUBLIC_TITLES["/fix-log"] = "Fix log — VacuaInterval"
-PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed GitHub Actions log."
+PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed build log."
 PUBLIC_TITLES["/sponsor"] = "Sponsor spots — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/sponsor"] = (
     "Sponsor spots on VacuaInterval public pages: one header spot and one footer spot. "
@@ -107,6 +107,19 @@ def assert_shared_frame(html: str) -> None:
     assert "<footer>" in html
     assert html.count("<header") == 1
     assert html.count("<footer") == 1
+
+def test_no_public_page_says_we_only_do_github(client):
+    for path in main.PUBLIC_PAGES:
+        html = client.get(path).text
+        assert "only GitHub" not in html
+        assert "GitHub only" not in html
+        assert "GitHub Actions only" not in html
+    for path in ("/", "/services"):
+        html = client.get(path).text
+        assert "We take any repository on GitHub today." in html
+        assert "We do not yet take repositories hosted elsewhere." in html
+        assert "We repair and watch builds and checks for any code, in any format and any style." in html
+
 
 
 def test_public_pages_match_the_expected_list():

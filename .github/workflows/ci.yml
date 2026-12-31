@@ -799,7 +799,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install scanner
-        run: pip install --disable-pip-version-check --retries 3 --timeout 60 pip-audit
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 pip-audit==2.10.1
       - name: Check pinned dependencies
         run: python scripts/dependency_scan.py --requirements requirements-dev.txt
 
