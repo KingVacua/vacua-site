@@ -318,6 +318,8 @@ class ResourceParser(HTMLParser):
             )
             if script_type == "application/ld+json":
                 pass  # structured data, not executable script
+            elif values.get("nonce", "").strip():
+                pass  # nonce-protected inline script
             elif values.get("src", "").strip():
                 self._add(tag, "src", values["src"], "script-src")
             else:

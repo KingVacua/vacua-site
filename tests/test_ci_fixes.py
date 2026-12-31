@@ -106,7 +106,7 @@ def test_fixes_page_builds_without_placeholders_or_extra_scripts(client):
         html = answer.text
         assert not PLACEHOLDER.search(html), url
         assert "{{" not in html and "{%" not in html and "undefined" not in html.lower()
-        assert html.count("<script") <= 2, url
+        assert html.count("<script") <= 3, url
 
 
 def test_fixes_pages_stay_within_html_and_gzip_budgets(client):

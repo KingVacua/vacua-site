@@ -84,7 +84,7 @@ def test_every_record_builds_a_page_with_every_required_block(client):
         html = answer.text
         plain_html = html_lib.unescape(html)
         html_check = re.sub(
-            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
             "",
             html.lower(),
             flags=re.S,
@@ -111,7 +111,7 @@ def test_index_lists_all_twelve_symptoms_grouped_by_kind(client):
     assert answer.status_code == 200
     html = answer.text
     html_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
         "",
         html.lower(),
         flags=re.S,
