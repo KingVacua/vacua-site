@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "5941862ced4ea34be9967c6ad2189e70f1c8c4d771e151f6d35c7e622f4deaec",
+  "source_sha256": "af053da0730bbf18ee5056ab78a203879748828c321aa8658326501b05044044",
   "families": [
     {
       "key": "checkout",
@@ -1745,6 +1745,16 @@
       "symptom": "the drift check could only compare files with a rebuild generator, so version history, feed files and the sponsor file had no automated guard.",
       "cause": "the repository had data files that mirror or age out, but only the generated automation fix files were compared; append-only history, feed freshness and sponsor shape were not checked.",
       "fix": "append-only history is checked as a chain, each feed file has a declared maximum age, and the sponsor file has a shape check."
+    },
+    {
+      "number": 176,
+      "id": "K-176",
+      "anchor": "k-176",
+      "family": "pytest",
+      "title": "GitHub Actions: Live buyer funnel check failed without a readable cause",
+      "symptom": "the live watch workflow's \"Check the live buyer funnel\" step failed on main, but the step only printed a FAIL line and the log needed a download to read.",
+      "cause": "the live buyer funnel check ran against a live site and failed with exit code 1.",
+      "fix": "keep the helper script honest and readable."
     }
   ]
 }
