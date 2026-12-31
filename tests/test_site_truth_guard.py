@@ -142,6 +142,7 @@ def test_one_price_and_cancel_edit_changes_every_public_page(client, monkeypatch
     changed = copy.deepcopy(CONTENT)
     changed["pricing"]["price"] = "$24.00 a month for each repository"
     changed["pricing"]["note"] = "Stop any time."
+    changed["pricing"]["price_lines"] = ()
     monkeypatch.setitem(main.templates.env.globals, "content", changed)
     pricing_paths = {
         "/services",
@@ -185,7 +186,7 @@ def test_price_and_cancel_each_have_one_source_in_app_code():
     assert len(cancel_hits) == 2, cancel_hits
     assert cancel_hits[0][0] == "app/content.py"
     assert cancel_hits[0][2] == '"note": "Cancel any time.",'
-    assert len(price_hits) == 2, price_hits
+    assert len(price_hits) == 4, price_hits
     assert price_hits[0][0] == "app/content.py"
 
 

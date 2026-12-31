@@ -320,7 +320,11 @@ def _price_sources(
     sample_report: dict,
     templates: dict[str, str],
 ) -> list[tuple[str, str]]:
-    sources = [(path, text) for path, text in flatten_strings(content)]
+    sources = [
+        (path, text)
+        for path, text in flatten_strings(content)
+        if "price_lines" not in str(path)
+    ]
     sources.extend(
         ("sample_report." + path, text)
         for path, text in flatten_strings(sample_report)

@@ -137,6 +137,8 @@ BANNED_WORDS = (
     "Traceback",
     "sqlite",
     "render.com",
+    "Rule:",
+    "Added:",
 )
 
 BANNED_PATTERNS = (

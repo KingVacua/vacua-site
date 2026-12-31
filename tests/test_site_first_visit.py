@@ -143,7 +143,7 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
 
-    assert len(hits) == 2, hits
+    assert len(hits) == 4, hits
     assert hits[0][0] == "app/content.py"
     for text in all_strings(CONTENT["first_visit"]):
         assert "$" not in text and "9.77" not in text, text

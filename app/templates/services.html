@@ -9,6 +9,7 @@
 {% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
+  <p>{{ content.services.repository_line }}</p>
   {% include "partials/pricing.html" %}
   <p class="cta"><a class="button" href="#request">Request a scan</a></p>
   <p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>

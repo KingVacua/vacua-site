@@ -71,10 +71,6 @@ def page_adds(path: str) -> str:
     except (ValueError, TypeError):
         pass
     parts = [adds]
-    if reason:
-        parts.append("Rule: %s." % reason)
-    if display_date:
-        parts.append("Added: %s." % display_date)
     return " ".join(parts)
 
 

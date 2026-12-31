@@ -204,7 +204,7 @@ def _expected_page_adds(path: str) -> str:
             display_date = _date.fromisoformat(date_added).strftime("%-d %B %Y")
         except (ValueError, TypeError):
             pass
-        return "%s Rule: %s. Added: %s." % (adds, reason, display_date)
+        return adds
     return ""
 
 
