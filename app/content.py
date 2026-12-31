@@ -557,3 +557,24 @@ CONTENT["report"]["back_link"] = "Back to services"
 CONTENT["pack"]["form"] = CONTENT["services"]["form"]
 CONTENT["pack"]["errors"] = CONTENT["services"]["errors"]
 CONTENT["pack"]["sent"] = "The invoice arrives by mail, and the pack follows once the $5 is paid."
+
+CONTENT["read"] = {
+    "title": "Free build reader - VacuaInterval",
+    "description": "Paste a failing build log and get a plain-language cause and a general fix.",
+    "eyebrow": "Free build reader",
+    "heading": "Read a failing build log.",
+    "lead": "Paste the log below. You get a plain cause and a general fix at once.",
+    "note": "Remove secrets before you paste.",
+    "storage": "Nothing is stored: no log text, no findings, no IP address, no cookie beyond what the site already sets.",
+    "too_long": "That paste is too long. Shorten it and try again.",
+    "empty": "Paste a build log to read.",
+    "no_match": "I could not match this log to a known fix. You can send it for a $7.77 report, or ask for a free audit. No pressure.",
+    "result_heading": "What I found",
+    "cause_label": "Cause",
+    "fix_label": "General fix",
+    "fix_link": "Open the matching fix page",
+    "guide_link": "Open the matching guide",
+    "next_steps": "Next steps",
+    "report_link": "One report: $7.77",
+    "audit_link": "Free audit",
+}

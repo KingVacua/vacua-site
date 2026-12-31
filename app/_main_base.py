@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, music_data, owner, page_register, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -421,6 +421,7 @@ PAGE_ROUTES = (
     ("/fixes", "fixes.html"),
     ("/music", "music.html"),
     ("/fix-log", "fix_log.html"),
+    ("/read", "read.html"),
 ) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
@@ -2266,6 +2267,33 @@ def llms_txt() -> str:
         desc = str(desc).replace("{cancel}", str(pricing.get("note") or ""))
         lines.append("- [%s](%s): %s" % (title, path, desc))
     return "\n".join(lines) + "\n"
+
+
+@app.post("/read")
+async def read_submit(request: Request):
+    form = None
+    try:
+        form = await request.form()
+    except Exception:
+        form = None
+    address = security.client_address(request.scope)
+    if not read_module.rate_allowed(address):
+        return PlainTextResponse(limits.TOO_MANY_LINE, status_code=429)
+    raw = ""
+    if hasattr(form, "get"):
+        value = form.get("log", "")
+        raw = value if isinstance(value, str) else ""
+    if len(raw) > read_module.MAX_LOG_CHARS:
+        return PlainTextResponse(CONTENT["read"]["too_long"], status_code=400)
+    result = read_module.match(raw)
+    return templates.TemplateResponse(
+        request,
+        "read.html",
+        {
+            "content": CONTENT,
+            "result": result,
+        },
+    )
 
 
 @app.get("/feed.xml", response_class=Response)

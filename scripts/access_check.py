@@ -91,6 +91,7 @@ PUBLIC_PAGES = frozenset(
         "/fixes",
         "/music",
     "/fix-log",
+        "/read",
         "/sponsor",
         "/pricing",
         "/fix/scheduled-workflow-never-runs",
@@ -135,7 +136,7 @@ PUBLIC_SUPPORT = frozenset(
         "/game/play/",
     }
 )
-PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log", "/csp-report"})
+PUBLIC_FORMS = frozenset({"/join", "/services/request", "/fix-log", "/read", "/csp-report"})
 TOKEN_LINKS = frozenset({"/confirm", "/leave"})
 PUBLIC_STATIC = frozenset({"/static"})
 OWNER_PAGES = frozenset({"/owner"})
