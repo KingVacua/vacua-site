@@ -3430,3 +3430,23 @@ Did not work: running the audit only after the push did not catch the drift befo
 Guard: P42
 
 Prevention (K-174): every generated data file that mirrors a source file is rebuilt and compared in CI before the audit step; files with no rebuild generator are listed as unguarded. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.
+
+## 2026-12-31 - data files without rebuild generators stayed unguarded (K-175) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: the drift check could only compare files with a rebuild generator, so version history, feed files and the sponsor file had no automated guard.
+
+Status: closed.
+
+Cause (K-175): the repository had data files that mirror or age out, but only the generated CI fix files were compared; append-only history, feed freshness and sponsor shape were not checked.
+
+Evidence: `tools/data_drift_check.py` reported nine unguarded files; `app/data/version_history.json` had no chain check; feed files had no refresh timestamp check; `app/data/site_sponsor.json` had no shape check.
+
+Fixed by: added `tools/data_guards.py` with a version history chain check, a maximum age check for each feed file, and a sponsor shape check; added `app/data/version_history.chain.json`; wired the check into CI and the before-push audit path.
+
+Did not work: treating a missing refresh timestamp as a failure would have broken CI before any feed was refreshed, so unknown age is reported but not failed.
+
+Guard: P42
+
+Prevention (K-175): append-only history is checked as a chain, each feed file has a declared maximum age, and the sponsor file has a shape check. Run `python3 tools/data_guard_check.py` after changing any of those files. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.
