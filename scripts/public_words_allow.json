@@ -511,7 +511,7 @@
   },
   {
     "word": "owner",
-    "route": "asset: /static/css/tokens.css",
+    "route": "/static/css/tokens.css",
     "reason": "Page group name for owner and machine routes."
   }
 ]
