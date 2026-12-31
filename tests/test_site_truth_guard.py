@@ -41,6 +41,7 @@ PAGE_CONTENT_KEYS = {
     "/privacy": "privacy",
     "/terms": "terms",
     "/contact": "contact",
+    "/read": "read",
 }
 
 

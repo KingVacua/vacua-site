@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set page_path = "/read" %}
+{% block title %}{{ content.read.title }}{% endblock %}
+{% block description %}{{ content.read.description }}{% endblock %}
+{% block content %}
+  <div class="page-intro">
+    <p class="eyebrow">{{ content.read.eyebrow }}</p>
+    <h1>{{ content.read.heading }}</h1>
+    <p class="lede">{{ content.read.lead }}</p>
+  </div>
+  <p>{{ content.read.note }}</p>
+  <p>{{ content.read.storage }}</p>
+  <form class="stack" method="post" action="/read">
+    <label for="log">Build log</label>
+    <textarea id="log" name="log" rows="16" required maxlength="20000" style="width:100%"></textarea>
+    <button type="submit">Read</button>
+  </form>
+  {% if result is defined %}
+  <section class="content-section" aria-labelledby="read-result">
+    <h2 id="read-result">{{ content.read.result_heading }}</h2>
+    {% if result.empty %}
+      <p>{{ content.read.empty }}</p>
+    {% elif not result.matched %}
+      <p>{{ content.read.no_match }}</p>
+      <ul class="plain-list">
+        <li><a href="/report">{{ content.read.report_link }}</a></li>
+        <li><a href="/services">{{ content.read.audit_link }}</a></li>
+      </ul>
+    {% else %}
+      <p><strong>{{ content.read.cause_label }}:</strong> {{ result.cause }}</p>
+      <p><strong>{{ content.read.fix_label }}:</strong> {{ result.fix }}</p>
+      <p><a href="{{ result.fix_url }}">{{ content.read.fix_link }}</a></p>
+      <p><a href="{{ result.guide_url }}">{{ content.read.guide_link }}</a></p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}
