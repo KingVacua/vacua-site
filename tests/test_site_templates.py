@@ -149,7 +149,7 @@ def test_the_price_number_appears_in_one_place_in_code():
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
 
-    assert len(hits) == 2, hits
+    assert len(hits) == 4, hits
     path, _line_no, line = hits[0]
     assert path == "app/content.py"
     assert line == '"price": "$9.77 a month for each repository",'

@@ -49,6 +49,7 @@ def test_pricing_page_takes_all_prices_from_the_content_source(client, monkeypat
     changed["pricing"]["one_time"] = "$8.88 one time"
     changed["pricing"]["pack"] = "$6 one time"
     changed["pricing"]["fix_log"] = "$4 a log"
+    changed["pricing"]["price_lines"] = ("$4 a log",)
     monkeypatch.setitem(main.templates.env.globals, "content", changed)
 
     html = client.get("/pricing").text

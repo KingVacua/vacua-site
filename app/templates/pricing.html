@@ -15,6 +15,11 @@
 <section class="content-section">
   <h2>Audit and repair</h2>
   {% include "partials/pricing.html" %}
+  {% for line in content.pricing.price_lines %}
+  <p>{{ line }}</p>
+  {% endfor %}
+  <p>{{ content.pricing.cancel }}</p>
+  <p>{{ content.pricing.reply_time }}</p>
 </section>
 <section class="content-section">
   <h2>{{ content.service_catalog.heading }}</h2>

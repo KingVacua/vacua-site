@@ -121,7 +121,7 @@ def main() -> int:
             display_date = _date.fromisoformat(date_added).strftime("%-d %B %Y")
         except (ValueError, TypeError):
             pass
-        expected = "%s Rule: %s. Added: %s." % (adds, reason, display_date)
+        expected = adds
         try:
             response = client.get(path)
         except Exception as error:

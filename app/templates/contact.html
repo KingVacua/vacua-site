@@ -5,6 +5,7 @@
 {% block description %}{{ content.contact.description }}{% endblock %}
 {% block content %}
   {{ intro(content.contact.eyebrow, content.contact.heading, content.contact.lead) }}
+  <p>{{ content.contact.reply_time }}</p>
   <p class="contact-line">{{ content.contact.address_label }} <a href="mailto:{{ content.contact.address }}">{{ content.contact.address }}</a></p>
   {{ section_paragraph(content.contact.what_heading, content.contact.what) }}
   <section class="content-section">
