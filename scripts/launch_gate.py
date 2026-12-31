@@ -62,6 +62,11 @@ WORKFLOW_SPECS = {
         "jobs": ("check",),
         "needs": ("VACUA_BASE_URL",),
     },
+    "performance budget": {
+        "file": "perf-budget.yml",
+        "jobs": ("budget",),
+        "needs": ("VACUA_BASE_URL",),
+    },
     "owner digest": {
         "file": "owner-digest.yml",
         "jobs": ("digest",),
