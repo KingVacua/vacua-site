@@ -435,7 +435,8 @@ CONTENT = {
         "lead": "The site has no accounts to create and no sign-in. It takes no payments and does not collect card or bank details on the site.",
         "what_happens": "The site keeps what you send through the waitlist or service request form, plus the network address used for rate limits and form refusal counts. When you join the waitlist, the site keeps your email address, your age and how you found the site. It sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
         "service_form": "The service request form keeps your name, email, repository address and optional line so I can reply and run the service. It also keeps the network address used for rate limits.",
-        "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details, and it adds no third-party tracker.",
+        "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details.",
+        "ads": "Some pages on this site are marked Ad and show Google ads. Google and its partners use cookies to serve ads on those pages. You can opt out of personalized ads in Google Ads Settings. The site itself keeps no tracker.",
         "how_to_remove": "To ask for removal, use the Remove my email link on the signup page. The link removes your email from the list. You can do this at any time.",
     },
     "terms": {
