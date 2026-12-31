@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "667d73f83456941b757ac1d6502754bd0067fd38069d67c18afd8d277e5ef7fe",
+  "source_sha256": "5941862ced4ea34be9967c6ad2189e70f1c8c4d771e151f6d35c7e622f4deaec",
   "families": [
     {
       "key": "checkout",
@@ -1735,6 +1735,16 @@
       "symptom": "the settings still held 168 entries while the notes already had rule an earlier cause, so the before-push audit job went red.",
       "cause": "a generated data file was committed by hand and nothing rebuilt or compared it against its source, so a new rule landed in the notes without a matching entry in the JSON.",
       "fix": "every generated data file that mirrors a source file is rebuilt and compared in automation before the audit step; files with no rebuild generator are listed as unguarded."
+    },
+    {
+      "number": 175,
+      "id": "K-175",
+      "anchor": "k-175",
+      "family": "pytest",
+      "title": "GitHub Actions: Data files without rebuild generators stayed unguarded",
+      "symptom": "the drift check could only compare files with a rebuild generator, so version history, feed files and the sponsor file had no automated guard.",
+      "cause": "the repository had data files that mirror or age out, but only the generated automation fix files were compared; append-only history, feed freshness and sponsor shape were not checked.",
+      "fix": "append-only history is checked as a chain, each feed file has a declared maximum age, and the sponsor file has a shape check."
     }
   ]
 }
