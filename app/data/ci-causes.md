@@ -3410,3 +3410,23 @@ Did not work: adding an AVIF file broke `scripts/link_check.py` because `.avif` 
 Guard: P1, P2 (link check).
 
 Prevention (K-173): when adding a new static asset extension, add it to `STATIC_TYPES` in `scripts/link_check.py` before committing; when compressing an image, keep the file under the budget in the test and keep the width and height attributes so layout does not shift. Run `python3 -m pytest tests/test_link_check.py tests/test_site.py tests/test_site_attraction.py` after changing static assets or the 404 template.
+
+## 2026-12-31 - a generated data file stayed stale after its source changed (K-174) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: `app/data/ci_fixes.json` still held 168 entries while `app/data/ci-causes.md` already had rule K-173, so the before-push audit job went red.
+
+Status: closed.
+
+Cause (K-174): a generated data file was committed by hand and nothing rebuilt or compared it against its source, so a new rule landed in the notes without a matching entry in the JSON.
+
+Evidence: the audit job failed with a count mismatch; `scripts/ci_fixes_check.py` reported that `ci_fixes.json` did not match `ci-causes.md`.
+
+Fixed by: added `tools/data_drift_check.py`, which rebuilds each generated data file from its source and compares entry counts and names, and wired it into CI and the before-push audit path.
+
+Did not work: running the audit only after the push did not catch the drift before merge.
+
+Guard: P42
+
+Prevention (K-174): every generated data file that mirrors a source file is rebuilt and compared in CI before the audit step; files with no rebuild generator are listed as unguarded. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.

@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "8f61d23a0b40d9a1bd24184df8bda3b683b8ffc1a2437cb9e0d189158871a451",
+  "source_sha256": "667d73f83456941b757ac1d6502754bd0067fd38069d67c18afd8d277e5ef7fe",
   "families": [
     {
       "key": "checkout",
@@ -1725,6 +1725,16 @@
       "symptom": "the header logo file was 114,351 bytes (docs said 358,926).",
       "cause": "the logo was stored at full 760x760 with no compression budget, and the 404 template reused the home page path instead of its own path.",
       "fix": "when adding a new static asset extension, add it to a protected setting in the helper script before committing; when compressing an image, keep the file under the budget in the test and keep the width and height attributes so."
+    },
+    {
+      "number": 174,
+      "id": "K-174",
+      "anchor": "k-174",
+      "family": "caching",
+      "title": "GitHub Actions: A generated data file stayed stale after its source changed",
+      "symptom": "the settings still held 168 entries while the notes already had rule an earlier cause, so the before-push audit job went red.",
+      "cause": "a generated data file was committed by hand and nothing rebuilt or compared it against its source, so a new rule landed in the notes without a matching entry in the JSON.",
+      "fix": "every generated data file that mirrors a source file is rebuilt and compared in automation before the audit step; files with no rebuild generator are listed as unguarded."
     }
   ]
 }
