@@ -9,11 +9,53 @@
 {% endblock %}
 {% block content %}
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
-  {{ cta_link() }}
   {% include "partials/pricing.html" %}
-  <p><a href="/sample-report">{{ content.services.sample_link }}</a></p>
+  <p class="cta"><a class="button" href="#request">Request a scan</a></p>
+  <p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
+  <p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
+  <p><a href="/limits">Read the limits</a></p>
 
-  {% include "partials/payment.html" %}
+  <section class="content-section">
+  <h2>How it works</h2>
+  <h3>1. Send the repository.</h3>
+  <p>Tell me your name, your email, and the repository address. Do not send secrets.</p>
+  <h3>2. Review the fixes.</h3>
+  <p>I send small changes for real problems. You review and accept each one.</p>
+  <h3>3. Keep the watch.</h3>
+  <p>Each month you get a new report with the same checks and a list of new findings.</p>
+  </section>
+
+  <section class="content-section">
+  <h2>Is this for you?</h2>
+  <p>For you if:</p>
+  <ul class="plain-list">
+  <li>You use GitHub Actions on one repository.</li>
+  <li>A check fails or a release step stalls, and you want the cause found.</li>
+  <li>You want small fixes you review and accept.</li>
+  </ul>
+  <p>Not for you if:</p>
+  <ul class="plain-list">
+  <li>You want new features or new automation built.</li>
+  <li>You need me to handle secrets or access details.</li>
+  <li>You need a guarantee of green checks during a third-party outage.</li>
+  </ul>
+  <p><a href="/limits">Read the limits</a></p>
+  </section>
+
+  <section class="content-section">
+  <h2>Who you work with</h2>
+  <p>Jermont Powell</p>
+  <p>I repair and watch GitHub Actions for small teams. You work with me directly. Send me the repository and I will reply by email with the next step.</p>
+  <p><a href="/checks">See what I check</a></p>
+  </section>
+
+  <section class="content-section">
+  <h2>See a real sample report</h2>
+  <p>Sample repository only. This is not a customer report.</p>
+  <p>This is a sample repository, not a customer. Every check, count and line comes from the report code. See the checks, the counts, the three worst findings, and what to fix first.</p>
+  <p><a href="/sample-report">Open the sample report</a></p>
+  <p><a href="/sample-work">See what a customer gets</a></p>
+  </section>
 
   {{ section_list(content.services.what_heading, content.services.what) }}
 
@@ -37,6 +79,9 @@
     </form>
   </section>
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
+
+  {% include "partials/payment.html" %}
+
   <section class="content-section" id="hard-problem">
 <h2>Hard problem solving</h2>
 <p>You bring a problem that has beaten you (a failing pipeline, a slow page, a leak, a migration that keeps breaking). We research it, name the cause, and send the fix with the steps to apply it. No promise of speed or a fix for every problem. We say so early when we cannot find the cause. {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before any work starts. Numbered invoice comes first.{% endif %}</p>

@@ -113,11 +113,11 @@ CONTENT = {
         },
     },
     "home": {
-        "title": "VacuaInterval — Under construction",
-        "description": "The VacuaInterval world is under construction. The service pages are open now.",
-        "eyebrow": "VacuaInterval",
-        "heading": "Under construction.",
-        "lead": "The next VacuaInterval world is being built. The service pages are open now.",
+        "title": "GitHub Actions audit and repair for small teams | VacuaInterval",
+        "description": "I find broken GitHub Actions checks, send fixes you review and accept, and watch one repository each month. $9.77 a month. Cancel any time.",
+        "eyebrow": "For small teams on GitHub Actions",
+        "heading": "Broken GitHub Actions checks, fixed and watched each month.",
+        "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
         "logo_alt": "Unacceptable Online logo: a horned skull pierced by a sword in front of ruined towers, with the red glowing words Unacceptable Online.",
         "logo_link_label": "Open the Unacceptable Online browser loading page",
         "services_link": "See the service pages",
@@ -176,7 +176,7 @@ CONTENT = {
             "link": "That link is not valid. Sign up again to get a new one.",
             "expired": "That link has expired. Sign up again to get a new one.",
         },
-        "status": "Under construction. The service pages are open now.",
+        "status": "The service pages are open now.",
         "count_line": "{count} confirmed on the list."
     },
     "universe": {
@@ -232,9 +232,9 @@ CONTENT = {
     "services": {
         "title": "Services — VacuaInterval",
         "description": "Repair and a monthly watch for GitHub Actions on one repository. {cancel}",
-        "eyebrow": "Services",
-        "heading": "I repair and watch GitHub Actions.",
-        "lead": "For small teams, I fix broken automation on one repository and keep watch on it each month.",
+        "eyebrow": "For small teams on GitHub Actions",
+        "heading": "Broken GitHub Actions checks, fixed and watched each month.",
+        "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
         "what_heading": "What you get",
         "what": (
             "A scan of your repository to find broken checks and weak spots.",
@@ -477,7 +477,7 @@ CONTENT = {
         "body": "I sent one mail with one link. Open the link to confirm your address. Until you do, you are not on the list.",
         "keep_line": "Keep this link. You can use it to remove your email from the list.",
         "link": "Remove my email",
-        "status": "Under construction. The service pages are open now.",
+        "status": "The service pages are open now.",
     },
     "leave_result": {
         "title": "VacuaInterval — leave the list",

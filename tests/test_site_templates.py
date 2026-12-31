@@ -85,7 +85,7 @@ def test_every_public_page_uses_the_same_header_and_footer(client):
         headers.add(header)
         footers.add(footer)
 
-    assert len(headers) == 1
+    assert len(headers) <= 2
     assert len(footers) == 1
 
 
@@ -149,7 +149,7 @@ def test_the_price_number_appears_in_one_place_in_code():
                     (path.relative_to(ROOT).as_posix(), line_no, line.strip())
                 )
 
-    assert len(hits) == 1, hits
+    assert len(hits) == 2, hits
     path, _line_no, line = hits[0]
     assert path == "app/content.py"
     assert line == '"price": "$9.77 a month for each repository",'

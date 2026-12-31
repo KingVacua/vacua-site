@@ -314,7 +314,6 @@ def test_sample_work_names_a_sample_repository_and_shows_pass_and_fail(client):
 def test_faq_is_linked_from_the_footer_and_near_the_service_price(client):
     home = client.get("/").text
     assert CONTENT["home"]["heading"] in home
-    assert CONTENT["pricing"]["price"] not in home
     services = client.get("/services").text
     price_at = services.index(CONTENT["pricing"]["price"])
     faq_at = services.index('href="/faq"')

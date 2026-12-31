@@ -498,5 +498,15 @@
     "word": "token-shaped",
     "route": "/checks/github-actions-failures",
     "reason": "The page explains GitHub Actions workflow failures on pull requests."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/",
+    "reason": "Google site-verification meta token is public and not a secret."
+  },
+  {
+    "word": "token-shaped",
+    "route": "/confirm",
+    "reason": "Google site-verification meta token appears on redirected home page."
   }
 ]

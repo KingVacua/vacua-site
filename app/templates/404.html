@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set page_path = "/" %}
+{% set noindex = true %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{{ content.not_found.title }}{% endblock %}
 {% block description %}{{ content.not_found.description }}{% endblock %}

@@ -175,7 +175,6 @@ REQUIRED_TOKENS = (
 )
 
 UNDER_CONSTRUCTION_PAGES = (
-    ("home", "/", "index.html"),
     ("universe", "/universe", "universe.html"),
     ("novel", "/novel", "novel.html"),
     ("game", "/game", "game.html"),
