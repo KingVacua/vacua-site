@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, guides, human, intake, limits, music_data, owner, page_register, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, music_data, owner, page_register, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -1228,6 +1228,35 @@ def _join_submit_serialized(request: Request, form):
 
 
 def _join_submit(request: Request, form):
+    field_limits = {
+        "email": limits.EMAIL_MAX_LENGTH,
+        "source": limits.SIGNUP_SOURCE_MAX_LENGTH,
+        "found_via": limits.FOUND_MAX_LENGTH,
+    }
+    gate_result = submission_gate.gate(
+        form,
+        request=request,
+        scope="waitlist",
+        field_limits=field_limits,
+        check_duplicate=False,
+    )
+    if gate_result == "deny":
+        _record_refusal("waitlist")
+        reason = getattr(gate_result, "reason_code", "")
+        if reason == "rate_limited" or getattr(gate_result, "retry_after", 0):
+            return PlainTextResponse(
+                limits.TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(getattr(gate_result, "retry_after", 0) or limits.SIGNUP_WINDOW_SECONDS)},
+            )
+        if reason == "payload_too_long":
+            return PlainTextResponse(limits.TOO_LONG_LINE, status_code=400)
+        if reason == "payload_too_big":
+            return PlainTextResponse(limits.TOO_BIG_LINE, status_code=400)
+        return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
+    if gate_result == "hold":
+        _record_refusal("waitlist")
+        return PlainTextResponse(limits.HELD_LINE, status_code=200)
     if _form_is_ambiguous(form):
         _record_refusal("waitlist")
         return PlainTextResponse(limits.BAD_FORM_LINE, status_code=400)
@@ -1520,6 +1549,37 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     if _form_is_ambiguous(form):
         _record_refusal("request")
         return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    field_limits = {
+        "name": limits.REQUEST_NAME_MAX_LENGTH,
+        "email": limits.REQUEST_EMAIL_MAX_LENGTH,
+        "repository": limits.REQUEST_REPOSITORY_MAX_LENGTH,
+        "note": limits.REQUEST_NOTE_MAX_LENGTH,
+    }
+    gate_result = submission_gate.gate(
+        form,
+        request=request,
+        scope="request",
+        field_limits=field_limits,
+        check_duplicate=False,
+    )
+    if gate_result == "deny":
+        _record_refusal("request")
+        reason = getattr(gate_result, "reason_code", "")
+        if reason == "rate_limited" or getattr(gate_result, "retry_after", 0):
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(getattr(gate_result, "retry_after", 0) or limits.REQUEST_WINDOW_SECONDS)},
+            )
+        if reason == "payload_too_long":
+            return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+        if reason == "payload_too_big":
+            return PlainTextResponse(limits.REQUEST_TOO_BIG_LINE, status_code=400)
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if gate_result == "hold":
+        _record_refusal("request")
+        return PlainTextResponse(limits.HELD_LINE, status_code=200)
 
     raw = {
         key: form.get(key, "")
@@ -2244,3 +2304,4 @@ def atom_feed(request: Request) -> Response:
         eu.text = iso
     body = '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(feed, encoding="unicode")
     return Response(content=body, media_type="application/atom+xml")
+

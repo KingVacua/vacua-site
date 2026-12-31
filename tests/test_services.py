@@ -214,17 +214,18 @@ def test_missing_repository_address_is_refused_with_its_own_plain_line(site):
 def test_sixth_request_in_the_window_is_refused(site):
     client, db_path, clock = site
 
-    for _ in range(limits.REQUEST_LIMIT):
+    for index in range(limits.REQUEST_LIMIT):
+        varied = {**REQUEST, "note": "note %d" % index}
         answer = client.post(
             "/services/request",
-            data=with_form(REQUEST, "request"),
+            data=with_form(varied, "request"),
             follow_redirects=False,
         )
         assert answer.status_code == 200
 
     refused = client.post(
         "/services/request",
-        data=with_form(REQUEST, "request"),
+        data=with_form({**REQUEST, "note": "note refused"}, "request"),
         follow_redirects=False,
     )
 
