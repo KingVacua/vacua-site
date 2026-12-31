@@ -3,6 +3,7 @@
   color-scheme: dark light;
   /* color */
   --ground: #0c0d10;
+  --surface: #0c0d10;
   --text: #f2efe6;
   --muted: #9aa0ad;
   --accent: #e8563f;
@@ -32,6 +33,7 @@
 html[data-theme="dark"] {
   color-scheme: dark;
   --ground: #0c0d10;
+  --surface: #0c0d10;
   --text: #f2efe6;
   --muted: #9aa0ad;
   --accent: #e8563f;
@@ -47,6 +49,7 @@ html[data-theme="dark"] {
   :root {
     color-scheme: light;
     --ground: #f7f4ec;
+    --surface: #f7f4ec;
     --text: #15171c;
     --muted: #4a4f5c;
     --accent: #a32612;
@@ -62,6 +65,7 @@ html[data-theme="dark"] {
 html[data-theme="light"] {
   color-scheme: light;
   --ground: #f7f4ec;
+  --surface: #f7f4ec;
   --text: #15171c;
   --muted: #4a4f5c;
   --accent: #a32612;
@@ -82,3 +86,53 @@ html[data-theme="light"] {
 .game-logo-link:hover,.game-logo-link:focus-visible{border-color:var(--ember-bright);box-shadow:0 0 0 1px var(--ember-bright),0 0 30px var(--ember);}
 .game-logo{display:block;width:100%;height:auto;margin:0;border:0;border-radius:0;}
 @media (max-width:480px){.game-frame{padding:var(--space-3);}}
+
+
+.page-landing, .layout-landing, .landing, [data-page-group="landing"] {
+  --accent: var(--accent);
+  --surface: var(--ash);
+  --text: var(--text);
+  --ground: var(--ash);
+}
+
+.page-services, .layout-services, .services, [data-page-group="services"] {
+  --accent: var(--accent);
+  --surface: var(--ground);
+  --text: var(--text);
+  --ground: var(--ground);
+}
+
+.page-checks, .layout-checks, .checks, [data-page-group="checks"] {
+  --accent: var(--ember-bright);
+  --surface: var(--ground);
+  --text: var(--text);
+  --ground: var(--ground);
+}
+
+.page-sample-report, .layout-sample-report, .sample-report, [data-page-group="sample-report"] {
+  --accent: var(--ember);
+  --surface: var(--ground);
+  --text: var(--text);
+  --ground: var(--ground);
+}
+
+.page-legal, .layout-legal, .legal, [data-page-group="legal"] {
+  --accent: var(--accent);
+  --surface: var(--ground);
+  --text: var(--text);
+  --ground: var(--ground);
+}
+
+.page-contact, .layout-contact, .contact, [data-page-group="contact"] {
+  --accent: var(--accent);
+  --surface: var(--ash);
+  --text: var(--text);
+  --ground: var(--ash);
+}
+
+.page-owner, .layout-owner, .owner, [data-page-group="owner"] {
+  --accent: var(--accent);
+  --surface: var(--ground);
+  --text: var(--text);
+  --ground: var(--ground);
+}
