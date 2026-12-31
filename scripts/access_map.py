@@ -96,6 +96,8 @@ ROUTE_TAGS = {
     ("POST", "/join"): "public",
     ("POST", "/services/request"): "public",
     ("POST", "/fix-log"): "public",
+    ("GET", "/read"): "public",
+    ("POST", "/read"): "public",
     ("POST", "/csp-report"): "public",
     ("GET", "/owner"): "owner",
     ("POST", "/owner"): "owner",
