@@ -80,6 +80,7 @@ def test_bad_email_is_refused(monkeypatch):
 
 
 def test_join_rejects_bad_found_and_age(monkeypatch):
+    monkeypatch.setenv("VACUA_FORM_HOURLY_LIMIT", "100")
     c, calls = client(monkeypatch)
     for field, value, error in (
         ("found_via", "", "found"),

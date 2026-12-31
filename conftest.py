@@ -63,5 +63,15 @@ def isolate_module_state(monkeypatch):
 
     monkeypatch.setattr(emailer, "LOG", [])
     store._SCHEMA_READY.clear()
+    try:
+        from app import gate as _gate
+        _gate.reset()
+    except Exception:
+        pass
     yield
     store._SCHEMA_READY.clear()
+    try:
+        from app import gate as _gate
+        _gate.reset()
+    except Exception:
+        pass
