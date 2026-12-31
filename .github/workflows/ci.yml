@@ -42,6 +42,8 @@ jobs:
         run: python scripts/public_words_check.py
       - name: Check public links
         run: python scripts/link_check.py
+      - name: Check outside origins
+        run: python scripts/outside_origin_check.py
       - name: Check public accessibility
         run: python scripts/a11y_check.py
       - name: Check public pages at phone width
@@ -74,6 +76,8 @@ jobs:
         run: python -m pytest tests/test_public_words.py -v
       - name: Test public link check
         run: python -m pytest tests/test_link_check.py -v
+      - name: Test outside origin check
+        run: python -m pytest tests/test_outside_origin_check.py -v
       - name: Test public accessibility check
         run: python -m pytest tests/test_a11y_check.py -v
       - name: Test private route access check
