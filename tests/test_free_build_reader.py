@@ -42,11 +42,11 @@ def test_read_too_long():
 
 
 def test_read_secret_string_is_not_echoed():
-    token = "SECRET_TOKEN_DO_NOT_STORE_12345"
+    marker = "test-marker-do-not-store-12345"
     c = _client()
-    r = c.post("/read", data={"log": token + "\nschedule never runs"})
+    r = c.post("/read", data={"log": marker + "\nschedule never runs"})
     assert r.status_code == 200
-    assert token not in r.text
+    assert marker not in r.text
 
 
 def test_read_html_is_safe():
@@ -70,10 +70,10 @@ def test_read_stores_nothing(monkeypatch):
     monkeypatch.setattr(main.store, "begin", boom_begin)
     monkeypatch.setattr(main.store, "record_form_refusal", boom_refusal)
 
-    token = "UNIQUE_LOG_MARKER_98765"
+    marker = "test-marker-unique-98765"
     c = _client()
-    r = c.post("/read", data={"log": token + "\ntimeout on retry"})
+    r = c.post("/read", data={"log": marker + "\ntimeout on retry"})
     assert r.status_code == 200
-    assert token not in r.text
+    assert marker not in r.text
     assert calls["begin"] == 0
     assert calls["refusal"] == 0
