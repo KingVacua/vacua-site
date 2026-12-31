@@ -195,7 +195,7 @@ def test_service_subject_that_disagrees_between_page_lines_is_reported():
     assert "service name disagrees" in lines[0]
     assert (
         "services.heading names GitLab CI but services.description names "
-        "GitHub Actions"
+        "builds and checks"
     ) in github.issues[0]["body"]
 
 
