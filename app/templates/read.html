@@ -12,7 +12,7 @@
   <p>{{ content.read.storage }}</p>
   <form class="stack" method="post" action="/read">
     <label for="log">Build log</label>
-    <textarea id="log" name="log" rows="16" required maxlength="20000" style="width:100%"></textarea>
+    <textarea id="log" name="log" rows="16" required maxlength="20000"></textarea>
     <button type="submit">Read</button>
   </form>
   {% if result is defined %}

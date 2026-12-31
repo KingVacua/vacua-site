@@ -523,7 +523,10 @@ jobs:
           )
           if services["status"] != 200 or not started:
               raise SystemExit("GET /services has no form open field")
-          time.sleep(2.2)
+          _ready_deadline = time.monotonic() + 10.0
+          _form_opened_at = time.monotonic()
+          while time.monotonic() - _form_opened_at < 2.2 and time.monotonic() < _ready_deadline:
+              time.sleep(0.1)
           created = request(
               "POST",
               "/services/request",
