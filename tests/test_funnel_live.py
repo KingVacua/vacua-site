@@ -187,3 +187,57 @@ def test_break_slow_page_turns_live_check_red(tmp_path):
     assert_live_failure(
         answer, "any page took over 2 seconds to answer on this machine:"
     )
+
+
+def test_break_missing_buy_link_turns_live_check_red(tmp_path):
+    repo = copy_repo(tmp_path)
+    edit(
+        repo / "app" / "templates" / "partials" / "pricing.html",
+        '<p class="cta"><a class="button" href="{{ content.pricing.cta_href }}">{{ content.pricing.cta }}</a></p>',
+        "<p class=\"cta\">No buy link here.</p>",
+    )
+    proc, base, token = start_local(repo, tmp_path / "server")
+    try:
+        answer = run_live(
+            repo, {"VACUA_BASE_URL": base, "VACUA_OWNER_TOKEN": token}
+        )
+    finally:
+        stop_local(proc)
+
+    assert_live_failure(answer, "missing call to action:")
+
+
+def test_break_wrong_price_turns_live_check_red(tmp_path):
+    repo = copy_repo(tmp_path)
+    edit(
+        repo / "app" / "templates" / "partials" / "pricing.html",
+        '<p class="price">{{ content.pricing.price }}</p>',
+        '<p class="price">$999 a month for each repository</p>',
+    )
+    proc, base, token = start_local(repo, tmp_path / "server")
+    try:
+        answer = run_live(
+            repo, {"VACUA_BASE_URL": base, "VACUA_OWNER_TOKEN": token}
+        )
+    finally:
+        stop_local(proc)
+
+    assert_live_failure(answer, "wrong price:")
+
+
+def test_break_server_error_turns_live_check_red(tmp_path):
+    repo = copy_repo(tmp_path)
+    edit(
+        repo / "app" / "_main_base.py",
+        '        if template_name == "services.html":\n            context["request"] = request\n',
+        '        if template_name == "services.html":\n            raise RuntimeError("boom")\n            context["request"] = request\n',
+    )
+    proc, base, token = start_local(repo, tmp_path / "server")
+    try:
+        answer = run_live(
+            repo, {"VACUA_BASE_URL": base, "VACUA_OWNER_TOKEN": token}
+        )
+    finally:
+        stop_local(proc)
+
+    assert_live_failure(answer, "any page threw a 500:")

@@ -30,7 +30,13 @@ jobs:
         env:
           VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
           VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
-        run: python3 scripts/launch_gate.py "live watch"
+        run: |
+          set -o pipefail
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            python3 scripts/launch_gate.py "live watch" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python3 scripts/launch_gate.py "live watch"
+          fi
       - uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b  # v5.3.0
         if: steps.launch_gate.outputs.ready == 'true'
         with:
@@ -42,7 +48,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_API_URL: ${{ github.api_url }}
-        run: python scripts/live_watch.py
+        run: |
+          set -o pipefail
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            python scripts/live_watch.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python scripts/live_watch.py
+          fi
       - name: Install browser check dependencies
         if: steps.launch_gate.outputs.ready == 'true'
         run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
@@ -51,4 +63,10 @@ jobs:
         env:
           VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
           VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
-        run: python scripts/funnel_live.py
+        run: |
+          set -o pipefail
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            python scripts/funnel_live.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python scripts/funnel_live.py
+          fi

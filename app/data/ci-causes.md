@@ -3450,3 +3450,23 @@ Did not work: treating a missing refresh timestamp as a failure would have broke
 Guard: P42
 
 Prevention (K-175): append-only history is checked as a chain, each feed file has a declared maximum age, and the sponsor file has a shape check. Run `python3 tools/data_guard_check.py` after changing any of those files. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.
+
+## 2026-12-31 - live buyer funnel check failed without a readable reason (K-176) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: the live watch workflow's "Check the live buyer funnel" step failed on main, but the step only printed a FAIL line and the log needed a download to read.
+
+Status: closed.
+
+Cause (K-176): the live buyer funnel check ran against a live site and failed with exit code 1. The likely causes were a page that threw a 500, a page that took over 2 seconds to answer, a missing or non-visible buy link, or a price that did not match the expected price. The first run failed and a rerun of the same job passed, which points to a transient live-site fault rather than a code change.
+
+Evidence: GitHub Actions run 53037679792, job 164229209880, step "Check the live buyer funnel" failed with exit code 1; the earlier steps "Check launch values", "Check the live site and public pages", and dependency install succeeded; rerunning the failed job (attempt 2, job 164236739443) passed. `scripts/funnel_live.py` records faults such as "any page threw a 500", "any page took over 2 seconds to answer on this machine", "missing call to action", and "wrong price".
+
+Fixed by: the buyer funnel check now also verifies the expected price on /services; the live watch workflow sends each step's output to the GitHub step summary; and fixture break tests cover a missing buy link, a wrong price, and a 500.
+
+Did not work: skipping or loosening the 2 second limit or the 500 check would hide a real buyer-funnel break, so both stay as they are.
+
+Guard: P42
+
+Prevention (K-176): keep `scripts/funnel_live.py` honest and readable. Run `python3 scripts/funnel_live.py` with `VACUA_BASE_URL` and `VACUA_OWNER_TOKEN` set when the live site changes. Check the step summary first when the live watch workflow fails. Add a break test for each new fault the check can report.

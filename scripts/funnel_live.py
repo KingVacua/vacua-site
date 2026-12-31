@@ -207,7 +207,7 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
 
             page.on("response", on_response)
             try:
-                response, _body, _seconds = _navigate(
+                response, body, _seconds = _navigate(
                     page, base_url, "/services", faults
                 )
                 if response is not None and response.status != 200:
@@ -220,6 +220,18 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
                         % response.status,
                     )
                 else:
+                    page_price = str(CONTENT["pricing"]["price"])
+                    if page_price not in str(body or ""):
+                        _add_fault(
+                            faults,
+                            "wrong price: /services does not show '%s'"
+                            % page_price,
+                        )
+                    else:
+                        proofs.append(
+                            "PASS live entry /services: shows the expected price '%s'"
+                            % page_price
+                        )
                     cta_node = _visible_cta(page, cta_href, cta)
                     if cta_node is None:
                         _add_fault(
