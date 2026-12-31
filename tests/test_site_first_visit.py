@@ -58,7 +58,7 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
     assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.jpg?v=' in html
+    assert 'src="/static/uo-logo.' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
     assert '<a class="button" href="/services#request">Request a scan</a>' in html
     assert 'class="first-visit"' not in html
@@ -73,7 +73,7 @@ def test_home_uses_no_script_for_its_message(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
     html_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         html.lower(),
         flags=re.S,

@@ -58,4 +58,7 @@ def asset_url(name: str, directory: Path | str | None = None) -> str:
         digest = asset_hash(path)
     except (OSError, ValueError):
         return plain
+    if "." in relative.rsplit("/", 1)[-1]:
+        stem, suffix = relative.rsplit(".", 1)
+        return "/static/%s.%s.%s" % (stem, digest, suffix)
     return "%s?v=%s" % (plain, digest)

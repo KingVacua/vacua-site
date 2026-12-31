@@ -114,7 +114,7 @@ def test_every_public_page_fits_the_html_byte_budget(client):
 
 def test_css_and_hashed_static_urls_fit_budget_and_cache_plainly(client):
     css_url = assets.asset_url("style.css")
-    assert "?v=" in css_url
+    assert re.search(r"/static/style\.[0-9a-f]{6}\.css", css_url)
     css = client.get(css_url, headers={"Accept-Encoding": "gzip"})
 
     assert css.status_code == 200
@@ -131,7 +131,7 @@ def test_css_and_hashed_static_urls_fit_budget_and_cache_plainly(client):
     assert plain.headers["cache-control"] == security.STATIC_CACHE_CONTROL
 
     image_url = assets.asset_url("preview.png")
-    assert "?v=" in image_url
+    assert re.search(r"/static/preview\.[0-9a-f]{6}\.png", image_url)
     image = client.get(image_url, headers={"Accept-Encoding": "gzip"})
     assert image.status_code == 200
     assert image.headers["cache-control"] == security.STATIC_CACHE_CONTROL

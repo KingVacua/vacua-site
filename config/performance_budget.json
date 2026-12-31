@@ -1,0 +1,5 @@
+{
+  "pages": ["/", "/read", "/fixes", "/guides", "/checks", "/services"],
+  "max_html_bytes": 100000,
+  "max_seconds": 3.0
+}

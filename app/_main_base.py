@@ -451,6 +451,27 @@ class SafeStaticFiles(StaticFiles):
             parts = path.split("/")
             if any(part in ("", ".", "..") for part in parts):
                 return "", None
+            # A hashed asset name such as style.<hash>.css resolves to the
+            # original file. The hash must match the file bytes.
+            hashed_match = re.match(
+                r"^(.*)\.([0-9a-f]{6})(\.[^.]+)$", parts[-1]
+            )
+            if hashed_match:
+                from app import assets
+
+                stem, digest, suffix = hashed_match.groups()
+                base_name = stem + suffix
+                candidate_parts = list(parts[:-1]) + [base_name]
+                if any(part in ("", ".", "..") for part in candidate_parts):
+                    return "", None
+                resolved = self._safe_root.joinpath(*candidate_parts).resolve(strict=True)
+                resolved.relative_to(self._safe_root)
+                info = resolved.stat()
+                if not stat.S_ISREG(info.st_mode):
+                    return "", None
+                if assets.asset_hash(resolved) != digest:
+                    return "", None
+                return str(resolved), info
             resolved = self._safe_root.joinpath(*parts).resolve(strict=True)
             resolved.relative_to(self._safe_root)
             info = resolved.stat()

@@ -150,7 +150,7 @@ def test_good_key_shows_only_repo_name_status_word_and_day(site):
     assert key not in page.text
     assert "/status/" not in page.text
     page_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         page.text.lower(),
         flags=re.S,
@@ -158,7 +158,7 @@ def test_good_key_shows_only_repo_name_status_word_and_day(site):
     assert "<script" not in page_check
     assert "http://" not in page.text
     assert "https://" not in page.text
-    assert 'href="/static/style.css?v=' in page.text
+    assert 'href="/static/style.' in page.text
     row = row_dict(db_path, request_id)
     assert row["status_link_mailed_at"] is not None
     assert row["status_key_hash"] == tokens.fingerprint(key)
