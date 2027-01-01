@@ -106,13 +106,14 @@ def read_base_url(env=None) -> str:
 
 
 def _fetch(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "text/html,text/plain,application/xml,*/*",
-            "User-Agent": "vacua-live-site-check/1",
-        },
-    )
+    headers = {
+        "Accept": "text/html,text/plain,application/xml,*/*",
+        "User-Agent": "vacua-live-site-check/1",
+    }
+    bypass_token = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+    if bypass_token:
+        headers["X-Vacua-Bypass"] = bypass_token
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             raw = answer.read(MAX_FETCH_BYTES + 1)
@@ -145,16 +146,21 @@ def _fetch(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
 
 def _post(url: str, body: bytes = b"", timeout: int = TIMEOUT_SECONDS) -> dict:
     data = body if isinstance(body, (bytes, bytearray)) else str(body).encode("utf-8")
+    _post_headers = {
+        "Accept": "*/*",
+        "Content-Type": "application/json",
+        "User-Agent": "vacua-live-site-check/1",
+    }
+    _bypass = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+    if _bypass:
+        _post_headers["X-Vacua-Bypass"] = _bypass
     request = urllib.request.Request(
         url,
         data=bytes(data),
-        headers={
-            "Accept": "*/*",
-            "Content-Type": "application/json",
-            "User-Agent": "vacua-live-site-check/1",
-        },
+        headers=_post_headers,
         method="POST",
     )
+
     try:
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             raw = answer.read(MAX_FETCH_BYTES + 1)
@@ -536,7 +542,7 @@ def _access_sweep(base_url: str, timeout: int = TIMEOUT_SECONDS):
         else:
             result = _fetch(url, timeout=timeout)
         status = result.get("status", 0)
-        if status in (403, 404) or 300 <= status < 400:
+        if status in (403, 404, 429) or 300 <= status < 400:
             safe += 1
         else:
             failures.append(

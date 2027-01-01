@@ -74,10 +74,11 @@ def read_base_url(env=None) -> str:
 def fetch_page(url: str, timeout: float = 30.0):
     """Return (status_code, body_bytes, elapsed_seconds)."""
     started = time.perf_counter()
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": "vacua-perf-budget/1", "Accept": "text/html,*/*"},
-    )
+    _headers = {"User-Agent": "vacua-perf-budget/1", "Accept": "text/html,*/*"}
+    _bypass = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+    if _bypass:
+        _headers["X-Vacua-Bypass"] = _bypass
+    request = urllib.request.Request(url, headers=_headers)
     with urllib.request.urlopen(request, timeout=timeout) as answer:
         body = answer.read()
         status = getattr(answer, "status", 200)
