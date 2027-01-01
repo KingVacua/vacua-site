@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "5d407d158ac60090167bbe2068c1f509a786dc81529c581544205ef8f5216a5f",
+  "source_sha256": "9b9bc53c0c89d910df91bbe156e38cc08ad9c94c4d398d12321968ddaef07898",
   "families": [
     {
       "key": "checkout",
@@ -1805,6 +1805,16 @@
       "symptom": "the performance budget workflow failed every page with HTTP Error 503: Service Unavailable while the site was deliberately closed.",
       "cause": "the helper script treated any non-200 response as a failure and a protected setting raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.",
       "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
+    },
+    {
+      "number": 182,
+      "id": "K-182",
+      "anchor": "k-182",
+      "family": "pytest",
+      "title": "GitHub Actions: Written outside links were never checked against Safe Browsing",
+      "symptom": "every outside link the site writes into its public pages and content was published without a malware or phishing check, so a compromised or malicious destination could be linked from a live page.",
+      "cause": "the helper script did not exist, so no step checked the outside URLs in the helper script's allowlist or the outside links produced into public pages against Google Safe Browsing v4.",
+      "fix": "every outside link the site writes must be checked against Google Safe Browsing before landing, and the scan must fail closed on a missing key, a request error, an unparseable response or any hit."
     }
   ]
 }
