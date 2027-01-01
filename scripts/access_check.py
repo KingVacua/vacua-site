@@ -85,6 +85,7 @@ PUBLIC_PAGES = frozenset(
         "/faq",
         "/limits",
         "/privacy",
+        "/security",
     "/terms",
         "/contact",
         "/fix",
