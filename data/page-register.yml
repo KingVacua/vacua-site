@@ -362,7 +362,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/push-to-protected-main
+- path: /fix/push-to-protected-main
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-push-to-protected-main
@@ -373,7 +373,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/concurrency-cancel
+- path: /fix/concurrency-cancel
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-concurrency-cancel
@@ -384,7 +384,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/missing-permission
+- path: /fix/missing-permission
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-missing-permission
@@ -395,7 +395,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/pinned-tool-too-new
+- path: /fix/pinned-tool-too-new
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-pinned-tool-too-new
@@ -406,7 +406,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/flaky-network-step
+- path: /fix/flaky-network-step
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-flaky-network-step
@@ -417,7 +417,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/cve-strict-audit
+- path: /fix/cve-strict-audit
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-cve-strict-audit
@@ -428,7 +428,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/dead-model-id
+- path: /fix/dead-model-id
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-dead-model-id
@@ -439,7 +439,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/empty-table-regression
+- path: /fix/empty-table-regression
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-empty-table-regression
@@ -450,7 +450,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/one-timeout-in-a-large-suite
+- path: /fix/one-timeout-in-a-large-suite
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-one-timeout-in-a-large-suite
@@ -461,7 +461,7 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
-- path: /fixes/leftover-node-warning
+- path: /fix/leftover-node-warning
   why: a search term people really use that the site can answer well
   reason: a search term people really use that the site can answer well
   intent: fixes-leftover-node-warning
