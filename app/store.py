@@ -2168,6 +2168,8 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         repository = _stored_text(
             row[3], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
         )
+        if _is_test_service_request(name, email, repository):
+            continue
         note = _stored_text(row[4], limits.REQUEST_NOTE_MAX_LENGTH)
         owner_note = _stored_text(row[5], limits.REQUEST_NOTE_MAX_LENGTH)
         mail_status = _stored_text(row[9], 100)
@@ -4088,6 +4090,20 @@ def set_service_request_mail_status(request_id, status) -> bool:
         return False
 
 
+def _is_test_service_request(name, email, repository) -> bool:
+    """True for smoke and live-check entries that must not look like buyers."""
+    name_text = str(name or "").strip().lower()
+    email_text = str(email or "").strip().lower()
+    repository_text = str(repository or "").strip().lower()
+    if email_text == "live-check@example.com":
+        return True
+    if "live-check" in email_text or "live-check" in repository_text or "live check" in name_text:
+        return True
+    if "smoke" in email_text or "smoke" in name_text:
+        return True
+    return False
+
+
 def service_requests_for_invoice_digest() -> list[dict]:
     """Return unpaid or new customer records for the owner digest."""
     if not enabled():
@@ -4110,11 +4126,16 @@ def service_requests_for_invoice_digest() -> list[dict]:
         if row is None or len(row) < 12:
             continue
         try:
+            name_value = str(row[1] or "")
+            email_value = str(row[2] or "")
+            repository_value = str(row[3] or "")
+            if _is_test_service_request(name_value, email_value, repository_value):
+                continue
             record = {
                 "id": int(row[0]),
-                "name": str(row[1] or ""),
-                "email": str(row[2] or ""),
-                "repository": str(row[3] or ""),
+                "name": name_value,
+                "email": email_value,
+                "repository": repository_value,
                 "customer_status": _stored_customer_status(row[4]),
                 "status": _stored_customer_status(row[4]),
                 "invoice_number": _invoice_number_value(row[5]),

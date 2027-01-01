@@ -41,6 +41,8 @@ from launch_files import BadArguments, PlainArgumentParser
 
 ISSUE_TITLE = "Site did not answer 2 times in a row"
 PAGE_ISSUE_PREFIX = "Site page did not answer:"
+UNDER_CONSTRUCTION_MARKER_TEXT = "under construction"
+CONSTRUCTION_NOTE = "Note: site is under construction; live checks skipped."
 DNS_FIX_LINE = "The domain is not pointed at the site yet, see docs/DNS.md."
 ASSIGNEE = "KingVacua"
 WAITING_LINE = "Waiting: no site address yet."
@@ -185,11 +187,27 @@ def check_path(
                 return False, "site check gave a bad answer"
             if status == 200:
                 return True, "HTTP 200"
+            body = b""
+            if status == 503:
+                try:
+                    body = answer.read(MAX_RESPONSE_BYTES + 1)
+                except Exception:
+                    body = b""
+            if status == 503 and "under construction" in body.decode("utf-8", "replace").lower():
+                return False, "HTTP 503 (under construction)"
             return False, "HTTP %s" % status
     except urllib.error.HTTPError as error:
         code = getattr(error, "code", None)
         if isinstance(code, bool) or not isinstance(code, int):
             return False, "site check gave a bad answer"
+        body = b""
+        if code == 503:
+            try:
+                body = error.read(MAX_RESPONSE_BYTES + 1)
+            except Exception:
+                body = b""
+        if code == 503 and "under construction" in body.decode("utf-8", "replace").lower():
+            return False, "HTTP 503 (under construction)"
         return False, "HTTP %s" % code
     except (
         urllib.error.URLError,
@@ -212,6 +230,37 @@ def check_page(
 ) -> tuple[bool, str]:
     """Return (ok, status seen) for one public page GET."""
     return check_path(base_url, path, timeout=timeout)
+
+
+def _site_under_construction(base_url: str, timeout: float = TIMEOUT_SECONDS) -> bool:
+    """True when VACUA_CONSTRUCTION is on or the public home page is the construction page."""
+    value = os.environ.get("VACUA_CONSTRUCTION", "").strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    url = base_url.rstrip("/") + "/"
+    status = 0
+    body = b""
+    try:
+        headers = {"User-Agent": "vacua-live-watch/1"}
+        bypass_token = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+        if bypass_token:
+            headers["X-Vacua-Bypass"] = bypass_token
+        request = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            status = getattr(answer, "status", 0)
+            body = answer.read(MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        status = getattr(error, "code", 0)
+        try:
+            body = error.read(MAX_RESPONSE_BYTES + 1)
+        except Exception:
+            body = b""
+    except Exception:
+        return False
+    if status != 503:
+        return False
+    text = body.decode("utf-8", "replace").lower()
+    return UNDER_CONSTRUCTION_MARKER_TEXT in text
 
 
 def _valid_token(value) -> bool:
@@ -514,6 +563,9 @@ def run(
     if not valid_base_url(base_url):
         out("Error: site address is not valid. No check was made and no issue was opened.")
         return 1
+    if os.environ.get("VACUA_CONSTRUCTION", "").strip().lower() in ("1", "true", "yes", "on"):
+        out(CONSTRUCTION_NOTE)
+        return 0
     try:
         interval = _valid_timing(interval, "interval", 0, MAX_INTERVAL_SECONDS)
         timeout = _valid_timing(timeout, "timeout", 0.000001, MAX_TIMEOUT_SECONDS)
@@ -578,6 +630,11 @@ def run(
             if not ok:
                 confirmed.append((path, status))
         failed = confirmed
+    if failed and all(
+        "under construction" in status.lower() for _, status in failed
+    ):
+        out(CONSTRUCTION_NOTE)
+        return 0
     page_time = (utc_now if now is None else now)()
 
     if client is None:
