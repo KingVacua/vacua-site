@@ -28,14 +28,9 @@ def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
     assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.' in html
-    assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert 'width="760" height="760"' in html
-    assert 'class="game-logo-link" href="/game/play/"' in html
-    assert 'aria-label="%s"' % CONTENT["home"]["logo_link_label"] in html
+    assert 'class="game-logo-link"' not in html
+    assert 'src="/static/uo-logo.' not in html
     assert 'game-frame' in html
-    assert 'decoding="async"' in html
-    assert 'srcset="/static/uo-logo.' in html
 
 
 def test_home_has_google_site_verification(home):

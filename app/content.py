@@ -130,8 +130,6 @@ CONTENT = {
         "eyebrow": "For teams with builds and checks",
         "heading": "Broken builds and checks, fixed and watched each month.",
         "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
-        "logo_alt": "Unacceptable Online logo: a horned skull pierced by a sword in front of ruined towers, with the red glowing words Unacceptable Online.",
-        "logo_link_label": "Open the Unacceptable Online browser loading page",
         "services_link": "See the service pages",
         "checks_link": "See what I check",
         "signup": {
