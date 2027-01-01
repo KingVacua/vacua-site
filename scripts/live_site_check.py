@@ -885,7 +885,7 @@ class SimpleGitHub:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as answer:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as answer:
                 raw = answer.read(MAX_RESPONSE_BYTES)
                 status = getattr(answer, "status", 200)
         except urllib.error.HTTPError as error:
