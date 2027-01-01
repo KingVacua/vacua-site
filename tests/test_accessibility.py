@@ -245,18 +245,6 @@ def test_every_error_and_result_area_has_role_and_live_setting():
     assert error_count > 0 and result_count > 0
 
 
-def test_logo_image_has_fixed_size_and_loads_lazily():
-    state = dict(all_pages())["page: form"]
-    images = nodes(state, "img")
-    assert len(images) == 1
-    image = images[0]
-    assert image.attrs.get("alt", "").strip()
-    assert image.attrs.get("loading") != "lazy"
-    width = image.attrs.get("width", "")
-    height = image.attrs.get("height", "")
-    assert width.isdigit() and height.isdigit(), image.attrs
-    assert int(width) == int(height), image.attrs
-
 
 def resource_requests(html):
     root = parse(html)
@@ -300,13 +288,13 @@ def test_first_screen_asks_for_one_extra_file_at_most():
     for label, html in all_pages():
         stylesheets, eager, _lazy = resource_requests(html)
         assert_versioned_stylesheet(stylesheets)
-        expected = 4 if "game-logo" in html else 2
+        expected = 2
         assert len(eager) == expected, (label, eager)
         assert re.fullmatch(r"/static/theme\.[0-9a-f]{6}\.js", eager[0]), (label, eager)
         assert eager[1] == stylesheets[0], (label, eager)
     stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: form"])
     assert_versioned_stylesheet(stylesheets)
-    assert len(eager) == 4, eager
+    assert len(eager) == 2, eager
     assert re.fullmatch(r"/static/theme\.[0-9a-f]{6}\.js", eager[0]), eager
     assert eager[1] == stylesheets[0], eager
     assert lazy == []

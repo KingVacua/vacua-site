@@ -30,6 +30,7 @@ jobs:
         env:
           VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
           VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
+          VACUA_BYPASS_TOKEN: ${{ secrets.VACUA_BYPASS_TOKEN }}
         run: |
           set -o pipefail
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

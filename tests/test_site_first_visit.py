@@ -58,8 +58,7 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
     assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.' in html
-    assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
+    assert 'src="/static/uo-logo.' not in html
     assert '<a class="button" href="/read">Read a failing build free</a>' in html
     assert 'class="first-visit"' not in html
     assert 'id="start-here"' not in html

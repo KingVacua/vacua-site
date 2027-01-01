@@ -13,12 +13,6 @@
 {% block content %}
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>
-<a class="game-logo-link" href="{{ content.site.game_link.href }}" aria-label="{{ content.home.logo_link_label }}">
-<picture>
-<source srcset="{{ asset_url('uo-logo.webp') }}" type="image/webp">
-<img class="game-logo" src="{{ asset_url('uo-logo.jpg') }}" alt="{{ content.home.logo_alt }}" width="760" height="760" decoding="async">
-</picture>
-</a>
 <h1>{{ content.home.heading }}</h1>
 <p class="lede">For a developer or small team with a failing GitHub Actions build, this site gives the cause and the fix you need. Paste one failed build log into the free build reader and get the answer now, with no charge. If you want a monthly watch on your repository, the paid plan costs {{ content.pricing.price.split(' ')[0] }} a month. {{ content.pricing.note }}</p>
 <p><a class="button" href="/read">Read a failing build free</a></p>
