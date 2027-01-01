@@ -3510,3 +3510,23 @@ Did not work: removing the address from public pages would hide the contact rout
 Guard: manual
 
 Prevention (K-178): run python3 scripts/mail_mx_check.py before release; keep the DNS step list in docs/DNS.md current.
+
+## 2027-01-01 - workflow checker failed on a prose grep and a missing concurrency block (K-179) - VacuaInterval-RiftWardens, vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the pre-push-audit workflow checker failed its `Check every repository` step on main. RiftWardens `godot.yml` failed P1 because it grepped exact prose text, and a new vacua-site workflow failed P13 because it had no concurrency block.
+
+Status: closed.
+
+Cause (K-179): RiftWardens `.github/workflows/godot.yml` grepped for the exact prose `state unchanged` instead of a stable marker printed by the check (P1). Separately, vacua-site `.github/workflows/perf-budget.yml` had no `concurrency:` block, so a scheduled run and a manual run could overlap (P13).
+
+Evidence: workflow checker run 53042251521, job `check`, step `Check every repository`, commit `5dbe2cca1e91c930ef8ac47453762a43303132ec`, reported `KingVacua/VacuaInterval-RiftWardens/.github/workflows/godot.yml:957: P1 the check greps for exact content text 'state unchanged'`. A rerun of the same step on 2027-01-01 reported `KingVacua/vacua-site/.github/workflows/perf-budget.yml:5: P13 no concurrency block`.
+
+Fixed by: RiftWardens `.github/workflows/godot.yml` now greps the stable marker `CLIENT TRUST STATE:` printed by `game/tests/client_trust_check.gd`; vacua-site `.github/workflows/perf-budget.yml` now declares `concurrency: {group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: false}`.
+
+Did not work: loosening P1 or P13 would hide a real exact-text check and a real overlap race, so the checker and rules stay strict.
+
+Guard: P1, P13
+
+Prevention (K-179): workflow greps must match a stable all-caps marker printed by the check, never exact prose. Every workflow must declare a `concurrency` block. Run `python3 scripts/check_all.py <repo> --repo-name KingVacua/<repo> --skip-p25 --skip-p26` after a workflow edit, and read the newest workflow checker run on pre-push-audit main after the fix merges.
