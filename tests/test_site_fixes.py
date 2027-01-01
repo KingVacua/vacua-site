@@ -6,7 +6,7 @@ from html import unescape
 import pytest
 from fastapi.testclient import TestClient
 
-from app import fixes_data, main
+from app import fix_pages, fixes_data, main
 
 
 @pytest.fixture
@@ -44,6 +44,11 @@ def test_legacy_detail_routes_redirect_to_canonical_pages(client):
     assert response.status_code == 301
     assert response.headers["location"] == "/fix/no-such-slug"
     assert client.get(response.headers["location"]).status_code == 404
+    for entry in fix_pages.PAGES:
+        response = client.get("/fixes/" + entry["slug"], follow_redirects=False)
+        assert response.status_code == 301
+        assert response.headers["location"] == "/fix/" + entry["slug"]
+        assert client.get(response.headers["location"]).status_code == 200
 
 
 def test_legacy_slugs_are_not_advertised_to_crawlers(client):

@@ -419,6 +419,8 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
             if "VacuaInterval" not in expected_title:
                 expected_title = expected_title + " — VacuaInterval"
             expected_description = data.get("description", data.get("symptom", ""))
+            if path.startswith("/fix/") and "symptom" in data and "description" not in data:
+                expected_description = "GitHub Actions: " + expected_description
         else:
             expected_title = CONTENT[data]["title"]
             expected_description = CONTENT[data]["description"].replace(

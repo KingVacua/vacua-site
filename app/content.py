@@ -290,7 +290,7 @@ CONTENT = {
     },
     "services_sample": {
         "title": "Sample monthly report — VacuaInterval",
-        "description": "A short sample report for a made-up repository: what was checked, what was found, what was fixed and what stays watched.",
+        "description": "A sample GitHub Actions report for a made-up repository: checks, findings, fixes and watch.",
         "eyebrow": "Sample report",
         "heading": "Sample report",
         "lead": "A made-up repository, shown to give the shape of a monthly report.",
@@ -336,7 +336,7 @@ CONTENT = {
     },
     "sample_work": {
         "title": "Sample report: what you get — VacuaInterval",
-        "description": "A sample repository, not a customer: what was checked, what was found, what was fixed and what it cost.",
+        "description": "Sample GitHub Actions work for a repository, not a customer: checks, findings, fixes and cost.",
         "eyebrow": "Sample report",
         "heading": "What a customer gets.",
         "lead": "This is a sample repository, not a customer. It shows what a customer gets from the same report code.",
@@ -353,7 +353,7 @@ CONTENT = {
     },
     "sample_report": {
         "title": "Sample report — VacuaInterval",
-        "description": "A current sample report for a sample repository, not a customer: pass and fail lines, counts by severity, the three worst findings, what to fix first, and what you get each month.",
+        "description": "A sample GitHub Actions report, not a customer: findings, priorities and monthly watch.",
         "eyebrow": "Sample report",
         "heading": "A real sample report.",
         "example_line": "This is a sample repository, not a customer. Every check, count and line comes from the report code.",
@@ -376,7 +376,7 @@ CONTENT = {
     },
     "checks": {
         "title": "What I check — VacuaInterval",
-        "description": "The checks that run on your code: permissions, timeouts, concurrency, secrets and more.",
+        "description": "GitHub Actions checks: permissions, timeouts, concurrency, secrets and more.",
         "eyebrow": "What I check",
         "heading": "What is broken in your automation.",
         "lead": "A failing check or a stalled release step has a cause. These checks find it in your repository.",

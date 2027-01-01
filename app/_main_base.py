@@ -2419,7 +2419,7 @@ def llms_txt() -> str:
             else:
                 page = fixes_data.page(slug)
                 title = page["title"] + " — VacuaInterval"
-                desc = page["symptom"]
+                desc = "GitHub Actions: " + page["symptom"]
         elif path == "/guides":
             title = guides.INDEX["title"]
             desc = guides.INDEX["description"]

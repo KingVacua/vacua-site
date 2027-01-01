@@ -64,7 +64,7 @@ for _record in fix_pages.PAGES:
 for _record in fixes_data.FIXES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"] + " — VacuaInterval"
-    PUBLIC_DESCRIPTIONS[_path] = _record["symptom"]
+    PUBLIC_DESCRIPTIONS[_path] = "GitHub Actions: " + _record["symptom"]
 for _record in guides.GUIDES:
     _path = "/guides/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
