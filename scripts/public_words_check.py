@@ -819,6 +819,29 @@ def public_page_specs() -> list[tuple[str, str, str, dict]]:
     except Exception:
         pass
 
+    try:
+        from app import productions as _productions_module
+
+        _production_entries = _productions_module.list_entries()
+    except Exception:
+        _production_entries = []
+    specs.append(
+        (
+            "page: productions",
+            "productions",
+            "productions.html",
+            {"productions": _production_entries},
+        )
+    )
+    specs.append(
+        (
+            "page: productions submit",
+            "productions_submit",
+            "productions_submit.html",
+            {"productions": _production_entries},
+        )
+    )
+
     for template_name, label, page_name in (
         ("universe.html", "page: universe", "universe"),
         ("novel.html", "page: novel", "novel"),

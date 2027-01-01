@@ -208,7 +208,7 @@ def test_the_policy_blocks_an_inline_script_no_page_uses_today(site):
             flags=re.S,
         )
         html = re.sub(
-            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
             "",
             html,
             flags=re.S,
@@ -467,7 +467,7 @@ def test_security_txt_answers_with_contact_from_content(site):
 
     assert answer.status_code == 200
     assert answer.headers["content-type"].startswith("text/plain")
-    assert answer.text.strip() == expected
+    assert answer.text == main.SECURITY_TXT
     assert answer.text.startswith("Contact:")
     assert_security_headers(answer)
 
@@ -491,3 +491,53 @@ def test_rate_limit_and_body_limit_responses_keep_headers(site, monkeypatch):
     )
     assert limited.status_code == 429
     assert_security_headers(limited)
+
+
+def test_security_txt_exact_body_and_content_type(site):
+    client, _, _, _ = site
+    expected = main.SECURITY_TXT
+
+    answer = client.get("/.well-known/security.txt")
+
+    assert answer.status_code == 200
+    assert answer.headers["content-type"] == "text/plain; charset=utf-8"
+    assert answer.text == expected
+
+
+def test_security_txt_expires_parses_and_is_at_least_60_days_away(site):
+    client, _, _, _ = site
+    answer = client.get("/.well-known/security.txt")
+    assert answer.status_code == 200
+    lines = answer.text.splitlines()
+    expires_line = next(line for line in lines if line.startswith("Expires: "))
+    expires = expires_line.split(":", 1)[1].strip()
+    assert re.fullmatch(r"[A-Za-z-]+: \S.*", expires_line)
+    for line in lines:
+        assert re.fullmatch(r"[A-Za-z-]+: \S.*", line)
+    parsed = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+    assert parsed.tzinfo is not None
+    assert parsed > datetime.now(timezone.utc) + timedelta(days=60)
+
+
+def test_security_page_answers_200_with_contact_and_legal_name(site):
+    client, _, _, _ = site
+    answer = client.get("/security")
+
+    assert answer.status_code == 200
+    assert "hello@vacuainterval.com" in answer.text
+    assert "Jermont Arthur Powell" in answer.text
+
+
+def test_security_page_has_no_banned_claims(site):
+    client, _, _, _ = site
+    text = client.get("/security").text.lower()
+    for banned in (
+        "bot challenge",
+        "turnstile",
+        "link scan",
+        "safe browsing",
+        "human review",
+        "bug bounty",
+        "storage",
+    ):
+        assert banned not in text

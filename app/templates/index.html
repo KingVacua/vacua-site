@@ -13,17 +13,12 @@
 {% block content %}
 <section class="intro">
 <p class="eyebrow">{{ content.home.eyebrow }}</p>
-<a class="game-logo-link" href="{{ content.site.game_link.href }}" aria-label="{{ content.home.logo_link_label }}">
-<picture>
-<source srcset="{{ asset_url('uo-logo.webp') }}" type="image/webp">
-<img class="game-logo" src="{{ asset_url('uo-logo.jpg') }}" alt="{{ content.home.logo_alt }}" width="760" height="760" decoding="async">
-</picture>
-</a>
 <h1>{{ content.home.heading }}</h1>
-<p class="lede">{{ content.home.lead }}</p>
+<p class="lede">For a developer or small team with a failing GitHub Actions build, this site gives the cause and the fix you need. Paste one failed build log into the free build reader and get the answer now, with no charge. If you want a monthly watch on your repository, the paid plan costs {{ content.pricing.price.split(' ')[0] }} a month. {{ content.pricing.note }}</p>
+<p><a class="button" href="/read">Read a failing build free</a></p>
+<p class="cta"><a class="button" href="/services#request">Watch at {{ content.pricing.price.split(' ')[0] }} a month</a></p>
 <p class="price">{{ content.pricing.price }}. {{ content.pricing.note }}.</p>
-<p class="cta"><a class="button" href="/services#request">Request a scan</a></p>
-<p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
+<p><a href="/sample-report">See a sample report</a></p>
 <p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
 <p><a href="/checks">See what I check</a> &middot; <a href="/limits">Read the limits</a></p>
 </section>
@@ -59,7 +54,7 @@
 <section class="content-section">
 <h2>Who you work with</h2>
 <p>Jermont Powell</p>
-<p>I repair and watch builds and checks for small teams. You work with me directly. We take any repository on GitHub today. We do not yet take repositories hosted elsewhere. Send me the repository and I will reply by email with the next step.</p>
+<p>I repair and watch builds and checks for small teams. You work with me directly. I take any repository on GitHub today. I do not yet take repositories hosted elsewhere. Send me the repository and I will reply by email with the next step.</p>
 <p><a href="/checks">See what I check</a></p>
 </section>
 

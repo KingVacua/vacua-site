@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -416,12 +416,15 @@ PAGE_ROUTES = (
     ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
     ("/terms", "terms.html"),
+    ("/security", "security.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
     ("/music", "music.html"),
     ("/fix-log", "fix_log.html"),
     ("/read", "read.html"),
+    ("/productions", "productions.html"),
+    ("/productions/submit", "productions_submit.html"),
 ) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
@@ -451,6 +454,27 @@ class SafeStaticFiles(StaticFiles):
             parts = path.split("/")
             if any(part in ("", ".", "..") for part in parts):
                 return "", None
+            # A hashed asset name such as style.<hash>.css resolves to the
+            # original file. The hash must match the file bytes.
+            hashed_match = re.match(
+                r"^(.*)\.([0-9a-f]{6})(\.[^.]+)$", parts[-1]
+            )
+            if hashed_match:
+                from app import assets
+
+                stem, digest, suffix = hashed_match.groups()
+                base_name = stem + suffix
+                candidate_parts = list(parts[:-1]) + [base_name]
+                if any(part in ("", ".", "..") for part in candidate_parts):
+                    return "", None
+                resolved = self._safe_root.joinpath(*candidate_parts).resolve(strict=True)
+                resolved.relative_to(self._safe_root)
+                info = resolved.stat()
+                if not stat.S_ISREG(info.st_mode):
+                    return "", None
+                if assets.asset_hash(resolved) != digest:
+                    return "", None
+                return str(resolved), info
             resolved = self._safe_root.joinpath(*parts).resolve(strict=True)
             resolved.relative_to(self._safe_root)
             info = resolved.stat()
@@ -510,6 +534,57 @@ class RequestGuardMiddleware:
             await self._plain(scope, receive, send, LARGE_REQUEST_HEADERS_LINE, 431)
             return
         await self.app(scope, receive, send)
+
+
+class ConstructionScreenMiddleware:
+    """Show the public 503 construction screen unless the request is allowed through."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        # Render's own health check and the well-known security contact must
+        # answer 200 even while the public site is under construction, so the
+        # construction screen never intercepts /healthz or /.well-known/*.
+        path = str(scope.get("path") or "")
+        if path == "/healthz" or path.startswith("/.well-known/"):
+            await self.app(scope, receive, send)
+            return
+        if _construction_allows(scope):
+            await self.app(scope, receive, send)
+            return
+        response = PlainTextResponse(
+            "Under construction.\n", status_code=503, headers={"retry-after": "3600"}
+        )
+        await response(scope, receive, send)
+
+
+def _construction_enabled() -> bool:
+    if os.environ.get("VACUA_PREVIEW", "").strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    return os.environ.get("VACUA_CONSTRUCTION", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _construction_allows(scope) -> bool:
+    headers = {}
+    for key, value in scope.get("headers", []) or []:
+        if isinstance(key, (bytes, bytearray)) and isinstance(value, (bytes, bytearray)):
+            headers[key.decode("latin-1").lower()] = value.decode("latin-1")
+    host = headers.get("host", "").split(":")[0].strip().lower()
+    if host == "vacua-site.onrender.com":
+        return True
+    token = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+    if token and headers.get("x-vacua-bypass", "").strip() == token:
+        return True
+    return False
 
 
 class FormBodyLimitMiddleware:
@@ -710,6 +785,8 @@ if _startup_error:
     raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+if _construction_enabled():
+    app.add_middleware(ConstructionScreenMiddleware)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
@@ -751,6 +828,10 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
+        if template_name in ("productions.html", "productions_submit.html"):
+            from app import productions as productions_module
+
+            context["productions"] = productions_module.list_entries()
         if template_name == "services.html":
             context["request"] = request
             html = templates.get_template(template_name).render(context)
@@ -802,6 +883,25 @@ async def csp_report(request: Request):
     if not isinstance(body, dict):
         return PlainTextResponse("Bad request.", status_code=400)
     logger.warning("csp report: %s", body)
+    return Response(status_code=204)
+
+
+@app.post("/resend/webhook")
+@app.post("/webhooks/resend")
+@app.post("/webhook/resend")
+@app.post("/resend-webhook")
+async def resend_webhook(request: Request):
+    """Record Resend bounce, complaint and delay events for the owner."""
+    try:
+        body = await request.json()
+    except Exception:
+        return PlainTextResponse("Bad request.", status_code=400)
+    if not isinstance(body, dict):
+        return PlainTextResponse("Bad request.", status_code=400)
+    try:
+        mail_events.record_from_webhook(body)
+    except Exception:
+        pass
     return Response(status_code=204)
 
 
@@ -2167,12 +2267,18 @@ async def owner_request_start_audit(request: Request, request_id: int):
     return RedirectResponse("/owner?done=audit_started", status_code=303)
 
 
+SECURITY_TXT = (
+    "Contact: mailto:hello@vacuainterval.com\n"
+    "Expires: 2027-12-01T00:00:00.000Z\n"
+    "Preferred-Languages: en\n"
+    "Canonical: https://vacuainterval.com/.well-known/security.txt\n"
+    "Policy: https://vacuainterval.com/security\n"
+)
+
+
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)
 def security_txt() -> str:
-    line = CONTENT["security"]["contact"].format(
-        address=CONTENT["contact"]["address"]
-    )
-    return line.strip() + "\n"
+    return SECURITY_TXT
 
 
 @app.get("/ads.txt", response_class=PlainTextResponse)
@@ -2294,6 +2400,110 @@ async def read_submit(request: Request):
             "result": result,
         },
     )
+
+
+
+def _first_form_value(form, names):
+    for name in names:
+        value = form.get(name, "")
+        if isinstance(value, str) and value.strip():
+            return value
+    # fall back to first present even if empty
+    for name in names:
+        value = form.get(name, "")
+        if value is not None:
+            return value
+    return ""
+
+
+@app.post("/productions/submit", response_class=PlainTextResponse)
+async def productions_submit(request: Request):
+    if not _same_origin(request):
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=403)
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    try:
+        form = await request.form()
+    except Exception:
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if _form_is_ambiguous(form):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    # Hidden trap field.
+    trap_value = ""
+    for trap_name in ("website", "company", "trap", "honeypot"):
+        raw_trap = form.get(trap_name, "")
+        if isinstance(raw_trap, str):
+            trap_value = trap_value or raw_trap
+    if trap_value.strip():
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    field_limits = {
+        "name": limits.PRODUCTION_NAME_MAX_LENGTH,
+        "link": limits.PRODUCTION_LINK_MAX_LENGTH,
+        "summary": limits.PRODUCTION_SUMMARY_MAX_LENGTH,
+        "tags": limits.PRODUCTION_TAGS_MAX_LENGTH,
+    }
+    gate_result = submission_gate.gate(
+        form,
+        request=request,
+        scope="productions",
+        field_limits=field_limits,
+        check_duplicate=False,
+    )
+    if gate_result == "deny":
+        _record_refusal("productions")
+        reason = getattr(gate_result, "reason_code", "")
+        if reason == "rate_limited" or getattr(gate_result, "retry_after", 0):
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(getattr(gate_result, "retry_after", 0) or limits.REQUEST_WINDOW_SECONDS)},
+            )
+        if reason == "payload_too_long":
+            return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+        if reason == "payload_too_big":
+            return PlainTextResponse(limits.REQUEST_TOO_BIG_LINE, status_code=400)
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if gate_result == "hold":
+        _record_refusal("productions")
+        return PlainTextResponse(limits.HELD_LINE, status_code=200)
+
+    name = str(_first_form_value(form, ("name", "title"))).strip()
+    link = str(_first_form_value(form, ("link", "url", "repository"))).strip()
+    summary = str(_first_form_value(form, ("summary", "description", "one_line", "line"))).strip()
+    tags_raw = str(_first_form_value(form, ("tags", "stack", "stack_tags"))).strip()
+
+    if not name or not link or not summary or not tags_raw:
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if (
+        len(name) > limits.PRODUCTION_NAME_MAX_LENGTH
+        or len(link) > limits.PRODUCTION_LINK_MAX_LENGTH
+        or len(summary) > limits.PRODUCTION_SUMMARY_MAX_LENGTH
+        or len(tags_raw) > limits.PRODUCTION_TAGS_MAX_LENGTH
+    ):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+
+    from app import productions as productions_module
+
+    if not productions_module.is_public_repo(link):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    tags = [part.strip() for part in re.split(r"[,\s]+", tags_raw) if part.strip()]
+    build_state = productions_module.fetch_build_state(link)
+    productions_module.add_entry(name, summary, tags, link, build_state)
+    return PlainTextResponse(CONTENT["productions"]["success"], status_code=200)
+
 
 
 @app.get("/feed.xml", response_class=Response)

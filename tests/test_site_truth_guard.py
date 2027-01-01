@@ -42,6 +42,7 @@ PAGE_CONTENT_KEYS = {
     "/terms": "terms",
     "/contact": "contact",
     "/read": "read",
+    "/productions": "productions",
 }
 
 
@@ -323,14 +324,14 @@ def test_staleness_fails_when_a_fix_page_has_a_newer_date():
     pages = dict(render_pages(CONTENT))
     pages["/fix/flaky-timeout"] = pages["/fix/flaky-timeout"].replace(
         "</main>",
-        "<p>Changed January 1, 2027.</p></main>",
+        "<p>Changed January 2, 2027.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 31), date(2026, 12, 31)
+        pages, date(2027, 1, 1), date(2027, 1, 1)
     )
 
     assert failures == [
-        "FAIL: /fix/flaky-timeout: content date 2027-01-01 is newer than Last updated 2026-12-31"
+        "FAIL: /fix/flaky-timeout: content date 2027-01-02 is newer than Last updated 2027-01-01"
     ], failures
 
 
@@ -338,15 +339,15 @@ def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
     pages = dict(render_pages(CONTENT))
     pages["/faq"] = pages["/faq"].replace(
         "</main>",
-        "<p>Changed January 1, 2027.</p></main>",
+        "<p>Changed January 2, 2027.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2026, 12, 31), date(2026, 12, 31)
+        pages, date(2027, 1, 1), date(2027, 1, 1)
     )
 
     assert len(failures) == 1, failures
     assert failures[0] == (
-        "FAIL: /faq: content date 2027-01-01 is newer than Last updated 2026-12-31"
+        "FAIL: /faq: content date 2027-01-02 is newer than Last updated 2027-01-01"
     )
 
 
@@ -356,8 +357,8 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     status = truth_guard.run(
         out=lines.append,
         pages=pages,
-        shown_date=date(2026, 12, 31),
-        today=date(2027, 2, 15),
+        shown_date=date(2027, 1, 1),
+        today=date(2027, 2, 16),
     )
 
     assert status == 0, lines
@@ -365,7 +366,7 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     warnings = [line for line in lines if line.startswith("WARN: ")]
     assert warnings
     assert any(
-        "/faq" in line and "2026-12-31" in line and "45 days" in line
+        "/faq" in line and "2027-01-01" in line and "45 days" in line
         for line in warnings
     ), warnings
 
@@ -386,9 +387,17 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         "title": "Pricing — VacuaInterval",
         "description": "The VacuaInterval audit price and what it covers.",
     }
+    pages["/security"] = {
+        "title": "Security — VacuaInterval",
+        "description": "How to report a security problem to VacuaInterval.",
+    }
     pages["/checks/github-actions-failures"] = {
         "title": "GitHub Actions workflow failures on pull requests — VacuaInterval",
         "description": "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes.",
+    }
+    pages["/productions/submit"] = {
+        "title": "List a production — VacuaInterval",
+        "description": CONTENT["productions"]["submit_lead"],
     }
     for record in fixes_data.FIXES:
         pages["/fixes/" + record["slug"]] = record

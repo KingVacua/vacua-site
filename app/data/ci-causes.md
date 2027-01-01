@@ -3421,432 +3421,124 @@ Cause (K-174): the newest-run lookup reads one repository runs page (`per_page=1
 
 Evidence: a direct `curl` of the same percent-encoded workflow path (`/repos/KingVacua/vacua-site/actions/workflows/.github%2Fworkflows%2Fsite-self-check.yml/runs?branch=main&per_page=1`) returned HTTP 200, so the path encoding was not the cause. The workflow list and runs endpoints answered with runs for both workflows, so a disabled or absent workflow was not the cause. A direct Python `Client.newest_run` call then returned run `52376861349` (`success`, `2026-12-28T20:14:59Z`) for `site-self-check.yml` and run `52624912695` (`success`, `2026-12-29T22:12:02Z`) for `store-integrity.yml`, so the first route failed from a transient API refusal, not from bad data. Later `curl https://api.github.com/rate_limit` showed `x-ratelimit-remaining: 0`, which confirms the unauthenticated script can exhaust the 60-call hourly quota when it runs repeatedly without a token.
 
-Fixed by: added `scripts/schedule_coverage_audit.py`, `docs/schedule-coverage.md`, fixtures under `tests/fixtures/schedule_coverage/`, `tests/test_schedule_coverage.py` and `.github/workflows/schedule-coverage.yml`. The audit reads the contract repos read-only, lists every scheduled workflow with name, cron plain reading and next fire time in America/Chicago, job timeouts, `workflow_dispatch` presence and newest run on `main`. It reports hard gaps (unparsable cron, no newest run in the last 7 days, job without `timeout-minutes`) and soft gaps (no `workflow_dispatch`, less often than weekly, newest run failed). Report mode prints one summary line and one table and exits 0; `--check` exits 1 only on hard gaps. The weekly workflow runs `--check` with `secrets.GH_TOKEN || github.token` and `actions: read` so the API uses an authenticated quota in CI.
+Prevention (K-173): when adding a new static asset extension, add it to `STATIC_TYPES` in `scripts/link_check.py` before committing; when compressing an image, keep the file under the budget in the test and keep the width and height attributes so layout does not shift. Run `python3 -m pytest tests/test_link_check.py tests/test_site.py tests/test_site_attraction.py` after changing static assets or the 404 template.
 
-Did not work: no separate failed route after the first real scan. Three possible causes were checked before accepting the result: (1) URL encoding of the workflow path in the API call - same encoded path with `curl` returned 200; (2) disabled or missing workflow or no run history - the runs endpoint returned runs for both workflows; (3) API refusal or quota throttle - the error carried HTTP 403, the unauthenticated quota later reached 0, and a direct call returned both newest runs. Treating the 403 as "no run" would have been a false hard gap, so the script keeps API errors visible as `API error` and does not count them as missing runs.
-
-Guard: manual - `tests/test_schedule_coverage.py` locks the four known cron readings and next America/Chicago times, the clean fixture, every hard and soft gap kind, report mode exit 0, `--check` exit 1 on hard gaps, `--check` exit 0 on soft-only gaps, and the printed API error line; the fixtures are under `tests/fixtures/schedule_coverage/`. No P rule covers this report yet.
-
-Prevention (K-174): run the schedule coverage audit with an authenticated token in CI (the workflow uses `secrets.GH_TOKEN || github.token`) so the newest-run lookup does not hit the anonymous hourly quota. If a row shows `API error`, check the endpoint directly and rerun before calling the workflow missing; never turn an API refusal into `no newest run`. Keep the hard-gap list strict: only unparsable cron, no newest run on `main` in the last 7 days, and a scheduled job without `timeout-minutes` fail `--check`. When adding a scheduled workflow, give every job a `timeout-minutes` value, add `workflow_dispatch`, and check the cron reading in `docs/schedule-coverage.md` with the fixture tests.
-
-Status: closed.
-
-## 2026-12-30 - schedule coverage could miss a quiet schedule removal and stale soft gaps (K-175) - pre-push-audit
-
-Seen: 2026-12-30, on `KingVacua/pre-push-audit` after PR #320 added the schedule coverage audit and the first weekly workflow.
-
-Symptom: the audit printed only the live scan, so a workflow that quietly dropped its `on: schedule:` block disappeared from the report instead of becoming a hard gap. A job with a huge timeout passed, a newest run from a different workflow with the same display name could look valid, and the soft gap list lived only in the run log. A person had to read every old log to find the soft gaps, and a scheduled workflow could lose `workflow_dispatch` without a local checker rule failing.
-
-Cause (K-175): the audit had no committed snapshot to compare against, no review file written on each run, and no path-only check on the newest run. It checked only a missing timeout, not a timeout above 60. Rule P88 checked `workflow_dispatch` through the external process guard, but no local `check_all` rule failed a scheduled workflow that lost its manual trigger.
-
-Evidence: `schedule_coverage_audit.py` had no `--write-snapshot`, no `docs/schedule-gaps.md` writer, and `_timeout_value` accepted any integer. Three break tests in `tests/test_schedule_coverage.py` failed before the fix: dropping the legal cron and `schedule:` block from the clean fixture left the report with no hard gap; changing `timeout-minutes` from 10 to 999 passed; and returning a run with `workflow=.github/workflows/other.yml` and the same display name passed as a valid newest run. `tests/test_scheduled_dispatch.py` proved P116 fails a scheduled workflow with no `workflow_dispatch`.
-
-Fixed by: added `data/schedule-coverage.json` and snapshot helpers in `scripts/schedule_coverage_audit.py`; a removed scheduled workflow or cron is now a hard gap, an added one is printed with a `--write-snapshot` flag, and only `--write-snapshot` writes the snapshot. Added `docs/schedule-gaps.md` and a writer that rewrites one row per soft gap on every run. Added the timeout above 60, below 1 and newest-run-for-another-workflow hard gaps. Added rule P116 in `scripts/check_scheduled_dispatch.py`, wired it into `scripts/check_all.py`, `scripts/knowledge_check.py`, `README.md` and `tests/test_check_all.py`, and added `tests/test_scheduled_dispatch.py`. Updated `docs/schedule-coverage.md` and `docs/OPERATIONS.md`. No other repository was edited and no existing check was weakened.
-
-Did not work: keeping the snapshot empty and treating every run as clean; making an added workflow a hard gap so a planned new schedule fails CI before review; comparing newest runs by workflow display name; checking only a missing timeout; relying only on the API process guard for `workflow_dispatch`; editing another repo or weakening P88.
-
-Guard: P116 - `scripts/check_scheduled_dispatch.py` runs in `scripts/check_all.py` on every checkout and fails a workflow with an `on: schedule:` trigger and no `workflow_dispatch`, naming the file, line and K-175; `tests/test_scheduled_dispatch.py` proves the failure and passing cases.
-
-Prevention (K-175): keep `data/schedule-coverage.json` committed and change it only with `--write-snapshot` after reviewing the printed added workflows; treat a removed schedule as a hard gap and restore it or accept it with an explicit snapshot update. Rewrite `docs/schedule-gaps.md` on every run so the soft gap list never goes stale. Match newest runs by workflow file path, not display name, and keep timeout-minutes between 1 and 60. Run `python3 scripts/check_all.py . --repo-name KingVacua/pre-push-audit`, `python3 -m unittest tests.test_schedule_coverage tests.test_scheduled_dispatch`, and `python3 scripts/schedule_coverage_audit.py --check` after changing the audit, a scheduled workflow or its timeout.
-
-Status: closed.
-
-## 2026-12-30 - workflow permissions had no read-only cross-repo report (K-176) - pre-push-audit
-
-Seen: 2026-12-30, on `KingVacua/pre-push-audit` after the schedule coverage audit was added.
-
-Symptom: the repository had local rules P37, P73 and P79 for one checkout, but no read-only report across all contract repositories that names workflows with no top-level `permissions:` block, `write-all`, a write scope no step uses, a job that widens the top-level access, or an untrusted checkout under `pull_request_target` or `workflow_run`. A risky workflow in another repo stayed invisible until a site-specific checker failed.
-
-Cause (K-176): the existing permission checks run per repository inside `check_all.py` and P79 has its own write allowlist and job model. There was no small audit script or weekly job that reads every workflow in every contract repo and prints the exact top-level and job-level permissions beside each finding. There was also no split between hard findings that should fail CI and soft findings that should be reviewed without failing every repo at once.
-
-Evidence: before the fix there was no `scripts/permissions_audit.py`, no `docs/permissions-audit.md`, no `.github/workflows/permissions-audit.yml` and no `tests/test_permissions_audit.py`. The new fixtures cover clean, no block, write-all, unused write, widened job and `pull_request_target` checkout. `tests/test_permissions_audit.py` proves each finding kind, exact permission values, report mode exit 0, `--check` exit 1 only on write-all or untrusted checkout, and contract errors exit 2.
-
-Fixed by: added `scripts/permissions_audit.py`, `docs/permissions-audit.md`, `.github/workflows/permissions-audit.yml`, fixtures under `tests/fixtures/permissions_audit/` and `tests/test_permissions_audit.py`. The audit scans every contract repo read-only through the API or local clones, records top-level and job-level permissions, prints the exact summary line and a table, and runs `--check` weekly on Thursday at 03:37 America/Chicago. Updated `docs/OPERATIONS.md` counts and row, `data/schedule-coverage.json` for the new scheduled workflow, and the money test expected count. No other repository was edited and no existing check was weakened.
-
-Did not work: relying only on per-repo P37/P73/P79; making every finding fail `--check`; checking only a top-level block; treating `permissions: {}` as missing; flagging `write-all` only at top level; adding an allowlist that hides real unused writes; editing another repo.
-
-Prevention (K-176): give every workflow the smallest permissions it uses: a top-level `permissions: {}` or read-only block and job-level blocks that grant only scopes with a clear step call. Never use `permissions: write-all`. Do not combine `pull_request_target` or `workflow_run` with a checkout of untrusted code. Run `python3 scripts/permissions_audit.py --contract contract/contract.json --check` after adding or changing a workflow, and `python3 -m unittest tests.test_permissions_audit` after changing the audit. Keep the weekly permissions audit job and its `workflow_dispatch` trigger in place.
-
-Guard: manual - `.github/workflows/permissions-audit.yml` runs `scripts/permissions_audit.py --check` every Thursday and by hand; `tests/test_permissions_audit.py` locks each finding kind and both hard kinds.
-
-Status: closed.
-
-## 2026-12-30 - pre-push-audit permission findings had no per-repo ratchet (K-177) - pre-push-audit
-
-Seen: 2026-12-30, acting on the `KingVacua/pre-push-audit` findings from `scripts/permissions_audit.py`.
-
-Symptom: the permissions audit reported 65 soft findings in this repository: 24 `unused write` and 41 `widened job`, across 22 workflows. The repository had the weekly cross-repo report from K-176, but no ratchet that compared this repository with a reviewed baseline, so a new permission finding could enter without the weekly `--check` failing (it fails only on `write-all` and `untrusted checkout`).
-
-Cause (K-177): the audit reads workflow YAML only, while most of this repository's workflows call local Python scripts from their steps (`dispatch_heal_schedule.py`, `organizer_report_merge.py`, `owner_dues.py`, `stale_recycler.py`, and others). A write scope used only through a local script (`issues`, `actions`, `contents` or `pull-requests`) looked unused in the YAML scan, and every needed write scope on a job block looked widened against the read-only top-level block required by P37. There was no per-repository snapshot and no `--check-repo` comparison, and no PR route that failed only when this repository gained a new finding. Cutting a needed write scope would have broken the job that opens issues, comments, pushes, opens a pull request or approves a workflow run; moving it to the top level would violate P37 and widen every job.
-
-Evidence: before edits the local audit for this repo printed `Permissions audit: 30 workflows across 1 repos; 65 findings: 0 no block, 0 write-all, 24 unused write, 41 widened job, 0 untrusted checkout.` P73/P79 step tracing showed each granted write scope had a step or local-script call that needed it (for example `organizer_report_merge.py` approves a report PR's own runs with `actions: write`, `new_customer_issue.py` needs `issues: write`, and `stale_recycler.py --open-pr --comment` needs `contents`, `pull-requests` and `issues` write). The first cut removed job-level blocks that repeated top-level `contents: read` in `check-workflows.yml` (`process-guard`, `runtime-check`, `check`) and in `permissions-audit.yml` (`audit`). P73 (K-88) failed each job with `has no permissions: block while the workflow sets a top-level list`; the blocks were restored with comments describing the read scope each step needs (the `permissions-audit.yml` job comment names its checkout and audit steps). No write scope was unused, so the 65 reviewed findings stayed and are recorded in `data/permissions-audit.json`.
-
-Fixed by: added `--check-repo`, `--checkout`, `--snapshot` and `--write-snapshot` to `scripts/permissions_audit.py`, added `data/permissions-audit.json` with the reviewed findings for `KingVacua/pre-push-audit`, added a `pull_request` trigger and a local-checkout ratchet step to `.github/workflows/permissions-audit.yml`, and kept the weekly all-repo `--check` plus the ratchet for this repository only. Added tests for snapshot writes, known findings passing, a new finding failing, another repository's finding not failing this ratchet, a missing snapshot failing closed, and the local checkout route. Updated `docs/permissions-audit.md` with the cut-then-prove method and ratchet, updated the permissions audit row in `docs/OPERATIONS.md`, and kept the existing permission comments on the restored job blocks. Restored the four repeated job-level read blocks after P73 failed (the `permissions-audit.yml` job comment names its checkout and audit steps); no write scope was cut and no other repository was edited.
-
-Did not work: removing repeated job-level read blocks (`check-workflows.yml` `process-guard`, `runtime-check`, `check` and `permissions-audit.yml` `audit`) because P73 (K-88) requires an explicit job `permissions:` block when the workflow has a top-level list; restoring the blocks did not clear any finding. Cutting any of the 24 unused-write scopes did not work either (each is used by a named script or step and would break its job), and moving write scopes to the top level would violate P37 and widen every job. Treating every finding as a failure in the all-repo `--check` would fail other repositories; leaving the snapshot absent or silently allowing a new finding when it is missing would weaken the ratchet.
-
-Prevention (K-177): before changing a workflow permission, list the repository findings, read the step and any local script it calls, keep only scopes those steps need, and add a comment naming the step or script when a job-level write is kept. Keep an explicit job-level `permissions:` block even when it repeats the read-only top-level list, because P73 (K-88) requires it; do not remove it as redundant. Do not lower the count by deleting a used scope; record reviewed findings in `data/permissions-audit.json` with `--write-snapshot` only after all jobs pass. Run `python3 scripts/permissions_audit.py --repo KingVacua/pre-push-audit --checkout . --check-repo --snapshot data/permissions-audit.json` on PRs and after workflow changes; remove a finding and update the snapshot when a scope is genuinely cut. The PR trigger and weekly ratchet fail a new finding in this repository only, and `tests/test_permissions_audit.py` locks the snapshot comparison.
-
-Guard: manual - `.github/workflows/permissions-audit.yml` runs the ratchet weekly and on pull requests to this repository; `tests/test_permissions_audit.py` locks snapshot write, new-finding failure, other-repo isolation and missing-snapshot failure.
-
-Status: closed.
-
-## 2026-12-30 - public repositories outside the contract had no documented exclusion (K-178) - pre-push-audit
-
-Seen: 2026-12-30, in `KingVacua/pre-push-audit` main run `52861986147`, workflow `workflow checker`, step `Check every repository`.
-
-Symptom: the workflow checker printed two `::warning::` annotations saying `KingVacua/perplexity-mcp-tools` and `KingVacua/kalshi-trading-bot` are public on GitHub but not in the contract, and the run failed at the same step. The two warnings were not the failure cause: the run summary showed `Findings: 1`, the existing `KingVacua/vacua-site/.github/workflows/ci.yml:801: P3 pip requirement pip-audit has no version` finding. There was no documented way to record why a public repository stays outside the contract, so every run repeated the warnings and the gap was not written down with an owner follow-up.
-
-Cause (K-178): `contract/contract.json` had only `repos`, and `scripts/repo_list.py` warned about every public non-fork non-archived repository not in that list. Covering `KingVacua/perplexity-mcp-tools` would fail P9 and P24 because it has no workflow files (0 workflows; 0 permissions findings), so it needs a new workflow in that repository first. Covering `KingVacua/kalshi-trading-bot` would open a large repair in that repository: 3 workflows, 57 `check_all.py` findings in a local run (P2, P3, P9, P13, P17, P25, P37, P45, P60, P73, P78, P83; the checker skips P25 for other repositories, leaving 51), 6 P24 pin findings, and 3 permissions-audit `unused write` findings for top-level `actions: write`. This change is limited to `KingVacua/pre-push-audit`, so neither repository can be added to `repos` without editing another repository or weakening a check. `KingVacua/vacua-site` is in the contract and its P3 pin stays queued for the site chat; it must not be touched here.
-
-Evidence: `python3 scripts/repo_list.py --contract contract/contract.json` returned exit 0 and exactly those two warnings; the run log for `52861986147` showed `- Repositories checked: 18`, `- Findings: 1`, rule `P3`, and the vacua-site line, then `Process completed with exit code 1`. A local `permissions_audit.py` scan of the two checkouts gave `Perplexity-mcp-tools: 0 workflows across 1 repos; 0 findings` and `kalshi-trading-bot: 3 workflows across 1 repos; 3 findings: 0 no block, 0 write-all, 3 unused write, 0 widened job, 0 untrusted checkout`. Local `check_all.py --skip-p26` scans gave 2 findings for perplexity-mcp-tools (P25 and P9) and 57 for kalshi-trading-bot; `check_action_pin_agreement.py` gave 1 P24 finding for perplexity-mcp-tools and 6 P24 findings for kalshi-trading-bot. After the evidence was collected, the authenticated GitHub API showed `KingVacua/kalshi-trading-bot` as private (and `archived: false`), so `scripts/repo_list.py` now prints a notice only for the still-public `KingVacua/perplexity-mcp-tools`; the contract keeps both documented exclusions so a return to public visibility cannot slip back into an unrecorded warning.
-
-Fixed by: added a top-level `excluded` object to `contract/contract.json` with one documented entry for each repository: `KingVacua/kalshi-trading-bot` and `KingVacua/perplexity-mcp-tools`, each with a `reason` and a `follow_up` note. `scripts/contract_model.py` now rejects an excluded entry without a non-empty `reason` and `follow_up`, and rejects a repository listed in both `repos` and `excluded`. `scripts/repo_list.py` reads documented exclusions, prints one `::notice::` with the reason and follow-up for each still-public excluded repository, and does not raise the `::warning::` for it; undocumented public repositories still warn. Added tests in `tests/test_repo_list.py` and `tests/test_contract.py` for the notice, missing follow-up, overlap, and the shipped two exclusions. Documented the rule in `contract/README.md`. Did not add either repository to `repos`, did not edit either repository, and did not touch `KingVacua/vacua-site`.
-
-Did not work: adding either repository to `repos` and running the checker as-is. Perplexity-mcp-tools fails P9 (no workflow file) and P24 (no workflow files) until a workflow is added in that repository. Kalshi-trading-bot opens the large repair listed above (57 check_all findings and 6 P24 pin findings), which cannot be fixed from `KingVacua/pre-push-audit`. Silencing `repo_list.py` entirely would hide future undocumented public repositories, so only a named exclusion with a reason and follow-up removes the warning. Adding a skip for `KingVacua/vacua-site` or loosening P3 would weaken the checker and break the site-chat queue.
-
-Prevention (K-178): when `scripts/repo_list.py` warns about a public repository that is not in `contract/contract.json`, first count its workflows and run `check_all.py`, `check_action_pin_agreement.py` and `permissions_audit.py` on a read-only clone. If covering it is cheap and the owning repository can be changed, add it to `repos` with its needs; otherwise add it under top-level `excluded` with a concrete `reason` and a `follow_up`, run `python3 scripts/contract.py check`, and leave the warning code in place for every repository that has no documented entry. Remove an exclusion only after its follow-up is done. Read the run summary's `Findings:` list before blaming a `::warning::` annotation for a failed checker step.
-
-Guard: manual - `scripts/repo_list.py` reads the documented `excluded` map from `contract/contract.json`; `contract.py check` rejects a missing reason or follow-up, and `tests/test_repo_list.py` and `tests/test_contract.py` lock the notice and validation. System check: no automated guard beyond the contract validation and tests; the two excluded repositories stay visible in the contract with their follow-up notes.
-
-Status: closed.
-
-## 2026-12-31 - customer code sandbox could leak the full map or stop on a hang (K-179) - pre-push-audit
+## 2026-12-31 - a generated data file stayed stale after its source changed (K-174) - VacuaInterval
 
 Seen: 2026-12-31
 
-Symptom: the repository had a customer scan report, but no room that cloned a public repository at a pinned commit, ran the workflow audit, pip-audit and a Python build and test attempt in order under fixed limits, and kept a full private map while showing only the report front. A hanging step or a full list of findings had no rule to stop it.
-
-Cause (K-179): the sandbox spec in services/sandbox.md and the report policy in services/report-policy.md were written for the next piece but not yet built. There was no fixed scenario script, no time limit inside the runner, and no tested split between private JSON and customer Markdown.
-
-Evidence: before this change there was no `scripts/customer_sandbox.py`, no `.github/workflows/customer-sandbox.yml` and no `tests/test_customer_sandbox.py`. The new tests cover a report with ten findings that prints only two and omits the count, and a hanging install step recorded as `hangs past the limit` while the build still runs.
-
-Fixed by: added `scripts/customer_sandbox.py`, `.github/workflows/customer-sandbox.yml`, `docs/customer-sandbox.md` and `tests/test_customer_sandbox.py`. The script clones at a pinned 40-character commit in a temp folder with no write token, runs inventory, the existing workflow audit, pip-audit when a Python requirements file exists, a Python-only build and test attempt, and the fixed ten-scenario list. A step that hits its 5-minute limit is recorded as `hangs past the limit` and later checks continue. The private JSON keeps all findings and scenarios; `customer.md` prints at most two heaviest items with where each starts, why it costs time and what to deal with first, and no full count. Added the manual-only workflow to `.github/workflow-state-exemptions.txt`; no other workflow and no existing check was changed.
-
-Did not work: showing every finding would leak the full rabbit hole and invite self-fix; letting a step run without a limit would stop later checks; skipping non-Python projects in silence would hide the missing build and test result.
-
-Guard: manual - `tests/test_customer_sandbox.py` locks the front-only rule, the hang-as-finding rule, input validation, out-of-scope reporting and the fixed scenario list; no P rule was added.
-
-Prevention (K-179): keep the front-only rule in `render_customer_markdown` and the hang-as-finding rule in `timeout_finding` and the ordered step wrappers. Run `python3 -m unittest discover -s tests -p 'test_customer_sandbox.py'` and `python3 scripts/check_all.py . --repo-name KingVacua/pre-push-audit --skip-p26` after changing the sandbox script or workflow. Never add a full issue count or more than two items to `customer.md`, never let a hanging step stop later checks, and keep the scenario list fixed in the script rather than ad hoc.
+Symptom: `app/data/ci_fixes.json` still held 168 entries while `app/data/ci-causes.md` already had rule K-173, so the before-push audit job went red.
 
 Status: closed.
 
-## 2026-12-31 - helper workflow token could not push workflow files (K-180) - pre-push-audit
+Cause (K-174): a generated data file was committed by hand and nothing rebuilt or compared it against its source, so a new rule landed in the notes without a matching entry in the JSON.
+
+Evidence: the audit job failed with a count mismatch; `scripts/ci_fixes_check.py` reported that `ci_fixes.json` did not match `ci-causes.md`.
+
+Fixed by: added `tools/data_drift_check.py`, which rebuilds each generated data file from its source and compares entry counts and names, and wired it into CI and the before-push audit path.
+
+Did not work: running the audit only after the push did not catch the drift before merge.
+
+Guard: P42
+
+Prevention (K-174): every generated data file that mirrors a source file is rebuilt and compared in CI before the audit step; files with no rebuild generator are listed as unguarded. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.
+
+## 2026-12-31 - data files without rebuild generators stayed unguarded (K-175) - VacuaInterval
 
 Seen: 2026-12-31
 
-Symptom: the helper workflow committed the sandbox tree on branch `feat/customer-sandbox-2026-12-31`, then `git push` failed with `refusing to allow a GitHub App to create or update workflow .github/workflows/customer-sandbox.yml without workflows permission`.
-
-Cause (K-180): the helper ran with the built-in `GITHUB_TOKEN`, which is a GitHub App token. The job asked for `contents: write`, but the token still lacked the `workflows` permission. Its commit changed `.github/workflows/customer-sandbox.yml`, so GitHub refused the push even though every non-workflow file was correct.
-
-Evidence: run 52884536587, job 163721226660, step `Decode payload and finish docs`, commit `44647c9a`. The log shows local commit `7261ed3` written, then `! [remote rejected] HEAD -> feat/customer-sandbox-2026-12-31 (refusing to allow a GitHub App to create or update workflow .github/workflows/customer-sandbox.yml without workflows permission)`; branch tip stayed `44647c9a`.
-
-Fixed by: the helper skips `.github/workflows/` files and writes only scripts, tests, docs, knowledge notes and generated reports. Workflow files move through the pull request API, which has workflow permission. The helper stays in the PR with pinned actions, top-level empty permissions, job `contents: write`, no secrets and writes only inside this repository; after the payload it becomes a documented no-op ready to delete after merge.
-
-Did not work: adding `contents: write` did not grant `workflows` permission. Deleting the helper workflow in the same push did not help because the same push still added another workflow file. Retrying the push with the same token failed the same way.
-
-Guard: manual - no P rule was added; the PR review shows workflow files moved through the pull request API, and the helper workflow stays pinned, least-privilege and inside this repository.
-
-Prevention (K-180): do not make an Actions helper workflow push workflow YAML with the built-in `GITHUB_TOKEN`. A helper may move non-workflow files with `contents: write`, but workflow files need a token with `workflows` permission or the pull request API. Keep a helper small, pinned, least-privilege and inside this repository, and delete it after merge. Run `python3 scripts/check_all.py . --repo-name KingVacua/pre-push-audit --skip-p26` after changing helper or sandbox workflows.
+Symptom: the drift check could only compare files with a rebuild generator, so version history, feed files and the sponsor file had no automated guard.
 
 Status: closed.
 
-## 2026-12-31 - manual sandbox workflow could not be dispatched before merge (K-181) - pre-push-audit
+Cause (K-175): the repository had data files that mirror or age out, but only the generated CI fix files were compared; append-only history, feed freshness and sponsor shape were not checked.
+
+Evidence: `tools/data_drift_check.py` reported nine unguarded files; `app/data/version_history.json` had no chain check; feed files had no refresh timestamp check; `app/data/site_sponsor.json` had no shape check.
+
+Fixed by: added `tools/data_guards.py` with a version history chain check, a maximum age check for each feed file, and a sponsor shape check; added `app/data/version_history.chain.json`; wired the check into CI and the before-push audit path.
+
+Did not work: treating a missing refresh timestamp as a failure would have broken CI before any feed was refreshed, so unknown age is reported but not failed.
+
+Guard: P42
+
+Prevention (K-175): append-only history is checked as a chain, each feed file has a declared maximum age, and the sponsor file has a shape check. Run `python3 tools/data_guard_check.py` after changing any of those files. Run `python3 tools/data_drift_check.py` after changing a source file or a generated data file.
+
+## 2026-12-31 - live buyer funnel check failed without a readable reason (K-176) - VacuaInterval
 
 Seen: 2026-12-31
 
-Symptom: after opening PR #325, `workflow_dispatch` for `customer-sandbox.yml` on branch `feat/customer-sandbox-2026-12-31` failed with `Workflow 'customer-sandbox.yml' not found in repository 'KingVacua/pre-push-audit', or you don't have access.` even though the file existed on the branch.
-
-Cause (K-181): GitHub resolves workflow dispatch lookup from the default branch. The new workflow file existed only on the pull request branch, so it was not registered for manual dispatch before merge.
-
-Evidence: three dispatch calls after PR #325 opened (branch head 77cedc5c) all returned that error; branch file `.github/workflows/customer-sandbox.yml` existed. The existing default-branch workflow `.github/workflows/__apply_sandbox.yml` accepted dispatch on the same branch.
-
-Fixed by: running the three proof cases through the existing helper workflow `.github/workflows/__apply_sandbox.yml` on branch head 8699437d, with the same `scripts/customer_sandbox.py`, `--customers-dir customers`, 1200-second wall and 300-second step limits. The helper treats exit code 2 as a confirmed refusal, runs all three cases green, and uploads reports. Production `customer-sandbox.yml` stays manual only and will be dispatchable on main after merge. The helper becomes a no-op ready to delete.
-
-Did not work: dispatching new filename `customer-sandbox.yml` on the branch; listing repository workflows does not make a branch-only workflow dispatchable. Dispatching a numeric workflow id for the new file failed before the workflow registered.
-
-Guard: manual - no P rule was added; PR review checks the proof runs and K-181; the sandbox workflow stays manual only; after merge dispatch it on main.
-
-Prevention (K-181): do not rely on workflow_dispatch for a brand-new workflow before it is on the default branch. For pre-merge proof, dispatch an existing default-branch helper workflow on the branch with the same script and flags, then remove the helper after merge; document the proof links on the PR.
+Symptom: the live watch workflow's "Check the live buyer funnel" step failed on main, but the step only printed a FAIL line and the log needed a download to read.
 
 Status: closed.
 
-## 2026-12-31 - shared proof concurrency group cancelled one queued refusal run (K-182) - pre-push-audit
+Cause (K-176): the live buyer funnel check ran against a live site and failed with exit code 1. The likely causes were a page that threw a 500, a page that took over 2 seconds to answer, a missing or non-visible buy link, or a price that did not match the expected price. The first run failed and a rerun of the same job passed, which points to a transient live-site fault rather than a code change.
+
+Evidence: GitHub Actions run 53037679792, job 164229209880, step "Check the live buyer funnel" failed with exit code 1; the earlier steps "Check launch values", "Check the live site and public pages", and dependency install succeeded; rerunning the failed job (attempt 2, job 164236739443) passed. `scripts/funnel_live.py` records faults such as "any page threw a 500", "any page took over 2 seconds to answer on this machine", "missing call to action", and "wrong price".
+
+Fixed by: the buyer funnel check now also verifies the expected price on /services; the live watch workflow sends each step's output to the GitHub step summary; and fixture break tests cover a missing buy link, a wrong price, and a 500.
+
+Did not work: skipping or loosening the 2 second limit or the 500 check would hide a real buyer-funnel break, so both stay as they are.
+
+Guard: P42
+
+Prevention (K-176): keep `scripts/funnel_live.py` honest and readable. Run `python3 scripts/funnel_live.py` with `VACUA_BASE_URL` and `VACUA_OWNER_TOKEN` set when the live site changes. Check the step summary first when the live watch workflow fails. Add a break test for each new fault the check can report.
+
+## 2026-12-31 - free pages and performance budget (K-177) - VacuaInterval
 
 Seen: 2026-12-31
 
-Symptom: three simultaneous workflow_dispatch proof runs used the same concurrency group `apply-sandbox-payload`; two ran, one was cancelled. GitHub keeps only one running and one pending run per group, and a new pending run cancels the older pending one even with `cancel-in-progress: false`.
-
-Cause (K-182): the helper workflow used one shared concurrency group while proof jobs were dispatched at the same time for different repositories.
-
-Evidence: run 52888487755 was cancelled, runs 52888487567 and 52888487609 succeeded after three dispatches at 02:43:57Z; branch workflow `__apply_sandbox.yml` had `group: apply-sandbox-payload`.
-
-Fixed by: adding `run-name: Sandbox proof ${{ inputs.repository }}` and grouping concurrency by `apply-sandbox-payload-${{ inputs.repository }}` in the temporary helper; reran all three proof cases as runs 52888985013, 52888985100 and 52888985170, all success. Production `customer-sandbox.yml` uses `customer-sandbox-${{ github.ref }}` with cancel-in-progress false because one room per ref is intended.
-
-Did not work: `cancel-in-progress: false` alone did not prevent GitHub from cancelling an older pending run in the same group.
-
-Guard: manual - no P rule was added; PR review checks concurrency groups; the production workflow keeps one ref group, and the helper used a per-repository group.
-
-Prevention (K-182): give separately dispatched proof or matrix jobs distinct concurrency groups by input or repository; remember cancel-in-progress false still allows only one pending run per group. Dispatch sequentially when sharing a group, and check run conclusions before citing proof.
+Symptom: the home page did not state its value for a developer with a failing build above the fold, free pages lacked one honest next step, and there was no live performance budget check.
 
 Status: closed.
-## 2026-12-31 - sandbox ran build and test on hostile content with no defusion step (K-183) - pre-push-audit
+
+Cause (K-177): the home page led with a general heading and two buttons; free pages ended without one clear free link and one plain paid line; static assets used a query-string hash instead of a file-name hash; and no script checked live HTML size or response time.
+
+Evidence: app/templates/index.html had two call-to-action buttons and no single free build reader button above the fold; app/templates/read.html, fixes.html, guides_index.html and checks.html ended without one free link plus one paid line; app/assets.py returned /static/style.css?v=<hash>; no scripts/perf_budget_check.py existed.
+
+Fixed by: the home page now states the value for a developer with a failing build and offers one free build reader button; each free page ends with one free link and one paid line; static asset URLs now put the content hash in the file name and SafeStaticFiles resolves that name; scripts/perf_budget_check.py checks live page size and time from app/data/perf_budget.json; the check runs only on the scheduled live watch and perf-budget workflows.
+
+Did not work: loosening the performance limits or the home page button count would hide a slow page or a weak first step, so both stay strict.
+
+Guard: P42
+
+Prevention (K-177): run python3 scripts/perf_budget_check.py with VACUA_BASE_URL set when the live site changes; run npm test after changing templates or assets.
+
+## 2026-12-31 - published email with no MX record (K-178) - VacuaInterval
 
 Seen: 2026-12-31
 
-Symptom: the customer sandbox room ran its workflow audit, dependency audit and Python build and test directly on the customer checkout. A hostile workflow script, look-alike dependency, hostile config string, runaway job, bundled browser extension or tampered action had no fixed detector, no containment record, no neutralisation in a copy, and no split between private chain evidence and a level-only customer report.
-
-Cause (K-183): the first room kept the customer checkout read-only by convention but still passed that same checkout to later checks and had no hostile-finding class. It also printed ordinary finding fields for every item, so a hostile item could reveal its path and recipe to the customer report.
-
-Evidence: before this change there was no `scripts/intelligent_defusion.py` and no hostile-kind test. The new tests cover one or more cases for all six fixed kinds, a full room run where a hostile `setup.py` does not run its write canary, and a customer report that shows only `Hostile problem found at level medium` while the private map keeps the chain and evidence.
-
-Fixed by: added `scripts/intelligent_defusion.py` with the fixed `HOSTILE_KINDS` list, static read-only detection, a containment record (stopped, sandbox copy only, network write cut, process tree cut), neutralisation in the copy only (quarantine to `.HOSTILE` plus marker, strip hostile lines, replace hostile strings), the chain of how the item got there and private evidence. Integrated it into `scripts/customer_sandbox.py` before any audit, build or test on the defused copy; the original checkout is digested before and after all steps. Private findings keep full chain and evidence; `render_customer_markdown` shows hostile items as level only with no path or recipe. Added `tests/test_intelligent_defusion.py` and updated `docs/customer-sandbox.md`.
-
-Did not work: relying on a read-only convention did not stop later build and test steps from touching the checkout, and rendering ordinary finding fields would have leaked hostile paths and patterns into `customer.md`.
-
-Guard: manual - `tests/test_intelligent_defusion.py` locks detection, containment, copy-only neutralisation, byte-identical checkout, no hostile execution and customer-report redaction; no P rule was added.
-
-Prevention (K-183): keep hostile detection static and read-only, run it before any build or test, and give every detection one fixed kind from `HOSTILE_KINDS` with a detection method, containment record, copy-only neutralisation, chain and evidence. Never build or test the original customer checkout; digest it before and after all steps and fail the report if it changes. Keep full chain and evidence in `private.json` only; never print a hostile path, pattern, recipe or evidence in `customer.md`. Run `python3 -m unittest discover -s tests -p 'test_intelligent_defusion.py'` and `python3 scripts/check_all.py . --repo-name KingVacua/pre-push-audit --skip-p26` after changing defusion or the sandbox script.
+Symptom: a public page published hello@vacuainterval.com while the domain had no MX record, so mail sent there could not arrive.
 
 Status: closed.
 
-## 2026-12-31 - child browser steps could load extensions or a user profile (K-184) - pre-push-audit
+Cause (K-178): the contact and terms pages published an email address on the domain, but the domain had no MX record and no forwarding rule, so mail to that address was lost.
 
-Seen: 2026-12-31
+Evidence: dig MX vacuainterval.com returned no answer; app/templates/contact.html and app/templates/terms.html contained hello@vacuainterval.com.
 
-Symptom: child steps in the sandbox room inherited the runner's normal home and browser configuration. A browser extension bundled in a scanned repository could be loaded and change a page opened by the room.
+Fixed by: mail is routed through Cloudflare Email Routing to powellmonty13@gmail.com once zone access is restored; scripts/mail_mx_check.py now fails when any public page publishes an email on this domain and no MX record exists.
 
-Cause (K-184): `_step_env` passed the parent environment without isolating the browser home, profile or extension switches.
+Did not work: removing the address from public pages would hide the contact route, so the MX record is the fix instead.
 
-Evidence: before this change there were no browser isolation keys or record in the room. The new defusion test checks `browser_isolation_record` returns no loaded extensions and no user profile, and that `browser_isolation_env` sets `SANDBOX_BROWSER_EXTENSIONS=none`, `SANDBOX_BROWSER_USER_PROFILE=none`, `--disable-extensions` in `CHROMIUM_FLAGS`, and an empty browser profile folder.
+Guard: manual
 
-Fixed by: added `browser_isolation_env` and `browser_isolation_record` in `scripts/intelligent_defusion.py`, and `_step_env` now applies them to every child process. Each room gets a fresh empty home and empty browser profile, no extension folders and browser flags that disable extensions and component extensions. A bundled extension is also quarantined in the sandbox copy.
+Prevention (K-178): run python3 scripts/mail_mx_check.py before release; keep the DNS step list in docs/DNS.md current.
 
-Did not work: relying on the runner's default browser profile or extension state was not safe; extension loading must be off and the profile must be empty.
+## 2027-01-01 - workflow checker failed on a prose grep and a missing concurrency block (K-179) - VacuaInterval-RiftWardens, vacua-site
 
-Guard: manual - `tests/test_intelligent_defusion.py` checks the empty profile and extension env keys; no P rule was added.
+Seen: 2027-01-01
 
-Prevention (K-184): every child process in the sandbox room starts with a fresh empty home and empty browser profile, extension loading disabled and `--disable-extensions` in browser flags. Never inherit the runner's user profile or extension directories, and record browser isolation in the private map. Run the defusion tests after changing `_step_env` or browser isolation.
-
-Status: closed.
-
-## 2026-12-31 - temporary sandbox helper workflow remained after merge (K-185) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: `.github/workflows/__apply_sandbox.yml` stayed on `main` after PR #325 merged, even though its branch payload, proof runs and purpose were finished.
-
-Cause (K-185): the pre-merge proof route added a temporary default-branch helper workflow so GitHub could dispatch proof runs before the new manual workflow existed on `main`. It was left behind as a no-op after merge.
-
-Evidence: `git ls-tree -r --name-only HEAD .github/workflows` on `main` at `9e8bfce8` listed `.github/workflows/__apply_sandbox.yml`; its header said delete after merge.
-
-Fixed by: deleted `.github/workflows/__apply_sandbox.yml` in this change and removed its wording from `docs/customer-sandbox.md`. `customer-sandbox.yml` remains manual only with its exemption. No other workflow was changed; the worker workflows are checked on the PR and newest main run.
-
-Did not work: keeping a no-op helper on main adds an unnecessary workflow registration and hides the retired-name state.
-
-Guard: P56
-
-Prevention (K-185): delete a temporary proof helper workflow in the first change after its merge is done, remove its docs wording, and confirm the worker workflows still start on the PR and newest main run. Run `python3 scripts/check_workflow_names.py . --repo-name KingVacua/pre-push-audit` and `python3 scripts/check_all.py . --repo-name KingVacua/pre-push-audit --skip-p26` after deleting or adding a workflow file.
+Symptom: the pre-push-audit workflow checker failed its `Check every repository` step on main. RiftWardens `godot.yml` failed P1 because it grepped exact prose text, and a new vacua-site workflow failed P13 because it had no concurrency block.
 
 Status: closed.
 
-## 2026-12-31 - product protections were missing from the sandbox room (K-186) - pre-push-audit
+Cause (K-179): RiftWardens `.github/workflows/godot.yml` grepped for the exact prose `state unchanged` instead of a stable marker printed by the check (P1). Separately, vacua-site `.github/workflows/perf-budget.yml` had no `concurrency:` block, so a scheduled run and a manual run could overlap (P13).
 
-Seen: 2026-12-31
+Evidence: workflow checker run 53042251521, job `check`, step `Check every repository`, commit `5dbe2cca1e91c930ef8ac47453762a43303132ec`, reported `KingVacua/VacuaInterval-RiftWardens/.github/workflows/godot.yml:957: P1 the check greps for exact content text 'state unchanged'`. A rerun of the same step on 2027-01-01 reported `KingVacua/vacua-site/.github/workflows/perf-budget.yml:5: P13 no concurrency block`.
 
-Symptom: the sandbox room could issue reports with no proprietary licence, no trade secret register and no report watermark. A customer report or public doc could carry the defusion map, detection rules, check names, scoring, thresholds or allowlist strings without a failing check.
+Fixed by: RiftWardens `.github/workflows/godot.yml` now greps the stable marker `CLIENT TRUST STATE:` printed by `game/tests/client_trust_check.gd`; vacua-site `.github/workflows/perf-budget.yml` now declares `concurrency: {group: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: false}`.
 
-Cause (K-186): the room wrote private.json and customer.md from the fixed front renderer, but product protections were not part of the product. The root `LICENSE` was MIT, there was no trade secret register or leak test, and a report had no customer slug, run id, UTC time, body hash or customer-only notice.
+Did not work: loosening P1 or P13 would hide a real exact-text check and a real overlap race, so the checker and rules stay strict.
 
-Evidence: before this change the root held `LICENSE` with `MIT License`, no `LICENCE`, no `docs/trade-secrets.md` and no `config/trade-secrets.json`; `scripts/customer_sandbox.py` wrote only private.json and customer.md with no watermark, and no test scanned public docs or customer.md for method strings.
+Guard: P1, P13
 
-Fixed by: added proprietary `LICENCE` in the name of Jermont Arthur Powell (all rights stay with him, customers get only a limited right to use the reports they buy, no method may be copied, marked not open source) and removed the MIT `LICENSE`. Added `docs/trade-secrets.md` and `config/trade-secrets.json` with six areas: defusion map, detection rules, check names, scoring, thresholds and allowlist, each with a line on how it is kept private. Added `scripts/product_protections.py` for report watermarks and the trade secret scanner. Both `customer.md` and `private.json` now carry the customer slug, run id, UTC time, short body hash and the `Issued to <slug> only.` notice. `docs/customer-sandbox.md` documents the protections.
-
-Did not work: leaving the MIT `LICENSE` in place would still mark the product open source; adding a licence file without a leak test would let method strings drift into public docs or customer.md; a watermark without a body hash cannot show a changed body.
-
-Guard: manual - `tests/test_product_protections.py` checks the licence terms, register coverage, no registered strings in public docs or customer.md, watermark fields, two different reports and tamper detection; no P rule was added.
-
-Prevention (K-186): keep the proprietary `LICENCE` and the trade secret register in the same change as any new public doc or report text. Add every new method, check, weight, threshold or allowlist detail to `config/trade-secrets.json` and `docs/trade-secrets.md`. Run `python3 -m unittest discover -s tests -p 'test_product_protections.py'` after changing customer report rendering, public docs or the register. Never print a method, check name, weight, threshold or allowlist key in `customer.md`, a public page, a log, an issue or an error message.
-
-Status: closed.
-
-## 2026-12-31 - report and audit records could be changed with no trace (K-187) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: a run left no append-only private record of who asked, which repository and commit ran, what the room did, findings by level only and what it sent out. A changed report body or a rewritten audit line had no hash or link to notice it.
-
-Cause (K-187): the room wrote reports as plain files and kept no audit trail. A customer report had no body hash, so a changed report could not be told from the issued one; a private run record, if added as a plain overwrite, could be rewritten without a check.
-
-Evidence: before this change `scripts/customer_sandbox.py` wrote only `private.json` and `customer.md`, with no `audit.jsonl`, no timestamp in Minneapolis time with exact UTC behind it and no hash chain; `tests/test_customer_sandbox.py` and `tests/test_intelligent_defusion.py` had no tamper test.
-
-Fixed by: `scripts/product_protections.py` now adds a short body hash and customer-only notice to both reports, and appends one JSON line per run to `audit.jsonl` under `customers/<slug>/reports/` with Minneapolis time and exact UTC, actor, repository, commit, room steps, findings counted by level only and sent report hashes. Each line carries `prev_hash` and `hash`; an existing trail is verified before every append. `customer-sandbox.yml` uploads `audit.jsonl` in the `sandbox-report` artifact. Added tamper tests for a changed report body and a rewritten audit line.
-
-Did not work: a timestamp alone does not show a changed line; a plain JSON file can be rewritten; hashing only the report without a customer-only line does not state who may use it.
-
-Guard: manual - `tests/test_product_protections.py` checks Minneapolis and UTC timestamps, the hash chain, refusal to append to a rewritten trail, report tamper detection and a full room run writing both watermarks and the audit event; no P rule was added.
-
-Prevention (K-187): keep the report body hash and customer-only notice on both reports, and keep the audit trail append-only with one JSON line per event, Minneapolis time followed by exact UTC, and `prev_hash` plus `hash` on every line. Verify an existing trail before appending and fail loud on a broken line. Run `python3 -m unittest discover -s tests -p 'test_product_protections.py'` after changing report writing, audit fields or the artifact upload path.
-
-Status: closed.
-
-## 2026-12-31 - front-only test failed on watermark run id digits (K-188) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: PR #327 failed its `pre-push audit` job in `tests.test_customer_sandbox.FrontOnlyTests.test_report_with_ten_findings_prints_only_two`: `AssertionError: '10' unexpectedly found in '# Sandbox report ...'`.
-
-Cause (K-188): the old front-only test asserted `"10" not in customer` on the whole `customer.md` file. K-186 added a watermark with the CI run id; run id `52910765539` contains `10`, so the legitimate marker broke the test. The local run used `run_id="local"` and hid the failure.
-
-Evidence: failed run 52910765539 job 163807390700 step "Run audit gates" ended with `FAIL: test_report_with_ten_findings_prints_only_two ... AssertionError: '10' unexpectedly found`; the same test passed locally without `GITHUB_RUN_ID`.
-
-Fixed by: the test now verifies the customer watermark with `verify_customer_watermark`, then checks `"10" not in body` only on the report body before the marker. The check that the front shows only two findings and no issue count stays in place.
-
-Did not work: removing run id or changing the marker to hide CI run ids would violate the watermark requirement; skipping the test or dropping the no-count check would weaken a check.
-
-Guard: manual - `tests/test_customer_sandbox.py` checks the body before the watermark and `tests/test_product_protections.py` checks watermark fields and tamper detection; no P rule was added.
-
-Prevention (K-188): an old substring test on a whole report must be checked against the report body before the watermark, and the watermark must be verified separately. Run the affected sandbox tests with a CI-like `GITHUB_RUN_ID` set, for example `GITHUB_RUN_ID=52910765539 python3 -m unittest discover -s tests -p 'test_customer_sandbox.py'`, after changing report output or markers. Never remove run id, UTC time or hash from a report to satisfy a substring test.
-
-Status: closed.
-
-
-## 2026-12-31 - CodeQL flagged the free report write as clear-text secret storage (K-189) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: PR #328 failed the CodeQL check with one high alert at `scripts/free_owner_run.py:535`: "Clear-text storage of sensitive information" (rule `py/clear-text-storage-sensitive-data`).
-
-Cause (K-189): `write_free_report` wrote text rendered from the full `analyze_checkout` result object. That object also carries inventory and defusion data with names and fields CodeQL treats as sensitive (for example `secret_shaped_strings`), so the report write looked like it could store a secret in clear text even though the report never prints those fields.
-
-Evidence: CodeQL alert 21 on PR #328 commit `9a9fb81c`: path `scripts/free_owner_run.py`, line 535, "This expression stores sensitive data (secret) as clear text." The free report only renders title, where, why_cost, first_step, hostile and level fields, never inventory or secret hits.
-
-Fixed by: added `report_payload` in `scripts/free_owner_run.py` to copy only the plain report fields with bounded values and a JSON round trip, and `write_free_report` now renders that plain payload instead of the full room result. The report still shows every finding and still says PASS or FAIL.
-
-Did not work: ignoring the CodeQL alert or dismissing it would leave a high security alert on the new free path; passing the full room result to the report writer keeps the false positive and a wider data path than the report needs.
-
-Guard: manual - `tests/test_free_owner_run.py` checks the full report, PASS/FAIL result, no cut-down list, no leaked detail and no repository code in the report or record; no P rule was added.
-
-Prevention (K-189): never pass a full room result object into a report writer or record writer. Build a small report payload with only the visible report fields, bound each value, and keep inventory, evidence and secret-shaped fields out of the path. Run `python3 -m unittest discover -s tests -p 'test_free_owner_run.py'` and wait for the CodeQL check on the PR after changing report writing.
-
-Status: closed.
-
-## 2026-12-31 - new free run workflow failed the permissions ratchet snapshot (K-190) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: PR #328 failed the `permissions audit` check job `Audit workflow permissions in every contract repo` step `Ratchet this repository on pull requests` because `.github/workflows/free-owner-run.yml` added `widened job: job free-run widens contents to write`.
-
-Cause (K-190): the new manual workflow needs `contents: write` on its job so it can commit the append-only free run record to `main`, and every write job in this repository is listed in the reviewed `data/permissions-audit.json` snapshot. The snapshot was not updated with the new reviewed finding.
-
-Evidence: failed run 52934196555, job 163884153870, log line `| KingVacua/pre-push-audit | .github/workflows/free-owner-run.yml | free owner run | {} | free-run=contents: write | widened job: job free-run widens contents to write |`.
-
-Fixed by: ran `python3 scripts/permissions_audit.py --repo KingVacua/pre-push-audit --checkout . --check-repo --snapshot data/permissions-audit.json --write-snapshot` and committed the single added `free-owner-run.yml` finding to the snapshot. No other workflow changed and no existing finding was removed or weakened.
-
-Did not work: removing `contents: write` would stop the workflow from recording the free run and break the gate record; changing the ratchet to ignore new workflows would weaken the check.
-
-Guard: P73 (`scripts/check_job_permissions.py`) and the permissions audit ratchet in `.github/workflows/permissions-audit.yml`.
-
-Prevention (K-190): when a new workflow needs a write permission, update the reviewed `data/permissions-audit.json` snapshot with the exact new finding and commit only that entry in the same PR. Run `python3 scripts/permissions_audit.py --repo KingVacua/pre-push-audit --checkout . --check-repo --snapshot data/permissions-audit.json` after adding or changing any workflow permissions.
-
-Status: closed.
-
-## 2026-12-31 - stale open pull request patch conflict kept pr preflight red on main (K-191) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: `pr preflight` run `52933017291` on main head `63c87fa5` and its 09:13 rerun printed `Scan error: conflict: KingVacua/vacua-site#205 changed file `scripts/access_check.py` does not apply cleanly to current main: error: scripts/access_check.py: patch does not apply`, then `PR preflight: 1 repositories could not all be checked; not marked clean.` and exited 2. Run `52890134493` on main head `cdd1602f` and its rerun printed the same line. Every 6-hour and manual run stayed red while the stale open pull request remained open.
-
-Cause (K-191): the all-repositories scan treated a pull request patch conflict as a repository scan error, the same class as an API failure or checker crash. `KingVacua/vacua-site#205` is an open pull request against an older base; `scripts/access_check.py` and other files changed on main since that base, so the GitHub files API patch no longer applies and a trial merge also conflicts. That conflict is the pull request's state, not a failure to read the repository, so it must appear in the owner issue as a finding row for that PR (link, last-seen day, conflict line) and exit 1. An API failure or checker error still exits 2 and keeps main red. Possible causes checked: (1) an API failure or rate limit (no `api error` line in either log; issue update succeeded); (2) a canonical checker crash or a new finding (no checker traceback or finding line; exit 2 came from the one scan error); (3) a stale open PR patch that does not apply to current main (both logs name the same PR, file and `patch does not apply` across two different main heads, and a local `git merge-tree` of `vacua-site` main with PR #205 head shows conflicts). Evidence picks (3).
-
-Evidence: run `52890134493` attempt 2 job `163767272954` and run `52933017291` attempt 2 job `163895672204` logs, both with `Scan error: conflict: KingVacua/vacua-site#205 changed file `scripts/access_check.py` does not apply cleanly to current main: error: scripts/access_check.py: patch does not apply`; the 09:13 rerun failed in 83 seconds with the same line. `tests/test_pr_preflight.py` previously had no conflict fixture or test.
-
-Fixed by: `scripts/pr_preflight.py` now catches `PreflightConflictError` in `scan_all_open` and records one finding row for that PR with its title, link, last-seen UTC day and `conflict: changed file ...` line, so the scan exits 1 and the workflow records the finding in the owner issue and stays green. API and checker errors still go to `Scan errors`, keep prior rows and exit 2. Added `test_all_repos_patch_conflict_is_a_finding_not_a_scan_error` and updated `docs/OPERATIONS.md` and `docs/SERVICE-RUNBOOK.md` to match. No check was weakened; the conflicted PR is still never marked clean.
-
-Did not work: rerunning the workflow produced the same conflict on every attempt; treating the conflict as a scan error can never make main green until another repository's PR is fixed; ignoring or skipping the conflicted PR would hide an open pull request that cannot be checked.
-
-Guard: manual - `tests/test_pr_preflight.py` checks that an all-repositories patch conflict appears as a finding row with the PR link, exits 1, does not print `Scan error`, does not mark the repository clean, and still updates the one owner issue; no P rule was added.
-
-Prevention (K-191): record an open pull request patch conflict as an owner-issue finding row with the PR link and last-seen UTC day and let the scan exit 1; reserve exit 2 for API and checker errors that stop a repository from being read. Never skip, hide or mark clean a conflicted PR, and do not edit another repository to clear it. When a conflict row appears, rebase or close the stale PR. Run `python3 -m unittest tests.test_pr_preflight tests.test_github_request` after changing `scripts/pr_preflight.py`.
-
-Status: closed.
-
-## 2026-12-31 - free owner run workflow failed process guard after merge (K-192) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: PR #329 check `workflow checker` job `process-guard` failed with `KingVacua/pre-push-audit: pushes to protected branch main: .github/workflows/free-owner-run.yml` and `process guard: 1 finding(s) in 1 of 18 repos.`
-
-Cause (K-192): the free owner run workflow commits its append-only record to `main`, and `scripts/process_guard.py` rule 4 only allowed the six known customer-report writers. The free owner path was added without adding its workflow to the reviewed writer list, so the guard flagged it on the first pull request after merge.
-
-Evidence: failed run `52942798204` job `163912936856` log line `KingVacua/pre-push-audit: pushes to protected branch main: .github/workflows/free-owner-run.yml`; the same job was skipped on the push run and on the earlier PR #328 run because main did not have the workflow at that time.
-
-Fixed by: added `free-owner-run.yml` to `KNOWN_CUSTOMER_WRITERS` in `scripts/process_guard.py` and to the rule 4 docstring, and added `test_known_free_owner_writer_push_to_main_is_allowed` in `tests/test_process_guard.py`. No workflow changed, no repository skipped and no finding rule weakened.
-
-Did not work: removing the record commit from the workflow would break the append-only free run record; weakening rule 4 or skipping the repository would hide real protected-branch pushes.
-
-Guard: P88 - `scripts/process_guard.py` and `tests/test_process_guard.py::ProcessGuardTest::test_known_free_owner_writer_push_to_main_is_allowed`.
-
-Prevention (K-192): when a new workflow must commit to protected `main`, add it to `KNOWN_CUSTOMER_WRITERS` with a test in the same PR that adds the workflow, and run `python3 scripts/process_guard.py --organizer config/organizer.json` plus `python3 -m unittest tests.test_process_guard tests.test_guard_breaks` before merge. Never add a workflow to the list without a real record or report that must land on main.
-
-Status: closed.
-
-## 2026-12-31 - free owner quota could be reset by forks and refilled by one account (K-193) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: the 24-hour free run rule used the repository id, so a fork got a new id and a fresh free run, and one person could repeat that with many forks or many different repositories in one day. An empty repository also wrote no record line, so an empty-repository request did not count toward the daily cap.
-
-Cause (K-193): the gate keyed its 24-hour check on the fork-local repository id, not on the upstream repository. It also had only one total daily cap and no cap per account, and the empty-repository path returned before `slot.finish` wrote a record line. A quota keyed on a mutable or fork-local value is easy to reset by forking or renaming, and a quota path that skips the record line is easy to bypass.
-
-Evidence: `scripts/free_owner_run.py` before this change compared `record["repo_id"] == repo_id`, the gate took only `daily_cap`, `_check_limits` counted only all runs for the day, and the `FreeRunEmptyRepository` branch returned `None` as the record. PR #330 had set the 24-hour key to the fork-local repository id and left empty runs unrecorded.
-
-Fixed by: added `resolve_repository_family` to follow the GitHub fork parent chain through `parent.full_name` to the non-fork upstream repository id and fail closed when the chain cannot be confirmed. New records store `family_id`, `family_repository` and `account`. The 24-hour check uses the family id and a fork refusal names the upstream repository. An allowed fork report says that the run counted against the upstream repository by its full name. Added `account_daily_cap`: 2 to `config/free-owner-run.json` and the per-account refusal names the limit. Empty repository runs now append a record line with the `no-commit` marker and count toward both caps. No existing cap or check was removed or weakened.
-
-Did not work: keying on the fork name would let a rename reset the quota; keying on the fork id gives every fork a fresh slot; skipping the empty record line lets empty repositories bypass the cap; refusing only when the fork name matches would miss renamed forks.
-
-Guard: manual - `tests/test_free_owner_run.py` covers fork after upstream refused, fork first then upstream refused, a renamed fork-of-a-fork matched through the parent chain, the fork report note, the per-account cap refusal with no report written, a different account still allowed, and the empty `no-commit` record counting toward the daily cap; no P rule was added.
-
-Prevention (K-193): never key a shared quota on a fork-local or mutable value. Resolve the upstream family through the fork parent chain and store the family id on every record, including records with no commit, and keep a separate cap per account as well as the total daily cap. Test both fork orderings, a renamed fork chain, a different account, the refusal path with no report or record, and the empty-repository record. Run `python3 -m unittest tests.test_free_owner_run` after changing the gate.
-
-Status: closed.
-
-## 2026-12-31 - free owner daily caps reset at Minneapolis midnight (K-194) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: the free owner run counted only allowed runs in the current Minneapolis day, so a family or account at a daily cap could wait for 00:01 and get fresh runs. Gate refusals were not written to the record stream, so repeated farming attempts were invisible in `free-runs/audit.jsonl`.
-
-Cause (K-194): the gate used only `daily_cap` and `account_daily_cap`, both keyed on the Minneapolis calendar date. A local-midnight reset makes a day cap easy to refill at 00:01. The gate raised `FreeRunRefused` without recording the attempt, so no record showed who was refused or why. A cap that resets at midnight and a refusal path that leaves no trace cannot show or stop a farming pattern.
-
-Evidence: before this change `scripts/free_owner_run.py` had no `family_weekly_cap` or `account_weekly_cap`; `_check_limits` counted only `_local_date(when) == today`; `FreeRunGate.slot` raised without appending a record; and no summary script read refusal lines. PR #331 added the fork family and per-account daily cap but kept the midnight reset.
-
-Fixed by: added `family_weekly_cap`: 15 and `account_weekly_cap`: 6 to `config/free-owner-run.json`, separate from the daily caps. `_check_limits` now counts allowed records whose exact UTC timestamp is inside the rolling 7-day window ending now (with the Minneapolis time beside it). A weekly refusal names the limit, the account or family, and when the oldest run in the window drops out. Gate refusals append a record line with `refused: true`, `result: refused`, `commit: not-run` and a short `reason_code` (`family_24h`, `daily_cap`, `account_daily_cap`, `family_weekly_cap`, `account_weekly_cap`) without writing a report. `verify_free_run_stream` verifies all lines while `verify_free_run_store` still returns allowed records only. Added `scripts/free_run_summary.py` for one line per Minneapolis day with allowed runs, refusals by reason and accounts over 3 refusals. The free owner workflow now commits the refusal line before failing. Existing checks and limits stay in force.
-
-Did not work: keeping only the daily caps lets a 00:01 refill happen; counting all records including refusals would let a refusal consume a quota slot; using only the Minneapolis date string cannot make a rolling 7-day window; hiding refusals leaves no way to spot farming in the record stream.
-
-Guard: manual - `tests/test_free_owner_run.py` covers the midnight reset blocked by the account weekly cap, the family weekly cap with its drop-out time, a run 7 days and 1 minute old not counting, a refusal with no report and a refused marker, and the summary counts matching the record file; no P rule was added.
-
-Prevention (K-194): never guard a shared quota with a local calendar day alone. Count allowed records in a rolling window from the stored exact UTC timestamp and show Minneapolis time beside it, keep daily caps as well, append refusal lines with a marker and short reason code, and print a daily summary that counts allowed runs, refusals by reason and accounts over 3 refusals. Test the midnight reset, an old record outside the window, the no-report refusal path and the summary totals. Run `python3 -m unittest tests.test_free_owner_run` after changing the gate.
-
-Status: closed.
-
-## 2026-12-31 - free owner rolling caps could be gamed by duplicate, future, missing or forged record lines (K-195) - pre-push-audit
-
-Seen: 2026-12-31
-
-Symptom: the rolling weekly caps counted every allowed line without removing duplicates, ignored future UTC records because of the `when <= moment` filter, trusted any non-empty date string or skipped malformed date/time during refusal bookkeeping, and accepted a line with `result: refused` but no valid `refused: true` marker as an allowed run. A duplicate or future line could change a cap count, and a forged refusal marker could hide or add an allowed run.
-
-Cause (K-195): the cap and summary code treated the record stream as trusted input after checking only its hash chain and field presence. It did not fold duplicate run lines, reject future or undated records, or validate that an allowed or refused result matched its marker and commit. A strict hash chain stops accidental edits but it does not stop bad records that are written with a valid chain.
-
-Evidence: `_check_limits` looped over every record and dropped rows with `when > moment`; `_append_refusal` had `except ValueError: continue`; `verify_free_run_stream` accepted `result: refused` with no `refused` marker, and a summary on such a stream counted it as allowed. No break test covered midnight boundaries, duplicate ids, missing days, truncated lines, future or no-date records, or forged refusal markers.
-
-Fixed by: `_unique_allowed` folds records by `run_id` and run fields and keeps the later time when duplicates differ, so one run counts once and cannot slip out of the window. `verify_free_run_stream` now rejects missing or invalid dates, bad UTC times, unknown refusal reasons, forged or missing refusal markers, and allowed lines with a bad result or commit marker. `_check_limits` refuses a future UTC record with `bad_record_time` instead of dropping it, while an in-window UTC time still counts even with a future date label. `_append_refusal` no longer skips bad times. The summary derives each day from the exact UTC time, counts allowed runs once, and reports refused lines separately. All daily caps (10 / 2), weekly caps (15 / 6), timeouts and other workflows stay unchanged. `RollingWindowBreakTests` in `tests/test_free_owner_run.py` covers the midnight boundary, duplicate runs and run ids, a four-day gap, truncated and broken chain lines, future and no-date records, and refusal-marker forging.
-
-Did not work: keeping a simple seen set of the first record could let a duplicate with an older timestamp move out of the window; counting every line let duplicate writes inflate or distort caps; skipping `when > moment` let a future record disappear; accepting `result: refused` without the marker counted a refusal as allowed; catching bad times silently lowered the count.
-
-Guard: manual - `tests/test_free_owner_run.py::RollingWindowBreakTests` has seven break tests that print refusal or counted outcomes; no P rule was added.
-
-Prevention (K-195): treat the free run record stream as untrusted input on every read. Deduplicate allowed runs by run id and run fields, keep the later timestamp for conflicting duplicates, reject future UTC times and undated or malformed lines with explicit errors, validate the refusal marker against result and commit, and never skip a broken line or bad timestamp when counting. Test midnight boundaries, duplicates, missing days, truncated or broken chain lines, future and no-date records, and forged refusal markers after changing the gate.
-
-Status: closed.
+Prevention (K-179): workflow greps must match a stable all-caps marker printed by the check, never exact prose. Every workflow must declare a `concurrency` block. Run `python3 scripts/check_all.py <repo> --repo-name KingVacua/<repo> --skip-p25 --skip-p26` after a workflow edit, and read the newest workflow checker run on pre-push-audit main after the fix merges.

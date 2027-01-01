@@ -73,8 +73,6 @@ def test_every_public_page_uses_the_same_header_and_footer(client):
         footer = _normalize_snippet(extract(FOOTER_RE, html, path))
         assert 'class="site-name" href="/"' in header
         assert CONTENT["site"]["name"] in header
-        assert 'class="button" href="%s"' % CONTENT["site"]["game_link"]["href"] in header
-        assert ">%s</a>" % CONTENT["site"]["game_link"]["label"] in header
         for item in CONTENT["site"]["nav"]:
             assert 'href="%s"' % item["href"] in header, (path, item)
             assert item["label"] in header, (path, item)
@@ -354,7 +352,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
             flags=re.S,
         )
         html_for_script_check = re.sub(
-            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
             "",
             html_for_script_check,
             flags=re.S,

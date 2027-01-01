@@ -58,9 +58,8 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
     assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.jpg?v=' in html
-    assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert '<a class="button" href="/services#request">Request a scan</a>' in html
+    assert 'src="/static/uo-logo.' not in html
+    assert '<a class="button" href="/read">Read a failing build free</a>' in html
     assert 'class="first-visit"' not in html
     assert 'id="start-here"' not in html
     assert 'class="start-strip"' not in html
@@ -73,7 +72,7 @@ def test_home_uses_no_script_for_its_message(monkeypatch):
     client = client_fixture(monkeypatch)
     html = client.get("/").text
     html_check = re.sub(
-        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
+        r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>',
         "",
         html.lower(),
         flags=re.S,
@@ -162,7 +161,7 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
     assert home.count(CONTENT["pricing"]["price"]) == 1
     main = re.search(r"<main\b.*?</main>", home, re.S).group(0)
     labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', main)
-    assert "Request a scan" in labels
+    assert "Read a failing build free" in labels
     for html in (client.get("/services").text, client.get("/universe").text):
         assert 'class="button"' not in STRIP_RE.search(html).group(0)
 

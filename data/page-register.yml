@@ -153,6 +153,17 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
+- path: /security
+  why: a legal or trust need (terms, privacy, security, status)
+  reason: a legal or trust need (terms, privacy, security, status)
+  intent: security
+  adds: States how to report a security problem.
+  what_it_adds: States how to report a security problem.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
+  owner: Jermont Powell
+  status: pass
+  review: false
 - path: /terms
   why: a legal or trust need (terms, privacy, security, status)
   reason: a legal or trust need (terms, privacy, security, status)
@@ -558,6 +569,28 @@ pages:
   what_it_adds: Reads a failing build log and shows a plain cause and a general fix.
   date_added: '2026-12-31'
   added: '2026-12-31'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /productions
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: productions
+  adds: Lists what coders and teams are building in public.
+  what_it_adds: Lists what coders and teams are building in public.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /productions/submit
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: productions-submit
+  adds: Lets a visitor list a production in public.
+  what_it_adds: Lets a visitor list a production in public.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
   owner: Jermont Powell
   status: pass
   review: false

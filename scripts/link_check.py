@@ -642,6 +642,8 @@ def non_public_probes(app_main) -> list[tuple[str, str]]:
             continue
         if path == "/csp-report":
             continue
+        if "webhook" in path.lower():
+            continue
         if path in allowed:
             continue
         methods = getattr(route, "methods", None) or set()

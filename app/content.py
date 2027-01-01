@@ -13,14 +13,14 @@ CONTENT = {
         "skip_link": "Skip to content",
         "nav_label": "Main",
         "nav": (
-            {"href": "/services", "label": "Services"},
             {"href": "/checks", "label": "Checks"},
+            {"href": "/services", "label": "Services"},
             {"href": "/privacy", "label": "Privacy"},
             {"href": "/contact", "label": "Contact"},
         ),
         "service_name": "MENDER",
         "footer": "VacuaInterval",
-        "footer_promise": "We repair and watch builds and checks for any code, in any format and any style.",
+        "footer_promise": "I run checks, read failing build logs, and reply by email.",
         "contact_href": "/contact",
         "contact_label": "Contact",
         "domain": "vacuainterval.com",
@@ -126,17 +126,15 @@ CONTENT = {
     },
     "home": {
         "title": "MENDER: repair and watch builds and checks | VacuaInterval",
-        "description": "We repair and watch builds and checks for any code, in any format and any style. We take any repository on GitHub today. We do not yet take repositories hosted elsewhere. $9.77 a month. Cancel any time.",
+        "description": "I run checks, read failing build logs, and reply by email. I take any repository on GitHub today. I do not yet take repositories hosted elsewhere. $9.77 a month. Cancel any time.",
         "eyebrow": "For teams with builds and checks",
         "heading": "Broken builds and checks, fixed and watched each month.",
         "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
-        "logo_alt": "Unacceptable Online logo: a horned skull pierced by a sword in front of ruined towers, with the red glowing words Unacceptable Online.",
-        "logo_link_label": "Open the Unacceptable Online browser loading page",
         "services_link": "See the service pages",
         "checks_link": "See what I check",
         "signup": {
             "heading": "Get updates when the world opens",
-            "body": "Join the list for news about the new world. I send one mail to confirm your address.",
+            "body": "Join the list. You get news when the world opens, about once a month. I send one mail to confirm your address.",
             "email_label": "Your email",
             "email_hint": "I send one mail to confirm your address. No other mail.",
             "found_label": "How did you find the site?",
@@ -446,7 +444,7 @@ CONTENT = {
         "description": "What the VacuaInterval site keeps, what it does not collect, and how to remove your email.",
         "eyebrow": "Privacy",
         "heading": "Privacy",
-        "lead": "The site has no accounts to create and no sign-in. It takes no payments and does not collect card or bank details on the site.",
+        "lead": "The site has no accounts to create and no sign-in. It takes no payments on the site; payments go through PayPal or Cash App. It does not collect card or bank details.",
         "what_happens": "The site keeps what you send through the waitlist or service request form, plus the network address used for rate limits and form refusal counts. When you join the waitlist, the site keeps your email address, your age and how you found the site. It sends one confirmation mail with a link. Open the link to confirm your address. Until you do, you are not on the list. Once you confirm, the address is used only for this one list, for the first pages and the first playtest. No other mail.",
         "service_form": "The service request form keeps your name, email, repository address and optional line so I can reply and run the service. It also keeps the network address used for rate limits.",
         "payments": "Payments for a scan, report or pack go through PayPal or Cash App. The site does not see or store card or bank details.",
@@ -520,6 +518,18 @@ CONTENT = {
     },
     "security": {
         "contact": "Contact: mailto:{address}",
+        "title": "Security — VacuaInterval",
+        "description": "How to report a security problem to VacuaInterval.",
+        "eyebrow": "Security",
+        "heading": "Report a security problem.",
+        "lead": "Email hello@vacuainterval.com with what you found.",
+        "report": "To report a security problem, email hello@vacuainterval.com.",
+        "include": "Include the address, what you saw, and the steps to repeat it.",
+        "reply": "A first reply comes within one business day.",
+        "what_happens": "The site reads the report, fixes what is confirmed, and says what changed.",
+        "legal_name": "Jermont Arthur Powell",
+        "security_txt_link": "Security contact file",
+        "privacy_link": "Privacy policy",
     },
     "robots": {
         "user_agent": "User-agent: *",
@@ -552,7 +562,7 @@ CONTENT["pricing"]["one_time_price"] = CONTENT["pricing"]["one_time"]
 CONTENT["pricing"]["pack_price"] = CONTENT["pricing"]["pack"]
 CONTENT["report"]["form"] = CONTENT["services"]["form"]
 CONTENT["report"]["errors"] = CONTENT["services"]["errors"]
-CONTENT["report"]["sent"] = "We send a numbered invoice, and the $7.77 is paid once with PayPal or Cash App."
+CONTENT["report"]["sent"] = "I send a numbered invoice, and the $7.77 is paid once with PayPal or Cash App."
 CONTENT["report"]["back_link"] = "Back to services"
 CONTENT["pack"]["form"] = CONTENT["services"]["form"]
 CONTENT["pack"]["errors"] = CONTENT["services"]["errors"]
@@ -577,4 +587,18 @@ CONTENT["read"] = {
     "next_steps": "Next steps",
     "report_link": "One report: $7.77",
     "audit_link": "Free audit",
+}
+
+CONTENT["productions"] = {
+    "title": "Productions - VacuaInterval",
+    "description": "A public list of what people are building.",
+    "eyebrow": "Productions",
+    "heading": "What people are building",
+    "lead": "A public list of work in progress. Free tools come first.",
+    "empty": "No productions listed yet.",
+    "submit_link": "List your production",
+    "submit_heading": "List a production",
+    "submit_lead": "Entries are public.",
+    "success": "Thanks. Your production is listed.",
+    "held": "Held for review.",
 }

@@ -25,9 +25,11 @@ PAGE_CONTENT = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
+    "/security": "security",
     "/terms": "terms",
     "/contact": "contact",
     "/read": "read",
+    "/productions": "productions",
 }
 PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}
 PUBLIC_DESCRIPTIONS = {
@@ -53,6 +55,8 @@ PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
 PUBLIC_TITLES["/checks/github-actions-failures"] = "GitHub Actions workflow failures on pull requests — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/checks/github-actions-failures"] = "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes."
+PUBLIC_TITLES["/productions/submit"] = "List a production — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/productions/submit"] = CONTENT["productions"]["submit_lead"]
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
@@ -101,7 +105,7 @@ def description_in(html: str) -> str:
 
 
 def assert_shared_frame(html: str) -> None:
-    assert re.search(r'href="/static/style\.css\?v=[0-9a-f]{6}"', html)
+    assert re.search(r'href="/static/style\.[0-9a-f]{6}\.css"', html)
     assert 'class="skip" href="#main"' in html
     assert '<header class="site-header">' in html
     assert re.search(r'<main id="main" tabindex="-1"(?: class="[^"]*")?>', html)
@@ -117,9 +121,9 @@ def test_no_public_page_says_we_only_do_github(client):
         assert "GitHub Actions only" not in html
     for path in ("/", "/services"):
         html = client.get(path).text
-        assert "We take any repository on GitHub today." in html
-        assert "We do not yet take repositories hosted elsewhere." in html
-        assert "We repair and watch builds and checks for any code, in any format and any style." in html
+        assert "I take any repository on GitHub today." in html
+        assert "I do not yet take repositories hosted elsewhere." in html
+        assert "I run checks, read failing build logs, and reply by email." in html
 
 
 
@@ -344,3 +348,24 @@ def test_paid_pages_use_one_invoice_first_payment_message(client):
 
     assert CONTENT["payments"]["report_delivery"] in client.get("/report").text
     assert CONTENT["payments"]["pack_delivery"] in client.get("/pack").text
+
+
+def test_no_public_page_says_we_in_body_copy(client):
+    for path in main.PUBLIC_PAGES:
+        html = client.get(path).text
+        assert not re.search(r"\b[Ww]e\b", html), path
+
+
+def test_footer_overclaim_string_does_not_come_back(client):
+    overclaim = "for any code, in any format and any style"
+    for path in main.PUBLIC_PAGES:
+        html = client.get(path).text
+        assert overclaim not in html, path
+
+
+def test_header_does_not_show_unacceptable_online(client):
+    html = client.get("/").text
+    import re as _re
+    match = _re.search(r"<header class=\"site-header\">.*?</header>", html, _re.S)
+    assert match, "header not found"
+    assert "Unacceptable Online" not in match.group(0)

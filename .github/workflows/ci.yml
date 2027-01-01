@@ -30,6 +30,10 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install --disable-pip-version-check --retries 3 --timeout 60 --require-hashes -r requirements-dev.txt
+      - name: Check data drift
+        run: python tools/data_drift_check.py
+      - name: Check data guards
+        run: python tools/data_guard_check.py
       - name: Test host start and health
         run: python -m pytest tests/test_host_ready.py -v
       - name: Test leaving the list
@@ -220,7 +224,11 @@ jobs:
               "VACUA_INTAKE_URL": "",
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
+              "VACUA_CONSTRUCTION": "",
+              "VACUA_BYPASS_TOKEN": "",
+              "VACUA_PREVIEW": "",
               "HARD_PROBLEM_PRICE": "",
+              "VACUA_PRODUCTIONS_FILE": "",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []
@@ -523,7 +531,10 @@ jobs:
           )
           if services["status"] != 200 or not started:
               raise SystemExit("GET /services has no form open field")
-          time.sleep(2.2)
+          _ready_deadline = time.monotonic() + 10.0
+          _form_opened_at = time.monotonic()
+          while time.monotonic() - _form_opened_at < 2.2 and time.monotonic() < _ready_deadline:
+              time.sleep(0.1)
           created = request(
               "POST",
               "/services/request",

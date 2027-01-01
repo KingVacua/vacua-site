@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% set page_path = "/productions" %}
+{% block title %}{{ content.productions.title }}{% endblock %}
+{% block description %}{{ content.productions.description }}{% endblock %}
+{% block content %}
+  <div class="page-intro">
+    <p class="eyebrow">{{ content.productions.eyebrow }}</p>
+    <h1>{{ content.productions.heading }}</h1>
+    <p class="lede">{{ content.productions.lead }}</p>
+  </div>
+  {% set productions = productions | default([]) %}
+  {% if productions %}
+    <ul class="plain-list">
+      {% for production in productions %}
+        <li>
+          <h2><a href="{{ production.link }}">{{ production.name }}</a></h2>
+          <p>{{ production.summary }}</p>
+          <p>Stack: {{ production.tags | join(", ") }}</p>
+          <p>Build: {{ production.build }}</p>
+          <p><a href="{{ production.tool_url }}">Free tool for this stack</a></p>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{{ content.productions.empty }}</p>
+  {% endif %}
+  <p><a href="/productions/submit">{{ content.productions.submit_link }}</a></p>
+{% endblock %}

@@ -193,3 +193,56 @@ tap **Verify** for each name if it has not already changed to verified. The
 certificate can take a few more minutes. If `www` is correct and the main
 address is not, fix the blank-name `A` record. If the main address is correct
 and `www` is not, fix the `www` `CNAME` record.
+
+## 6. Mail for hello@vacuainterval.com (Cloudflare Email Routing)
+
+The sending records already work. Keep them. Only add the receiving
+records below. The MX record does not exist yet, so mail to
+hello@vacuainterval.com is lost today.
+
+Mail path chosen: Cloudflare Email Routing. Resend inbound receiving is
+disabled for vacuainterval.com (sending only), so Resend's inbound MX is
+not used; Cloudflare Email Routing forwards hello@ to powellmonty13@gmail.com.
+
+### What to keep (do not change)
+- `resend._domainkey` TXT (DKIM) — verified sending.
+- `send` MX and TXT (SPF) — verified sending.
+- `rsend` CNAME — verified sending.
+- `_dmarc` TXT — keep, and add `rua=mailto:hello@vacuainterval.com` to the existing value.
+- The apex A record and www CNAME for the site.
+
+### What to add (Cloudflare Email Routing)
+In the Cloudflare dashboard for zone vacuainterval.com:
+
+1. Open **Email**, then **Email Routing**, then **Get started** / **Enable
+   Email Routing**. Cloudflare adds the MX and SPF records below.
+2. Add a routing rule: **Create address** for `hello@vacuainterval.com`,
+   action **Send to an email**, destination `powellmonty13@gmail.com`.
+   Cloudflare sends a verification email to that Gmail; open it and confirm.
+3. Make sure the catch-all rule is set to **Drop** (or leave disabled) so
+   unknown addresses do not forward.
+
+### Exact records (if you must add them by hand)
+| Name | Type | Content | Priority | TTL |
+| --- | --- | --- | --- | --- |
+| `vacuainterval.com` (`@`) | `MX` | `route1.mx.cloudflare.net` | `11` | Auto |
+| `vacuainterval.com` (`@`) | `MX` | `route2.mx.cloudflare.net` | `31` | Auto |
+| `vacuainterval.com` (`@`) | `MX` | `route3.mx.cloudflare.net` | `99` | Auto |
+| `vacuainterval.com` (`@`) | `TXT` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | — | Auto |
+
+### DMARC report address (add to the existing `_dmarc` TXT)
+Append `rua=mailto:hello@vacuainterval.com` to the current `_dmarc` TXT value.
+Do not replace the existing value.
+
+### How to know it worked
+```sh
+dig MX vacuainterval.com +short
+```
+Should print the three `route*.mx.cloudflare.net` lines. Then send a test
+mail to hello@vacuainterval.com from a different address and check that it
+arrives in powellmonty13@gmail.com. Do not send test mail to a real
+stranger.
+
+Note: Cloudflare zone access is required to make these changes. If the
+connected Cloudflare app returns 403 on zone calls, reconnect it in the
+Apps panel with zone/DNS permissions first.

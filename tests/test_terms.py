@@ -20,10 +20,10 @@ def test_terms_page_returns_200(client):
 def test_terms_page_shows_every_section_heading(client):
     answer = client.get("/terms")
     for heading in (
-        "Who we are and how to reach us",
+        "Who I am and how to reach me",
         "The services",
         "How buying works",
-        "What we do and do not promise",
+        "What I do and do not promise",
         "Customer responsibilities",
         "Limits of liability",
         "Acceptable use",

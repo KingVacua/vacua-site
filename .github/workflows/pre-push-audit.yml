@@ -38,5 +38,11 @@ jobs:
         # this suite.
         run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements-dev.txt
 
+      - name: Check data drift
+        run: python tools/data_drift_check.py
+
+      - name: Check data guards
+        run: python tools/data_guard_check.py
+
       - name: Run audit gates
         run: bash hooks/pre-push-audit.sh --check
