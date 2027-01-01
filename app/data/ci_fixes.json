@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "0b83d2b219d0a211e2ed0ff0bd6f889e16fe549425960f15c3318eb10e6f5f63",
+  "source_sha256": "d05e3e60f0bc5d5a70727ad1f09e80a126e4c9db9a530e505a54a626a48e6b4a",
   "families": [
     {
       "key": "checkout",
@@ -1805,6 +1805,16 @@
       "symptom": "the performance budget workflow failed every page with HTTP Error 503: Service Unavailable while the site was deliberately closed.",
       "cause": "the helper script treated any non-200 response as a failure and a protected setting raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.",
       "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
+    },
+    {
+      "number": 182,
+      "id": "K-182",
+      "anchor": "k-182",
+      "family": "checkout",
+      "title": "GitHub Actions: Shared proof concurrency group cancelled one queued refusal run",
+      "symptom": "three simultaneous workflow dispatch proof runs used the same concurrency group apply-sandbox-payload; two ran, one was cancelled.",
+      "cause": "the helper workflow used one shared concurrency group while proof jobs were dispatched at the same time for different repositories.",
+      "fix": "give separately dispatched proof or matrix jobs distinct concurrency groups by input or repository; remember cancel-in-progress false still allows only one pending run per group."
     },
     {
       "number": 183,
