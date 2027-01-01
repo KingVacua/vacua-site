@@ -19,8 +19,10 @@
     <label for="tags">Stack tags</label>
     <input id="tags" name="tags" type="text" required maxlength="120">
     <input type="hidden" name="website" value="">
-    <label for="public_ok">I agree entries are public.</label>
-    <input type="checkbox" id="public_ok" name="public_ok" value="yes" required>
+    <div class="check-row">
+      <input type="checkbox" id="public_ok" name="public_ok" value="yes" required>
+      <label for="public_ok">I agree entries are public.</label>
+    </div>
     <button type="submit">List it</button>
   </form>
 {% endblock %}
