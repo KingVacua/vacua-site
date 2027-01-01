@@ -246,7 +246,7 @@ CONTENT = {
     },
     "services": {
         "title": "Services — VacuaInterval",
-        "description": "Repair and a monthly watch for GitHub Actions builds and checks. {cancel}",
+        "description": "Repair and a monthly watch for builds and checks on GitHub Actions in one repository. {cancel}",
         "eyebrow": "For teams with builds and checks",
         "heading": "Broken builds and checks, fixed and watched each month.",
         "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
