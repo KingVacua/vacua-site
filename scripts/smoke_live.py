@@ -109,6 +109,8 @@ PUBLIC_PATHS = (
     "/sponsor",
     "/pricing",
     "/read",
+    "/productions",
+    "/productions/submit",
     "/fix/scheduled-workflow-never-runs",
     "/fix/scheduled-workflow-runs-at-wrong-time",
     "/fix/job-works-on-pr-but-fails-on-main",

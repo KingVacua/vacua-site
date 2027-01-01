@@ -28,6 +28,7 @@ PAGE_CONTENT = {
     "/terms": "terms",
     "/contact": "contact",
     "/read": "read",
+    "/productions": "productions",
 }
 PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}
 PUBLIC_DESCRIPTIONS = {
@@ -53,6 +54,8 @@ PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
 PUBLIC_TITLES["/checks/github-actions-failures"] = "GitHub Actions workflow failures on pull requests — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/checks/github-actions-failures"] = "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes."
+PUBLIC_TITLES["/productions/submit"] = "List a production — VacuaInterval"
+PUBLIC_DESCRIPTIONS["/productions/submit"] = CONTENT["productions"]["submit_lead"]
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]

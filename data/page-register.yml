@@ -561,3 +561,25 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
+- path: /productions
+  why: a real user need the site answers nowhere else
+  reason: a real user need the site answers nowhere else
+  intent: productions
+  adds: Lists what coders and teams are building in public.
+  what_it_adds: Lists what coders and teams are building in public.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
+  owner: Jermont Powell
+  status: pass
+  review: false
+- path: /productions/submit
+  why: a service or link a visitor can act on
+  reason: a service or link a visitor can act on
+  intent: productions-submit
+  adds: Lets a visitor list a production in public.
+  what_it_adds: Lets a visitor list a production in public.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
+  owner: Jermont Powell
+  status: pass
+  review: false

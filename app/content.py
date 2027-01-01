@@ -578,3 +578,17 @@ CONTENT["read"] = {
     "report_link": "One report: $7.77",
     "audit_link": "Free audit",
 }
+
+CONTENT["productions"] = {
+    "title": "Productions - VacuaInterval",
+    "description": "A public list of what people are building.",
+    "eyebrow": "Productions",
+    "heading": "What people are building",
+    "lead": "A public list of work in progress. Free tools come first.",
+    "empty": "No productions listed yet.",
+    "submit_link": "List your production",
+    "submit_heading": "List a production",
+    "submit_lead": "Entries are public.",
+    "success": "Thanks. Your production is listed.",
+    "held": "Held for review.",
+}
