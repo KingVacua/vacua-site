@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "dbd6717dbabf94f24e770d35729bad282d3d07b564bc4c774a0f23a8b9bf7a3e",
+  "source_sha256": "935ccb5b16820a543c927fccd03fa6678828dfe8283ac955b64319f38976828d",
   "families": [
     {
       "key": "checkout",
@@ -1815,6 +1815,16 @@
       "symptom": "a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.",
       "cause": "the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.",
       "fix": "never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the maintainer turns it on."
+    },
+    {
+      "number": 184,
+      "id": "K-184",
+      "anchor": "k-184",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled store backup hit a Cloudflare challenge page",
+      "symptom": "the scheduled store backup failed on every run with FAIL: site did not answer.",
+      "cause": "the backup used the direct produce address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.",
+      "fix": "never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its maintainer paths through construction, and make every blocked answer fail with its own named cause and."
     }
   ]
 }
