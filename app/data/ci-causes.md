@@ -3570,3 +3570,23 @@ Guard: performance budget retry and under-construction handling.
 Prevention (K-181): a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses. Never weaken or remove a budget rule to absorb a closure.
 
 Rule (K-181): retry transient 502/503 for up to about 90 seconds, treat only the real under-construction 503 page as a skip, and keep every 200 budget rule unchanged.
+
+## 2027-01-01 - written outside links were never checked against Safe Browsing (K-182) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: every outside link the site writes into its public pages and content was published without a malware or phishing check, so a compromised or malicious destination could be linked from a live page.
+
+Status: closed.
+
+Cause (K-182): `scripts/check_links_safebrowsing.py` did not exist, so no step checked the outside URLs in `scripts/link_check.py`'s allowlist or the outside links rendered into public pages against Google Safe Browsing v4. A missing key, a request error or an unparseable response would have been invisible because nothing ran.
+
+Evidence: `scripts/check_links_safebrowsing.py` and `tests/test_check_links_safebrowsing.py` added; `scripts/check_links_safebrowsing.py` collects 4 outside URLs and checks them in one batch; `.github/workflows/ci.yml` now runs the scan on push and pull request with `VACUA_SAFEBROWSING_KEY` from the repository secrets.
+
+Fix: added `scripts/check_links_safebrowsing.py`, which collects every outside URL the site writes plus the allowlist, batches them at 500 per request, and fails closed on a missing key, a request error, an unparseable response or any hit, naming the URL and the threat type. Added `tests/test_check_links_safebrowsing.py` with clean, hit, missing-key, HTTP 500, bad-JSON and break tests. Wired the scan into `.github/workflows/ci.yml` on push and pull request.
+
+Guard: Safe Browsing link scan (fail closed).
+
+Prevention (K-182): every outside link the site writes must be checked against Google Safe Browsing before merge, and the scan must fail closed on a missing key, a request error, an unparseable response or any hit. Never weaken or skip the scan to get a green build.
+
+Rule (K-182): run `python scripts/check_links_safebrowsing.py` with `VACUA_SAFEBROWSING_KEY` set; a missing key, a request error, an unparseable response or any hit fails with a non-zero exit and names the URL and the threat type.
