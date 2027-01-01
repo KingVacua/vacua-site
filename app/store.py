@@ -4857,6 +4857,14 @@ def record_bot_run(started_at, finished_at=None, result="", record_count=0, erro
                     new_id = cur.fetchone()[0]
                 except Exception:  # noqa: BLE001
                     new_id = None
+            # Keep the runs table tiny on the free plan.
+            try:
+                cur.execute(
+                    "delete from bot_runs where id not in "
+                    "(select id from bot_runs order by id desc limit 100)"
+                )
+            except Exception:  # noqa: BLE001
+                pass
         conn.commit()
     return new_id
 

@@ -13,9 +13,9 @@ from app import kalshi_bot
 
 
 def main(argv=None):
-    return kalshi_bot.run()
+    result = kalshi_bot.run()
+    return 0 if (isinstance(result, dict) and result.get("ok")) else 1
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-PY

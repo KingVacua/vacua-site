@@ -2338,7 +2338,22 @@ SECURITY_TXT = (
 @app.post("/owner/bot/run")
 async def owner_bot_run(request: Request):
     await _owner_action_guard(request)
-    thread = threading.Thread(target=kalshi_bot.dry_scan, kwargs={"timeout": kalshi_bot.DEFAULT_TIMEOUT}, daemon=True)
+    from app import timezone as _bot_clock
+
+    _utc = _bot_clock.now_utc()
+    _central = _utc.astimezone(_bot_clock.CENTRAL_TZ)
+    logger.info(
+        "owner bot run: action=bot dry scan route=/owner/bot/run result=started "
+        "client=%s time=%s (Central) | %s (UTC)",
+        security.client_address(request.scope),
+        _central.isoformat(),
+        _utc.isoformat().replace("+00:00", "Z"),
+    )
+    thread = threading.Thread(
+        target=kalshi_bot.dry_scan,
+        kwargs={"timeout": kalshi_bot.DEFAULT_TIMEOUT},
+        daemon=True,
+    )
     thread.start()
     return RedirectResponse("/owner?done=bot_started", status_code=303)
 
