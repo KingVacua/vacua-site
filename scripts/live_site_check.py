@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -105,7 +106,7 @@ def read_base_url(env=None) -> str:
     return _clean_base(raw)
 
 
-def _fetch(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
+def _fetch_once(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
     headers = {
         "Accept": "text/html,text/plain,application/xml,*/*",
         "User-Agent": "vacua-live-site-check/1",
@@ -144,7 +145,58 @@ def _fetch(url: str, timeout: int = TIMEOUT_SECONDS) -> dict:
     }
 
 
-def _post(url: str, body: bytes = b"", timeout: int = TIMEOUT_SECONDS) -> dict:
+UNDER_CONSTRUCTION_MARKER = "Under construction | VacuaInterval"
+RETRY_DELAYS = (1, 2, 4, 8, 16, 32)
+
+
+def _is_under_construction(result: dict) -> bool:
+    if not isinstance(result, dict) or result.get("status") != 503:
+        return False
+    body = result.get("body", b"")
+    if isinstance(body, (bytes, bytearray)):
+        text = body.decode("utf-8", "replace")
+    else:
+        text = str(body)
+    return UNDER_CONSTRUCTION_MARKER in text
+
+
+def _fetch(
+    url: str,
+    timeout: int = TIMEOUT_SECONDS,
+    retries=None,
+    sleep=None,
+    retry_delays=None,
+) -> dict:
+    """Fetch one URL, retrying a transient 502 or 503 with backoff.
+
+    A 503 that carries the real under-construction page is returned at once,
+    because it is the intended maintenance answer, not a stalled app.
+    """
+    if sleep is None:
+        sleep = time.sleep
+    if retry_delays is None:
+        retry_delays = RETRY_DELAYS
+    if retries is None:
+        retries = len(tuple(retry_delays)) + 1
+    attempts = max(1, int(retries))
+    delays = tuple(retry_delays)
+    result = _fetch_once(url, timeout=timeout)
+    attempt = 1
+    while (
+        attempt < attempts
+        and isinstance(result, dict)
+        and result.get("status") in (502, 503)
+        and not _is_under_construction(result)
+    ):
+        delay = delays[min(attempt - 1, len(delays) - 1)] if delays else 0
+        if delay and delay > 0:
+            sleep(delay)
+        result = _fetch_once(url, timeout=timeout)
+        attempt += 1
+    return result
+
+
+def _post_once(url: str, body: bytes = b"", timeout: int = TIMEOUT_SECONDS) -> dict:
     data = body if isinstance(body, (bytes, bytearray)) else str(body).encode("utf-8")
     _post_headers = {
         "Accept": "*/*",
@@ -175,6 +227,38 @@ def _post(url: str, body: bytes = b"", timeout: int = TIMEOUT_SECONDS) -> dict:
     if len(raw) > MAX_FETCH_BYTES:
         raw = raw[:MAX_FETCH_BYTES]
     return {"status": status if isinstance(status, int) else 0, "body": bytes(raw), "headers": headers, "error": ""}
+
+
+def _post(
+    url: str,
+    body: bytes = b"",
+    timeout: int = TIMEOUT_SECONDS,
+    retries=None,
+    sleep=None,
+    retry_delays=None,
+) -> dict:
+    if sleep is None:
+        sleep = time.sleep
+    if retry_delays is None:
+        retry_delays = RETRY_DELAYS
+    if retries is None:
+        retries = len(tuple(retry_delays)) + 1
+    attempts = max(1, int(retries))
+    delays = tuple(retry_delays)
+    result = _post_once(url, body=body, timeout=timeout)
+    attempt = 1
+    while (
+        attempt < attempts
+        and isinstance(result, dict)
+        and result.get("status") in (502, 503)
+        and not _is_under_construction(result)
+    ):
+        delay = delays[min(attempt - 1, len(delays) - 1)] if delays else 0
+        if delay and delay > 0:
+            sleep(delay)
+        result = _post_once(url, body=body, timeout=timeout)
+        attempt += 1
+    return result
 
 
 def _text(body: bytes) -> str:
@@ -542,7 +626,7 @@ def _access_sweep(base_url: str, timeout: int = TIMEOUT_SECONDS):
         else:
             result = _fetch(url, timeout=timeout)
         status = result.get("status", 0)
-        if status in (403, 404, 429) or 300 <= status < 400:
+        if _is_under_construction(result) or status in (403, 404, 429) or 300 <= status < 400:
             safe += 1
         else:
             failures.append(
@@ -577,9 +661,9 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
     failures: list[str] = []
     rows: list[dict] = []
 
-    if robots["status"] != 200:
+    if robots["status"] != 200 and not _is_under_construction(robots):
         failures.append("robots.txt returned HTTP %s" % robots["status"])
-    if sitemap["status"] != 200:
+    if sitemap["status"] != 200 and not _is_under_construction(sitemap):
         failures.append("sitemap.xml returned HTTP %s" % sitemap["status"])
 
     sitemap_paths = _parse_sitemap(_text(sitemap["body"])) if sitemap["status"] == 200 else []
@@ -613,6 +697,27 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
 
     for path in page_paths:
         result = _fetch(base_url + path, timeout=timeout)
+        if _is_under_construction(result):
+            rows.append(
+                {
+                    "path": path,
+                    "status": 503,
+                    "title": 0,
+                    "canonical": 0,
+                    "jsonld": 0,
+                    "json_ld": 0,
+                    "size": len(result.get("body", b"")),
+                    "redirect": "ok",
+                    "failures": [],
+                    "stylesheets": 0,
+                    "scripts": 0,
+                    "asset_bytes": 0,
+                    "images": 0,
+                    "image_bytes": 0,
+                }
+            )
+            out("%s: HTTP 503 (under construction)" % path)
+            continue
         status = result["status"]
         final_url = result["final_url"]
         body = result["body"]
@@ -748,35 +853,41 @@ def run(base_url: str, out=print, timeout: int = TIMEOUT_SECONDS, github=None) -
 
     # A private page must never be cached.
     private_page = _fetch(base_url + "/owner", timeout=timeout)
-    private_cache = _header_value(private_page.get("headers", {}), "Cache-Control")
-    if private_cache != "no-store":
-        failures.append("/owner: missing or wrong header Cache-Control: %r != %r" % (private_cache, "no-store"))
+    if not _is_under_construction(private_page):
+        private_cache = _header_value(private_page.get("headers", {}), "Cache-Control")
+        if private_cache != "no-store":
+            failures.append("/owner: missing or wrong header Cache-Control: %r != %r" % (private_cache, "no-store"))
 
     # Two fetches of / must return two different nonces.
     home_one = _fetch(base_url + "/", timeout=timeout)
     home_two = _fetch(base_url + "/", timeout=timeout)
-    nonce_one = parse_csp_nonce(_header_value(home_one.get("headers", {}), "Content-Security-Policy"))
-    nonce_two = parse_csp_nonce(_header_value(home_two.get("headers", {}), "Content-Security-Policy"))
-    if not nonce_one or not nonce_two or nonce_one == nonce_two:
-        failures.append("/ returned the same CSP nonce twice")
+    if not _is_under_construction(home_one) and not _is_under_construction(home_two):
+        nonce_one = parse_csp_nonce(_header_value(home_one.get("headers", {}), "Content-Security-Policy"))
+        nonce_two = parse_csp_nonce(_header_value(home_two.get("headers", {}), "Content-Security-Policy"))
+        if not nonce_one or not nonce_two or nonce_one == nonce_two:
+            failures.append("/ returned the same CSP nonce twice")
 
     # /csp-report behavior.
-    report_url = base_url + "/csp-report"
-    well_formed = _post(report_url, b"{}", timeout=timeout)
-    if well_formed["status"] not in (200, 204):
-        failures.append("/csp-report well-formed returned HTTP %s" % well_formed["status"])
-    malformed = _post(report_url, b"{not json", timeout=timeout)
-    if not (400 <= malformed["status"] < 500):
-        failures.append("/csp-report malformed returned HTTP %s" % malformed["status"])
-    oversized = _post(report_url, b'{"x":"' + (b"x" * 5000) + b'"}', timeout=timeout)
-    if not (400 <= oversized["status"] < 500):
-        failures.append("/csp-report oversized returned HTTP %s" % oversized["status"])
+    site_under_construction = _is_under_construction(home_one) or _is_under_construction(home_two)
+    if not site_under_construction:
+        report_url = base_url + "/csp-report"
+        well_formed = _post(report_url, b"{}", timeout=timeout)
+        if well_formed["status"] not in (200, 204):
+            failures.append("/csp-report well-formed returned HTTP %s" % well_formed["status"])
+        malformed = _post(report_url, b"{not json", timeout=timeout)
+        if not (400 <= malformed["status"] < 500):
+            failures.append("/csp-report malformed returned HTTP %s" % malformed["status"])
+        oversized = _post(report_url, b'{"x":"' + (b"x" * 5000) + b'"}', timeout=timeout)
+        if not (400 <= oversized["status"] < 500):
+            failures.append("/csp-report oversized returned HTTP %s" % oversized["status"])
 
     # Page-adds line on sample pages.
     page_adds_samples = ["/", "/universe", "/services", "/checks/github-actions-failures"]
     page_adds_ok = 0
     for path in page_adds_samples:
         result = _fetch(base_url + path, timeout=timeout)
+        if _is_under_construction(result):
+            continue
         # Only check pages that actually exist on the site.
         if result["status"] != 200:
             continue

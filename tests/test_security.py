@@ -541,3 +541,34 @@ def test_security_page_has_no_banned_claims(site):
         "storage",
     ):
         assert banned not in text
+
+
+def test_security_page_served_while_construction_gate_is_on(site, monkeypatch):
+    monkeypatch.setenv("VACUA_CONSTRUCTION", "1")
+    client, _, _, _ = site
+
+    answer = client.get("/security")
+
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].startswith("text/html")
+    assert "Jermont Arthur Powell" in answer.text
+
+
+def test_construction_gate_keeps_other_public_pages_closed(site, monkeypatch):
+    monkeypatch.setenv("VACUA_CONSTRUCTION", "1")
+    client, _, _, _ = site
+
+    for path in main.PUBLIC_PAGES:
+        if path == "/security":
+            continue
+        answer = client.get(path)
+        assert answer.status_code == 503, path
+        assert answer.text.strip() == "Under construction."
+
+    for path in ("/security/", "/Security", "/security/../pricing", "/pricing?security=1"):
+        answer = client.get(path)
+        assert answer.status_code == 503, path
+
+    for path in ("/security", "/security?x=1", "/.well-known/security.txt", "/healthz"):
+        answer = client.get(path)
+        assert answer.status_code == 200, path
