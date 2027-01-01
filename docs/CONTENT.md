@@ -26,6 +26,7 @@ All public words live in `app/content.py`. This is the site's simple content sys
 | Payment links | `payments` | `partials/payment.html` |
 
 Shared blocks live in `app/templates/partials/`. Change a shared block once instead of copying the change into each page. The home logo image is `app/static/uo-logo.jpg`; its alt text is `home.logo_alt`.
+The shared scope, payment and refund terms are in `payments`; pricing, terms, FAQ and limits show the same refund rule. Fix detail pages use `/fix/<slug>`, while `/fixes/<slug>` redirects there and family filters on `/fixes` are not indexed.
 
 ## Edit loop
 

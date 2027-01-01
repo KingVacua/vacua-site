@@ -27,7 +27,7 @@ FIXES = [
     {
         "slug": "missing-permission",
         "title": "The token cannot write issues or comments",
-        "symptom": "Creating or updating an issue returns a permission error, while the rest of the job is green.",
+        "symptom": "Sample GitHub Actions error: Resource not accessible by integration. This public example contains no customer data.",
         "cause": "The workflow or the job does not grant issues: write, or the repository setting for workflow permissions is read-only.",
         "fix": "Add the permission at the job that needs it, not at the top of the file.",
         "prevention": "Keep contents: read at the top. Grant one write permission per job, only where it is used.",

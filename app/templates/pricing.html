@@ -2,7 +2,7 @@
 {% set page_path = "/pricing" %}
 {% set has_jsonld = true %}
 {% block title %}Pricing — VacuaInterval{% endblock %}
-{% block description %}The VacuaInterval audit price and what it covers.{% endblock %}
+{% block description %}Prices and limits for GitHub Actions checks and fixes.{% endblock %}
 {% block head_extra %}
 <script nonce="{{ request.state.csp_nonce }}" type="application/ld+json">{{ service_jsonld(content) | compact_json }}</script>
 {% endblock %}
@@ -20,6 +20,10 @@
   {% endfor %}
   <p>{{ content.pricing.cancel }}</p>
   <p>{{ content.pricing.reply_time }}</p>
+  <p>{{ content.payments.scope }}</p>
+  <p>{{ content.payments.terms }}</p>
+  <p>{{ content.payments.refund }}</p>
+  <p><a href="{{ content.pricing.sample_fix_href }}">{{ content.pricing.sample_fix_label }}</a></p>
 </section>
 <section class="content-section">
   <h2>{{ content.service_catalog.heading }}</h2>

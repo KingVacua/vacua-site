@@ -2,6 +2,7 @@
   <h2>{{ content.payments.heading }}</h2>
   <p>Pay by <a href="{{ content.payments.paypal }}">PayPal</a> or <a href="{{ content.payments.cashapp }}">Cash App</a>.</p>
   <p>{{ content.payments.before_charge }}</p>
+  <p>{{ content.payments.terms }}</p>
   <p>{{ content.payments.note }}</p>
   {% if payment_after is defined and payment_after %}<p>{{ payment_after }}</p>{% endif %}
 </section>

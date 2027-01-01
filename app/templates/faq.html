@@ -18,6 +18,11 @@
 {%- endfor %}
 </div>
 <section>
+<h2>Refunds and payment</h2>
+<p>{{ content.payments.refund }}</p>
+<p>{{ content.payments.terms }}</p>
+</section>
+<section>
 <h2>{{ content.faq.cost_heading }}</h2>
 {% include "partials/pricing.html" %}
 </section>

@@ -1,6 +1,8 @@
 """Tests for the /fixes library page."""
 from __future__ import annotations
 
+from html import unescape
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -26,6 +28,42 @@ def test_fixes_known_slug_returns_200_and_holds_its_fix_line(client):
     answer = client.get("/fixes/" + entry["slug"])
     assert answer.status_code == 200
     assert entry["fix"] in answer.text
+
+
+def test_legacy_detail_routes_redirect_to_canonical_pages(client):
+    for entry in fixes_data.FIXES:
+        slug = entry["slug"]
+        response = client.get("/fixes/" + slug, follow_redirects=False)
+        assert response.status_code == 301
+        assert response.headers["location"] == "/fix/" + slug
+        canonical = client.get(response.headers["location"])
+        assert canonical.status_code == 200
+        assert entry["fix"] in unescape(canonical.text)
+        assert 'rel="canonical" href="https://vacuainterval.com/fix/' + slug + '"' in canonical.text
+    response = client.get("/fixes/no-such-slug", follow_redirects=False)
+    assert response.status_code == 301
+    assert response.headers["location"] == "/fix/no-such-slug"
+    assert client.get(response.headers["location"]).status_code == 404
+
+
+def test_legacy_slugs_are_not_advertised_to_crawlers(client):
+    sitemap = client.get("/sitemap.xml").text
+    robots = client.get("/robots.txt").text
+    for entry in fixes_data.FIXES:
+        assert "/fix/" + entry["slug"] in sitemap
+        assert "/fix/" + entry["slug"] in robots
+        assert "/fixes/" + entry["slug"] not in sitemap
+        assert "/fixes/" + entry["slug"] not in robots
+
+
+def test_filtered_family_pages_are_noindex(client):
+    from app import ci_fixes
+
+    assert 'name="robots" content="noindex' not in client.get("/fixes").text
+    for key, _ in ci_fixes.FAMILIES:
+        for suffix in ("", "&page=2", "&page=invalid"):
+            html = client.get("/fixes?family=" + key + suffix).text
+            assert 'name="robots" content="noindex, nofollow"' in html
 
 
 def test_fixes_unknown_slug_returns_404(client):

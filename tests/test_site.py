@@ -52,7 +52,7 @@ PUBLIC_DESCRIPTIONS["/sponsor"] = (
     "No third-party ads and no tracking."
 )
 PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
-PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
+PUBLIC_DESCRIPTIONS["/pricing"] = "Prices and limits for GitHub Actions checks and fixes."
 PUBLIC_TITLES["/checks/github-actions-failures"] = "GitHub Actions workflow failures on pull requests — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/checks/github-actions-failures"] = "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes."
 PUBLIC_TITLES["/productions/submit"] = "List a production — VacuaInterval"
@@ -62,7 +62,7 @@ for _record in fix_pages.PAGES:
     PUBLIC_TITLES[_path] = _record["title"]
     PUBLIC_DESCRIPTIONS[_path] = _record["description"]
 for _record in fixes_data.FIXES:
-    _path = "/fixes/" + _record["slug"]
+    _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"] + " — VacuaInterval"
     PUBLIC_DESCRIPTIONS[_path] = _record["symptom"]
 for _record in guides.GUIDES:
@@ -123,7 +123,7 @@ def test_no_public_page_says_we_only_do_github(client):
         html = client.get(path).text
         assert "I take any repository on GitHub today." in html
         assert "I do not yet take repositories hosted elsewhere." in html
-        assert "I run checks, read failing build logs, and reply by email." in html
+        assert CONTENT["site"]["footer_promise"] in html
 
 
 
