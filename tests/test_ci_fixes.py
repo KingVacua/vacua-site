@@ -58,7 +58,7 @@ def test_check_fails_when_json_and_markdown_disagree(tmp_path):
 
 def test_every_entry_keeps_its_rule_id_and_has_text():
     entries = ci_fixes.ENTRIES
-    assert len(entries) == 179
+    assert len(entries) == 180
     expected_families = {"checkout", "caching", "permissions", "scheduled-runs", "hooks", "godot", "pytest", "deploy"}
     assert set(ci_fixes.FAMILY_LABELS) == expected_families
     assert {entry["family"] for entry in entries} <= expected_families
@@ -71,6 +71,13 @@ def test_every_entry_keeps_its_rule_id_and_has_text():
         for field in ("title", "symptom", "cause", "fix"):
             assert entry[field].strip(), (entry["id"], field)
             assert not PLACEHOLDER.search(entry[field]), (entry["id"], field)
+
+
+def test_k182_keeps_the_upstream_concurrency_cause():
+    entries = builder.parse_markdown(builder.MARKDOWN.read_text(encoding="utf-8"))
+    entry = next(entry for entry in entries if entry["id"] == "K-182")
+    assert entry["name"] == "shared proof concurrency group cancelled one queued refusal run"
+    assert "shared concurrency group" in entry["cause"]
 
 
 def test_every_family_entry_renders_with_anchor_and_fix(client):
