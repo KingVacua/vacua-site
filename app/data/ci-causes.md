@@ -3491,9 +3491,9 @@ Guard: P42
 
 Prevention (K-177): run python3 scripts/perf_budget_check.py with VACUA_BASE_URL set when the live site changes; run npm test after changing templates or assets.
 
-## 2027-01-01 - published email with no MX record (K-178) - VacuaInterval
+## 2026-12-31 - published email with no MX record (K-178) - VacuaInterval
 
-Seen: 2027-01-01
+Seen: 2026-12-31
 
 Symptom: a public page published hello@vacuainterval.com while the domain had no MX record, so mail sent there could not arrive.
 
