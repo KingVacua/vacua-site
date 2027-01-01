@@ -45,6 +45,7 @@ ROUTE_TAGS = {
     ("GET", "/limits"): "public",
     ("GET", "/privacy"): "public",
     ("GET", "/terms"): "public",
+    ("GET", "/security"): "public",
     ("GET", "/contact"): "public",
     ("GET", "/fix"): "public",
     ("GET", "/fixes"): "public",

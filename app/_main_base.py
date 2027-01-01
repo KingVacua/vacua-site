@@ -416,6 +416,7 @@ PAGE_ROUTES = (
     ("/limits", "limits.html"),
     ("/privacy", "privacy.html"),
     ("/terms", "terms.html"),
+    ("/security", "security.html"),
     ("/contact", "contact.html"),
     ("/fix", "fix_index.html"),
     ("/fixes", "fixes.html"),
@@ -545,10 +546,11 @@ class ConstructionScreenMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
-        # Render's own health check must answer 200 even while the public
-        # site is under construction, so the construction screen never
-        # intercepts /healthz.
-        if str(scope.get("path") or "").rstrip("/") == "/healthz":
+        # Render's own health check and the well-known security contact must
+        # answer 200 even while the public site is under construction, so the
+        # construction screen never intercepts /healthz or /.well-known/*.
+        path = str(scope.get("path") or "")
+        if path == "/healthz" or path.startswith("/.well-known/"):
             await self.app(scope, receive, send)
             return
         if _construction_allows(scope):
@@ -2265,12 +2267,18 @@ async def owner_request_start_audit(request: Request, request_id: int):
     return RedirectResponse("/owner?done=audit_started", status_code=303)
 
 
+SECURITY_TXT = (
+    "Contact: mailto:hello@vacuainterval.com\n"
+    "Expires: 2027-12-01T00:00:00.000Z\n"
+    "Preferred-Languages: en\n"
+    "Canonical: https://vacuainterval.com/.well-known/security.txt\n"
+    "Policy: https://vacuainterval.com/security\n"
+)
+
+
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)
 def security_txt() -> str:
-    line = CONTENT["security"]["contact"].format(
-        address=CONTENT["contact"]["address"]
-    )
-    return line.strip() + "\n"
+    return SECURITY_TXT
 
 
 @app.get("/ads.txt", response_class=PlainTextResponse)

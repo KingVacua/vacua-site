@@ -153,6 +153,17 @@ pages:
   owner: Jermont Powell
   status: pass
   review: false
+- path: /security
+  why: a legal or trust need (terms, privacy, security, status)
+  reason: a legal or trust need (terms, privacy, security, status)
+  intent: security
+  adds: States how to report a security problem.
+  what_it_adds: States how to report a security problem.
+  date_added: '2027-01-01'
+  added: '2027-01-01'
+  owner: Jermont Powell
+  status: pass
+  review: false
 - path: /terms
   why: a legal or trust need (terms, privacy, security, status)
   reason: a legal or trust need (terms, privacy, security, status)

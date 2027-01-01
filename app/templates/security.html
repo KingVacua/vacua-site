@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% set page_path = "/security" %}
+{% from "partials/blocks.html" import intro %}
+{% block title %}{{ content.security.title }}{% endblock %}
+{% block description %}{{ content.security.description }}{% endblock %}
+{% block content %}
+  {{ intro(content.security.eyebrow, content.security.heading, content.security.lead) }}
+  <p>{{ content.security.report }}</p>
+  <p>{{ content.security.include }}</p>
+  <p>{{ content.security.reply }}</p>
+  <p>{{ content.security.what_happens }}</p>
+  <p>{{ content.security.legal_name }}</p>
+  <p><a href="/.well-known/security.txt">{{ content.security.security_txt_link }}</a></p>
+  <p><a href="/privacy">{{ content.security.privacy_link }}</a></p>
+{% endblock %}

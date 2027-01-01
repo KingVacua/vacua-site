@@ -518,6 +518,18 @@ CONTENT = {
     },
     "security": {
         "contact": "Contact: mailto:{address}",
+        "title": "Security — VacuaInterval",
+        "description": "How to report a security problem to VacuaInterval.",
+        "eyebrow": "Security",
+        "heading": "Report a security problem.",
+        "lead": "Email hello@vacuainterval.com with what you found.",
+        "report": "To report a security problem, email hello@vacuainterval.com.",
+        "include": "Include the address, what you saw, and the steps to repeat it.",
+        "reply": "A first reply comes within one business day.",
+        "what_happens": "The site reads the report, fixes what is confirmed, and says what changed.",
+        "legal_name": "Jermont Arthur Powell",
+        "security_txt_link": "Security contact file",
+        "privacy_link": "Privacy policy",
     },
     "robots": {
         "user_agent": "User-agent: *",
