@@ -60,7 +60,7 @@ def test_home_is_under_construction_with_the_logo_and_service_link(monkeypatch):
     assert html.count("<h1>") == 1
     assert 'src="/static/uo-logo.' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
-    assert '<a class="button" href="/services#request">Request a scan</a>' in html
+    assert '<a class="button" href="/read">Read a failing build free</a>' in html
     assert 'class="first-visit"' not in html
     assert 'id="start-here"' not in html
     assert 'class="start-strip"' not in html
@@ -162,7 +162,7 @@ def test_no_second_price_or_button_label_under_app(monkeypatch):
     assert home.count(CONTENT["pricing"]["price"]) == 1
     main = re.search(r"<main\b.*?</main>", home, re.S).group(0)
     labels = re.findall(r'<a class="button" href="[^"]+">([^<]+)</a>', main)
-    assert "Request a scan" in labels
+    assert "Read a failing build free" in labels
     for html in (client.get("/services").text, client.get("/universe").text):
         assert 'class="button"' not in STRIP_RE.search(html).group(0)
 
