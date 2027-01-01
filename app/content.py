@@ -20,7 +20,7 @@ CONTENT = {
         ),
         "service_name": "MENDER",
         "footer": "VacuaInterval",
-        "footer_promise": "I check GitHub Actions builds, read failing logs, and reply by email.",
+        "footer_promise": "GitHub Actions checks and failing logs, by email.",
         "contact_href": "/contact",
         "contact_label": "Contact",
         "domain": "vacuainterval.com",
@@ -37,7 +37,7 @@ CONTENT = {
         "heading": "How to pay",
         "before_charge": "An invoice comes before any charge.",
         "scope": "Service work covers GitHub Actions builds and checks only.",
-        "terms": "Prices are in US dollars. The price shown is the whole price. Payment is through hosted payment links; this site never collects card details. The card statement name is Jermont Arthur Powell.",
+        "terms": "US dollars; the price shown is the whole price. Use hosted payment links. The site never collects card details. Card statement: Jermont Arthur Powell.",
         "refund": "Full refund before delivery; no refund after delivery. A build log I cannot explain is refunded in full. For a three-report bundle, the undelivered reports are refunded in full, not the whole bundle.",
         "note": "Put your email address in the payment note. This helps match the payment to your order.",
         "report_delivery": "After payment, the report goes to the email you give.",
@@ -384,7 +384,7 @@ CONTENT = {
     },
     "faq": {
         "title": "FAQ — VacuaInterval",
-        "description": "Answers about GitHub Actions checks, fixes, billing, refunds and limits.",
+        "description": "GitHub Actions FAQ.",
         "eyebrow": "FAQ",
         "heading": "Questions buyers ask.",
         "nav_label": "FAQ",
@@ -404,11 +404,11 @@ CONTENT = {
             },
             {
                 "q": "What do I need to give you?",
-                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. The form takes up to 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
+                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. Limits: 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
             },
             {
                 "q": "How do I reach you?",
-                "a": "Send the request form on the Services page. I reply by email to the address you give me. For anything else, use the Contact page.",
+                "a": "I reply by email to the address you give me. Use the Services or Contact page.",
             },
             {
                 "q": "How does billing and cancel work?",
