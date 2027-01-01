@@ -368,7 +368,7 @@ def test_workflow_schedule_odd_minute_and_job_only_issue_permission():
     assert set(triggers) == {"schedule", "workflow_dispatch"}
     assert triggers["workflow_dispatch"] is not None
     assert triggers["schedule"] == [
-        {"cron": "7 */6 * * *"},
+        {"cron": "7 */12 * * *"},
         {"cron": "29 7 * * *"},
     ]
     assert workflow["permissions"] == {"contents": "read"}

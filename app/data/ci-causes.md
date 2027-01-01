@@ -3571,22 +3571,62 @@ Prevention (K-181): a live budget check must tolerate a planned closure by recog
 
 Rule (K-181): retry transient 502/503 for up to about 90 seconds, treat only the real under-construction 503 page as a skip, and keep every 200 budget rule unchanged.
 
-## 2027-01-01 - written outside links were never checked against Safe Browsing (K-182) - vacua-site
+## 2027-01-01 - address guard flags a forged forwarding header (K-183) - vacua-site
 
 Seen: 2027-01-01
 
-Symptom: every outside link the site writes into its public pages and content was published without a malware or phishing check, so a compromised or malicious destination could be linked from a live page.
+Symptom: a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.
 
 Status: closed.
 
-Cause (K-182): `scripts/check_links_safebrowsing.py` did not exist, so no step checked the outside URLs in `scripts/link_check.py`'s allowlist or the outside links rendered into public pages against Google Safe Browsing v4. A missing key, a request error or an unparseable response would have been invisible because nothing ran.
+Cause (K-183): the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.
 
-Evidence: `scripts/check_links_safebrowsing.py` and `tests/test_check_links_safebrowsing.py` added; `scripts/check_links_safebrowsing.py` collects 4 outside URLs and checks them in one batch; `.github/workflows/ci.yml` now runs the scan on push and pull request with `VACUA_SAFEBROWSING_KEY` from the repository secrets.
+Evidence: tests/test_address_guard.py::test_address_guard_flags_forged_header and tests/test_address_guard.py::test_address_guard_off_flags_nothing.
 
-Fix: added `scripts/check_links_safebrowsing.py`, which collects every outside URL the site writes plus the allowlist, batches them at 500 per request, and fails closed on a missing key, a request error, an unparseable response or any hit, naming the URL and the threat type. Added `tests/test_check_links_safebrowsing.py` with clean, hit, missing-key, HTTP 500, bad-JSON and break tests. Wired the scan into `.github/workflows/ci.yml` on push and pull request.
+Fix: app/address_guard.py now ignores forwarding headers from untrusted peers, reads the rightmost non-proxy address, and does nothing when disabled.
 
-Guard: Safe Browsing link scan (fail closed).
+Guard: tests/test_address_guard.py::test_break_address_guard_forged_header_cannot_be_ignored and tests/test_address_guard.py::test_break_address_guard_off_cannot_flag.
 
-Prevention (K-182): every outside link the site writes must be checked against Google Safe Browsing before merge, and the scan must fail closed on a missing key, a request error, an unparseable response or any hit. Never weaken or skip the scan to get a green build.
+Prevention (K-183): never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the owner turns it on.
 
-Rule (K-182): run `python scripts/check_links_safebrowsing.py` with `VACUA_SAFEBROWSING_KEY` set; a missing key, a request error, an unparseable response or any hit fails with a non-zero exit and names the URL and the threat type.
+Rule (K-183): a forged or off-guard case must keep its test red until the guard flags only trusted-proxy requests and stays disabled by default.
+
+## 2027-01-01 - scheduled store backup hit a Cloudflare challenge page (K-184) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the scheduled store backup failed on every run with `FAIL: site did not answer.` while `/healthz` on the direct Render address returned a Cloudflare managed challenge instead of the app.
+
+Status: closed.
+
+Cause (K-184): the backup used the direct Render address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.
+
+Evidence: workflow run 53179385558, issue #255, `GET https://vacua-site.onrender.com/healthz` returned HTTP 429 with `cf-mitigated: challenge`; `https://vacuainterval.com/healthz` returned 200 through the Worker.
+
+Fix: the backup now goes through the public domain with the owner token, `/owner` and `/owner/export` pass the construction gate, and each failure names its cause and HTTP status.
+
+Guard: tests/test_scheduled_backup.py::test_challenge_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_construction_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_timeout_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_good_export_still_saves_and_verifies, and tests/test_scheduled_backup.py::test_break_blocked_answer_is_not_counted_as_good_backup.
+
+Prevention (K-184): never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its owner paths through construction, and make every blocked answer fail with its own named cause and HTTP status.
+
+Rule (K-184): a challenge, construction 503, or timeout answer must never be counted as a good backup.
+
+## 2027-01-01 - pre-push audit and site tests failed on stale cutover cron expectation (P5)
+
+Seen: 2027-01-01
+
+Symptom: PR #258 CI failed in pre-push audit at `Run audit gates` and in site tests at `Test without a database` after slowing cutover.yml from `7 */6 * * *` to `7 */12 * * *`.
+
+Status: closed.
+
+Cause (P5): `tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission` still expected the old `7 */6 * * *` cron, so pytest returned 1 even though the workflow change was intended.
+
+Evidence: failed run IDs 53196171892 and 53196171907; local failure `assert [{'cron': '7 */12 * * *'}, ...] == [{'cron': '7 */6 * * *'}, ...]`.
+
+Fix: updated the test expectation to `7 */12 * * *` in commit 7d9d630455b6d0c7f0d549f84ad0a52796bae4d5; PR #258 then merged as 535a2f177cc87aff75da879eb402458c53e74d00.
+
+Guard: tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission.
+
+Prevention (P5): when a justified cron change is made, update every test that pins the old schedule in the same commit.
+
+Rule (P5): a cron change is not complete until all tests that assert the old schedule pass.

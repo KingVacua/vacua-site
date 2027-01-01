@@ -175,11 +175,13 @@ def _fetch_https(
         if isinstance(status, bool) or not isinstance(status, int):
             raise BackupFailure("site did not answer")
         body = response.read(limit + 1)
+        challenge_header = response.getheader("cf-mitigated", "")
     except BackupFailure:
         raise
+    except TimeoutError:
+        raise BackupFailure("site did not answer (timed out)") from None
     except (
         OSError,
-        TimeoutError,
         ValueError,
         http.client.HTTPException,
     ):
@@ -190,10 +192,18 @@ def _fetch_https(
                 connection.close()
             except Exception:
                 pass
+    raw = bytes(body) if isinstance(body, (bytes, bytearray)) else b""
+    if (
+        status == 429
+        and str(challenge_header).strip().lower() == "challenge"
+    ):
+        raise BackupFailure("site answered a Cloudflare challenge page (HTTP 429)")
+    if status == 503 and b"under construction" in raw.lower():
+        raise BackupFailure("site is under construction (HTTP 503)")
     if status in (401, 403, 404, 429):
         raise BackupFailure("owner login or permission was refused")
     if status != 200:
-        raise BackupFailure("site did not answer")
+        raise BackupFailure("site did not answer (HTTP %d)" % status)
     if not isinstance(body, (bytes, bytearray)):
         raise BackupFailure("export is incomplete")
     raw = bytes(body)

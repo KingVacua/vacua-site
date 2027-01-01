@@ -79,6 +79,9 @@ services:
       # Optional. Repository that receives service request dispatches.
       - key: VACUA_INTAKE_REPO
         value: KingVacua/pre-push-audit
+      # Optional. Address guard. Off by default; switch on from the owner dashboard. Empty keeps it off.
+      - key: VACUA_ADDRESS_GUARD
+        value: ""
       # Optional. Show the public construction page. Empty keeps the site open.
       - key: VACUA_CONSTRUCTION
         sync: false

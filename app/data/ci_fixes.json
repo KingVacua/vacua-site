@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "9b9bc53c0c89d910df91bbe156e38cc08ad9c94c4d398d12321968ddaef07898",
+  "source_sha256": "0b83d2b219d0a211e2ed0ff0bd6f889e16fe549425960f15c3318eb10e6f5f63",
   "families": [
     {
       "key": "checkout",
@@ -1807,14 +1807,24 @@
       "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
     },
     {
-      "number": 182,
-      "id": "K-182",
-      "anchor": "k-182",
+      "number": 183,
+      "id": "K-183",
+      "anchor": "k-183",
       "family": "pytest",
-      "title": "GitHub Actions: Written outside links were never checked against Safe Browsing",
-      "symptom": "every outside link the site writes into its public pages and content was published without a malware or phishing check, so a compromised or malicious destination could be linked from a live page.",
-      "cause": "the helper script did not exist, so no step checked the outside URLs in the helper script's allowlist or the outside links produced into public pages against Google Safe Browsing v4.",
-      "fix": "every outside link the site writes must be checked against Google Safe Browsing before landing, and the scan must fail closed on a missing key, a request error, an unparseable response or any hit."
+      "title": "GitHub Actions: Address guard flags a forged forwarding header",
+      "symptom": "a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.",
+      "cause": "the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.",
+      "fix": "never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the maintainer turns it on."
+    },
+    {
+      "number": 184,
+      "id": "K-184",
+      "anchor": "k-184",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Scheduled store backup hit a Cloudflare challenge page",
+      "symptom": "the scheduled store backup failed on every run with FAIL: site did not answer.",
+      "cause": "the backup used the direct produce address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.",
+      "fix": "never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its maintainer paths through construction, and make every blocked answer fail with its own named cause and."
     }
   ]
 }

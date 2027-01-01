@@ -107,6 +107,8 @@ ROUTE_TAGS = {
     ("POST", "/webhooks/resend"): "public",
     ("POST", "/webhook/resend"): "public",
     ("POST", "/resend-webhook"): "public",
+    ("GET", "/owner/address-guard"): "owner",
+    ("POST", "/owner/address-guard"): "owner",
     ("GET", "/owner"): "owner",
     ("POST", "/owner"): "owner",
     ("GET", "/owner/export"): "owner",

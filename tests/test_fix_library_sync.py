@@ -139,7 +139,7 @@ def test_sync_adds_changes_and_removes_rules_and_rebuilds_the_json(tmp_path):
     result = sync.sync(source, copy, output, state, "2026-12-27")
 
     assert result["copy_changed"] is True
-    assert result["rule_count"] == 177
+    assert result["rule_count"] == 179
     assert result["summary"]["added"] == ["K-999"]
     assert result["summary"]["removed"] == ["K-123"]
     assert "K-1" in result["summary"]["changed"]
@@ -368,7 +368,7 @@ def test_hub_shows_rule_count_and_sync_date(client):
     assert "synced on %s" % label in html
     assert ci_fixes.LAST_CHECKED["date_label"] == label
     [line] = re.findall(r"<p class=\"fix-nav\">Last checked:[^<]*</p>", html)
-    assert "<p class=\"fix-nav\">Last checked: 177 rules, synced on %s.</p>" % label == line
+    assert "<p class=\"fix-nav\">Last checked: 179 rules, synced on %s.</p>" % label == line
 
 
 def test_ci_fixes_check_guard_catches_a_stale_state_file(tmp_path):

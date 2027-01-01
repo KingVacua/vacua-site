@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import address_guard, assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -552,10 +552,14 @@ class ConstructionScreenMiddleware:
         # Render's own health check and the well-known security contact must
         # answer 200 even while the public site is under construction, so the
         # construction screen never intercepts /healthz or /.well-known/*.
+        # Owner backup routes also stay reachable through the public domain,
+        # because they carry the owner token and are not public pages.
         path = str(scope.get("path") or "")
         if (
             path == "/healthz"
             or path == "/security"
+            or path == "/owner"
+            or path == "/owner/export"
             or path.startswith("/.well-known/")
         ):
             await self.app(scope, receive, send)
@@ -795,6 +799,7 @@ app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, open
 app.add_middleware(ConstructionScreenMiddleware)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
+app.add_middleware(address_guard.AddressGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.add_middleware(RequestLogMiddleware)
@@ -1870,6 +1875,8 @@ def owner_page(request: Request, done: str = ""):
             "done_line": owner.DONE_LINES.get(done, ""),
             "load_error": load_error,
             "intake_on": intake.configured(),
+            "address_guard_on": address_guard.enabled(),
+            "address_guard_flags": address_guard.counts_today(),
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
             "form_token": owner.form_token(session_value),
             "job_tokens": job_tokens.list_tokens(),
@@ -1881,6 +1888,45 @@ def owner_page(request: Request, done: str = ""):
         _set_owner_cookie(response, request, session_value)
     return response
 
+
+
+@app.api_route("/owner/address-guard", methods=["GET"], response_class=HTMLResponse)
+def owner_address_guard_page(request: Request):
+    _owner_guard(request)
+    session_value = request.cookies.get(owner.COOKIE_NAME, "")
+    token_value = owner.form_token(session_value)
+    state = "on" if address_guard.enabled() else "off"
+    return HTMLResponse(
+        "<p>Address guard is %s.</p>"
+        "<form method='post' action='/owner/address-guard'>"
+        "<input type='hidden' name='owner_form' value='%s'>"
+        "<input type='hidden' name='action' value='%s'>"
+        "<button type='submit'>Turn address guard %s</button>"
+        "</form>"
+        % (state, token_value, "off" if address_guard.enabled() else "on", "off" if address_guard.enabled() else "on")
+    )
+
+
+@app.post("/owner/address-guard")
+async def owner_toggle_address_guard(request: Request):
+    _owner_guard(request)
+    try:
+        form = await request.form()
+    except Exception:
+        raise StarletteHTTPException(status_code=400)
+    supplied = form.get(owner.FORM_FIELD, "")
+    if not isinstance(supplied, str) or not owner.valid_form_token(
+        request.cookies.get(owner.COOKIE_NAME, ""), supplied
+    ):
+        raise StarletteHTTPException(status_code=403)
+    action = str(form.get("action", "toggle") or "toggle").strip().lower()
+    if action in ("on", "enable", "true", "1"):
+        address_guard.set_enabled(True)
+    elif action in ("off", "disable", "false", "0"):
+        address_guard.set_enabled(False)
+    else:
+        address_guard.set_enabled(not address_guard.enabled())
+    return RedirectResponse("/owner", status_code=303)
 
 
 @app.api_route("/owner/job-tokens", methods=["GET"], response_class=HTMLResponse)

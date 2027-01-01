@@ -6,6 +6,8 @@
     <p class="eyebrow">Owner</p>
     <h1>Requests and signups</h1>
     <p>Service request intake is {% if intake_on %}on{% else %}off{% endif %}.</p>
+    <p>Address guard is {% if address_guard_on %}on{% else %}off{% endif %}.</p>
+    <p>Address guard flags: {{ address_guard_flags }}</p>
     {% if done_line %}<p class="lede" role="status" aria-live="polite">{{ done_line }}</p>{% endif %}
     {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
     <p>Refused posts: {{ refused_count }}</p>
