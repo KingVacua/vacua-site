@@ -57,7 +57,8 @@ def test_service_pages_show_the_price_plainly(home):
 def test_home_sends_visitors_to_the_service_pages_with_one_button(home):
     html = home.get("/").text
 
-    assert '<a class="button" href="/services#request">Request a scan</a>' in html
+    assert '<a class="button" href="/read">Read a failing build free</a>' in html
+    assert '<a class="button" href="/services#request">Watch at $9.77 a month</a>' in html
     assert 'href="/checks"' in html
     services = home.get("/services").text
     assert CONTENT["pricing"]["cta"] == "Request a scan"

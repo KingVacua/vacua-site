@@ -46,7 +46,7 @@
   <section class="content-section">
   <h2>Who you work with</h2>
   <p>Jermont Powell</p>
-  <p>I repair and watch builds and checks for small teams. You work with me directly. We take any repository on GitHub today. We do not yet take repositories hosted elsewhere. Send me the repository and I will reply by email with the next step.</p>
+  <p>I repair and watch builds and checks for small teams. You work with me directly. I take any repository on GitHub today. I do not yet take repositories hosted elsewhere. Send me the repository and I will reply by email with the next step.</p>
   <p><a href="/checks">See what I check</a></p>
   </section>
 
@@ -82,33 +82,6 @@
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
   {% include "partials/payment.html" %}
 
-  <section class="content-section" id="hard-problem">
-<h2>Hard problem solving</h2>
-<p>You bring a problem that has beaten you (a failing pipeline, a slow page, a leak, a migration that keeps breaking). We research it, name the cause, and send the fix with the steps to apply it. No promise of speed or a fix for every problem. We say so early when we cannot find the cause. {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before any work starts. Numbered invoice comes first.{% endif %}</p>
-  </section>
-  <section class="content-section" id="industry-problems">
-<h2>Problems in the tech industry right now</h2>
-{% set industry_cards = tech_problems.visible_cards(tech_problems.CARDS) %}
-<p>watching {{ tech_problems.SOURCE_COUNT }} sources, last checked {{ tech_problems.LAST_CHECKED }}{% if industry_cards|length == 0 and tech_problems.CARDS|length > 0 %}. The list may be behind.{% endif %}</p>
-{% if industry_cards %}
-<ul class="plain-list">
-{% for card in industry_cards %}
-<li>
-<h3>{{ card.title|default(card.what) }}</h3>
-<p>{{ card.what_happened|default(card.what) }}</p>
-<p>{{ card.who_it_hurts|default(card.who) }}</p>
-<p>{{ card.the_fix|default(card.fix) }}</p>
-<p>{{ card.first_seen|default(card.date) }}</p>
-<p>{% for link in tech_problems.named_source_links(card) %}<a href="{{ link.url }}">{{ link.name }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
-</li>
-{% endfor %}
-</ul>
-{% elif tech_problems.CARDS|length > 0 %}
-<p>The list may be behind.</p>
-{% else %}
-<p>The list is clear right now.</p>
-{% endif %}
-  </section>
 
   {{ section_paragraph(content.services.stop_heading, content.services.stop|facts) }}
   <p><a href="/fixes">{{ content.services.fixes_link }}</a> &middot; <a href="/read">Free build reader</a></p>
