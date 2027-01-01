@@ -545,6 +545,12 @@ class ConstructionScreenMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
+        # Render's own health check must answer 200 even while the public
+        # site is under construction, so the construction screen never
+        # intercepts /healthz.
+        if str(scope.get("path") or "").rstrip("/") == "/healthz":
+            await self.app(scope, receive, send)
+            return
         if _construction_allows(scope):
             await self.app(scope, receive, send)
             return
