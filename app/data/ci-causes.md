@@ -3590,3 +3590,23 @@ Guard: tests/test_address_guard.py::test_break_address_guard_forged_header_canno
 Prevention (K-183): never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the owner turns it on.
 
 Rule (K-183): a forged or off-guard case must keep its test red until the guard flags only trusted-proxy requests and stays disabled by default.
+
+## 2027-01-01 - scheduled store backup hit a Cloudflare challenge page (K-184) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the scheduled store backup failed on every run with `FAIL: site did not answer.` while `/healthz` on the direct Render address returned a Cloudflare managed challenge instead of the app.
+
+Status: closed.
+
+Cause (K-184): the backup used the direct Render address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.
+
+Evidence: workflow run 53179385558, issue #255, `GET https://vacua-site.onrender.com/healthz` returned HTTP 429 with `cf-mitigated: challenge`; `https://vacuainterval.com/healthz` returned 200 through the Worker.
+
+Fix: the backup now goes through the public domain with the owner token, `/owner` and `/owner/export` pass the construction gate, and each failure names its cause and HTTP status.
+
+Guard: tests/test_scheduled_backup.py::test_challenge_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_construction_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_timeout_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_good_export_still_saves_and_verifies, and tests/test_scheduled_backup.py::test_break_blocked_answer_is_not_counted_as_good_backup.
+
+Prevention (K-184): never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its owner paths through construction, and make every blocked answer fail with its own named cause and HTTP status.
+
+Rule (K-184): a challenge, construction 503, or timeout answer must never be counted as a good backup.
