@@ -27,6 +27,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+for _path in (str(ROOT), str(SCRIPTS_DIR)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
 try:
     import yaml as _yaml
 except Exception:  # pragma: no cover - optional helper
@@ -36,12 +42,6 @@ try:
     from app import page_register as _page_register
 except Exception:  # pragma: no cover - optional helper
     _page_register = None
-
-ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = Path(__file__).resolve().parent
-for _path in (str(ROOT), str(SCRIPTS_DIR)):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
 
 from launch_files import BadArguments, PlainArgumentParser
 

@@ -36,6 +36,9 @@ jobs:
         if: steps.launch_gate.outputs.ready == 'true'
         with:
           python-version: "3.12"
+      - name: Install runtime dependencies
+        if: steps.launch_gate.outputs.ready == 'true'
+        run: pip install --disable-pip-version-check --retries 3 --timeout 60 -r requirements.txt
       - name: Check the live site
         if: steps.launch_gate.outputs.ready == 'true'
         env:
