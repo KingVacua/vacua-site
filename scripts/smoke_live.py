@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import os
 import re
 import secrets
 import socket
@@ -36,6 +37,7 @@ for _path in (str(SCRIPTS_DIR),):
 from launch_files import BadArguments, PlainArgumentParser
 
 TIMEOUT_SECONDS = 30
+BYPASS_TOKEN = ""
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_URL_LENGTH = 2048
 MAX_REQUEST_URL_LENGTH = 4096
@@ -288,6 +290,8 @@ def fetch_once(
         "User-Agent": "vacua-site-smoke/1",
         "Accept": "text/html,text/plain,*/*",
     }
+    if BYPASS_TOKEN:
+        request_headers["X-Vacua-Bypass"] = BYPASS_TOKEN
     if headers:
         request_headers.update(headers)
     try:
@@ -757,11 +761,21 @@ def main(argv: list[str] | None = None, out=print) -> int:
         default=DEFAULT_HEALTH_PATH,
         help="health path to check (default: /healthz)",
     )
+    parser.add_argument(
+        "--bypass-token",
+        default=None,
+        help="secret bypass token for the construction screen",
+    )
     try:
         args = parser.parse_args(argv)
     except BadArguments:
         out("Error: bad arguments.")
         return 1
+    global BYPASS_TOKEN
+    if args.bypass_token is not None:
+        BYPASS_TOKEN = args.bypass_token.strip()
+    else:
+        BYPASS_TOKEN = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
     try:
         return run(
             args.site,

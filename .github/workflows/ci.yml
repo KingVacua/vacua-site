@@ -224,6 +224,9 @@ jobs:
               "VACUA_INTAKE_URL": "",
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
+              "VACUA_CONSTRUCTION": "",
+              "VACUA_BYPASS_TOKEN": "",
+              "VACUA_PREVIEW": "",
               "HARD_PROBLEM_PRICE": "",
               "VACUA_PRODUCTIONS_FILE": "",
           }
