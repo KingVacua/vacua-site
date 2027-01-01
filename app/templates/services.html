@@ -11,8 +11,7 @@
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   <p>{{ content.services.repository_line }}</p>
   {% include "partials/pricing.html" %}
-  <p class="cta"><a class="button" href="#request">Request a scan</a></p>
-  <p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
+  <p class="cta"><a class="button" href="#request">Request a scan</a> &middot; <a class="button" href="/sample-report">See a sample report</a></p>
   <p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
   <p><a href="/limits">Read the limits</a></p>
 
@@ -66,7 +65,7 @@
     <p>{{ content.services.form.body }}</p>
     <form class="stack" method="post" action="/services/request">
       <input type="hidden" name="form_started" value="{{ form_started|default('') }}">
-      <input type="hidden" name="form_nonce" value="{{ form_nonce|default('') }}">
+      <input hidden name=form_nonce value={{form_nonce}}>
       <label for="name">{{ content.services.form.name_label }}</label>
       <input id="name" name="name" type="text" required maxlength="100" autocomplete="name">
       <label for="email">{{ content.services.form.email_label }}</label>
