@@ -3610,3 +3610,23 @@ Guard: tests/test_scheduled_backup.py::test_challenge_page_fails_plainly_and_wri
 Prevention (K-184): never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its owner paths through construction, and make every blocked answer fail with its own named cause and HTTP status.
 
 Rule (K-184): a challenge, construction 503, or timeout answer must never be counted as a good backup.
+
+## 2027-01-01 - pre-push audit and site tests failed on stale cutover cron expectation (P5)
+
+Seen: 2027-01-01
+
+Symptom: PR #258 CI failed in pre-push audit at `Run audit gates` and in site tests at `Test without a database` after slowing cutover.yml from `7 */6 * * *` to `7 */12 * * *`.
+
+Status: closed.
+
+Cause (P5): `tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission` still expected the old `7 */6 * * *` cron, so pytest returned 1 even though the workflow change was intended.
+
+Evidence: failed run IDs 53196171892 and 53196171907; local failure `assert [{'cron': '7 */12 * * *'}, ...] == [{'cron': '7 */6 * * *'}, ...]`.
+
+Fix: updated the test expectation to `7 */12 * * *` in commit 7d9d630455b6d0c7f0d549f84ad0a52796bae4d5; PR #258 then merged as 535a2f177cc87aff75da879eb402458c53e74d00.
+
+Guard: tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission.
+
+Prevention (P5): when a justified cron change is made, update every test that pins the old schedule in the same commit.
+
+Rule (P5): a cron change is not complete until all tests that assert the old schedule pass.

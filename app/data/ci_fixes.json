@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "935ccb5b16820a543c927fccd03fa6678828dfe8283ac955b64319f38976828d",
+  "source_sha256": "0b83d2b219d0a211e2ed0ff0bd6f889e16fe549425960f15c3318eb10e6f5f63",
   "families": [
     {
       "key": "checkout",
