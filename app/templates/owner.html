@@ -12,6 +12,12 @@
     {% if load_error %}<p class="lede" role="status" aria-live="polite">The lists are not available right now.</p>{% endif %}
     <p>Refused posts: {{ refused_count }}</p>
     <p>Unverified entries: {{ unverified_count }}</p>
+    <p>{{ bot_last_run }}</p>
+    {% if bot_last_run_stale %}<p style="color: red;">Warning: last run is older than 6 hours.</p>{% endif %}
+    <form method="post" action="/owner/bot/run">
+      <input type="hidden" name="owner_form" value="{{ form_token }}">
+      <button type="submit">Run bot dry scan</button>
+    </form>
 
     <h2>Newest customers</h2>
     {% if customer_error %}

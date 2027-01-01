@@ -36,6 +36,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
 from app import address_guard, assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import kalshi_bot
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -770,6 +771,10 @@ async def lifespan(app: FastAPI):
                 raise
             database_state = "not_ready"
             logger.warning("startup: database not ready")
+    try:
+        kalshi_bot.start_timer()
+    except Exception:  # noqa: BLE001
+        logger.warning("bot timer not started")
     logger.info(
         "boot settings=ok database=%s owner=%s base_url=%s email=%s intake=%s trusted_proxy=%s",
         database_state,
@@ -1881,6 +1886,8 @@ def owner_page(request: Request, done: str = ""):
             "form_token": owner.form_token(session_value),
             "job_tokens": job_tokens.list_tokens(),
             "new_token_plaintext": "",
+            "bot_last_run": kalshi_bot.last_run_line(),
+            "bot_last_run_stale": kalshi_bot.is_stale(kalshi_bot.latest_run()),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
@@ -2326,6 +2333,14 @@ SECURITY_TXT = (
     "Canonical: https://vacuainterval.com/.well-known/security.txt\n"
     "Policy: https://vacuainterval.com/security\n"
 )
+
+
+@app.post("/owner/bot/run")
+async def owner_bot_run(request: Request):
+    await _owner_action_guard(request)
+    thread = threading.Thread(target=kalshi_bot.dry_scan, kwargs={"timeout": kalshi_bot.DEFAULT_TIMEOUT}, daemon=True)
+    thread.start()
+    return RedirectResponse("/owner?done=bot_started", status_code=303)
 
 
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)
