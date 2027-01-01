@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "e748c4badca880ee0272d156320b922bca183d68d6d88ecf21e87a3b19d26753",
+  "source_sha256": "ac9add360c8124036846870680d6d1dc75118acf935480b5d425572e6debb086",
   "families": [
     {
       "key": "checkout",
@@ -1775,6 +1775,16 @@
       "symptom": "a public page published hello@the project.com while the domain had no MX record, so mail sent there could not arrive.",
       "cause": "the contact and terms pages published an email address on the domain, but the domain had no MX record and no forwarding rule, so mail to that address was lost.",
       "fix": "run python3 the file file before release; keep the DNS step list in the file file current."
+    },
+    {
+      "number": 179,
+      "id": "K-179",
+      "anchor": "k-179",
+      "family": "godot",
+      "title": "GitHub Actions: Workflow checker failed on a prose grep and a missing concurrency block",
+      "symptom": "the base repository workflow checker failed its Check every repository step on main.",
+      "cause": "the game project the job file grepped for the exact prose state unchanged instead of a stable marker printed by the check (a check).",
+      "fix": "workflow greps must match a stable all-caps marker printed by the check, never exact prose."
     }
   ]
 }
