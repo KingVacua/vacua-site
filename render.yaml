@@ -56,6 +56,9 @@ services:
       # Optional. Mails the app may send in one hour across all forms.
       - key: VACUA_MAIL_HOURLY_LIMIT
         value: "20"
+      # Optional. File path for the public productions list. Empty uses the default path.
+      - key: VACUA_PRODUCTIONS_FILE
+        value: ""
       # Optional. Minimum seconds between opening a form and sending it.
       - key: VACUA_FORM_MIN_SECONDS
         value: "2"

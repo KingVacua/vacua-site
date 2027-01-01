@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set page_path = "/productions/submit" %}
-{% block title %}{{ content.productions.submit_heading }}{% endblock %}
+{% block title %}{{ content.productions.submit_heading }} — VacuaInterval{% endblock %}
 {% block description %}{{ content.productions.submit_lead }}{% endblock %}
 {% block content %}
   <div class="page-intro">
@@ -18,7 +18,7 @@
     <input id="summary" name="summary" type="text" required maxlength="160">
     <label for="tags">Stack tags</label>
     <input id="tags" name="tags" type="text" required maxlength="120">
-    <input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none">
+    <input type="hidden" name="website" value="">
     <label><input type="checkbox" name="public_ok" value="yes" required> I agree entries are public.</label>
     <button type="submit">List it</button>
   </form>

@@ -8,7 +8,6 @@
     <h1>{{ content.productions.heading }}</h1>
     <p class="lede">{{ content.productions.lead }}</p>
   </div>
-  <p>This page adds a public list of productions.</p>
   {% set productions = productions | default([]) %}
   {% if productions %}
     <ul class="plain-list">
