@@ -39,6 +39,7 @@ jobs:
         if: steps.launch_gate.outputs.ready == 'true'
         env:
           VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          VACUA_BYPASS_TOKEN: ${{ secrets.VACUA_BYPASS_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_API_URL: ${{ github.api_url }}
