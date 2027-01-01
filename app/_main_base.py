@@ -422,6 +422,8 @@ PAGE_ROUTES = (
     ("/music", "music.html"),
     ("/fix-log", "fix_log.html"),
     ("/read", "read.html"),
+    ("/productions", "productions.html"),
+    ("/productions/submit", "productions_submit.html"),
 ) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
@@ -772,6 +774,10 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
+        if template_name in ("productions.html", "productions_submit.html"):
+            from app import productions as productions_module
+
+            context["productions"] = productions_module.list_entries()
         if template_name == "services.html":
             context["request"] = request
             html = templates.get_template(template_name).render(context)
@@ -2334,6 +2340,110 @@ async def read_submit(request: Request):
             "result": result,
         },
     )
+
+
+
+def _first_form_value(form, names):
+    for name in names:
+        value = form.get(name, "")
+        if isinstance(value, str) and value.strip():
+            return value
+    # fall back to first present even if empty
+    for name in names:
+        value = form.get(name, "")
+        if value is not None:
+            return value
+    return ""
+
+
+@app.post("/productions/submit", response_class=PlainTextResponse)
+async def productions_submit(request: Request):
+    if not _same_origin(request):
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=403)
+    content_type = (
+        request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    )
+    if content_type not in ("application/x-www-form-urlencoded", "multipart/form-data"):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    try:
+        form = await request.form()
+    except Exception:
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if _form_is_ambiguous(form):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    # Hidden trap field.
+    trap_value = ""
+    for trap_name in ("website", "company", "trap", "honeypot"):
+        raw_trap = form.get(trap_name, "")
+        if isinstance(raw_trap, str):
+            trap_value = trap_value or raw_trap
+    if trap_value.strip():
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    field_limits = {
+        "name": limits.PRODUCTION_NAME_MAX_LENGTH,
+        "link": limits.PRODUCTION_LINK_MAX_LENGTH,
+        "summary": limits.PRODUCTION_SUMMARY_MAX_LENGTH,
+        "tags": limits.PRODUCTION_TAGS_MAX_LENGTH,
+    }
+    gate_result = submission_gate.gate(
+        form,
+        request=request,
+        scope="productions",
+        field_limits=field_limits,
+        check_duplicate=False,
+    )
+    if gate_result == "deny":
+        _record_refusal("productions")
+        reason = getattr(gate_result, "reason_code", "")
+        if reason == "rate_limited" or getattr(gate_result, "retry_after", 0):
+            return PlainTextResponse(
+                limits.REQUEST_TOO_MANY_LINE,
+                status_code=429,
+                headers={"Retry-After": str(getattr(gate_result, "retry_after", 0) or limits.REQUEST_WINDOW_SECONDS)},
+            )
+        if reason == "payload_too_long":
+            return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+        if reason == "payload_too_big":
+            return PlainTextResponse(limits.REQUEST_TOO_BIG_LINE, status_code=400)
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if gate_result == "hold":
+        _record_refusal("productions")
+        return PlainTextResponse(limits.HELD_LINE, status_code=200)
+
+    name = str(_first_form_value(form, ("name", "title"))).strip()
+    link = str(_first_form_value(form, ("link", "url", "repository"))).strip()
+    summary = str(_first_form_value(form, ("summary", "description", "one_line", "line"))).strip()
+    tags_raw = str(_first_form_value(form, ("tags", "stack", "stack_tags"))).strip()
+
+    if not name or not link or not summary or not tags_raw:
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+    if (
+        len(name) > limits.PRODUCTION_NAME_MAX_LENGTH
+        or len(link) > limits.PRODUCTION_LINK_MAX_LENGTH
+        or len(summary) > limits.PRODUCTION_SUMMARY_MAX_LENGTH
+        or len(tags_raw) > limits.PRODUCTION_TAGS_MAX_LENGTH
+    ):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_TOO_LONG_LINE, status_code=400)
+
+    from app import productions as productions_module
+
+    if not productions_module.is_public_repo(link):
+        _record_refusal("productions")
+        return PlainTextResponse(limits.REQUEST_BAD_FORM_LINE, status_code=400)
+
+    tags = [part.strip() for part in re.split(r"[,\s]+", tags_raw) if part.strip()]
+    build_state = productions_module.fetch_build_state(link)
+    productions_module.add_entry(name, summary, tags, link, build_state)
+    return PlainTextResponse(CONTENT["productions"]["success"], status_code=200)
+
 
 
 @app.get("/feed.xml", response_class=Response)
