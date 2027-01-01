@@ -393,7 +393,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     }
     pages["/productions/submit"] = {
         "title": "List a production — VacuaInterval",
-        "description": CONTENT["productions"]["description"],
+        "description": CONTENT["productions"]["submit_lead"],
     }
     for record in fixes_data.FIXES:
         pages["/fixes/" + record["slug"]] = record
