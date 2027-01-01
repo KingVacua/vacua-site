@@ -699,7 +699,7 @@ def _validate_postgres_schema(conn) -> None:
             "select table_name, column_name, data_type"
             " from information_schema.columns"
             " where table_schema = current_schema()"
-            " and table_name in ('waitlist', 'service_requests', 'audit_runner_state')"
+            " and table_name in ('waitlist', 'service_requests', 'audit_runner_state', 'bot_runs')"
         )
         found = {table: {} for table in POSTGRES_SCHEMA}
         for row in cur.fetchall():
