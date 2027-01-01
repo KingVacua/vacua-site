@@ -29,7 +29,8 @@ def test_safebrowsing_hit_fails_and_names_url():
         requester=lambda urls, key: hit,
     )
     assert code == 1
-    assert any("https://evil.example" in line for line in lines)
+    hit_line = "FAIL SAFE BROWSING: url=https://evil.example threat=MALWARE"
+    assert any(line == hit_line for line in lines)
     assert any("MALWARE" in line for line in lines)
 
 
