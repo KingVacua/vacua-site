@@ -55,12 +55,12 @@ WORKFLOW_SPECS = {
     "live watch": {
         "file": "live-watch.yml",
         "jobs": ("watch",),
-        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN"),
+        "needs": ("VACUA_BASE_URL", "VACUA_OWNER_TOKEN", "VACUA_BYPASS_TOKEN"),
     },
     "live site check": {
         "file": "live-site-check.yml",
         "jobs": ("check",),
-        "needs": ("VACUA_BASE_URL",),
+        "needs": ("VACUA_BASE_URL", "VACUA_BYPASS_TOKEN"),
     },
     "performance budget": {
         "file": "perf-budget.yml",
