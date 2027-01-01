@@ -735,7 +735,7 @@ def test_workflow_lint():
     assert set(triggers) == {"schedule", "workflow_dispatch"}
     assert triggers["workflow_dispatch"] is not None
     schedule = triggers["schedule"]
-    assert schedule == [{"cron": "*/15 * * * *"}]
+    assert schedule == [{"cron": "*/30 * * * *"}]
 
     assert workflow["permissions"] == {"contents": "read"}
     assert workflow["concurrency"]["group"].strip()
@@ -765,3 +765,45 @@ def test_workflow_lint():
             and step.get("env", {}).get("GITHUB_REPOSITORY") == "${{ github.repository }}"
             for step in run_steps
         )
+
+
+def test_construction_note_skips_live_checks(monkeypatch):
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/healthz":
+                body = b"ok"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            body = b"Under construction | VacuaInterval"
+            self.send_response(503)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_url = "http://127.0.0.1:%d" % server.server_port
+        lines = []
+
+        def out(line):
+            lines.append(line)
+
+        result = watch.run(env={"VACUA_BASE_URL": base_url, "GITHUB_REPOSITORY": "KingVacua/vacua-site", "GH_TOKEN": "test-token"}, out=out, interval=0, timeout=1)
+        assert result == 0
+        assert any("construction" in line.lower() for line in lines)
+    finally:
+        server.shutdown()
+        server.server_close()

@@ -4,7 +4,7 @@ name: services live collector
 
 on:
   schedule:
-    - cron: "14,44 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions: {}
