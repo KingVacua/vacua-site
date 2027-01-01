@@ -535,6 +535,50 @@ class RequestGuardMiddleware:
         await self.app(scope, receive, send)
 
 
+class ConstructionScreenMiddleware:
+    """Show the public 503 construction screen unless the request is allowed through."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        if _construction_allows(scope):
+            await self.app(scope, receive, send)
+            return
+        response = PlainTextResponse(
+            "Under construction.\n", status_code=503, headers={"retry-after": "3600"}
+        )
+        await response(scope, receive, send)
+
+
+def _construction_enabled() -> bool:
+    if os.environ.get("VACUA_PREVIEW", "").strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    return os.environ.get("VACUA_CONSTRUCTION", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _construction_allows(scope) -> bool:
+    headers = {}
+    for key, value in scope.get("headers", []) or []:
+        if isinstance(key, (bytes, bytearray)) and isinstance(value, (bytes, bytearray)):
+            headers[key.decode("latin-1").lower()] = value.decode("latin-1")
+    host = headers.get("host", "").split(":")[0].strip().lower()
+    if host == "vacua-site.onrender.com":
+        return True
+    token = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+    if token and headers.get("x-vacua-bypass", "").strip() == token:
+        return True
+    return False
+
+
 class FormBodyLimitMiddleware:
     """Refuse form POSTs early: origin, address limits, then body size."""
 
@@ -733,6 +777,8 @@ if _startup_error:
     raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+if _construction_enabled():
+    app.add_middleware(ConstructionScreenMiddleware)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
