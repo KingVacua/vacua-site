@@ -11,6 +11,7 @@ import ssl
 import subprocess
 import sys
 import threading
+import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -105,6 +106,8 @@ class FakeSite:
         self.mode = "good"
         self.page_status = 200
         self.export_status = 200
+        self.challenge_mode = False
+        self.delay = 0
         self.page_text = page_html(2, 1)
         self.export_text = json.dumps(sample_document(), indent=2) + "\n"
         self.requests = []
@@ -148,6 +151,18 @@ class FakeSite:
                         )
                         return
                     if path == "/owner/export":
+                        if owner.delay:
+                            time.sleep(owner.delay)
+                        if owner.challenge_mode:
+                            body = "<html>challenge</html>"
+                            data = body.encode("utf-8")
+                            self.send_response(429)
+                            self.send_header("Content-Type", "text/html")
+                            self.send_header("cf-mitigated", "challenge")
+                            self.send_header("Content-Length", str(len(data)))
+                            self.end_headers()
+                            self.wfile.write(data)
+                            return
                         self._answer(
                             owner.export_status,
                             owner.export_text,
@@ -872,3 +887,113 @@ def test_docs_name_the_workflow_secrets_and_restore_rehearsal():
     assert "Scheduled store backup failed" in audit
     assert "store-backup.yml" in audit
     assert "VACUA_BACKUP_KEY" in audit
+
+
+def test_challenge_page_fails_plainly_and_writes_nothing(services, tmp_path):
+    site, github = services
+    site.challenge_mode = True
+    out_dir = tmp_path / "store-backup"
+    lines = []
+
+    status = backup.run(
+        env=env_for(site, github),
+        out_dir=str(out_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+        ssl_context=ssl._create_unverified_context(),
+    )
+
+    assert status == 1, lines
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("FAIL: site answered a Cloudflare challenge page (HTTP 429).")
+    assert not out_dir.exists()
+    assert len(github.issues) == 1
+
+
+def test_construction_page_fails_plainly_and_writes_nothing(services, tmp_path):
+    site, github = services
+    site.export_status = 503
+    site.export_text = "Under construction.\n"
+    out_dir = tmp_path / "store-backup"
+    lines = []
+
+    status = backup.run(
+        env=env_for(site, github),
+        out_dir=str(out_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+        ssl_context=ssl._create_unverified_context(),
+    )
+
+    assert status == 1, lines
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("FAIL: site is under construction (HTTP 503).")
+    assert not out_dir.exists()
+    assert len(github.issues) == 1
+
+
+def test_timeout_fails_plainly_and_writes_nothing(services, tmp_path):
+    site, github = services
+    site.delay = 5
+    out_dir = tmp_path / "store-backup"
+    lines = []
+
+    status = backup.run(
+        env=env_for(site, github),
+        out_dir=str(out_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+        timeout=1,
+        ssl_context=ssl._create_unverified_context(),
+    )
+
+    assert status == 1, lines
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("FAIL: site did not answer (timed out).")
+    assert not out_dir.exists()
+    assert len(github.issues) == 1
+
+
+def test_good_export_still_saves_and_verifies(services, tmp_path):
+    site, github = services
+    out_dir = tmp_path / "store-backup"
+    lines = []
+
+    status = backup.run(
+        env=env_for(site, github),
+        out_dir=str(out_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+        ssl_context=ssl._create_unverified_context(),
+    )
+
+    assert status == 0, lines
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("Backed up 3 rows")
+    target = out_dir / "vacua-store-backup-2026-12-19.json.enc"
+    assert target.is_file()
+    raw = target.read_bytes()
+    plaintext = backup.backup_crypto.decrypt_bytes(
+        raw, backup.backup_crypto.key_bytes_from_text(TEST_KEY)
+    )
+    document = json.loads(plaintext.decode("utf-8"))
+    backup_lib.verify_checksum(document)
+    assert document["tables"] == sample_tables()
+
+
+def test_break_blocked_answer_is_not_counted_as_good_backup(monkeypatch, services, tmp_path):
+    site, github = services
+    monkeypatch.setattr(backup, "_fetch_https", lambda *args, **kwargs: b"blocked")
+    out_dir = tmp_path / "store-backup"
+    lines = []
+
+    status = backup.run(
+        env=env_for(site, github),
+        out_dir=str(out_dir),
+        out=lines.append,
+        now=lambda: FIXED_TIME,
+        ssl_context=ssl._create_unverified_context(),
+    )
+
+    assert status == 1, lines
+    assert not out_dir.exists()

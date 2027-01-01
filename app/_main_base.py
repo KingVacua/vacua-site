@@ -552,10 +552,14 @@ class ConstructionScreenMiddleware:
         # Render's own health check and the well-known security contact must
         # answer 200 even while the public site is under construction, so the
         # construction screen never intercepts /healthz or /.well-known/*.
+        # Owner backup routes also stay reachable through the public domain,
+        # because they carry the owner token and are not public pages.
         path = str(scope.get("path") or "")
         if (
             path == "/healthz"
             or path == "/security"
+            or path == "/owner"
+            or path == "/owner/export"
             or path.startswith("/.well-known/")
         ):
             await self.app(scope, receive, send)
