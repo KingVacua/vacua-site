@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "d5494b4fac7ff3c8a1deb84cc04b7d31d43dfe9e1b9ec81eec28530059d1a320",
+  "source_sha256": "5d407d158ac60090167bbe2068c1f509a786dc81529c581544205ef8f5216a5f",
   "families": [
     {
       "key": "checkout",
@@ -1795,6 +1795,16 @@
       "symptom": "the live site check opened the issue at 14: with HTTP 503 on the file and the file and every security header reported missing.",
       "cause": "the check ran while produce was restarting the origin, so the origin answered 503 for every path and the Cloudflare edge had no application headers to forward.",
       "fix": "a live check must tolerate a short deploy restart by retrying transient 502/503 responses, and must know the real maintenance page so it does not report a planned 503 as a failure."
+    },
+    {
+      "number": 181,
+      "id": "K-181",
+      "anchor": "k-181",
+      "family": "checkout",
+      "title": "GitHub Actions: Performance budget failed on the under-construction 503",
+      "symptom": "the performance budget workflow failed every page with HTTP Error 503: Service Unavailable while the site was deliberately closed.",
+      "cause": "the helper script treated any non-200 response as a failure and a protected setting raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.",
+      "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
     }
   ]
 }

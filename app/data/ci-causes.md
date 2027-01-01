@@ -3550,3 +3550,23 @@ Guard: live site check retry and under-construction handling.
 Prevention (K-180): a live check must tolerate a short deploy restart by retrying transient 502/503 responses, and must know the real maintenance page so it does not report a planned 503 as a failure. Never weaken a 200-page check to absorb a restart.
 
 Rule (K-180): retry transient 502/503 for up to about 90 seconds before failing, treat only the real under-construction 503 page as expected, and keep every 200-page check unchanged.
+
+## 2027-01-01 - performance budget failed on the under-construction 503 (K-181) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the performance budget workflow failed every page with `HTTP Error 503: Service Unavailable` while the site was deliberately closed.
+
+Status: closed.
+
+Cause (K-181): `scripts/perf_budget_check.py` treated any non-200 response as a failure and `fetch_page` raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.
+
+Evidence: performance budget run 53161275849, job 164622173033, step `Check the live performance budget`, commit `b6b2dd81`, printed `FAIL perf budget /: HTTP Error 503: Service Unavailable` for all six pages.
+
+Fix: `scripts/perf_budget_check.py` now retries a 502 or 503 with short backoff, treats the real under-construction 503 page as an expected state, and reports the closure as one skip line. Every budget rule on a 200 stays unchanged.
+
+Guard: performance budget retry and under-construction handling.
+
+Prevention (K-181): a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses. Never weaken or remove a budget rule to absorb a closure.
+
+Rule (K-181): retry transient 502/503 for up to about 90 seconds, treat only the real under-construction 503 page as a skip, and keep every 200 budget rule unchanged.
