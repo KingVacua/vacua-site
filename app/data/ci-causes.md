@@ -3570,3 +3570,23 @@ Guard: performance budget retry and under-construction handling.
 Prevention (K-181): a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses. Never weaken or remove a budget rule to absorb a closure.
 
 Rule (K-181): retry transient 502/503 for up to about 90 seconds, treat only the real under-construction 503 page as a skip, and keep every 200 budget rule unchanged.
+
+## 2027-01-01 - address guard flags a forged forwarding header (K-183) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.
+
+Status: closed.
+
+Cause (K-183): the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.
+
+Evidence: tests/test_address_guard.py::test_address_guard_flags_forged_header and tests/test_address_guard.py::test_address_guard_off_flags_nothing.
+
+Fix: app/address_guard.py now ignores forwarding headers from untrusted peers, reads the rightmost non-proxy address, and does nothing when disabled.
+
+Guard: tests/test_address_guard.py::test_break_address_guard_forged_header_cannot_be_ignored and tests/test_address_guard.py::test_break_address_guard_off_cannot_flag.
+
+Prevention (K-183): never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the owner turns it on.
+
+Rule (K-183): a forged or off-guard case must keep its test red until the guard flags only trusted-proxy requests and stays disabled by default.
