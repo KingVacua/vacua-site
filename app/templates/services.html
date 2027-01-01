@@ -75,14 +75,12 @@
       <input id="repository" name="repository" type="text" required maxlength="300">
       <label for="note">{{ content.services.form.note_label }}</label>
       <input id="note" name="note" type="text" maxlength="500">
-      <label for="person-check">{{ content.forms.person_check }}</label>
+      <label for="person-check">{{ content.forms.person_check }} I agree to the <a href=/terms>terms</a></label>
       <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
-      <p>I agree to the <a href="/terms">terms</a>.</p>
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
-
   {% include "partials/payment.html" %}
 
   <section class="content-section" id="hard-problem">

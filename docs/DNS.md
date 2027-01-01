@@ -200,6 +200,10 @@ The sending records already work. Keep them. Only add the receiving
 records below. The MX record does not exist yet, so mail to
 hello@vacuainterval.com is lost today.
 
+Mail path chosen: Cloudflare Email Routing. Resend inbound receiving is
+disabled for vacuainterval.com (sending only), so Resend's inbound MX is
+not used; Cloudflare Email Routing forwards hello@ to powellmonty13@gmail.com.
+
 ### What to keep (do not change)
 - `resend._domainkey` TXT (DKIM) — verified sending.
 - `send` MX and TXT (SPF) — verified sending.
