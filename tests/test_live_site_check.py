@@ -213,3 +213,74 @@ def test_parse_sitemap_ignores_image_locs():
   <url><loc>http://127.0.0.1/about</loc></url>
 </urlset>"""
     assert check._parse_sitemap(text) == ["/", "/about"]
+
+
+def test_fetch_retries_transient_502_or_503(monkeypatch):
+    statuses = [503, 502, 200]
+
+    def fake_once(url, timeout=check.TIMEOUT_SECONDS):
+        status = statuses.pop(0)
+        return {
+            "status": status,
+            "body": b"",
+            "headers": {},
+            "final_url": url,
+            "error": "",
+        }
+
+    monkeypatch.setattr(check, "_fetch_once", fake_once)
+    sleeps = []
+    result = check._fetch("http://example.com/", retries=3, sleep=sleeps.append)
+    assert result["status"] == 200
+    assert len(sleeps) == 2
+
+
+def test_fetch_does_not_retry_under_construction_503(monkeypatch):
+    calls = {"count": 0}
+
+    def fake_once(url, timeout=check.TIMEOUT_SECONDS):
+        calls["count"] += 1
+        return {
+            "status": 503,
+            "body": b"Under construction | VacuaInterval",
+            "headers": {},
+            "final_url": url,
+            "error": "",
+        }
+
+    monkeypatch.setattr(check, "_fetch_once", fake_once)
+    sleeps = []
+    result = check._fetch(
+        "http://example.com/",
+        retries=3,
+        sleep=lambda delay: sleeps.append(delay) or (_ for _ in ()).throw(AssertionError("slept")),
+    )
+    assert result["status"] == 503
+    assert calls["count"] == 1
+    assert sleeps == []
+
+
+def test_live_site_check_fails_on_genuine_200_with_missing_header(capsys):
+    home = _html_page(b"Home", "/", _page_adds_meta("/"), b'<a href="/about">about</a>')
+    about = _html_page(b"About", "/about")
+    owner = _html_page(b"Owner", "/owner", b"", b"private")
+    universe = _html_page(b"Universe", "/universe", _page_adds_meta("/universe"))
+    services = _html_page(b"Services", "/services", _page_adds_meta("/services"))
+    robots = b"User-agent: *\nSitemap: http://127.0.0.1/sitemap.xml\n"
+    sitemap = b'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://127.0.0.1/</loc></url></urlset>'
+    pages = {
+        "/": (200, home, {"X-Content-Type-Options": ""}),
+        "/owner": (404, owner, {"Cache-Control": "no-store"}),
+        "/universe": (200, universe, {}),
+        "/services": (200, services, {}),
+        "/robots.txt": (200, robots, {"Content-Type": "text/plain; charset=utf-8"}),
+        "/sitemap.xml": (200, sitemap, {"Content-Type": "application/xml"}),
+    }
+    server, base = _make_server(pages)
+    try:
+        code = check.main(["--base-url", base, "--check"])
+        assert code == 1
+        output = capsys.readouterr().out
+        assert "missing header X-Content-Type-Options" in output
+    finally:
+        server.shutdown()

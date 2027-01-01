@@ -3530,3 +3530,23 @@ Did not work: loosening P1 or P13 would hide a real exact-text check and a real 
 Guard: P1, P13
 
 Prevention (K-179): workflow greps must match a stable all-caps marker printed by the check, never exact prose. Every workflow must declare a `concurrency` block. Run `python3 scripts/check_all.py <repo> --repo-name KingVacua/<repo> --skip-p25 --skip-p26` after a workflow edit, and read the newest workflow checker run on pre-push-audit main after the fix merges.
+
+## 2027-01-01 - live site check false alarm during Render restart (K-180) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the live site check opened issue #250 at 14:50:39Z with HTTP 503 on `/` and `/sitemap.xml` and every security header reported missing. The same host returned 200 with every header present by 14:52Z.
+
+Status: closed.
+
+Cause (K-180): the check ran while Render was restarting the origin, so the origin answered 503 for every path and the Cloudflare edge had no application headers to forward. The check treated that transient 503 as a failed page and reported all of its strict 200-page checks as missing.
+
+Evidence: issue #250 opened by the live site check at 14:50:39Z with 503 on `/` and `/sitemap.xml`; a manual check at 14:52Z returned 200 with every header present. The check had no retry and no concept of the intended under-construction 503 page.
+
+Fix: `scripts/live_site_check.py` now retries a 502 or 503 with short backoff for up to about 90 seconds before failing, and treats the real under-construction 503 page as expected instead of a stalled app. Every check on a 200 stays as strict as before.
+
+Guard: live site check retry and under-construction handling.
+
+Prevention (K-180): a live check must tolerate a short deploy restart by retrying transient 502/503 responses, and must know the real maintenance page so it does not report a planned 503 as a failure. Never weaken a 200-page check to absorb a restart.
+
+Rule (K-180): retry transient 502/503 for up to about 90 seconds before failing, treat only the real under-construction 503 page as expected, and keep every 200-page check unchanged.

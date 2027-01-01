@@ -546,11 +546,18 @@ class ConstructionScreenMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
+        if not _construction_enabled():
+            await self.app(scope, receive, send)
+            return
         # Render's own health check and the well-known security contact must
         # answer 200 even while the public site is under construction, so the
         # construction screen never intercepts /healthz or /.well-known/*.
         path = str(scope.get("path") or "")
-        if path == "/healthz" or path.startswith("/.well-known/"):
+        if (
+            path == "/healthz"
+            or path == "/security"
+            or path.startswith("/.well-known/")
+        ):
             await self.app(scope, receive, send)
             return
         if _construction_allows(scope):
@@ -785,8 +792,7 @@ if _startup_error:
     raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-if _construction_enabled():
-    app.add_middleware(ConstructionScreenMiddleware)
+app.add_middleware(ConstructionScreenMiddleware)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
