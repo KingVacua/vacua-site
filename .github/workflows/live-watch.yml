@@ -70,3 +70,14 @@ jobs:
           else
             python scripts/funnel_live.py
           fi
+      - name: Check the live performance budget
+        if: steps.launch_gate.outputs.ready == 'true'
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+        run: |
+          set -o pipefail
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            python scripts/perf_budget_check.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python scripts/perf_budget_check.py
+          fi

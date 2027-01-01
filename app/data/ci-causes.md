@@ -3470,3 +3470,23 @@ Did not work: skipping or loosening the 2 second limit or the 500 check would hi
 Guard: P42
 
 Prevention (K-176): keep `scripts/funnel_live.py` honest and readable. Run `python3 scripts/funnel_live.py` with `VACUA_BASE_URL` and `VACUA_OWNER_TOKEN` set when the live site changes. Check the step summary first when the live watch workflow fails. Add a break test for each new fault the check can report.
+
+## 2026-12-31 - free pages and performance budget (K-177) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: the home page did not state its value for a developer with a failing build above the fold, free pages lacked one honest next step, and there was no live performance budget check.
+
+Status: closed.
+
+Cause (K-177): the home page led with a general heading and two buttons; free pages ended without one clear free link and one plain paid line; static assets used a query-string hash instead of a file-name hash; and no script checked live HTML size or response time.
+
+Evidence: app/templates/index.html had two call-to-action buttons and no single free build reader button above the fold; app/templates/read.html, fixes.html, guides_index.html and checks.html ended without one free link plus one paid line; app/assets.py returned /static/style.css?v=<hash>; no scripts/perf_budget_check.py existed.
+
+Fixed by: the home page now states the value for a developer with a failing build and offers one free build reader button; each free page ends with one free link and one paid line; static asset URLs now put the content hash in the file name and SafeStaticFiles resolves that name; scripts/perf_budget_check.py checks live page size and time from app/data/perf_budget.json; the check runs only on the scheduled live watch and perf-budget workflows.
+
+Did not work: loosening the performance limits or the home page button count would hide a slow page or a weak first step, so both stay strict.
+
+Guard: P42
+
+Prevention (K-177): run python3 scripts/perf_budget_check.py with VACUA_BASE_URL set when the live site changes; run npm test after changing templates or assets.

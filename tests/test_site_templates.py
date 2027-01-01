@@ -354,7 +354,7 @@ def test_meta_titles_descriptions_and_structured_data_are_plain_and_true(client)
             flags=re.S,
         )
         html_for_script_check = re.sub(
-            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
+            r'<script\b[^>]*src\s*=\s*["\']?/static/theme\.[0-9a-f]{6}\.js["\']?[^>]*>.*?</script>|<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>.*?</script>|<script\b[^>]*>.*?ad_consent.*?</script>',
             "",
             html_for_script_check,
             flags=re.S,

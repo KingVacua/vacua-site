@@ -28,14 +28,14 @@ def test_home_shows_the_logo_heading_and_no_old_selling_blocks(home):
     assert CONTENT["home"]["heading"] == "Broken builds and checks, fixed and watched each month."
     assert "<h1>Broken builds and checks, fixed and watched each month.</h1>" in html
     assert html.count("<h1>") == 1
-    assert 'src="/static/uo-logo.jpg?v=' in html
+    assert 'src="/static/uo-logo.' in html
     assert 'alt="%s"' % CONTENT["home"]["logo_alt"] in unescape(html)
     assert 'width="760" height="760"' in html
     assert 'class="game-logo-link" href="/game/play/"' in html
     assert 'aria-label="%s"' % CONTENT["home"]["logo_link_label"] in html
     assert 'game-frame' in html
     assert 'decoding="async"' in html
-    assert 'srcset="/static/uo-logo.webp?v=' in html
+    assert 'srcset="/static/uo-logo.' in html
 
 
 def test_home_has_google_site_verification(home):
@@ -85,8 +85,8 @@ def test_asset_url_carries_the_short_hash_of_the_file_bytes():
     url = assets.asset_url("style.css")
 
     assert re.fullmatch(r"[0-9a-f]{6}", digest)
-    assert url == "/static/style.css?v=%s" % digest
-    assert re.fullmatch(r"/static/style\.css\?v=[0-9a-f]{6}", url)
+    assert url == "/static/style.%s.css" % digest
+    assert re.fullmatch(r"/static/style\.[0-9a-f]{6}\.css", url)
 
 
 def test_every_public_page_asks_for_the_versioned_stylesheet(home):

@@ -293,7 +293,7 @@ def resource_requests(html):
 
 def assert_versioned_stylesheet(sheets):
     assert len(sheets) == 1, sheets
-    assert re.fullmatch(r"/static/style\.css\?v=[0-9a-f]{6}", sheets[0]), sheets
+    assert re.fullmatch(r"/static/style\.[0-9a-f]{6}\.css", sheets[0]), sheets
 
 
 def test_first_screen_asks_for_one_extra_file_at_most():
@@ -302,12 +302,12 @@ def test_first_screen_asks_for_one_extra_file_at_most():
         assert_versioned_stylesheet(stylesheets)
         expected = 4 if "game-logo" in html else 2
         assert len(eager) == expected, (label, eager)
-        assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), (label, eager)
+        assert re.fullmatch(r"/static/theme\.[0-9a-f]{6}\.js", eager[0]), (label, eager)
         assert eager[1] == stylesheets[0], (label, eager)
     stylesheets, eager, lazy = resource_requests(dict(all_pages())["page: form"])
     assert_versioned_stylesheet(stylesheets)
     assert len(eager) == 4, eager
-    assert re.fullmatch(r"/static/theme\.js\?v=[0-9a-f]{6}", eager[0]), eager
+    assert re.fullmatch(r"/static/theme\.[0-9a-f]{6}\.js", eager[0]), eager
     assert eager[1] == stylesheets[0], eager
     assert lazy == []
 

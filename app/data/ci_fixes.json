@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "af053da0730bbf18ee5056ab78a203879748828c321aa8658326501b05044044",
+  "source_sha256": "daa522a35a27ca64487da4f1199891ce501c85f0403c874163cda4dfeffaae91",
   "families": [
     {
       "key": "checkout",
@@ -1755,6 +1755,16 @@
       "symptom": "the live watch workflow's \"Check the live buyer funnel\" step failed on main, but the step only printed a FAIL line and the log needed a download to read.",
       "cause": "the live buyer funnel check ran against a live site and failed with exit code 1.",
       "fix": "keep the helper script honest and readable."
+    },
+    {
+      "number": 177,
+      "id": "K-177",
+      "anchor": "k-177",
+      "family": "pytest",
+      "title": "GitHub Actions: Free pages and performance budget",
+      "symptom": "the home page did not state its value for a developer with a failing build above the fold, free pages lacked one honest next step, and there was no live performance budget check.",
+      "cause": "the home page led with a general heading and two buttons; free pages ended without one clear free link and one plain paid line; static assets used a query-string hash instead of a file-name hash; and no script checked live HTML.",
+      "fix": "run python3 the file file with a setting set when the live site changes; run npm test after changing templates or assets."
     }
   ]
 }
