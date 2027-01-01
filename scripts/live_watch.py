@@ -170,13 +170,14 @@ def check_path(
         return False, "site check gave a bad answer"
     url = base_url.rstrip("/") + path
     try:
-        request = urllib.request.Request(
-            url,
-            headers={
-                "Accept": "text/html,text/plain,*/*",
-                "User-Agent": "vacua-live-watch/1",
-            },
-        )
+        headers = {
+            "Accept": "text/html,text/plain,*/*",
+            "User-Agent": "vacua-live-watch/1",
+        }
+        bypass_token = os.environ.get("VACUA_BYPASS_TOKEN", "").strip()
+        if bypass_token:
+            headers["X-Vacua-Bypass"] = bypass_token
+        request = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             status = getattr(answer, "status", None)
             if isinstance(status, bool) or not isinstance(status, int):
