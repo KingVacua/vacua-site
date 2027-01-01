@@ -11,8 +11,7 @@
   {{ intro(content.services.eyebrow, content.services.heading, content.services.lead) }}
   <p>{{ content.services.repository_line }}</p>
   {% include "partials/pricing.html" %}
-  <p class="cta"><a class="button" href="#request">Request a scan</a></p>
-  <p class="cta"><a class="button" href="/sample-report">See a sample report</a></p>
+  <p class="cta"><a class="button" href="#request">Request a scan</a> &middot; <a class="button" href="/sample-report">See a sample report</a></p>
   <p class="cta-note">An invoice comes before any charge. Do not send secrets.</p>
   <p><a href="/limits">Read the limits</a></p>
 
@@ -75,13 +74,12 @@
       <input id="repository" name="repository" type="text" required maxlength="300">
       <label for="note">{{ content.services.form.note_label }}</label>
       <input id="note" name="note" type="text" maxlength="500">
-      <label for="person-check">{{ content.forms.person_check }}</label>
+      <label for="person-check">{{ content.forms.person_check }} I agree to the <a href=/terms>terms</a></label>
       <input id="person-check" name="person_check" type="text" required maxlength="20" autocomplete="off">
       <button type="submit">{{ content.services.form.button }}</button>
     </form>
   </section>
   {{ section_paragraph(content.services.start_heading, content.services.start) }}
-
   {% include "partials/payment.html" %}
 
   <section class="content-section" id="hard-problem">

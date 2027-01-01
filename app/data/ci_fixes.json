@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "daa522a35a27ca64487da4f1199891ce501c85f0403c874163cda4dfeffaae91",
+  "source_sha256": "e748c4badca880ee0272d156320b922bca183d68d6d88ecf21e87a3b19d26753",
   "families": [
     {
       "key": "checkout",
@@ -1765,6 +1765,16 @@
       "symptom": "the home page did not state its value for a developer with a failing build above the fold, free pages lacked one honest next step, and there was no live performance budget check.",
       "cause": "the home page led with a general heading and two buttons; free pages ended without one clear free link and one plain paid line; static assets used a query-string hash instead of a file-name hash; and no script checked live HTML.",
       "fix": "run python3 the file file with a setting set when the live site changes; run npm test after changing templates or assets."
+    },
+    {
+      "number": 178,
+      "id": "K-178",
+      "anchor": "k-178",
+      "family": "deploy",
+      "title": "GitHub Actions: Published email with no MX record",
+      "symptom": "a public page published hello@the project.com while the domain had no MX record, so mail sent there could not arrive.",
+      "cause": "the contact and terms pages published an email address on the domain, but the domain had no MX record and no forwarding rule, so mail to that address was lost.",
+      "fix": "run python3 the file file before release; keep the DNS step list in the file file current."
     }
   ]
 }

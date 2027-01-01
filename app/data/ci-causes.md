@@ -3490,3 +3490,23 @@ Did not work: loosening the performance limits or the home page button count wou
 Guard: P42
 
 Prevention (K-177): run python3 scripts/perf_budget_check.py with VACUA_BASE_URL set when the live site changes; run npm test after changing templates or assets.
+
+## 2026-12-31 - published email with no MX record (K-178) - VacuaInterval
+
+Seen: 2026-12-31
+
+Symptom: a public page published hello@vacuainterval.com while the domain had no MX record, so mail sent there could not arrive.
+
+Status: closed.
+
+Cause (K-178): the contact and terms pages published an email address on the domain, but the domain had no MX record and no forwarding rule, so mail to that address was lost.
+
+Evidence: dig MX vacuainterval.com returned no answer; app/templates/contact.html and app/templates/terms.html contained hello@vacuainterval.com.
+
+Fixed by: mail is routed through Cloudflare Email Routing to powellmonty13@gmail.com once zone access is restored; scripts/mail_mx_check.py now fails when any public page publishes an email on this domain and no MX record exists.
+
+Did not work: removing the address from public pages would hide the contact route, so the MX record is the fix instead.
+
+Guard: manual
+
+Prevention (K-178): run python3 scripts/mail_mx_check.py before release; keep the DNS step list in docs/DNS.md current.

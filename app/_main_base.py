@@ -35,7 +35,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -823,6 +823,25 @@ async def csp_report(request: Request):
     if not isinstance(body, dict):
         return PlainTextResponse("Bad request.", status_code=400)
     logger.warning("csp report: %s", body)
+    return Response(status_code=204)
+
+
+@app.post("/resend/webhook")
+@app.post("/webhooks/resend")
+@app.post("/webhook/resend")
+@app.post("/resend-webhook")
+async def resend_webhook(request: Request):
+    """Record Resend bounce, complaint and delay events for the owner."""
+    try:
+        body = await request.json()
+    except Exception:
+        return PlainTextResponse("Bad request.", status_code=400)
+    if not isinstance(body, dict):
+        return PlainTextResponse("Bad request.", status_code=400)
+    try:
+        mail_events.record_from_webhook(body)
+    except Exception:
+        pass
     return Response(status_code=204)
 
 
