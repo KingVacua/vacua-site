@@ -56,6 +56,19 @@ def test_legacy_slugs_are_not_advertised_to_crawlers(client):
         assert "/fixes/" + entry["slug"] not in robots
 
 
+def test_monitoring_uses_canonical_public_fix_paths():
+    from scripts import launch_rehearsal, live_watch, smoke_live
+
+    for entry in fixes_data.FIXES:
+        canonical = "/fix/" + entry["slug"]
+        legacy = "/fixes/" + entry["slug"]
+        for paths in (launch_rehearsal.PUBLIC_PATHS, live_watch.PUBLIC_PATHS, smoke_live.PUBLIC_PATHS):
+            assert canonical in paths
+            assert legacy not in paths
+    assert launch_rehearsal.PUBLIC_PATHS == main.PUBLIC_PAGES
+    assert smoke_live.PUBLIC_PATHS == main.PUBLIC_PAGES
+
+
 def test_filtered_family_pages_are_noindex(client):
     from app import ci_fixes
 
