@@ -48,6 +48,22 @@ from funnel_check import (  # noqa: E402 - reuse the browser page helpers
 SKIP_LINE = (
     "SKIP funnel live: VACUA_BASE_URL or VACUA_OWNER_TOKEN is not set."
 )
+CONSTRUCTION_SKIP_LINE = "site under construction, funnel check skipped"
+
+
+def _construction_enabled(env=None):
+    source = os.environ if env is None else env
+    getter = getattr(source, "get", None)
+    if getter is None:
+        getter = lambda key, default="": os.environ.get(key, default)
+    if str(getter("VACUA_PREVIEW", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    return str(getter("VACUA_CONSTRUCTION", "")).strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
 RESEND_TEST_DOMAIN = "resend.dev"
 MAX_PAGE_SECONDS = 2.0
 
@@ -391,8 +407,13 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
     return 0
 
 
-def run(out=print, env=None) -> int:
+def run(out=print, env=None, construction=None) -> int:
     source = os.environ if env is None else env
+    if construction is None:
+        construction = _construction_enabled(source)
+    if construction:
+        out(CONSTRUCTION_SKIP_LINE)
+        return 0
     base_url, owner_token = _read_settings(source)
     if not base_url or not owner_token:
         out(SKIP_LINE)
@@ -404,12 +425,12 @@ def run(out=print, env=None) -> int:
         return 1
 
 
-def main(argv: list[str] | None = None, out=print) -> int:
+def main(argv=None, env=None, out=print) -> int:
     arguments = sys.argv[1:] if argv is None else list(argv)
     if arguments:
         out("Error: funnel_live takes no arguments. Run: python scripts/funnel_live.py")
         return 1
-    return run(out=out)
+    return run(out=out, env=env)
 
 
 if __name__ == "__main__":

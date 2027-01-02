@@ -1887,7 +1887,9 @@ def owner_page(request: Request, done: str = ""):
             "job_tokens": job_tokens.list_tokens(),
             "new_token_plaintext": "",
             "bot_last_run": kalshi_bot.last_run_line(),
-            "bot_last_run_stale": kalshi_bot.is_stale(kalshi_bot.latest_run()),
+            "bot_last_run_stale": (
+                kalshi_bot.configured() and kalshi_bot.is_stale(kalshi_bot.latest_run())
+            ),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )

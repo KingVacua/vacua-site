@@ -69,26 +69,29 @@ def _coerce_markets(value):
     return []
 
 
+def configured(env=None):
+    """Return True when a Kalshi key is available for the dry scan."""
+    key, _name = _key(env)
+    return bool(key)
+
+
 def dry_scan(env=None, requester=None, markets=None, timeout=DEFAULT_TIMEOUT):
     """Run one dry scan and return a small summary. Makes no order."""
     started = _now()
     key, key_name = _key(env)
     if not key:
-        finished = _now()
         error = "Kalshi key is not set (VACUA_KALSHI_API_KEY is missing)"
-        try:
-            store.record_bot_run(started, finished, "failure", 0, error)
-        except Exception:  # noqa: BLE001 - never block the caller
-            pass
+        # The scan is not configured yet. Do not record a failed run and do
+        # not raise; the owner page reports this state plainly instead.
         return {
             "ok": False,
             "dry": True,
             "orders": 0,
             "markets": 0,
             "record_count": 0,
-            "result": "failure",
+            "result": "not_configured",
             "error": error,
-            "summary": "DRY SCAN FAILED: " + error,
+            "summary": "DRY SCAN: not configured yet",
         }
 
     if markets is not None:
@@ -152,7 +155,9 @@ def latest_run():
         return None
 
 
-def last_run_line(now=None):
+def last_run_line(now=None, env=None):
+    if not configured(env):
+        return "Bot last run: not configured yet"
     run = latest_run()
     if not run:
         return "Bot last run: never"
