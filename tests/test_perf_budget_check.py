@@ -93,3 +93,36 @@ def test_perf_budget_check_runs_real_check_when_construction_flag_off(monkeypatc
     assert check.main([]) == 0
     captured = capsys.readouterr()
     assert "PASS perf budget" in captured.out
+
+
+def test_perf_budget_check_skips_when_root_returns_construction_503(monkeypatch, capsys):
+    monkeypatch.setenv("VACUA_BASE_URL", "http://example.com")
+    monkeypatch.delenv("VACUA_CONSTRUCTION", raising=False)
+    monkeypatch.setattr(
+        check, "_fetch", lambda url, timeout=30.0: (503, b"Under construction | VacuaInterval", 0.1)
+    )
+    assert check.main([]) == 0
+    captured = capsys.readouterr()
+    assert "SKIP perf budget: site is under construction" in captured.out
+
+
+def test_perf_budget_check_runs_real_check_when_root_returns_200(monkeypatch, capsys):
+    monkeypatch.setenv("VACUA_BASE_URL", "http://example.com")
+    monkeypatch.delenv("VACUA_CONSTRUCTION", raising=False)
+    monkeypatch.setattr(
+        check, "_fetch", lambda url, timeout=30.0: (200, b"x" * 1000, 0.1)
+    )
+    assert check.main([]) == 0
+    captured = capsys.readouterr()
+    assert "PASS perf budget" in captured.out
+
+
+def test_perf_budget_check_fails_when_root_returns_500(monkeypatch, capsys):
+    monkeypatch.setenv("VACUA_BASE_URL", "http://example.com")
+    monkeypatch.delenv("VACUA_CONSTRUCTION", raising=False)
+    monkeypatch.setattr(
+        check, "_fetch", lambda url, timeout=30.0: (500, b"error", 0.1)
+    )
+    assert check.main([]) == 1
+    captured = capsys.readouterr()
+    assert "FAIL perf budget" in captured.out

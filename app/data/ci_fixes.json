@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "cede9758c449ffcc87fac8620eb0db32f7721485a929904e29f5084c12174eb2",
+  "source_sha256": "f0bdd94f4c85b93af7ebf4ab2ee6aced9b8edbf9a79a46b5b09731b961111da2",
   "families": [
     {
       "key": "checkout",
@@ -1845,6 +1845,16 @@
       "symptom": "the live watch workflow went red on a run at the \"Check the live buyer funnel\" step, and the performance budget check would have failed the same way, because /, the file, the file and the file.",
       "cause": "the file file and the file file did not read the construction flag before running, so they treated the intended construction 503 pages as live failures instead of skipping the run.",
       "fix": "a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off."
+    },
+    {
+      "number": 210,
+      "id": "K-210",
+      "anchor": "k-210",
+      "family": "checkout",
+      "title": "GitHub Actions: Live watch stayed red because the construction skip could not fire",
+      "symptom": "live watch stayed red on an older commit because the construction skip in the file file and the file file could not fire from the deployed site state.",
+      "cause": "the two workflows did not pass a setting into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.",
+      "fix": "a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail."
     }
   ]
 }

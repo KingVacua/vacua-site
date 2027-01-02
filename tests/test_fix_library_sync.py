@@ -139,7 +139,7 @@ def test_sync_adds_changes_and_removes_rules_and_rebuilds_the_json(tmp_path):
     result = sync.sync(source, copy, output, state, "2026-12-27")
 
     assert result["copy_changed"] is True
-    assert result["rule_count"] == 181
+    assert result["rule_count"] == 182
     assert result["summary"]["added"] == ["K-999"]
     assert result["summary"]["removed"] == ["K-123"]
     assert "K-1" in result["summary"]["changed"]
@@ -233,7 +233,7 @@ def test_stale_check_exits_non_zero_when_the_copy_is_old(tmp_path):
             "--state",
             str(state),
             "--today",
-            "2027-01-03",
+            "2027-01-04",
         ],
         out=lines.append,
     )
@@ -267,13 +267,13 @@ def test_stale_check_gives_one_day_grace_and_passes_when_current(tmp_path):
     assert code == 0
     assert lines[0].startswith("Waiting:")
 
-    result = stale.evaluate(source, copy, state, "2027-01-05")
+    result = stale.evaluate(source, copy, state, "2027-01-06")
     assert result["stale"] is True
     assert result["behind_days"] > 1
 
     current_source = tmp_path / "current.md"
     current_source.write_text(builder.MARKDOWN.read_text(encoding="utf-8"), encoding="utf-8")
-    current = stale.evaluate(current_source, copy, state, "2027-01-30")
+    current = stale.evaluate(current_source, copy, state, "2027-01-31")
     assert current["current"] is True
     assert current["stale"] is False
     lines.clear()
@@ -286,7 +286,7 @@ def test_stale_check_gives_one_day_grace_and_passes_when_current(tmp_path):
             "--state",
             str(state),
             "--today",
-            "2027-01-30",
+            "2027-01-31",
         ],
         out=lines.append,
     )
@@ -323,7 +323,7 @@ def _stale_result(tmp_path):
     source = tmp_path / "source.md"
     source.write_text(fixture, encoding="utf-8")
     copy, _output, state = _copy_site_files(tmp_path)
-    return stale.evaluate(source, copy, state, "2027-01-03")
+    return stale.evaluate(source, copy, state, "2027-01-04")
 
 
 def test_stale_issue_opens_updates_and_closes_by_itself(tmp_path):
@@ -368,7 +368,7 @@ def test_hub_shows_rule_count_and_sync_date(client):
     assert "synced on %s" % label in html
     assert ci_fixes.LAST_CHECKED["date_label"] == label
     [line] = re.findall(r"<p class=\"fix-nav\">Last checked:[^<]*</p>", html)
-    assert "<p class=\"fix-nav\">Last checked: 181 rules, synced on %s.</p>" % label == line
+    assert "<p class=\"fix-nav\">Last checked: 182 rules, synced on %s.</p>" % label == line
 
 
 def test_ci_fixes_check_guard_catches_a_stale_state_file(tmp_path):

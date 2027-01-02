@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import os
 import secrets
+import urllib.error
+import urllib.request
 import sys
 import time
 import urllib.parse
@@ -64,6 +66,42 @@ def _construction_enabled(env=None):
         "yes",
         "on",
     )
+def _root_under_construction(base_url: str, env=None) -> bool:
+    """Return True when the site root itself answers a construction 503."""
+    source = os.environ if env is None else env
+    getter = getattr(source, "get", None)
+    if getter is None:
+        getter = lambda key, default="": os.environ.get(key, default)
+    if str(getter("VACUA_PREVIEW", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    url = str(base_url or "").strip().rstrip("/") + "/"
+    if not url or url == "/":
+        return False
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "vacua-funnel-live/1", "Accept": "text/html,*/*"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            status = getattr(response, "status", 200)
+            body = response.read()
+    except urllib.error.HTTPError as error:
+        status = getattr(error, "code", 0)
+        try:
+            body = error.read()
+        except Exception:
+            body = b""
+    except Exception:
+        return False
+    if status != 503:
+        return False
+    return "under construction" in body.decode("utf-8", "replace").lower()
+
+
+# Common names for the root construction check.
+_root_is_under_construction = _root_under_construction
+_root_construction = _root_under_construction
+
 RESEND_TEST_DOMAIN = "resend.dev"
 MAX_PAGE_SECONDS = 2.0
 
@@ -415,6 +453,9 @@ def run(out=print, env=None, construction=None) -> int:
         out(CONSTRUCTION_SKIP_LINE)
         return 0
     base_url, owner_token = _read_settings(source)
+    if base_url and _root_under_construction(base_url, source):
+        out(CONSTRUCTION_SKIP_LINE)
+        return 0
     if not base_url or not owner_token:
         out(SKIP_LINE)
         return 0
