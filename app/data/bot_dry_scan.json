@@ -1,0 +1,15 @@
+{
+  "markets_scanned": 600,
+  "near_misses": {
+    "by_reason": {
+      "low_volume": 600
+    },
+    "count": 600
+  },
+  "picks": {
+    "by_reason": {},
+    "candidates_passing_market_filters": 0,
+    "count": 0
+  },
+  "run_time": "2027-01-02T06:35:54.996554+00:00"
+}

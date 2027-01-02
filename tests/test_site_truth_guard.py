@@ -74,7 +74,7 @@ def render_pages(content):
         if template == "guide.html":
             context["guide"] = guides.page(path[len("/guides/"):])
         if template == "fixes.html" and path != "/fixes":
-            context["fixes_entry"] = fixes_data.page(path[len("/fixes/"):])
+            context["fixes_entry"] = fixes_data.page(path[len("/fix/"):])
         html = env.get_template(template).render(
             page_path=path,
             state="form",
@@ -324,14 +324,14 @@ def test_staleness_fails_when_a_fix_page_has_a_newer_date():
     pages = dict(render_pages(CONTENT))
     pages["/fix/flaky-timeout"] = pages["/fix/flaky-timeout"].replace(
         "</main>",
-        "<p>Changed January 2, 2027.</p></main>",
+        "<p>Changed January 3, 2027.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2027, 1, 1), date(2027, 1, 1)
+        pages, date(2027, 1, 2), date(2027, 1, 2)
     )
 
     assert failures == [
-        "FAIL: /fix/flaky-timeout: content date 2027-01-02 is newer than Last updated 2027-01-01"
+        "FAIL: /fix/flaky-timeout: content date 2027-01-03 is newer than Last updated 2027-01-02"
     ], failures
 
 
@@ -339,15 +339,15 @@ def test_staleness_fails_when_page_text_has_a_newer_date_than_last_updated():
     pages = dict(render_pages(CONTENT))
     pages["/faq"] = pages["/faq"].replace(
         "</main>",
-        "<p>Changed January 2, 2027.</p></main>",
+        "<p>Changed January 3, 2027.</p></main>",
     )
     failures, _warnings = truth_guard.check_staleness(
-        pages, date(2027, 1, 1), date(2027, 1, 1)
+        pages, date(2027, 1, 2), date(2027, 1, 2)
     )
 
     assert len(failures) == 1, failures
     assert failures[0] == (
-        "FAIL: /faq: content date 2027-01-02 is newer than Last updated 2027-01-01"
+        "FAIL: /faq: content date 2027-01-03 is newer than Last updated 2027-01-02"
     )
 
 
@@ -357,8 +357,8 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     status = truth_guard.run(
         out=lines.append,
         pages=pages,
-        shown_date=date(2027, 1, 1),
-        today=date(2027, 2, 16),
+        shown_date=date(2027, 1, 2),
+        today=date(2027, 2, 17),
     )
 
     assert status == 0, lines
@@ -366,7 +366,7 @@ def test_staleness_warns_without_failing_when_date_is_over_45_days_old():
     warnings = [line for line in lines if line.startswith("WARN: ")]
     assert warnings
     assert any(
-        "/faq" in line and "2027-01-01" in line and "45 days" in line
+        "/faq" in line and "2027-01-02" in line and "45 days" in line
         for line in warnings
     ), warnings
 
@@ -385,7 +385,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     }
     pages["/pricing"] = {
         "title": "Pricing — VacuaInterval",
-        "description": "The VacuaInterval audit price and what it covers.",
+        "description": "Prices and limits for GitHub Actions checks and fixes.",
     }
     pages["/security"] = {
         "title": "Security — VacuaInterval",
@@ -400,7 +400,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         "description": CONTENT["productions"]["submit_lead"],
     }
     for record in fixes_data.FIXES:
-        pages["/fixes/" + record["slug"]] = record
+        pages["/fix/" + record["slug"]] = record
     for record in guides.GUIDES:
         pages["/guides/" + record["slug"]] = record
     pages["/guides"] = guides.INDEX
@@ -419,6 +419,8 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
             if "VacuaInterval" not in expected_title:
                 expected_title = expected_title + " — VacuaInterval"
             expected_description = data.get("description", data.get("symptom", ""))
+            if path.startswith("/fix/") and "symptom" in data and "description" not in data:
+                expected_description = "GitHub Actions: " + expected_description
         else:
             expected_title = CONTENT[data]["title"]
             expected_description = CONTENT[data]["description"].replace(

@@ -26,10 +26,14 @@ EXPECTED_KEYS = {
     "VACUA_INTAKE_TOKEN",
     "VACUA_INTAKE_REPO",
     "HARD_PROBLEM_PRICE",
+    "VACUA_PAYPAL_LINK",
+    "VACUA_SQUARE_LINK",
     "VACUA_PRODUCTIONS_FILE",
     "VACUA_CONSTRUCTION",
+    "VACUA_READ_ONLY",
     "VACUA_BYPASS_TOKEN",
     "VACUA_PREVIEW",
+    "VACUA_ADDRESS_GUARD",
 }
 
 
@@ -54,7 +58,7 @@ def test_matching_blueprint_passes():
     status = env_check.run(blueprint_text=blueprint_text(), out=lines.append)
 
     assert status == 0, lines
-    assert lines == ["PASS: 22 app settings match render.yaml."]
+    assert lines == ["PASS: 26 app settings match render.yaml."]
 
 
 def test_missing_required_setting_fails():
@@ -162,6 +166,8 @@ def test_blueprint_matches_the_app_start_and_health_path():
     assert by_key["VACUA_INTAKE_URL"]["sync"] is False
     assert by_key["VACUA_INTAKE_TOKEN"]["sync"] is False
     assert by_key["VACUA_INTAKE_REPO"]["value"] == "KingVacua/pre-push-audit"
+    assert by_key["VACUA_PAYPAL_LINK"]["sync"] is False
+    assert by_key["VACUA_SQUARE_LINK"]["sync"] is False
 
 
 def test_blueprint_with_unreadable_trusted_proxy_fails():
@@ -212,14 +218,13 @@ def test_secret_not_marked_secret_fails():
         "FAIL: RESEND_API_KEY: secret is not marked as secret in render.yaml"
         in lines
     ), lines
-
 def test_list_names_every_setting_with_default_and_required_flag():
     lines = []
 
     status = env_check.main(["--list"], out=lines.append)
 
     assert status == 0
-    assert len(lines) == 22
+    assert len(lines) == 26
     by_key = {line.split(":", 1)[0]: line for line in lines}
     assert set(by_key) == EXPECTED_KEYS
     assert "VACUA_SECRET_KEY: required; default: (none)" in by_key["VACUA_SECRET_KEY"]
@@ -245,4 +250,6 @@ def test_list_names_every_setting_with_default_and_required_flag():
         "VACUA_INTAKE_REPO: optional; default: 'KingVacua/pre-push-audit'"
         in by_key["VACUA_INTAKE_REPO"]
     )
+    assert "VACUA_PAYPAL_LINK: optional; default: ''" in by_key["VACUA_PAYPAL_LINK"]
+    assert "VACUA_SQUARE_LINK: optional; default: ''" in by_key["VACUA_SQUARE_LINK"]
     assert all("if missing:" in line for line in lines)

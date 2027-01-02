@@ -11,12 +11,14 @@
 <section>
 <h2>{{ item.q }}</h2>
 <p>{{ item.a|facts }}</p>
-{%- if loop.first %}
-<p>Covered checks are listed in the report you receive.</p>
-{%- endif %}
 </section>
 {%- endfor %}
 </div>
+<section>
+<h2>Refunds</h2>
+<p>{{ content.payments.refund }}</p>
+<p>{{ content.payments.terms }}</p>
+</section>
 <section>
 <h2>{{ content.faq.cost_heading }}</h2>
 {% include "partials/pricing.html" %}

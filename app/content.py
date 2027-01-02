@@ -20,7 +20,7 @@ CONTENT = {
         ),
         "service_name": "MENDER",
         "footer": "VacuaInterval",
-        "footer_promise": "I run checks, read failing build logs, and reply by email.",
+        "footer_promise": "GitHub Actions checks and failing logs.",
         "contact_href": "/contact",
         "contact_label": "Contact",
         "domain": "vacuainterval.com",
@@ -32,10 +32,14 @@ CONTENT = {
         "person_check": "What color is the sky on a clear day?",
     },
     "payments": {
-        "paypal": "https://paypal.me/Jermontpowell",
-        "cashapp": "https://cash.app/$Jermontpowell6",
         "heading": "How to pay",
         "before_charge": "An invoice comes before any charge.",
+        "own_name": "Pay only from an account in your own name.",
+        "third_party": "A payment from a third party is refunded and the order is cancelled.",
+        "name_mismatch": "A paying name that does not match the invoice pauses the order.",
+        "scope": "Service work covers GitHub Actions builds and checks only.",
+        "terms": "US dollars; the price shown is the whole price. Use hosted payment links. The site never collects card details. Card statement: Jermont Arthur Powell.",
+        "refund": "Full refund before delivery; no refund after delivery. A build log I cannot explain is refunded in full. For a three-report bundle, the undelivered reports are refunded in full, not the whole bundle.",
         "note": "Put your email address in the payment note. This helps match the payment to your order.",
         "report_delivery": "After payment, the report goes to the email you give.",
         "pack_delivery": "After payment, the pack goes to the email you give within one business day.",
@@ -61,6 +65,8 @@ CONTENT = {
         ),
         "cta": "Request a scan",
         "cta_href": "/services#request",
+        "sample_fix_href": "/fix/missing-permission",
+        "sample_fix_label": "Sample fix: a GitHub Actions permissions error",
     },
     "service_catalog": {
         "lede": "Plain prices for each service. Pick the smallest one that fits.",
@@ -126,7 +132,7 @@ CONTENT = {
     },
     "home": {
         "title": "MENDER: repair and watch builds and checks | VacuaInterval",
-        "description": "I run checks, read failing build logs, and reply by email. I take any repository on GitHub today. I do not yet take repositories hosted elsewhere. $9.77 a month. Cancel any time.",
+        "description": "I check GitHub Actions builds, read failing logs, and reply by email. $9.77 a month. Cancel any time.",
         "eyebrow": "For teams with builds and checks",
         "heading": "Broken builds and checks, fixed and watched each month.",
         "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
@@ -226,14 +232,14 @@ CONTENT = {
     },
     "pack": {
         "title": "Field guide pack — VacuaInterval",
-        "description": "A small pack of guides and ready-to-copy workflow files. {cancel}",
+        "description": "Guides and ready-to-copy files for GitHub Actions. {cancel}",
         "eyebrow": "Field guide pack",
         "heading": "Field guide pack",
         "lead": "A small pack of our guides and ready-to-copy workflow files.",
     },
     "report": {
         "title": "One-time report — VacuaInterval",
-        "description": "One repository, one scan, one written report. {cancel}",
+        "description": "One GitHub Actions scan, one written report. {cancel}",
         "eyebrow": "One-time report",
         "heading": "One repository, one scan, one written report.",
         "lead": "I scan one repository once and write a report that names each problem and the smallest fix for it.",
@@ -241,7 +247,7 @@ CONTENT = {
     },
     "services": {
         "title": "Services — VacuaInterval",
-        "description": "Repair and a monthly watch for builds and checks on one repository. {cancel}",
+        "description": "Repair and a monthly watch for builds and checks on GitHub Actions in one repository. {cancel}",
         "eyebrow": "For teams with builds and checks",
         "heading": "Broken builds and checks, fixed and watched each month.",
         "lead": "I scan one repository, send fixes you review and accept, and keep watch for new breaks.",
@@ -285,7 +291,7 @@ CONTENT = {
     },
     "services_sample": {
         "title": "Sample monthly report — VacuaInterval",
-        "description": "A short sample report for a made-up repository: what was checked, what was found, what was fixed and what stays watched.",
+        "description": "A sample GitHub Actions report for a made-up repository: checks, findings, fixes and watch.",
         "eyebrow": "Sample report",
         "heading": "Sample report",
         "lead": "A made-up repository, shown to give the shape of a monthly report.",
@@ -331,7 +337,7 @@ CONTENT = {
     },
     "sample_work": {
         "title": "Sample report: what you get — VacuaInterval",
-        "description": "A sample repository, not a customer: what was checked, what was found, what was fixed and what it cost.",
+        "description": "Sample GitHub Actions work for a repository, not a customer: checks, findings, fixes and cost.",
         "eyebrow": "Sample report",
         "heading": "What a customer gets.",
         "lead": "This is a sample repository, not a customer. It shows what a customer gets from the same report code.",
@@ -348,7 +354,7 @@ CONTENT = {
     },
     "sample_report": {
         "title": "Sample report — VacuaInterval",
-        "description": "A current sample report for a sample repository, not a customer: pass and fail lines, counts by severity, the three worst findings, what to fix first, and what you get each month.",
+        "description": "A sample GitHub Actions report, not a customer: findings, priorities and monthly watch.",
         "eyebrow": "Sample report",
         "heading": "A real sample report.",
         "example_line": "This is a sample repository, not a customer. Every check, count and line comes from the report code.",
@@ -371,7 +377,7 @@ CONTENT = {
     },
     "checks": {
         "title": "What I check — VacuaInterval",
-        "description": "The checks that run on your code: permissions, timeouts, concurrency, secrets and more.",
+        "description": "GitHub Actions checks: permissions, timeouts, concurrency, secrets and more.",
         "eyebrow": "What I check",
         "heading": "What is broken in your automation.",
         "lead": "A failing check or a stalled release step has a cause. These checks find it in your repository.",
@@ -379,7 +385,7 @@ CONTENT = {
     },
     "faq": {
         "title": "FAQ — VacuaInterval",
-        "description": "Answers about what the scan checks, fixes, the monthly watch, billing, cancellation, secrets and limits.",
+        "description": "GitHub Actions FAQ.",
         "eyebrow": "FAQ",
         "heading": "Questions buyers ask.",
         "nav_label": "FAQ",
@@ -399,11 +405,11 @@ CONTENT = {
             },
             {
                 "q": "What do I need to give you?",
-                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. The form takes up to 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
+                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. Limits: 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
             },
             {
                 "q": "How do I reach you?",
-                "a": "Send the request form on the Services page. I reply by email to the address you give me. For anything else, use the Contact page.",
+                "a": "I reply by email to the address you give me. Use the Services or Contact page.",
             },
             {
                 "q": "How does billing and cancel work?",
@@ -429,7 +435,7 @@ CONTENT = {
     },
     "limits": {
         "title": "Limits — VacuaInterval",
-        "description": "Plain limits for the VacuaInterval service: no new features, no product choices, no secrets handling, no access to your data beyond what you send me, no green guarantee during third-party outages and no work outside your repository.",
+        "description": "Plain limits and refunds for the GitHub Actions service.",
         "eyebrow": "Limits",
         "heading": "What this service does not do.",
         "lead": "Plain limits, so you know what you are buying.",

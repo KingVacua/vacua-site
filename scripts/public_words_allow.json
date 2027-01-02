@@ -330,16 +330,6 @@
     "reason": "Guide slug and subject."
   },
   {
-    "word": "app/",
-    "route": "/services",
-    "reason": "The services page links to the payment addresses."
-  },
-  {
-    "word": "app/",
-    "route": "/contact",
-    "reason": "The contact page links to the payment addresses."
-  },
-  {
     "word": "token",
     "route": "/static/style.css",
     "reason": "The page stylesheet imports the shared theme token file by path."
@@ -350,16 +340,6 @@
     "reason": "The pack lists guide pages whose names use the GitHub Actions workflow term."
   },
   {
-    "word": "app/",
-    "route": "/pack",
-    "reason": "The page links to the owner's Cash App payment page."
-  },
-  {
-    "word": "app/",
-    "route": "/report",
-    "reason": "The page links to the owner's Cash App payment page."
-  },
-  {
     "word": "branch",
     "route": "/fixes",
     "reason": "The fix library lists failure titles that name these common terms."
@@ -386,93 +366,63 @@
   },
   {
     "word": "token",
-    "route": "/fixes/dead-model-id",
+    "route": "/fix/dead-model-id",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "Render",
-    "route": "/fixes/empty-table-regression",
-    "reason": "The fix library lists failure titles that name these common terms."
-  },
-  {
-    "word": "token-shaped",
-    "route": "/fixes/empty-table-regression",
+    "route": "/fix/empty-table-regression",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "commit",
-    "route": "/fixes/flaky-network-step",
+    "route": "/fix/flaky-network-step",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "token",
-    "route": "/fixes/missing-permission",
+    "route": "/fix/missing-permission",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "workflow",
-    "route": "/fixes/missing-permission",
+    "route": "/fix/missing-permission",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "token-shaped",
-    "route": "/fixes/one-timeout-in-a-large-suite",
+    "route": "/fix/one-timeout-in-a-large-suite",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "branch",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "commit",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "pull request",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "token",
-    "route": "/fixes/push-to-protected-main",
-    "reason": "The fix library lists failure titles that name these common terms."
-  },
-  {
-    "word": "token-shaped",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "workflow",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "The fix library lists failure titles that name these common terms."
   },
   {
     "word": "token-shaped",
     "route": "/music",
     "reason": "The music page links to a Spotify track URL."
-  },
-  {
-    "word": "app/",
-    "route": "/fix-log",
-    "reason": "Payment link on the page."
-  },
-  {
-    "word": "app/",
-    "route": "/sponsor",
-    "reason": "Payment link on the page."
-  },
-  {
-    "word": "app/",
-    "route": "/",
-    "reason": "Organization JSON-LD sameAs includes the Cash App payment profile."
-  },
-  {
-    "word": "app/",
-    "route": "/confirm",
-    "reason": "Confirmation error page inherits the home page Organization JSON-LD payment profile."
   },
   {
     "word": "issue number",
@@ -596,53 +546,103 @@
   },
   {
     "word": "commit id",
-    "route": "/fixes/concurrency-cancel",
+    "route": "/fix/concurrency-cancel",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/cve-strict-audit",
+    "route": "/fix/cve-strict-audit",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/dead-model-id",
+    "route": "/fix/dead-model-id",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/empty-table-regression",
+    "route": "/fix/empty-table-regression",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/flaky-network-step",
+    "route": "/fix/flaky-network-step",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/leftover-node-warning",
+    "route": "/fix/leftover-node-warning",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/missing-permission",
+    "route": "/fix/missing-permission",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/one-timeout-in-a-large-suite",
+    "route": "/fix/one-timeout-in-a-large-suite",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/pinned-tool-too-new",
+    "route": "/fix/pinned-tool-too-new",
     "reason": "Google AdSense publisher id contains a long digit run."
   },
   {
     "word": "commit id",
-    "route": "/fixes/push-to-protected-main",
+    "route": "/fix/push-to-protected-main",
     "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "branch",
+    "route": "/pricing",
+    "reason": "The sample link is an internal fix page path, not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/concurrency-cancel",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/cve-strict-audit",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/dead-model-id",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/empty-table-regression",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/flaky-network-step",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/leftover-node-warning",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/missing-permission",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/one-timeout-in-a-large-suite",
+    "reason": "The canonical internal fix page path is not a branch."
+  },
+  {
+    "word": "branch",
+    "route": "/fix/pinned-tool-too-new",
+    "reason": "The canonical internal fix page path is not a branch."
   },
   {
     "word": "commit id",
@@ -668,5 +668,285 @@
     "word": "commit id",
     "route": "/guides/workflow-queued-billing",
     "reason": "Google AdSense publisher id contains a long digit run."
+  },
+  {
+    "word": "token",
+    "route": "/",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/checks",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/checks/github-actions-failures",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/confirm",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/contact",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/faq",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix-log",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/action-not-pinned-to-full-version",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/actions-billing-limit",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/cache-restore-miss",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/deploy-health-check-fails",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/duplicate-workflow-runs",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/flaky-timeout",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/job-works-on-pr-but-fails-on-main",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/missing-workflow-permissions",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/render-deploy-exits",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/scheduled-workflow-never-runs",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/scheduled-workflow-runs-at-wrong-time",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/write-permission-at-top-level",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/concurrency-cancel",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/cve-strict-audit",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/empty-table-regression",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/flaky-network-step",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/leftover-node-warning",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/one-timeout-in-a-large-suite",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/fix/pinned-tool-too-new",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/game",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/game/play/",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/guides",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/guides/workflow-concurrency",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/guides/workflow-queued-billing",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/leave",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/leave removed",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/limits",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/music",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/no-such-page",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/novel",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/pack",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/pricing",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/privacy",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/productions",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/productions/submit",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/read",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/report",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/sample-report",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/sample-work",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/security",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/services",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/services/sample",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/sponsor",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/status",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/status/<key>",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/status/bad-key",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/terms",
+    "reason": "The page links the shared theme token stylesheet by path."
+  },
+  {
+    "word": "token",
+    "route": "/universe",
+    "reason": "The page links the shared theme token stylesheet by path."
   }
 ]

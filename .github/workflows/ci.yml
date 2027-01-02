@@ -46,6 +46,10 @@ jobs:
         run: python scripts/public_words_check.py
       - name: Check public links
         run: python scripts/link_check.py
+      - name: Check Safe Browsing links
+        env:
+          VACUA_SAFEBROWSING_KEY: ${{ secrets.VACUA_SAFEBROWSING_KEY }}
+        run: python scripts/check_links_safebrowsing.py
       - name: Check outside origins
         run: python scripts/outside_origin_check.py
       - name: Check public accessibility
@@ -80,6 +84,8 @@ jobs:
         run: python -m pytest tests/test_public_words.py -v
       - name: Test public link check
         run: python -m pytest tests/test_link_check.py -v
+      - name: Test Safe Browsing link check
+        run: python -m pytest tests/test_check_links_safebrowsing.py -v
       - name: Test outside origin check
         run: python -m pytest tests/test_outside_origin_check.py -v
       - name: Test public accessibility check
@@ -225,10 +231,14 @@ jobs:
               "VACUA_INTAKE_TOKEN": "",
               "VACUA_INTAKE_REPO": "KingVacua/pre-push-audit",
               "VACUA_CONSTRUCTION": "",
+              "VACUA_READ_ONLY": "",
+              "VACUA_ADDRESS_GUARD": "",
               "VACUA_BYPASS_TOKEN": "",
               "VACUA_PREVIEW": "",
               "HARD_PROBLEM_PRICE": "",
               "VACUA_PRODUCTIONS_FILE": "",
+              "VACUA_PAYPAL_LINK": "",
+              "VACUA_SQUARE_LINK": "",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []

@@ -3949,6 +3949,344 @@ Did not work: keeping the literal year, accepting any date in the assertion, or 
 
 Guard: P120 - `scripts/check_date_rollover_guard.py` and `tests/test_date_rollover_guard.py::DateRolloverP120Test` prove a violating literal-year fixture fails, a derived expected value and a pinned-clock fixture pass, the reverted keepalive literal-year assertion fails, a marker without a reason fails, the CLI exits 1 on a violation and 0 on a derived value, the two frozen-clock rollover checks print their pass lines, and `check_all.py`, `knowledge_check.py`, the README and both workflows are wired. `tests/fixtures/date_rollover_guard/` holds the violating, derived and pinned fixtures.
 
-Prevention (K-200): no test may assert a hardcoded year, month or date string that production code derives from the clock. Derive the expected value in the test from the same clock rule, or inject or pin a fixed clock; where a fixture really needs a fixed date, pin the clock in the test instead of the text. After changing a test or date output, run `python3 scripts/check_date_rollover_guard.py . --repo-name KingVacua/pre-push-audit --clock-rollover`; keep P120 in `scripts/check_all.py` and the blocking workflow steps, use `# P120 allowed: <reason>` only for a reviewed fixed fixture, and never loosen the assertion.
+Prevention (K-179): workflow greps must match a stable all-caps marker printed by the check, never exact prose. Every workflow must declare a `concurrency` block. Run `python3 scripts/check_all.py <repo> --repo-name KingVacua/<repo> --skip-p25 --skip-p26` after a workflow edit, and read the newest workflow checker run on pre-push-audit main after the fix merges.
+
+## 2027-01-01 - live site check false alarm during Render restart (K-180) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the live site check opened issue #250 at 14:50:39Z with HTTP 503 on `/` and `/sitemap.xml` and every security header reported missing. The same host returned 200 with every header present by 14:52Z.
 
 Status: closed.
+
+Cause (K-180): the check ran while Render was restarting the origin, so the origin answered 503 for every path and the Cloudflare edge had no application headers to forward. The check treated that transient 503 as a failed page and reported all of its strict 200-page checks as missing.
+
+Evidence: issue #250 opened by the live site check at 14:50:39Z with 503 on `/` and `/sitemap.xml`; a manual check at 14:52Z returned 200 with every header present. The check had no retry and no concept of the intended under-construction 503 page.
+
+Fix: `scripts/live_site_check.py` now retries a 502 or 503 with short backoff for up to about 90 seconds before failing, and treats the real under-construction 503 page as expected instead of a stalled app. Every check on a 200 stays as strict as before.
+
+Guard: live site check retry and under-construction handling.
+
+Prevention (K-180): a live check must tolerate a short deploy restart by retrying transient 502/503 responses, and must know the real maintenance page so it does not report a planned 503 as a failure. Never weaken a 200-page check to absorb a restart.
+
+Rule (K-180): retry transient 502/503 for up to about 90 seconds before failing, treat only the real under-construction 503 page as expected, and keep every 200-page check unchanged.
+
+## 2027-01-01 - performance budget failed on the under-construction 503 (K-181) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the performance budget workflow failed every page with `HTTP Error 503: Service Unavailable` while the site was deliberately closed.
+
+Status: closed.
+
+Cause (K-181): `scripts/perf_budget_check.py` treated any non-200 response as a failure and `fetch_page` raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.
+
+Evidence: performance budget run 53161275849, job 164622173033, step `Check the live performance budget`, commit `b6b2dd81`, printed `FAIL perf budget /: HTTP Error 503: Service Unavailable` for all six pages.
+
+Fix: `scripts/perf_budget_check.py` now retries a 502 or 503 with short backoff, treats the real under-construction 503 page as an expected state, and reports the closure as one skip line. Every budget rule on a 200 stays unchanged.
+
+Guard: performance budget retry and under-construction handling.
+
+Prevention (K-181): a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses. Never weaken or remove a budget rule to absorb a closure.
+
+Rule (K-181): retry transient 502/503 for up to about 90 seconds, treat only the real under-construction 503 page as a skip, and keep every 200 budget rule unchanged.
+
+## 2027-01-01 - address guard flags a forged forwarding header (K-183) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.
+
+Status: closed.
+
+Cause (K-183): the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.
+
+Evidence: tests/test_address_guard.py::test_address_guard_flags_forged_header and tests/test_address_guard.py::test_address_guard_off_flags_nothing.
+
+Fix: app/address_guard.py now ignores forwarding headers from untrusted peers, reads the rightmost non-proxy address, and does nothing when disabled.
+
+Guard: tests/test_address_guard.py::test_break_address_guard_forged_header_cannot_be_ignored and tests/test_address_guard.py::test_break_address_guard_off_cannot_flag.
+
+Prevention (K-183): never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the owner turns it on.
+
+Rule (K-183): a forged or off-guard case must keep its test red until the guard flags only trusted-proxy requests and stays disabled by default.
+
+## 2027-01-01 - scheduled store backup hit a Cloudflare challenge page (K-184) - vacua-site
+
+Seen: 2027-01-01
+
+Symptom: the scheduled store backup failed on every run with `FAIL: site did not answer.` while `/healthz` on the direct Render address returned a Cloudflare managed challenge instead of the app.
+
+Status: closed.
+
+Cause (K-184): the backup used the direct Render address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.
+
+Evidence: workflow run 53179385558, issue #255, `GET https://vacua-site.onrender.com/healthz` returned HTTP 429 with `cf-mitigated: challenge`; `https://vacuainterval.com/healthz` returned 200 through the Worker.
+
+Fix: the backup now goes through the public domain with the owner token, `/owner` and `/owner/export` pass the construction gate, and each failure names its cause and HTTP status.
+
+Guard: tests/test_scheduled_backup.py::test_challenge_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_construction_page_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_timeout_fails_plainly_and_writes_nothing, tests/test_scheduled_backup.py::test_good_export_still_saves_and_verifies, and tests/test_scheduled_backup.py::test_break_blocked_answer_is_not_counted_as_good_backup.
+
+Prevention (K-184): never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its owner paths through construction, and make every blocked answer fail with its own named cause and HTTP status.
+
+Rule (K-184): a challenge, construction 503, or timeout answer must never be counted as a good backup.
+
+## 2027-01-01 - pre-push audit and site tests failed on stale cutover cron expectation (P5)
+
+Seen: 2027-01-01
+
+Symptom: PR #258 CI failed in pre-push audit at `Run audit gates` and in site tests at `Test without a database` after slowing cutover.yml from `7 */6 * * *` to `7 */12 * * *`.
+
+Status: closed.
+
+Cause (P5): `tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission` still expected the old `7 */6 * * *` cron, so pytest returned 1 even though the workflow change was intended.
+
+Evidence: failed run IDs 53196171892 and 53196171907; local failure `assert [{'cron': '7 */12 * * *'}, ...] == [{'cron': '7 */6 * * *'}, ...]`.
+
+Fix: updated the test expectation to `7 */12 * * *` in commit 7d9d630455b6d0c7f0d549f84ad0a52796bae4d5; PR #258 then merged as 535a2f177cc87aff75da879eb402458c53e74d00.
+
+Guard: tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_only_issue_permission.
+
+Prevention (P5): when a justified cron change is made, update every test that pins the old schedule in the same commit.
+
+Rule (P5): a cron change is not complete until all tests that assert the old schedule pass.
+
+## 2027-01-02 - P6 Kalshi bot CI failed on launch gate scope, owner form count, inline style, and accessibility live region (K-185) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: after adding the Kalshi bot dry scan, site tests failed in Unit tests, the database check, Launch rehearsal, Accessibility, and the owner page: the new POST /owner/bot/run route was untagged, the new bot_runs table was missing from schema validation, the launch gate check treated the CI-only Safe Browsing secret as a launch value, the owner page used an inline style that violated CSP, and the stale-run warning had no live region.
+
+Status: closed.
+
+Cause (K-185): scripts/access_map.py did not tag (POST, /owner/bot/run) as owner; the store helper did not list bot_runs in schema validation; scripts/launch_gate_check.py treated every secret referenced in ci.yml as a launch value, including the Safe Browsing key; app/templates/owner.html used style="color: #c00" on the stale warning instead of a class; and that warning had no role="alert" or aria-live="assertive". The owner page also had one more owner form than the test expected.
+
+Evidence: PR #260 site tests on head 8d09c3e42e59fb0e6f35ce90093a6963b3778302 failed the listed jobs before the fixes and passed as run 53219011092 after them; main run 53222116174 on merge commit 4023ee993ffeced9118744741e178322857dde3a then passed.
+
+Fixed by: tagged the route as owner in scripts/access_map.py, added bot_runs to the schema table list, limited launch gate checks to launch_gate.WORKFLOW_SPECS, replaced the inline style with class="error", added role="alert" and aria-live="assertive" to the stale warning, and updated the owner form count from 3 to 4.
+
+Did not work: weakening CSP, accessibility, access-map, schema, or launch-gate rules to absorb the new route would hide real gaps, so the checks stay strict.
+
+Guard: tests/test_owner.py, tests/test_access_map.py, tests/test_store.py, tests/test_launch_gate.py, tests/test_a11y_check.py
+
+Prevention (K-185): when a new owner route, table, secret, or owner-page element is added, update its access-map tag, schema validation, launch-gate scope, CSP-safe markup, accessibility live region, and form-count expectation in the same change.
+
+Rule (K-185): a new owner feature is not complete until its route, table, secret scope, markup, accessibility, and form count all pass their checks.
+
+## 2027-01-02 - live watch funnel and perf budget failed while the site was under construction (K-209) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the live watch workflow went red on run 53222176672 at the "Check the live buyer funnel" step, and the performance budget check would have failed the same way, because /, /pricing, /fix and /read answered HTTP 503 while the construction screen was serving the whole zone.
+
+Status: closed.
+
+Cause (K-209): scripts/funnel_live.py and scripts/perf_budget_check.py did not read the construction flag before running, so they treated the intended construction 503 pages as live failures instead of skipping the run.
+
+Evidence: run 53222176672, job watch, step "Check the live buyer funnel", command python scripts/funnel_live.py, on merge commit 4023ee993ffeced9118744741e178322857dde3a; a manual check at 18:36 CT showed 503 on /, /pricing, /fix and /read.
+
+Fixed by: both scripts now check VACUA_CONSTRUCTION first, print one construction skip line, and exit 0; when the flag is off they run exactly as before.
+
+Did not work: deleting or disabling the live watch step would hide real buyer-path and performance faults, so the checks stay live and strict when the flag is off.
+
+Guard: tests/test_funnel_live.py::test_funnel_live_skips_when_construction_flag_set, tests/test_funnel_live.py::test_funnel_live_does_not_skip_when_construction_flag_off, tests/test_perf_budget_check.py::test_perf_budget_check_skips_when_construction_flag_set, tests/test_perf_budget_check.py::test_perf_budget_check_runs_real_check_when_construction_flag_off
+
+Prevention (K-209): a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off.
+
+Rule (K-209): never let an intended construction 503 fail a live buyer or performance check; skip only on the real construction flag and run the full check otherwise.
+
+## 2027-01-02 - live watch stayed red because the construction skip could not fire (K-210) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: live watch stayed red on an older commit because the construction skip in scripts/funnel_live.py and scripts/perf_budget_check.py could not fire from the deployed site state.
+
+Status: closed.
+
+Cause (K-210): the two workflows did not pass VACUA_CONSTRUCTION into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.
+
+Evidence: .github/workflows/live-watch.yml and .github/workflows/perf-budget.yml omitted VACUA_CONSTRUCTION from the check steps, and neither script fetched the site root before running.
+
+Fixed by: both workflows now pass VACUA_CONSTRUCTION into the funnel and performance check steps, and both scripts now skip when the site root itself answers a construction 503.
+
+Did not work: passing the flag alone did not help when a workflow forgot the variable, and self-detection alone did not help when the flag was already on.
+
+Guard: manual
+
+Prevention (K-210): a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail.
+
+Rule (K-210): never let an intended construction closure fail a live buyer or performance check; skip only on the real construction flag or a construction 503 from the site root.
+
+## 2026-12-31 - shared proof concurrency group cancelled one queued refusal run (K-182) - pre-push-audit
+
+Seen: 2026-12-31
+
+Symptom: three simultaneous workflow_dispatch proof runs used the same concurrency group `apply-sandbox-payload`; two ran, one was cancelled. GitHub keeps only one running and one pending run per group, and a new pending run cancels the older pending one even with `cancel-in-progress: false`.
+
+Cause (K-182): the helper workflow used one shared concurrency group while proof jobs were dispatched at the same time for different repositories.
+
+Evidence: run 52888487755 was cancelled, runs 52888487567 and 52888487609 succeeded after three dispatches at 02:43:57Z; branch workflow `__apply_sandbox.yml` had `group: apply-sandbox-payload`.
+
+Fixed by: adding `run-name: Sandbox proof ${{ inputs.repository }}` and grouping concurrency by `apply-sandbox-payload-${{ inputs.repository }}` in the temporary helper; reran all three proof cases as runs 52888985013, 52888985100 and 52888985170, all success. Production `customer-sandbox.yml` uses `customer-sandbox-${{ github.ref }}` with cancel-in-progress false because one room per ref is intended.
+
+Did not work: `cancel-in-progress: false` alone did not prevent GitHub from cancelling an older pending run in the same group.
+
+Guard: manual - no P rule was added; PR review checks concurrency groups; the production workflow keeps one ref group, and the helper used a per-repository group.
+
+Prevention (K-182): give separately dispatched proof or matrix jobs distinct concurrency groups by input or repository; remember cancel-in-progress false still allows only one pending run per group. Dispatch sequentially when sharing a group, and check run conclusions before citing proof.
+
+Status: closed.
+
+## 2027-01-02 - payment links had no plain text, QR, or payee check (K-211) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: payment buttons and invoice mail depended on one stored address each, a broken setting could still show a button, a stripped mail link left the customer with no way to pay, and a dead PayPal.Me profile answers HTTP 200 with "We can't find this profile" so a status-only watch would call it healthy.
+
+Status: closed.
+
+Cause (K-211): the payment UI and invoice mail trusted the settings without a plain-text fallback, a local QR image, or a check that the public payee page shows the payee name.
+
+Evidence: app/templates/partials/payment.html and app/emailer.py showed only env-driven links, no QR files existed, and no scheduled check opened the links.
+
+Fixed by: a shared payment links partial hides a button when its setting is empty or not an https link, shows the plain link with a Copy button and one local QR image per link, invoice and renewal reminder mail list both links as text with the amount, due date and next step, and a weekly check requires "Jermont Powell" for PayPal and "@VacuaInterval" for Cash App and reports to the owner dashboard and a failure issue. The QR images are built locally by scripts/build_payment_qr.py from the same env values and committed as static files.
+
+Did not work: HTTP 200 alone did not prove the payee page was live, and a button alone did not help when the mail client stripped the link.
+
+Guard: tests/test_payment_links.py::test_payment_qr_files_decode_to_env_values, tests/test_payment_links.py::test_payment_buttons_hide_when_setting_empty_or_bad, tests/test_payment_links.py::test_invoice_and_reminder_mail_links_amount_due_and_next_step, tests/test_payment_links.py::test_weekly_payment_link_check_requires_payee_name, tests/test_payment_links.py::test_owner_dashboard_shows_payment_link_failure
+
+Prevention (K-211): every payment link needs a hidden state for bad settings, a plain-text copy and local QR image, mail text built from the same settings, and a scheduled check that looks for the payee name and never works around a safety or fraud check.
+
+Rule (K-211): never call a payment link healthy from HTTP 200 alone; require the payee name on the page and show every link as plain text next to its button.
+
+## 2027-01-02 - payment link check had a broad write scope and a shared start minute (K-212) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the new weekly payment link workflow tripped the workflow permission guard and the scheduled start minute guard, so site tests failed before the check could run.
+
+Status: closed.
+
+Cause (K-212): the workflow declared write permissions at the top level instead of only on the job that opens a failure issue, and its cron minute matched another scheduled workflow.
+
+Evidence: tests/test_live_watch.py::test_other_workflows_have_no_write_permissions and tests/test_live_watch.py::test_scheduled_workflows_do_not_share_a_start_minute failed on the new payment workflow, `.github/workflows/payment-links-check.yml`.
+
+Fixed by: moving the contents and issues write permissions onto the single payment job while the workflow keeps an empty top-level permissions map, setting the cron to `"49 18 * * 1"`, and listing the exact job permission in the workflow guard test.
+
+Did not work: a workflow-level write permission or a repeated cron minute still failed the existing guards.
+
+Guard: tests/test_live_watch.py::test_other_workflows_have_no_write_permissions, tests/test_live_watch.py::test_scheduled_workflows_do_not_share_a_start_minute
+
+Prevention (K-212): add write permissions only to the job that needs them, keep the top-level workflow read-only, give every scheduled workflow its own cron minute, and update the exact permission guard with the same change.
+
+Rule (K-212): never add a scheduled workflow with workflow-level write permissions or a shared start minute; scope writes to one job and pick a distinct cron minute.
+
+## 2027-01-02 - payment link styles pushed the shared stylesheet over budget (K-213) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the shared stylesheet grew past the 9600 byte site speed budget after new payment link classes and raw colours were added, failing the speed and foundation checks.
+
+Status: closed.
+
+Cause (K-213): the payment link markup introduced a new set of style classes instead of reusing the existing stack, join, button and next-step classes, and a raw `#fff` value bypassed the theme colour tokens.
+
+Evidence: tests/test_site_speed.py stylesheet budget and tests/test_foundation.py raw colour check failed after the payment link change.
+
+Fixed by: restoring `app/static/style.css` to its existing classes, keeping the payment markup on the shared classes and theme tokens, and leaving the committed local QR images to size themselves from their width and height attributes.
+
+Did not work: adding more page-specific classes or a raw hex colour kept the shared file over budget.
+
+Guard: tests/test_site_speed.py stylesheet budget and tests/test_foundation.py raw colour check.
+
+Prevention (K-213): reuse existing layout and button classes before adding new ones, use theme colour tokens only, and measure the shared stylesheet against the budget in the same change.
+
+Rule (K-213): never add page-specific styles or raw colours when an existing class or theme token can carry the layout; keep the shared stylesheet under its byte budget.
+
+## 2027-01-02 - renamed fix page routes were missing from the public words allow-list (K-214) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the public words check failed after fix pages moved from the old route prefix to the canonical `/fix/<slug>` route, because allow-list entries still named the retired prefix.
+
+Status: closed.
+
+Cause (K-214): the canonical route change updated page routing, redirects and sitemap links but did not update `scripts/public_words_allow.json` route keys for the existing theme token word entries.
+
+Evidence: the public words check reported unused allow-list entries for the retired route prefix after the trust pages change.
+
+Fixed by: replacing the retired route prefix with `/fix/<slug>` in the allow-list entries, then running `scripts/public_words_check.py`.
+
+Did not work: keeping old route keys in the allow-list left stale entries and failed the route coverage check.
+
+Guard: tests/test_public_words.py
+
+Prevention (K-214): when a public route is renamed, update the route keys in the public words allow-list in the same change and run the public words check.
+
+Rule (K-214): never rename or move a public route without updating every allow-list route key.
+
+## 2027-01-02 - trust pages and footer wording pushed the FAQ over its compressed budget (K-215) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the trust pages branch failed the shared footer check on the GitHub Actions wording and the FAQ page answered 2620 compressed bytes against the 2600 byte budget.
+
+Status: closed.
+
+Cause (K-215): the shared footer still used the older promise wording without GitHub Actions, and the added trust page copy pushed the compressed `/faq` page over its server budget.
+
+Evidence: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions and tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets failed on the branch.
+
+Fixed by: setting the shared footer promise to GitHub Actions wording, restoring the full FAQ answers, and trimming footer static markup (the unused class and the duplicate footer link to `/checks`) so the compressed page fits the existing budget without changing any test limit.
+
+Did not work: shortening FAQ answers to fit broke the truth guard and backed-claim tests; removing the footer sponsor link broke the sponsor link test; changing the footer separators made the compressed page larger.
+
+Guard: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions, tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets, tests/test_site_truth_guard.py, tests/test_sponsor.py
+
+Prevention (K-215): keep the shared footer wording aligned with the GitHub Actions promise, and reduce footer markup or static bytes instead of backed FAQ answers when a compressed HTML budget is tight.
+
+Rule (K-215): never loosen a page size budget to fit new copy; trim footer markup or static bytes until the existing compressed limit passes.
+
+## 2027-01-02 - trimming FAQ answers to fit the compressed budget broke the truth guard (K-216) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the trust pages branch shortened several FAQ answers so `/faq` would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the limits page and report code.
+
+Status: closed.
+
+Cause (K-216): the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.
+
+Evidence: tests/test_site_truth_guard.py::test_truth_guard_passes_on_the_current_site and tests/test_site_freshness.py::test_every_faq_question_has_a_backing_line_in_report_or_limits_code failed on the branch.
+
+Fixed by: restoring the original FAQ answers and reducing footer static markup instead so the compressed `/faq` page fits the existing budget.
+
+Did not work: trimming FAQ answers to meet the size budget broke the truth guard and backed-claim tests even though the size check passed.
+
+Guard: tests/test_site_truth_guard.py, tests/test_site_freshness.py
+
+Prevention (K-216): when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push.
+
+Rule (K-216): never edit backed FAQ answers to meet a size budget; trim markup or footer structure instead.
+
+## 2027-01-02 - adding a Render blueprint setting broke Container start until CI values matched (K-217) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the Container start job failed at the step that writes container settings from the Render blueprint with "No CI value for blueprint setting: VACUA_READ_ONLY".
+
+Status: closed.
+
+Cause (K-217): the read-only opening change added the optional read-only setting to render.yaml, but the container start step in the site test workflow has a fixed list of values for blueprint settings and did not include the new key.
+
+Evidence: the site tests workflow job Container start failed at step Write container settings from blueprint on the read-only opening branch.
+
+Fixed by: adding an empty CI value for the new read-only setting in the container start step, so the blueprint and the app setting list stay in step.
+
+Did not work: skipping the container setting step or removing the blueprint entry would weaken the gate or drop the documented setting.
+
+Guard: tests/test_env_check.py, the Container start job in the site tests workflow
+
+Prevention (K-217): when you add a render.yaml setting, add the same key to the CI container values in the site test workflow and update the setting count test in the same change.
+
+Rule (K-217): every render.yaml setting needs a matching CI value in the container start step.

@@ -79,8 +79,20 @@ services:
       # Optional. Repository that receives service request dispatches.
       - key: VACUA_INTAKE_REPO
         value: KingVacua/pre-push-audit
+      # Optional. Paste the PayPal Business payment link address. Empty hides the PayPal button.
+      - key: VACUA_PAYPAL_LINK
+        sync: false
+      # Optional. Paste the Square payment link address with Cash App Pay. Empty hides the Cash App button.
+      - key: VACUA_SQUARE_LINK
+        sync: false
+      # Optional. Address guard. Off by default; switch on from the owner dashboard. Empty keeps it off.
+      - key: VACUA_ADDRESS_GUARD
+        value: ""
       # Optional. Show the public construction page. Empty keeps the site open.
       - key: VACUA_CONSTRUCTION
+        sync: false
+      # Optional. Open only the small public read-only route set. Empty keeps the normal construction gate.
+      - key: VACUA_READ_ONLY
         sync: false
       # Optional and secret. Bypass token for live checks while construction is on.
       - key: VACUA_BYPASS_TOKEN

@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qsl, unquote, unquote_to_bytes, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, unquote_to_bytes, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -35,7 +35,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
-from app import assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import address_guard, assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import kalshi_bot
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -425,7 +426,7 @@ PAGE_ROUTES = (
     ("/read", "read.html"),
     ("/productions", "productions.html"),
     ("/productions/submit", "productions_submit.html"),
-) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fix/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -546,20 +547,77 @@ class ConstructionScreenMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
+        if not _construction_enabled() and not _read_only_enabled():
+            await self.app(scope, receive, send)
+            return
         # Render's own health check and the well-known security contact must
         # answer 200 even while the public site is under construction, so the
         # construction screen never intercepts /healthz or /.well-known/*.
+        # Owner backup routes also stay reachable through the public domain,
+        # because they carry the owner token and are not public pages.
         path = str(scope.get("path") or "")
         if path == "/healthz" or path.startswith("/.well-known/"):
+            await self.app(scope, receive, send)
+            return
+        if _read_only_enabled():
+            if _read_only_public_path(path) and str(scope.get("method") or "GET").upper() in ("GET", "HEAD"):
+                await self.app(scope, receive, send)
+                return
+            if _construction_allows(scope):
+                await self.app(scope, receive, send)
+                return
+            response = PlainTextResponse(
+                "Under construction.\n",
+                status_code=503,
+                headers={"retry-after": "3600", "X-Robots-Tag": "noindex, nofollow"},
+            )
+            await response(scope, receive, send)
+            return
+        if (
+            path == "/security"
+            or path == "/owner"
+            or path == "/owner/export"
+        ):
             await self.app(scope, receive, send)
             return
         if _construction_allows(scope):
             await self.app(scope, receive, send)
             return
         response = PlainTextResponse(
-            "Under construction.\n", status_code=503, headers={"retry-after": "3600"}
+            "Under construction.\n",
+            status_code=503,
+            headers={"retry-after": "3600", "X-Robots-Tag": "noindex, nofollow"},
         )
         await response(scope, receive, send)
+
+
+READ_ONLY_ROUTES = frozenset({"/", "/fix", "/guides", "/security", "/terms", "/privacy"})
+READ_ONLY_FIX_SLUGS = frozenset(page["slug"] for page in fix_pages.PAGES) | frozenset(
+    page["slug"] for page in fixes_data.FIXES
+)
+READ_ONLY_GUIDE_SLUGS = frozenset(page["slug"] for page in guides.GUIDES)
+
+
+def _read_only_enabled() -> bool:
+    return os.environ.get("VACUA_READ_ONLY", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _read_only_public_path(path: str) -> bool:
+    """True only for the small public read-only set: home, fixes, guides, trust pages."""
+    if path in READ_ONLY_ROUTES:
+        return True
+    if path.startswith("/static/"):
+        return ".." not in path and "\\" not in path
+    if path.startswith("/fix/"):
+        return path[len("/fix/"):] in READ_ONLY_FIX_SLUGS
+    if path.startswith("/guides/"):
+        return path[len("/guides/"):] in READ_ONLY_GUIDE_SLUGS
+    return False
 
 
 def _construction_enabled() -> bool:
@@ -759,6 +817,10 @@ async def lifespan(app: FastAPI):
                 raise
             database_state = "not_ready"
             logger.warning("startup: database not ready")
+    try:
+        kalshi_bot.start_timer()
+    except Exception:  # noqa: BLE001
+        logger.warning("bot timer not started")
     logger.info(
         "boot settings=ok database=%s owner=%s base_url=%s email=%s intake=%s trusted_proxy=%s",
         database_state,
@@ -785,10 +847,10 @@ if _startup_error:
     raise SystemExit(_startup_error)
 
 app = FastAPI(title=CONTENT["site"]["name"], docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
-if _construction_enabled():
-    app.add_middleware(ConstructionScreenMiddleware)
+app.add_middleware(ConstructionScreenMiddleware)
 app.add_middleware(FormBodyLimitMiddleware)
 app.add_middleware(RequestGuardMiddleware)
+app.add_middleware(address_guard.AddressGuardMiddleware)
 app.add_middleware(security.SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 app.add_middleware(RequestLogMiddleware)
@@ -826,6 +888,7 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_entry"] = fixes_data.page(fixes_slug)
         if template_name == "fixes.html" and not fixes_slug:
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
+            context["noindex"] = context["fixes_page"] is not None
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
         if template_name in ("productions.html", "productions_submit.html"):
@@ -845,7 +908,7 @@ for _path, _template in PAGE_ROUTES:
     if _path == "/":
         continue
     _fix_slug = _path[len("/fix/"):] if _template == "fix_page.html" else ""
-    _fixes_slug = _path[len("/fixes/"):] if _template == "fixes.html" and _path != "/fixes" else ""
+    _fixes_slug = _path[len("/fix/"):] if _template == "fixes.html" and _path != "/fixes" else ""
     _guide_slug = _path[len("/guides/"):] if _template == "guide.html" else ""
     app.add_api_route(
         _path,
@@ -860,6 +923,11 @@ for _path, _template in PAGE_ROUTES:
         response_class=HTMLResponse,
         name="page_" + _path.strip("/").replace("/", "_"),
     )
+
+
+@app.get("/fixes/{slug}", include_in_schema=False)
+def legacy_fix_redirect(slug: str) -> RedirectResponse:
+    return RedirectResponse("/fix/" + quote(slug, safe=""), status_code=301)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -1566,10 +1634,19 @@ def invoice_page(request: Request, number: str):
     record = store.service_request_by_invoice_number(number)
     if not record:
         raise StarletteHTTPException(status_code=404)
+    invoice = dict(record)
+    if not invoice.get("due_date"):
+        raw = str(invoice.get("date") or invoice.get("invoiced_at") or invoice.get("created_at") or "")[:10]
+        try:
+            from datetime import date as _date, timedelta as _timedelta
+
+            invoice["due_date"] = (_date.fromisoformat(raw) + _timedelta(days=7)).isoformat()
+        except ValueError:
+            invoice["due_date"] = "On receipt"
     return templates.TemplateResponse(
         request,
         "invoice.html",
-        {"invoice": record},
+        {"invoice": invoice},
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
 
@@ -1829,6 +1906,18 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
+def _payment_links_status() -> dict:
+    """Read the last weekly payment link check result for the owner page."""
+    path = BASE / "data" / "payment_links_status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"ok": None, "checked": "", "lines": [], "failures": []}
+
+
 @app.api_route("/owner", methods=["GET", "HEAD", "POST"], response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
@@ -1864,10 +1953,17 @@ def owner_page(request: Request, done: str = ""):
             "done_line": owner.DONE_LINES.get(done, ""),
             "load_error": load_error,
             "intake_on": intake.configured(),
+            "address_guard_on": address_guard.enabled(),
+            "address_guard_flags": address_guard.counts_today(),
             "note_max": limits.REQUEST_NOTE_MAX_LENGTH,
             "form_token": owner.form_token(session_value),
             "job_tokens": job_tokens.list_tokens(),
             "new_token_plaintext": "",
+            "bot_last_run": kalshi_bot.last_run_line(),
+            "bot_last_run_stale": (
+                kalshi_bot.configured() and kalshi_bot.is_stale(kalshi_bot.latest_run())
+            ),
+            "payment_links_status": _payment_links_status(),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
@@ -1875,6 +1971,45 @@ def owner_page(request: Request, done: str = ""):
         _set_owner_cookie(response, request, session_value)
     return response
 
+
+
+@app.api_route("/owner/address-guard", methods=["GET"], response_class=HTMLResponse)
+def owner_address_guard_page(request: Request):
+    _owner_guard(request)
+    session_value = request.cookies.get(owner.COOKIE_NAME, "")
+    token_value = owner.form_token(session_value)
+    state = "on" if address_guard.enabled() else "off"
+    return HTMLResponse(
+        "<p>Address guard is %s.</p>"
+        "<form method='post' action='/owner/address-guard'>"
+        "<input type='hidden' name='owner_form' value='%s'>"
+        "<input type='hidden' name='action' value='%s'>"
+        "<button type='submit'>Turn address guard %s</button>"
+        "</form>"
+        % (state, token_value, "off" if address_guard.enabled() else "on", "off" if address_guard.enabled() else "on")
+    )
+
+
+@app.post("/owner/address-guard")
+async def owner_toggle_address_guard(request: Request):
+    _owner_guard(request)
+    try:
+        form = await request.form()
+    except Exception:
+        raise StarletteHTTPException(status_code=400)
+    supplied = form.get(owner.FORM_FIELD, "")
+    if not isinstance(supplied, str) or not owner.valid_form_token(
+        request.cookies.get(owner.COOKIE_NAME, ""), supplied
+    ):
+        raise StarletteHTTPException(status_code=403)
+    action = str(form.get("action", "toggle") or "toggle").strip().lower()
+    if action in ("on", "enable", "true", "1"):
+        address_guard.set_enabled(True)
+    elif action in ("off", "disable", "false", "0"):
+        address_guard.set_enabled(False)
+    else:
+        address_guard.set_enabled(not address_guard.enabled())
+    return RedirectResponse("/owner", status_code=303)
 
 
 @app.api_route("/owner/job-tokens", methods=["GET"], response_class=HTMLResponse)
@@ -2276,6 +2411,29 @@ SECURITY_TXT = (
 )
 
 
+@app.post("/owner/bot/run")
+async def owner_bot_run(request: Request):
+    await _owner_action_guard(request)
+    from app import timezone as _bot_clock
+
+    _utc = _bot_clock.now_utc()
+    _central = _utc.astimezone(_bot_clock.CENTRAL_TZ)
+    logger.info(
+        "owner bot run: action=bot dry scan route=/owner/bot/run result=started "
+        "client=%s time=%s (Central) | %s (UTC)",
+        security.client_address(request.scope),
+        _central.isoformat(),
+        _utc.isoformat().replace("+00:00", "Z"),
+    )
+    thread = threading.Thread(
+        target=kalshi_bot.dry_scan,
+        kwargs={"timeout": kalshi_bot.DEFAULT_TIMEOUT},
+        daemon=True,
+    )
+    thread.start()
+    return RedirectResponse("/owner?done=bot_started", status_code=303)
+
+
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)
 def security_txt() -> str:
     return SECURITY_TXT
@@ -2354,9 +2512,14 @@ def llms_txt() -> str:
             desc = fix_pages.INDEX["description"]
         elif path.startswith("/fix/"):
             slug = path[len("/fix/"):]
-            page = fix_pages.page(slug)
-            title = page["title"]
-            desc = page["description"]
+            if template == "fix_page.html":
+                page = fix_pages.page(slug)
+                title = page["title"]
+                desc = page["description"]
+            else:
+                page = fixes_data.page(slug)
+                title = page["title"] + " — VacuaInterval"
+                desc = "GitHub Actions: " + page["symptom"]
         elif path == "/guides":
             title = guides.INDEX["title"]
             desc = guides.INDEX["description"]

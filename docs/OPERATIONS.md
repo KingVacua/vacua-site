@@ -136,6 +136,8 @@ See `docs/audits/export-hardening.md` for the export safety audit.
 | `VACUA_INTAKE_URL` | no | empty | audit intake endpoint address. Empty keeps request intake, Start audit and audit polling off. Jermont sets it; see `docs/audits/audit-intake.md`. |
 | `VACUA_INTAKE_TOKEN` | no | empty | GitHub token for service request intake and bearer token for the audit intake. Empty keeps intake and Start audit off. Jermont sets it in Render and GitHub Actions secrets. Keep it secret. |
 | `VACUA_INTAKE_REPO` | no | `KingVacua/pre-push-audit` | repository that receives one dispatch for each valid saved service request. |
+| `VACUA_PAYPAL_LINK` | no | empty | PayPal Business payment link address shown in the PayPal button. Empty hides the button. |
+| `VACUA_SQUARE_LINK` | no | empty | Square payment link address with Cash App Pay shown in the Cash App button. Empty hides the button. |
 
 Run `python scripts/env_check.py` to check that `render.yaml` and the app agree.
 The code for service request intake is in `app/intake.py`.

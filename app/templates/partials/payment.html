@@ -1,7 +1,16 @@
 <section class="content-section">
   <h2>{{ content.payments.heading }}</h2>
-  <p>Pay by <a href="{{ content.payments.paypal }}">PayPal</a> or <a href="{{ content.payments.cashapp }}">Cash App</a>.</p>
+  {% if payment_links().paypal or payment_links().cashapp %}
+  <p>Pay by PayPal or Cash App with the buttons below. Each link is shown as plain text too.</p>
+  {% include "partials/payment_links.html" %}
+  {% endif %}
   <p>{{ content.payments.before_charge }}</p>
+  <p>{{ content.payments.own_name }}</p>
+  <p>{{ content.payments.third_party }}</p>
+  <p>{{ content.payments.name_mismatch }}</p>
+  <p>{{ content.payments.scope }}</p>
+  <p>{{ content.payments.terms }}</p>
+  <p>{{ content.payments.refund }}</p>
   <p>{{ content.payments.note }}</p>
   {% if payment_after is defined and payment_after %}<p>{{ payment_after }}</p>{% endif %}
 </section>

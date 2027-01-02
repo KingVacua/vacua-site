@@ -53,8 +53,9 @@
 <meta name="twitter:image:alt" content="{{ content.site.default_description }}">
 <meta name="content-fingerprint" content="{{ content_fingerprint }}">
 {% endif %}
-<script nonce="{{ request.state.csp_nonce }}" src="{{ asset_url('theme.js') }}"></script>
+<link rel="stylesheet" href="{{ asset_url('css/tokens.css') }}">
 <link rel="stylesheet" href="{{ asset_url('style.css') }}">
+<script nonce="{{ request.state.csp_nonce }}" src="{{ asset_url('theme.js') }}" defer></script>
 <link rel="alternate" type="application/ld+json" href="/structured-data.json">
 <link rel="alternate" type="application/atom+xml" title="VacuaInterval updates" href="/feed.xml">
 {% if not noindex and not has_jsonld|default(false) %}

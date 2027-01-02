@@ -22,6 +22,7 @@ DONE_LINES = {
     "note": "Note saved.",
     "audit_started": "Audit started.",
     "audit_unset": "The audit runner is not set up yet",
+    "bot_started": "Bot dry run started.",
 }
 
 

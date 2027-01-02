@@ -4,7 +4,7 @@ name: live watch
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -66,6 +66,7 @@ jobs:
           VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
           VACUA_OWNER_TOKEN: ${{ secrets.VACUA_OWNER_TOKEN }}
           VACUA_BYPASS_TOKEN: ${{ secrets.VACUA_BYPASS_TOKEN }}
+          VACUA_CONSTRUCTION: ${{ vars.VACUA_CONSTRUCTION }}
         run: |
           set -o pipefail
           if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

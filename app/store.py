@@ -183,6 +183,28 @@ create table if not exists audit_runner_state (
 )
 """
 
+BOT_RUNS_TABLE = """
+create table if not exists bot_runs (
+  id serial primary key,
+  started_at timestamptz not null,
+  finished_at timestamptz,
+  result text not null default '',
+  record_count integer not null default 0,
+  error text not null default ''
+)
+"""
+
+SQLITE_BOT_RUNS_TABLE = """
+create table if not exists bot_runs (
+  id integer primary key autoincrement,
+  started_at text not null,
+  finished_at text,
+  result text not null default '',
+  record_count integer not null default 0,
+  error text not null default ''
+)
+"""
+
 REQUEST_ATTEMPTS_TABLE = """
 create table if not exists request_attempts (
   email text not null,
@@ -550,6 +572,14 @@ SQLITE_SCHEMA = {
         "last_error": "text",
         "updated_at": "text",
     },
+    "bot_runs": {
+        "id": "integer",
+        "started_at": "text",
+        "finished_at": "text",
+        "result": "text",
+        "record_count": "integer",
+        "error": "text",
+    },
 }
 
 POSTGRES_SCHEMA = {
@@ -609,6 +639,14 @@ POSTGRES_SCHEMA = {
         "last_error": "text",
         "updated_at": "time",
     },
+    "bot_runs": {
+        "id": "integer",
+        "started_at": "time",
+        "finished_at": "time",
+        "result": "text",
+        "record_count": "integer",
+        "error": "text",
+    },
 }
 
 POSTGRES_TYPES = {
@@ -661,7 +699,7 @@ def _validate_postgres_schema(conn) -> None:
             "select table_name, column_name, data_type"
             " from information_schema.columns"
             " where table_schema = current_schema()"
-            " and table_name in ('waitlist', 'service_requests', 'audit_runner_state')"
+            " and table_name in ('waitlist', 'service_requests', 'audit_runner_state', 'bot_runs')"
         )
         found = {table: {} for table in POSTGRES_SCHEMA}
         for row in cur.fetchall():
@@ -1272,6 +1310,7 @@ def _prepare_schema_locked() -> None:
                     cur.execute(SQLITE_SERVICE_REQUESTS_TABLE)
                     cur.execute(INVOICE_COUNTERS_TABLE)
                     cur.execute(SQLITE_AUDIT_RUNNER_TABLE)
+                    cur.execute(SQLITE_BOT_RUNS_TABLE)
                     cur.execute(SQLITE_REQUEST_ATTEMPTS_TABLE)
                     cur.execute(REQUEST_ATTEMPTS_INDEX)
                     cur.execute(SQLITE_REQUEST_MAILS_TABLE)
@@ -1313,6 +1352,7 @@ def _prepare_schema_locked() -> None:
                     for column in SERVICE_REQUEST_COLUMNS:
                         cur.execute(column)
                     cur.execute(AUDIT_RUNNER_TABLE)
+                    cur.execute(BOT_RUNS_TABLE)
                     cur.execute(SERVICE_REQUESTS_ORDER_INDEX)
                     cur.execute(REQUEST_ATTEMPTS_TABLE)
                     cur.execute(REQUEST_ATTEMPTS_INDEX)
@@ -2168,6 +2208,8 @@ def owner_service_requests(limit: int = 100) -> list[dict]:
         repository = _stored_text(
             row[3], limits.REQUEST_REPOSITORY_MAX_LENGTH, required=True
         )
+        if _is_test_service_request(name, email, repository):
+            continue
         note = _stored_text(row[4], limits.REQUEST_NOTE_MAX_LENGTH)
         owner_note = _stored_text(row[5], limits.REQUEST_NOTE_MAX_LENGTH)
         mail_status = _stored_text(row[9], 100)
@@ -4088,6 +4130,20 @@ def set_service_request_mail_status(request_id, status) -> bool:
         return False
 
 
+def _is_test_service_request(name, email, repository) -> bool:
+    """True for smoke and live-check entries that must not look like buyers."""
+    name_text = str(name or "").strip().lower()
+    email_text = str(email or "").strip().lower()
+    repository_text = str(repository or "").strip().lower()
+    if email_text == "live-check@example.com":
+        return True
+    if "live-check" in email_text or "live-check" in repository_text or "live check" in name_text:
+        return True
+    if "smoke" in email_text or "smoke" in name_text:
+        return True
+    return False
+
+
 def service_requests_for_invoice_digest() -> list[dict]:
     """Return unpaid or new customer records for the owner digest."""
     if not enabled():
@@ -4110,11 +4166,16 @@ def service_requests_for_invoice_digest() -> list[dict]:
         if row is None or len(row) < 12:
             continue
         try:
+            name_value = str(row[1] or "")
+            email_value = str(row[2] or "")
+            repository_value = str(row[3] or "")
+            if _is_test_service_request(name_value, email_value, repository_value):
+                continue
             record = {
                 "id": int(row[0]),
-                "name": str(row[1] or ""),
-                "email": str(row[2] or ""),
-                "repository": str(row[3] or ""),
+                "name": name_value,
+                "email": email_value,
+                "repository": repository_value,
                 "customer_status": _stored_customer_status(row[4]),
                 "status": _stored_customer_status(row[4]),
                 "invoice_number": _invoice_number_value(row[5]),
@@ -4772,3 +4833,87 @@ def set_member_status(
         return True
     except Exception:
         return False
+
+
+def record_bot_run(started_at, finished_at=None, result="", record_count=0, error=""):
+    """Record one bot run and return its id."""
+    _ensure_schema_ready()
+    if not enabled():
+        return None
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "insert into bot_runs (started_at, finished_at, result, record_count, error) "
+                "values (%s, %s, %s, %s, %s) returning id",
+                (started_at, finished_at, result, record_count, error),
+            )
+            try:
+                new_id = cur.fetchone()[0]
+            except Exception:  # noqa: BLE001 - sqlite may not return
+                new_id = None
+            if new_id is None:
+                cur.execute("select last_insert_rowid()")
+                try:
+                    new_id = cur.fetchone()[0]
+                except Exception:  # noqa: BLE001
+                    new_id = None
+            # Keep the runs table tiny on the free plan.
+            try:
+                cur.execute(
+                    "delete from bot_runs where id not in "
+                    "(select id from bot_runs order by id desc limit 100)"
+                )
+            except Exception:  # noqa: BLE001
+                pass
+        conn.commit()
+    return new_id
+
+
+def latest_bot_run():
+    """Return the newest bot run row, or None."""
+    _ensure_schema_ready()
+    if not enabled():
+        return None
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select id, started_at, finished_at, result, record_count, error "
+                "from bot_runs order by id desc limit 1"
+            )
+            row = cur.fetchone()
+    if not row:
+        return None
+    return {
+        "id": row[0],
+        "started_at": row[1],
+        "finished_at": row[2],
+        "result": row[3],
+        "record_count": row[4],
+        "error": row[5],
+    }
+
+
+def bot_runs(limit=20):
+    """Return recent bot runs, newest first."""
+    _ensure_schema_ready()
+    if not enabled():
+        return []
+    with _connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select id, started_at, finished_at, result, record_count, error "
+                "from bot_runs order by id desc limit %s",
+                (limit,),
+            )
+            rows = cur.fetchall() or []
+    return [
+        {
+            "id": row[0],
+            "started_at": row[1],
+            "finished_at": row[2],
+            "result": row[3],
+            "record_count": row[4],
+            "error": row[5],
+        }
+        for row in rows
+    ]

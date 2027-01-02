@@ -50,8 +50,6 @@ CHECK_ENV = {
 # from the site content, so no new address is added here.
 ALLOWED_EXTERNAL_URLS = frozenset(
     {
-        "https://paypal.me/Jermontpowell",
-        "https://cash.app/$Jermontpowell6",
         "https://open.spotify.com/track/67iwvByqBnLRyAR9KmFHK6",
         "https://policies.google.com/technologies/partner-sites",
     }
