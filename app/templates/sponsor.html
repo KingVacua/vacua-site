@@ -25,9 +25,7 @@
 <section class="content-section">
   <h2>How to book</h2>
   <p>Use the link to pay for a spot. Send a note from the contact page with the spot you want and the start date.</p>
-  {% set links = payment_links() %}
-  {% if links.paypal %}<p><a href="{{ links.paypal }}">Pay with PayPal</a></p>{% endif %}
-  {% if links.cashapp %}<p><a href="{{ links.cashapp }}">Pay with Cash App</a></p>{% endif %}
+  {% include "partials/payment_links.html" %}
 </section>
 <section class="content-section">
   <h2>Ads on content pages</h2>

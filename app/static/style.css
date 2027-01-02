@@ -7,3 +7,12 @@ input,select,textarea{width:100%;min-width:0;background:var(--ground);border:1px
 .check-row label{margin:0;}
 
 .ad-slot{min-height:250px;}.ad-slot .adsbygoogle,.adsbygoogle{display:block;min-height:250px;}
+
+/* Payment link buttons, plain link text and local QR images. */
+.payment-options { display: grid; gap: 1rem; margin: 1rem 0; }
+.payment-option { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.85rem; }
+.payment-button { display: inline-block; padding: 0.5rem 0.9rem; border: 2px solid currentColor; border-radius: 0.4rem; font-weight: 700; }
+.payment-link { margin: 0.6rem 0; overflow-wrap: anywhere; }
+.payment-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.copy-link { margin-left: 0.4rem; padding: 0.25rem 0.6rem; }
+.payment-qr { display: block; width: 132px; height: 132px; background: #fff; }

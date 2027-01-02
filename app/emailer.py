@@ -32,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from app import limits, store
+from app import limits, payments, store
 from app.content import CONTENT
 
 TIMEOUT = 10
@@ -975,6 +975,70 @@ def _invoice_request_id(record, kwargs, number) -> int | None:
         return None
 
 
+def _payment_text_lines():
+    """Return plain-text payment link lines from the host settings."""
+    links = payments.links()
+    lines = []
+    if links.get("paypal"):
+        lines.append("PayPal: %s" % payments.display_link(links["paypal"]))
+    if links.get("cashapp"):
+        lines.append("Cash App: %s" % payments.display_link(links["cashapp"]))
+    if not lines:
+        lines.append("Payment links are on your invoice page.")
+    return lines
+
+
+def _due_date_text(date_text, explicit=""):
+    """Return one plain due date. Default is seven days after the invoice date."""
+    if explicit:
+        return str(explicit).strip()
+    raw = str(date_text or "").strip()[:10]
+    try:
+        from datetime import datetime as _dt, timedelta as _td
+
+        due = _dt.strptime(raw, "%Y-%m-%d").date() + _td(days=7)
+        return due.isoformat()
+    except ValueError:
+        return "On receipt"
+
+
+def send_renewal_reminder(to=None, record=None, **kwargs):
+    """Send one renewal reminder mail. Return 'sent', 'skipped' or 'failed'."""
+    if isinstance(to, dict) and record is None:
+        record = to
+        to = None
+    email = _invoice_email_from(to, record, kwargs)
+    if not email:
+        return "skipped"
+    number = _invoice_number_from(record, kwargs) or ""
+    service = str(kwargs.get("service") or _record_value(record, "service") or "monthly watch").strip()
+    amount = str(kwargs.get("amount") or kwargs.get("price") or _record_value(record, "price") or CONTENT["pricing"]["price"].split()[0]).strip()
+    date_value = kwargs.get("date") or _record_value(record, "date", "invoiced_at", "created_at")
+    due = _due_date_text(_as_text(date_value), kwargs.get("due_date") or _record_value(record, "due_date") or "")
+    next_line = str(kwargs.get("next_line") or "Pay before the due date to keep the watch running; the watch stops at the end of the paid month.").strip()
+    payment_lines = _payment_text_lines()
+    text = (
+        "Renewal reminder\n\n"
+        "Invoice number: %s\n"
+        "Service: %s\n"
+        "Amount: %s\n"
+        "Due date: %s\n\n"
+        "%s\n\n"
+        "What happens next: %s\n"
+    ) % (number, service, amount, due, "\n".join(payment_lines), next_line)
+    html = (
+        "<!doctype html>\n<html lang='en'>\n<body>\n"
+        "<p>Renewal reminder</p>\n"
+        "<p>Invoice number: %s<br>Service: %s<br>Amount: %s<br>Due date: %s</p>\n"
+        "<p>%s</p>\n"
+        "<p>What happens next: %s</p>\n"
+        "</body>\n</html>\n"
+    ) % tuple(html_lib.escape(str(v), quote=True) for v in (number, service, amount, due, "<br>".join(payment_lines), next_line))
+    message = {"subject": "Renewal reminder %s" % number if number else "Renewal reminder", "text": text, "html": html}
+    status, _info = _deliver(email, message)
+    return status
+
+
 def send_invoice(to=None, record=None, **kwargs):
     """Send one invoice mail. Return 'sent', 'skipped' or 'failed'."""
     if isinstance(to, dict) and record is None:
@@ -1034,30 +1098,44 @@ def send_invoice(to=None, record=None, **kwargs):
         "number": number,
         "invoice_number": number,
         "date": date_text,
+        "due_date": _due_date_text(
+            date_text, kwargs.get("due_date") or _record_value(record, "due_date") or ""
+        ),
         "service": service,
         "price": price,
         "period": period,
         "link": link,
+        "next_line": str(
+            kwargs.get("next_line")
+            or "Reply to this email when paid and the watch starts within one business day."
+        ).strip(),
     }
+    payment_lines = _payment_text_lines()
     text = (
         "Invoice {number}\n\n"
         "Invoice number: {number}\n"
         "Date: {date}\n"
+        "Due date: {due_date}\n"
         "Service: {service}\n"
-        "Price: {price}\n"
+        "Amount: {price}\n"
         "Period: {period}\n\n"
         "View your invoice: {link}\n\n"
-        "Payment is by PayPal or Cash App at the links on your invoice page.\n"
-    ).format(**values)
+        "{payments}\n\n"
+        "What happens next: {next_line}\n"
+    ).format(payments="\n".join(payment_lines), **values)
     html = (
         "<!doctype html>\n<html lang='en'>\n<body>\n"
         "<p>Invoice {number}</p>\n"
-        "<p>Invoice number: {number}<br>Date: {date}<br>"
-        "Service: {service}<br>Price: {price}<br>Period: {period}</p>\n"
+        "<p>Invoice number: {number}<br>Date: {date}<br>Due date: {due_date}<br>"
+        "Service: {service}<br>Amount: {price}<br>Period: {period}</p>\n"
         '<p><a href="{link}">View your invoice</a></p>\n'
-        "<p>Payment is by PayPal or Cash App at the links on your invoice page.</p>\n"
+        "<p>{payments}</p>\n"
+        "<p>What happens next: {next_line}</p>\n"
         "</body>\n</html>\n"
-    ).format(**{k: html_lib.escape(str(v), quote=True) for k, v in values.items()})
+    ).format(
+        payments="<br>".join(html_lib.escape(item, quote=True) for item in payment_lines),
+        **{k: html_lib.escape(str(v), quote=True) for k, v in values.items()},
+    )
     message = {
         "subject": "Invoice %s" % number,
         "text": text,

@@ -36,6 +36,7 @@ _base.PAGE_ROUTES = tuple(_route_list)
 _base.PUBLIC_PAGES = tuple(path for path, _template in _base.PAGE_ROUTES)
 
 _base.templates.env.globals["payment_links"] = _payments.links
+_base.templates.env.globals["payment_display"] = _payments.display_link
 _base.templates.env.globals["sponsor_slot"] = _sponsor.slot
 _base.templates.env.globals["sponsor_rates"] = _sponsor.rates
 _base.templates.env.globals["services_live"] = _services_live

@@ -117,7 +117,7 @@ def test_missing_number_gives_404(site):
     unknown = client.get("/no-such-page")
     answer = client.get("/invoice/VAC-2026-9999")
     assert answer.status_code == 404
-    assert re.sub(r'nonce="[^"]*"', 'nonce=""', answer.text) == re.sub(r'nonce="[^"]*"', 'nonce=""', unknown.text)
+    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
 
 
 def test_page_shows_price_and_both_payment_links(site, monkeypatch):
@@ -135,8 +135,8 @@ def test_page_shows_price_and_both_payment_links(site, monkeypatch):
     assert 'href="%s"' % paypal_link in page.text
     assert 'href="%s"' % square_link in page.text
     assert "Jermontpowell" not in page.text
-    assert "paypal.me" not in page.text
-    assert "cash.app" not in page.text
+    assert "paypal.com/ncp/payment/SAMPLE123" in page.text
+    assert "square.link/u/SAMPLE456" in page.text
     assert CONTENT["payments"]["invoice_note"] in page.text
     # no email or private note
     assert "sam.reader@example.com" not in page.text
