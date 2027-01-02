@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "f0bdd94f4c85b93af7ebf4ab2ee6aced9b8edbf9a79a46b5b09731b961111da2",
+  "source_sha256": "b8818e874e389ef30fd29afe5cdc9a59d0d118e5beb3d5d4b89066524d56cc89",
   "families": [
     {
       "key": "checkout",
@@ -1807,6 +1807,16 @@
       "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
     },
     {
+      "number": 182,
+      "id": "K-182",
+      "anchor": "k-182",
+      "family": "checkout",
+      "title": "GitHub Actions: Shared proof concurrency group cancelled one queued refusal run",
+      "symptom": "three simultaneous workflow dispatch proof runs used the same concurrency group apply-sandbox-payload; two ran, one was cancelled.",
+      "cause": "the helper workflow used one shared concurrency group while proof jobs were dispatched at the same time for different repositories.",
+      "fix": "give separately dispatched proof or matrix jobs distinct concurrency groups by input or repository; remember cancel-in-progress false still allows only one pending run per group."
+    },
+    {
       "number": 183,
       "id": "K-183",
       "anchor": "k-183",
@@ -1855,6 +1865,56 @@
       "symptom": "live watch stayed red on an older commit because the construction skip in the file file and the file file could not fire from the deployed site state.",
       "cause": "the two workflows did not pass a setting into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.",
       "fix": "a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail."
+    },
+    {
+      "number": 211,
+      "id": "K-211",
+      "anchor": "k-211",
+      "family": "pytest",
+      "title": "GitHub Actions: Payment links had no plain text, QR, or payee check",
+      "symptom": "payment buttons and invoice mail depended on one stored address each, a broken setting could still show a button, a stripped mail link left the customer with no way to pay, and a dead PayPal.Me.",
+      "cause": "the payment UI and invoice mail trusted the settings without a plain-text fallback, a local QR image, or a check that the public payee page shows the payee name.",
+      "fix": "every payment link needs a hidden state for bad settings, a plain-text copy and local QR image, mail text built from the same settings, and a scheduled check that looks for the payee name and never works around a safety or fraud."
+    },
+    {
+      "number": 212,
+      "id": "K-212",
+      "anchor": "k-212",
+      "family": "permissions",
+      "title": "GitHub Actions: Payment link check had a broad write scope and a shared start minute",
+      "symptom": "the new weekly payment link workflow tripped the workflow permission guard and the scheduled start minute guard, so site tests failed before the check could run.",
+      "cause": "the workflow declared write permissions at the top level instead of only on the job that opens a failure issue, and its cron minute matched another scheduled workflow.",
+      "fix": "add write permissions only to the job that needs them, keep the top-level workflow read-only, give every scheduled workflow its own cron minute, and update the exact permission guard with the same change."
+    },
+    {
+      "number": 213,
+      "id": "K-213",
+      "anchor": "k-213",
+      "family": "checkout",
+      "title": "GitHub Actions: Payment link styles pushed the shared stylesheet over budget",
+      "symptom": "the shared stylesheet grew past the 9600 byte site speed budget after new payment link classes and raw colours were added, failing the speed and foundation checks.",
+      "cause": "the payment link markup introduced a new set of style classes instead of reusing the existing stack, join, button and next-step classes, and a raw #fff value bypassed the theme colour tokens.",
+      "fix": "reuse existing layout and button classes before adding new ones, use theme colour tokens only, and measure the shared stylesheet against the budget in the same change."
+    },
+    {
+      "number": 214,
+      "id": "K-214",
+      "anchor": "k-214",
+      "family": "permissions",
+      "title": "GitHub Actions: Renamed fix page routes were missing from the public words allow-list",
+      "symptom": "the public words check failed after fix pages moved from the old route prefix to the shared the file route, because allow-list entries still named the retired prefix.",
+      "cause": "the shared route change updated page routing, redirects and sitemap links but did not update the helper script route keys for the existing theme token word entries.",
+      "fix": "when a public route is renamed, update the route keys in the public words allow-list in the same change and run the public words check."
+    },
+    {
+      "number": 215,
+      "id": "K-215",
+      "anchor": "k-215",
+      "family": "checkout",
+      "title": "GitHub Actions: Trust pages and footer wording pushed the FAQ over its compressed budget",
+      "symptom": "the trust pages branch failed the shared footer check on the GitHub Actions wording and the FAQ page answered 2620 compressed bytes against the 2600 byte budget.",
+      "cause": "the shared footer was still using the older promise wording without GitHub Actions, and the added FAQ copy pushed the compressed the file page over its server budget.",
+      "fix": "keep the shared footer wording aligned with the GitHub Actions promise, and measure the compressed HTML budget after adding trust page or FAQ copy instead of loosening the limit."
     }
   ]
 }
