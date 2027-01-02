@@ -3892,3 +3892,25 @@ Guard: tests/test_site_health.py
 Prevention (K-218): when a site closes on purpose with a 503 answer, add a scheduled health check that treats the closed code and construction body as expected, still requires `/healthz` 200 and a response time budget, and opens one issue per real break.
 
 Rule (K-218): a closed 503 page must be checked for the expected code and construction body, never skipped or treated as a site outage.
+
+## 2027-01-02 - new site health workflow read a launch value without the shared launch gate (K-219) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the site tests job Unit tests failed at Test without a database, and the pre-push audit failed, because `scripts/launch_gate_check.py` reported that `site-health.yml` job health reads a launch value with no gate step.
+
+Status: closed.
+
+Cause (K-219): the new site health workflow read `VACUA_BASE_URL` directly, so it was not listed in the shared launch gate catalog and had no shared front gate step. The launch gate check refuses any workflow job that reads a launch value without the gate.
+
+Evidence: the Unit tests and audit checks on PR #275 failed on head `2bb7826d66de7a913fabf69d30d0bc7b5e2ccae1`; local output was `FAIL any workflow that needs a value but has no skip step at all: site-health.yml job health reads a launch value with no gate step`.
+
+Fixed by: adding `site health` to `scripts/launch_gate.py` with `VACUA_BASE_URL`, adding the shared Check launch values step to `site-health.yml` and guarding the health step with `steps.launch_gate.outputs.ready == 'true'`, and adding the workflow row to `docs/audits/launch-gated-workflows.md`.
+
+Did not work: removing the launch value from the workflow would stop the check from knowing the site address; skipping the launch gate check would weaken the guard.
+
+Guard: tests/test_launch_gate.py, tests/test_site_health.py
+
+Prevention (K-219): when a new workflow reads a repository variable or secret that is a launch value, add it to `scripts/launch_gate.py`, add the shared gate step right after checkout, guard every later step with its ready output, and add the row to `docs/audits/launch-gated-workflows.md`.
+
+Rule (K-219): every workflow job that reads a launch value needs the shared launch gate step and a catalog row.

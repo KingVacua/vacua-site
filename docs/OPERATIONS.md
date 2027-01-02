@@ -168,7 +168,8 @@ break. A network error is retried once and logged. A real failure opens one
 issue titled `site health: <what broke>` with the route, the code it got, the
 code it wanted and the time. It does not open a second issue while one is open,
 and it closes that issue on the next green run. It needs the same
-`VACUA_BASE_URL` repository variable as `live watch`.
+`VACUA_BASE_URL` repository variable as `live watch`, and it uses the shared
+launch gate so it skips in plain words before the variable is set.
 
 When the live site does not answer, the issue it opens says the domain may not
 be pointed yet and points to `docs/DNS.md`. The phone steps are in

@@ -365,3 +365,10 @@ def test_workflow_runs_every_fifteen_minutes_with_issue_write_only():
     assert checkout.get("with", {}).get("persist-credentials") == "false"
     runs = " ".join(step.get("run", "") for step in job["steps"])
     assert "python3 scripts/site_health.py" in runs
+    gate = next(step for step in job["steps"] if step.get("id") == "launch_gate")
+    assert gate["env"] == {"VACUA_BASE_URL": "${{ vars.VACUA_BASE_URL }}"}
+    assert 'python3 scripts/launch_gate.py "site health"' in gate["run"]
+    check_step = next(
+        step for step in job["steps"] if "python3 scripts/site_health.py" in step.get("run", "")
+    )
+    assert check_step.get("if") == "steps.launch_gate.outputs.ready == 'true'"

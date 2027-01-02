@@ -62,6 +62,11 @@ WORKFLOW_SPECS = {
         "jobs": ("check",),
         "needs": ("VACUA_BASE_URL", "VACUA_BYPASS_TOKEN"),
     },
+    "site health": {
+        "file": "site-health.yml",
+        "jobs": ("health",),
+        "needs": ("VACUA_BASE_URL",),
+    },
     "performance budget": {
         "file": "perf-budget.yml",
         "jobs": ("budget",),

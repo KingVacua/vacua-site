@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "1bdb08860e1e59a07d75073ff020960d7ca0117874c31c1218cf9835068c6aee",
+  "source_sha256": "41262ef7ff9d6030d779a739e474bf0c5f91a0c772afc462875a11e9a7aa1816",
   "families": [
     {
       "key": "checkout",
@@ -1945,6 +1945,16 @@
       "symptom": "the live watch skipped every page while the construction or read-only screen answered 503, so a real outage of the file or a closed route with a wrong code could not be told apart from the closed.",
       "cause": "the only public monitor treated the construction screen as a cause to skip live checks, and it did not require the file 200, the closed-route set 503 with the construction body, and a response time budget to hold together while.",
       "fix": "when a site closes on purpose with a 503 answer, add a scheduled health check that treats the closed code and construction body as expected, still requires the file 200 and a response time budget, and opens one issue per real."
+    },
+    {
+      "number": 219,
+      "id": "K-219",
+      "anchor": "k-219",
+      "family": "deploy",
+      "title": "GitHub Actions: New site health workflow read a launch value without the shared launch gate",
+      "symptom": "the site tests job Unit tests failed at Test without a data store, and the before-push check failed, because the helper script reported that the job file job health reads a launch value with no gate.",
+      "cause": "the new site health workflow read the repository directly, so it was not listed in the shared launch gate catalog and had no shared front gate step.",
+      "fix": "when a new workflow reads a repository variable or secret that is a launch value, add it to the helper script, add the shared gate step right after checkout, guard every later step with its ready output, and add the row to the."
     }
   ]
 }
