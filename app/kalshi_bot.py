@@ -1,12 +1,14 @@
 """Dry-mode Kalshi scan for the site.
 
-The scan reads market data, makes no order, and records one row in the
-``bot_runs`` table. It needs a Kalshi key; without one it reports that fact
-plainly and records a failure row.
+The site never calls Kalshi and never needs a Kalshi key. It reads the safe
+dry-scan report that the bot workflow publishes at app/data/bot_dry_scan.json
+(run time, markets scanned, picks and near-misses by reason code only).
+Without a report it says "no report yet" plainly.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -22,6 +24,7 @@ KEY_ENV_NAMES = (
     "KALSHI_KEY",
 )
 RUNS_TABLE = "bot_runs"
+REPORT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "bot_dry_scan.json")
 DEFAULT_TIMEOUT = 10.0
 TIMER_INTERVAL_SECONDS = 4 * 60 * 60
 STALE_HOURS = 6
@@ -42,16 +45,13 @@ def _key(env=None):
 
 
 def _fetch_markets(key, timeout=DEFAULT_TIMEOUT, base_url=None):
-    """Read open markets from Kalshi. Market data is public; the key is still
-    required by this bot so a missing key is reported instead of a silent run."""
+    """Read open markets from Kalshi. Kept for compatibility; not used by dry_scan."""
     if base_url is None:
         base_url = "https://external-api-read.kalshi.com/trade-api/v2/markets"
     url = base_url + "?status=open&limit=200"
     request = urllib.request.Request(url, headers={"Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         raw = response.read()
-    import json
-
     parsed = json.loads(raw.decode("utf-8"))
     markets = parsed.get("markets", []) if isinstance(parsed, dict) else []
     if not isinstance(markets, list):
@@ -69,62 +69,62 @@ def _coerce_markets(value):
     return []
 
 
+def report_path(env=None):
+    source = os.environ if env is None else env
+    getter = source.get if hasattr(source, "get") else lambda key, default="": os.environ.get(key, default)
+    return str(getter("VACUA_BOT_DRY_SCAN_PATH", "") or REPORT_PATH)
+
+
+def load_report(env=None):
+    """Read the safe dry-scan report file. Returns None when there is no report yet."""
+    path = report_path(env)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    safe = ("run_time", "markets_scanned", "picks", "near_misses")
+    if not any(key in data for key in safe):
+        return None
+    return {key: data.get(key) for key in safe if key in data}
+
+
 def configured(env=None):
-    """Return True when a Kalshi key is available for the dry scan."""
-    key, _name = _key(env)
-    return bool(key)
+    """True when a dry-scan report file is present."""
+    return load_report(env) is not None
 
 
 def dry_scan(env=None, requester=None, markets=None, timeout=DEFAULT_TIMEOUT):
-    """Run one dry scan and return a small summary. Makes no order."""
+    """Read the dry-scan report and record one row. Makes no order and no Kalshi call."""
     started = _now()
-    key, key_name = _key(env)
-    if not key:
-        error = "Kalshi key is not set (VACUA_KALSHI_API_KEY is missing)"
-        # The scan is not configured yet. Do not record a failed run and do
-        # not raise; the owner page reports this state plainly instead.
+    report = load_report(env)
+    if report is None:
         return {
             "ok": False,
             "dry": True,
             "orders": 0,
             "markets": 0,
             "record_count": 0,
-            "result": "not_configured",
-            "error": error,
-            "summary": "DRY SCAN: not configured yet",
+            "result": "no_report",
+            "error": "No dry-scan report yet",
+            "summary": "DRY SCAN: no report yet",
         }
-
     if markets is not None:
-        found = _coerce_markets(markets)
-        fetch_error = None
+        count = len(_coerce_markets(markets))
+        picks = 0
+        near = 0
     else:
-        fetcher = requester if requester is not None else _fetch_markets
-        try:
-            found = _coerce_markets(fetcher(key, timeout=timeout))
-            fetch_error = None
-        except Exception as exc:  # noqa: BLE001 - fail closed, report plainly
-            found = []
-            fetch_error = "Kalshi market read failed: %s" % (" ".join(str(exc).split()))
-
+        count = int(report.get("markets_scanned") or 0)
+        picks_obj = report.get("picks") or {}
+        near_obj = report.get("near_misses") or {}
+        picks = int(picks_obj.get("count") or 0) if isinstance(picks_obj, dict) else 0
+        near = int(near_obj.get("count") or 0) if isinstance(near_obj, dict) else 0
     finished = _now()
-    if fetch_error:
-        try:
-            store.record_bot_run(started, finished, "failure", 0, fetch_error)
-        except Exception:  # noqa: BLE001
-            pass
-        return {
-            "ok": False,
-            "dry": True,
-            "orders": 0,
-            "markets": 0,
-            "record_count": 0,
-            "result": "failure",
-            "error": fetch_error,
-            "summary": "DRY SCAN FAILED: " + fetch_error,
-        }
-
-    count = len(found)
-    summary = "DRY SCAN: %d markets read, 0 orders placed" % count
+    summary = "DRY SCAN: %d markets scanned, %d picks, %d near-misses (report %s)" % (
+        count, picks, near, report.get("run_time") or "unknown"
+    )
     try:
         store.record_bot_run(started, finished, "success", count, "")
     except Exception:  # noqa: BLE001
@@ -135,13 +135,14 @@ def dry_scan(env=None, requester=None, markets=None, timeout=DEFAULT_TIMEOUT):
         "orders": 0,
         "markets": count,
         "record_count": count,
+        "picks": picks,
+        "near_misses": near,
         "result": "success",
         "error": "",
         "summary": summary,
     }
 
 
-# Aliases expected by callers and tests.
 run_dry_scan = dry_scan
 scan = dry_scan
 run = dry_scan
@@ -156,11 +157,14 @@ def latest_run():
 
 
 def last_run_line(now=None, env=None):
-    if not configured(env):
-        return "Bot last run: not configured yet"
+    report = load_report(env)
+    if report is None:
+        return "Bot last run: no report yet"
     run = latest_run()
     if not run:
-        return "Bot last run: never"
+        return "Bot last run: %s (dry scan report, %s markets scanned)" % (
+            report.get("run_time") or "unknown", report.get("markets_scanned", 0)
+        )
     stamp = run.get("finished_at") or run.get("started_at") or ""
     result = (run.get("result") or "").strip() or "unknown"
     count = run.get("record_count")
@@ -246,7 +250,6 @@ def stop_timer():
         _TIMER = None
 
 
-# Module-level aliases for common names.
 kalshi_bot = None
 try:
     import sys as _sys
@@ -254,4 +257,3 @@ try:
     _sys.modules.setdefault("app.kalshi", _sys.modules[__name__])
 except Exception:  # noqa: BLE001
     pass
-
