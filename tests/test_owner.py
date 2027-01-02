@@ -169,7 +169,7 @@ def test_good_token_shows_page_and_sets_cookie_that_works_next(owner_site):
     assert "/owner/requests/%d/start-audit" % request_id in first.text
     assert "/owner/requests/%d/handled" % request_id in first.text
     assert "/owner/requests/%d/note" % request_id in first.text
-    assert first.text.count('name="owner_form"') == 3
+    assert first.text.count('name="owner_form"') == 4
     cookie = first.headers.get("set-cookie", "")
     assert "vacua_owner=" in cookie
     assert "httponly" in cookie.lower()
