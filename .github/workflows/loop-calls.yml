@@ -1,0 +1,42 @@
+# Purpose: Run the enabled small read-only work calls every 30 minutes.
+# State: live
+name: loop calls
+
+on:
+  schedule:
+    # Every 30 minutes at minute 7 and 37.
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [work-calls]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loop-calls-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  calls:
+    name: Run the enabled work calls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check launch values
+        id: launch_gate
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+        run: python3 scripts/launch_gate.py "work calls"
+      - name: Run enabled work calls
+        if: steps.launch_gate.outputs.ready == 'true'
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          VACUA_READ_ONLY: ${{ vars.VACUA_READ_ONLY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/work_calls.py

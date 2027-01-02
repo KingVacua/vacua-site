@@ -3936,3 +3936,25 @@ Guard: tests/test_site_health.py
 Prevention (K-220): keep the closed-route set to public routes that answer HTTP 503 with the construction body; never put a private owner, admin or API route in the closed set when its no-token answer is 404.
 
 Rule (K-220): the closed site health check covers public closed routes only, never the private owner page.
+
+## 2027-01-02 - load test timing threshold flaked while two audits ran at once (K-221) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the push pre-push audit failed at Run audit gates with `test_load_holds_under_concurrent_requests ??? AssertionError: ('join_200', 6.154353381000021)`, while the pull request audit for the same head and the Unit tests job passed.
+
+Status: closed.
+
+Cause (K-221): the load test enforces a strict wall-clock response budget. A push event and a pull request event started two audit jobs for the same head at the same time on shared GitHub runners, so one request took 6.15s and crossed the threshold. The code under test was not broken.
+
+Evidence: workflow run 53319389066 job 165124382161 on head 05f6301bdf43c78647ac8fa1a5acdd89bd543f2f; log line `test_load_holds_under_concurrent_requests AssertionError: ('join_200', 6.154353381000021)`; the same head passed pull request audit run 53319414466 job 165124466196 and Unit tests run 53319389138.
+
+Fixed by: recording the cause and prevention here, rebuilding the CI fix library and rerunning the failed audit on the same head with no change to the check or the threshold.
+
+Did not work: raising the load-test threshold or skipping the load test would hide a real slow request.
+
+Guard: tests/test_load.py
+
+Prevention (K-221): when the same head has both a push audit and a pull request audit running at once and only the load-test timing check fails, rerun the audit on a quiet runner and keep the response budget unchanged.
+
+Rule (K-221): a lone load-test timing failure on a shared runner needs a quiet rerun, not a weaker threshold.
