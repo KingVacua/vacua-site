@@ -1,7 +1,7 @@
 name: relay merge264
 on:
   push:
-    paths: ['.github/relay/merge264-trigger']
+    paths: ['.github/relay/merge264c-trigger']
 permissions:
   contents: write
 jobs:
@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Merge main with resolved templates
         run: |
           set -euo pipefail
