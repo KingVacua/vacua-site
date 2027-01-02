@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "8d2b1b50a53d6d3032e5a66c10a3a3cf3d795486bd3ef9b5fc3cc4f138961287",
+  "source_sha256": "188d6d96d553b2af3fe8a90e7a1670c0abae3ec9c0bc794e453cd9d30d59a894",
   "families": [
     {
       "key": "checkout",
@@ -283,8 +283,8 @@
       "family": "pytest",
       "title": "GitHub Actions: GitHub billing block stopped every job before it started",
       "symptom": "jobs showed red with no step logs and the annotation The job was not started because recent account payments have failed or your spending limit needs to be increased.",
-      "cause": "the GitHub account billing or spending limit blocked job start for 260 runs from 2026-12-12T22: to 2026-12-14T09:.",
-      "fix": "when many jobs fail before start with this annotation, check GitHub Settings -> Billing & plans first, fix payment or the spending limit, and rerun after it clears."
+      "cause": "the GitHub account billing or spending limit blocked job start for 260 runs from 2026-12-12T22: to 2026-12-14T09:, and again on.",
+      "fix": "when a job fails before start with this annotation, check GitHub Settings -> Billing & plans first, fix payment or the spending limit, and rerun after it clears."
     },
     {
       "number": 28,
@@ -1780,31 +1780,31 @@
       "number": 179,
       "id": "K-179",
       "anchor": "k-179",
-      "family": "godot",
-      "title": "GitHub Actions: Workflow checker failed on a prose grep and a missing concurrency block",
-      "symptom": "the base repository workflow checker failed its Check every repository step on main.",
-      "cause": "the game project the job file grepped for the exact prose state unchanged instead of a stable marker printed by the check (a check).",
-      "fix": "workflow greps must match a stable all-caps marker printed by the check, never exact prose."
+      "family": "checkout",
+      "title": "GitHub Actions: Customer code sandbox could leak the full map or stop on a hang",
+      "symptom": "the repository had a customer scan report, but no room that cloned a public repository at a pinned commit, ran the workflow audit, pip-audit and a Python build and test attempt in order under fixed.",
+      "cause": "the sandbox spec in services/the file and the report policy in services/the file were written for the next piece but not yet built.",
+      "fix": "keep the front-only rule in a protected setting and the hang-as-finding rule in a protected setting and the ordered step wrappers."
     },
     {
       "number": 180,
       "id": "K-180",
       "anchor": "k-180",
-      "family": "deploy",
-      "title": "GitHub Actions: Live site check false alarm during produce restart",
-      "symptom": "the live site check opened the issue at 14: with HTTP 503 on the file and the file and every security header reported missing.",
-      "cause": "the check ran while produce was restarting the origin, so the origin answered 503 for every path and the Cloudflare edge had no application headers to forward.",
-      "fix": "a live check must tolerate a short deploy restart by retrying transient 502/503 responses, and must know the real maintenance page so it does not report a planned 503 as a failure."
+      "family": "permissions",
+      "title": "GitHub Actions: Helper workflow token could not push workflow files",
+      "symptom": "the helper workflow committed the sandbox tree on branch the file, then git push failed with the job file.",
+      "cause": "the helper ran with the built-in the built-in setting, which is a GitHub App token.",
+      "fix": "do not make an Actions helper workflow push workflow YAML with the built-in the built-in setting."
     },
     {
       "number": 181,
       "id": "K-181",
       "anchor": "k-181",
       "family": "checkout",
-      "title": "GitHub Actions: Performance budget failed on the under-construction 503",
-      "symptom": "the performance budget workflow failed every page with HTTP Error 503: Service Unavailable while the site was deliberately closed.",
-      "cause": "the helper script treated any non-200 response as a failure and a protected setting raised on the 503, so the deliberately closed under-construction page stopped the run instead of being recognised as the intended state.",
-      "fix": "a live budget check must tolerate a planned closure by recognising the real under-construction page, and must retry transient 502/503 responses."
+      "title": "GitHub Actions: Manual sandbox workflow could not be dispatched before landing",
+      "symptom": "after opening a change, a protected setting for the job file on branch the file failed with the file even though the file existed on the branch.",
+      "cause": "GitHub resolves workflow dispatch lookup from the default branch.",
+      "fix": "do not rely on workflow dispatch for a brand-new workflow before it is on the default branch."
     },
     {
       "number": 182,
@@ -1821,120 +1821,300 @@
       "id": "K-183",
       "anchor": "k-183",
       "family": "pytest",
-      "title": "GitHub Actions: Address guard flags a forged forwarding header",
-      "symptom": "a request carrying a forwarding header from an untrusted peer was not flagged, or the guard flagged when it was off.",
-      "cause": "the guard trusted a forwarding header by itself instead of checking the real connection address, or ran while disabled.",
-      "fix": "never trust a forwarding header without a trusted proxy peer, and keep the address guard off unless the maintainer turns it on."
+      "title": "GitHub Actions: Sandbox ran build and test on hostile content with no defusion step",
+      "symptom": "the customer sandbox room ran its workflow audit, dependency audit and Python build and test directly on the customer checkout.",
+      "cause": "the first room kept the customer checkout read-only by convention but still passed that same checkout to later checks and had no hostile-finding class.",
+      "fix": "keep hostile detection static and read-only, run it before any build or test, and give every detection one fixed kind from a protected setting with a detection method, containment record, copy-only neutralisation, chain and."
     },
     {
       "number": 184,
       "id": "K-184",
       "anchor": "k-184",
-      "family": "scheduled-runs",
-      "title": "GitHub Actions: Scheduled store backup hit a Cloudflare challenge page",
-      "symptom": "the scheduled store backup failed on every run with FAIL: site did not answer.",
-      "cause": "the backup used the direct produce address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.",
-      "fix": "never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its maintainer paths through construction, and make every blocked answer fail with its own named cause and."
+      "family": "checkout",
+      "title": "GitHub Actions: Child browser steps could load extensions or a user profile",
+      "symptom": "child steps in the sandbox room inherited the runner's normal home and browser configuration.",
+      "cause": "a protected setting passed the parent environment without isolating the browser home, profile or extension switches.",
+      "fix": "every child process in the sandbox room starts with a fresh empty home and empty browser profile, extension loading disabled and --disable-extensions in browser flags."
     },
     {
       "number": 185,
       "id": "K-185",
       "anchor": "k-185",
+      "family": "checkout",
+      "title": "GitHub Actions: Temporary sandbox helper workflow remained after landing",
+      "symptom": "the job file stayed on main after a change landed, even though its branch payload, proof runs and purpose were finished.",
+      "cause": "the pre-landing proof route added a temporary default-branch helper workflow so GitHub could dispatch proof runs before the new manual workflow existed on main.",
+      "fix": "delete a temporary proof helper workflow in the first change after its landing is done, remove its docs wording, and confirm the worker workflows still start on the change and newest main run."
+    },
+    {
+      "number": 186,
+      "id": "K-186",
+      "anchor": "k-186",
       "family": "permissions",
-      "title": "GitHub Actions: A check Kalshi bot automation failed on launch gate scope, maintainer form count, inline style, and accessibility live region",
-      "symptom": "after adding the Kalshi bot dry scan, site tests failed in Unit tests, the data store check, Launch rehearsal, Accessibility, and the maintainer page: the new POST the file route was untagged, the.",
-      "cause": "the file file did not tag (POST, the file) as maintainer; the store helper did not list bot runs in schema validation; the file file treated every secret referenced in the file as a launch value, including the Safe Browsing key.",
-      "fix": "when a new maintainer route, table, secret, or maintainer-page element is added, update its access-map tag, schema validation, launch-gate scope, CSP-safe markup, accessibility live region, and form-count expectation in the same."
+      "title": "GitHub Actions: Product protections were missing from the sandbox room",
+      "symptom": "the sandbox room could issue reports with no proprietary licence, no trade secret register and no report watermark.",
+      "cause": "the room wrote the file and the file from the fixed front renderer, but product protections were not part of the product.",
+      "fix": "keep the proprietary LICENCE and the trade secret register in the same change as any new public doc or report text."
+    },
+    {
+      "number": 187,
+      "id": "K-187",
+      "anchor": "k-187",
+      "family": "pytest",
+      "title": "GitHub Actions: Report and audit records could be changed with no trace",
+      "symptom": "a run left no append-only hidden record of who asked, which repository and commit ran, what the room did, findings by level only and what it sent out.",
+      "cause": "the room wrote reports as plain files and kept no audit trail.",
+      "fix": "keep the report body hash and customer-only notice on both reports, and keep the audit trail append-only with one JSON line per event, Minneapolis time followed by exact UTC, and a protected setting plus hash on every line."
+    },
+    {
+      "number": 188,
+      "id": "K-188",
+      "anchor": "k-188",
+      "family": "pytest",
+      "title": "GitHub Actions: Front-only test failed on watermark run id digits",
+      "symptom": "a change failed its before-push check job in a protected setting: AssertionError: '10' unexpectedly found in '# Sandbox report...'.",
+      "cause": "the old front-only test asserted \"10\" not in customer on the whole the notes file.",
+      "fix": "an old substring test on a whole report must be checked against the report body before the watermark, and the watermark must be verified separately."
+    },
+    {
+      "number": 189,
+      "id": "K-189",
+      "anchor": "k-189",
+      "family": "permissions",
+      "title": "GitHub Actions: CodeQL flagged the free report write as clear-text secret storage",
+      "symptom": "a change failed the CodeQL check with one high alert at the helper script: \"Clear-text storage of sensitive information\" (rule the file).",
+      "cause": "a protected setting wrote text produced from the full a protected setting result object.",
+      "fix": "never pass a full room result object into a report writer or record writer."
+    },
+    {
+      "number": 190,
+      "id": "K-190",
+      "anchor": "k-190",
+      "family": "permissions",
+      "title": "GitHub Actions: New free run workflow failed the permissions ratchet snapshot",
+      "symptom": "a change failed the permissions audit check job Audit workflow permissions in every contract repository step Ratchet this repository on proposed change because the job file added widened job: job.",
+      "cause": "the new manual workflow needs contents: write on its job so it can commit the append-only free run record to main, and every write job in this repository is listed in the reviewed the settings snapshot.",
+      "fix": "when a new workflow needs a write permission, update the reviewed the settings snapshot with the exact new finding and commit only that entry in the same change."
+    },
+    {
+      "number": 191,
+      "id": "K-191",
+      "anchor": "k-191",
+      "family": "caching",
+      "title": "GitHub Actions: Stale open proposed change patch conflict kept change preflight red on main",
+      "symptom": "change preflight a run on main head a commit and its 09:13 rerun printed the filescripts/access check.pythe file, then change preflight: 1 repositories could not all be checked; not marked clean.",
+      "cause": "the all-repositories scan treated a proposed change patch conflict as a repository scan error, the same class as an service failure or checker crash.",
+      "fix": "record an open proposed change patch conflict as an maintainer-issue finding row with the change link and last-seen UTC day and let the scan exit 1; reserve exit 2 for service and checker errors that stop a repository from being."
+    },
+    {
+      "number": 192,
+      "id": "K-192",
+      "anchor": "k-192",
+      "family": "pytest",
+      "title": "GitHub Actions: Free maintainer run workflow failed process guard after landing",
+      "symptom": "a change check workflow checker job process-guard failed with the repository and process guard: 1 finding(s) in 1 of 18 repositories.",
+      "cause": "the free maintainer run workflow commits its append-only record to main, and the helper script rule 4 only allowed the six known customer-report writers.",
+      "fix": "when a new workflow must commit to protected main, add it to a protected setting with a test in the same change that adds the workflow, and run the settings plus a protected setting before landing."
+    },
+    {
+      "number": 193,
+      "id": "K-193",
+      "anchor": "k-193",
+      "family": "pytest",
+      "title": "GitHub Actions: Free maintainer quota could be reset by forks and refilled by one account",
+      "symptom": "the 24-hour free run rule used the repository id, so a fork got a new id and a fresh free run, and one person could repeat that with many forks or many different repositories in one day.",
+      "cause": "the gate keyed its 24-hour check on the fork-local repository id, not on the upstream repository.",
+      "fix": "never key a shared quota on a fork-local or mutable value."
+    },
+    {
+      "number": 194,
+      "id": "K-194",
+      "anchor": "k-194",
+      "family": "checkout",
+      "title": "GitHub Actions: Free maintainer daily caps reset at Minneapolis midnight",
+      "symptom": "the free maintainer run counted only allowed runs in the current Minneapolis day, so a family or account at a daily cap could wait for 00:01 and get fresh runs.",
+      "cause": "the gate used only a protected setting and a protected setting, both keyed on the Minneapolis calendar date.",
+      "fix": "never guard a shared quota with a local calendar day alone."
+    },
+    {
+      "number": 195,
+      "id": "K-195",
+      "anchor": "k-195",
+      "family": "checkout",
+      "title": "GitHub Actions: Free maintainer rolling caps could be gamed by duplicate, future, missing or forged record lines",
+      "symptom": "the rolling weekly caps counted every allowed line without removing duplicates, ignored future UTC records because of the when <= moment filter, trusted any non-empty date string or skipped malformed.",
+      "cause": "the cap and summary code treated the record stream as trusted input after checking only its hash chain and field presence.",
+      "fix": "treat the free run record stream as untrusted input on every read."
+    },
+    {
+      "number": 196,
+      "id": "K-196",
+      "anchor": "k-196",
+      "family": "caching",
+      "title": "GitHub Actions: Free run cap numbers in docs could drift from config",
+      "symptom": "the cap numbers written in the file, the file file, the file file, the file file and the file file could change independently of the file file.",
+      "cause": "the free run cap values had several copies in docs, source defaults and tests, but no checker compared those numbers with the source of truth in the file file.",
+      "fix": "keep only the file file as the source of truth for free run caps."
+    },
+    {
+      "number": 197,
+      "id": "K-197",
+      "anchor": "k-197",
+      "family": "checkout",
+      "title": "GitHub Actions: A workflow file could land dead or silently broken",
+      "symptom": "a workflow file in the job file could be committed with bad YAML, no usable on: trigger, an impossible or misspelled cron, a missing local reusable workflow or local action, a bad reusable workflow.",
+      "cause": "every existing checker looked at one concern or one shape of workflow, so faults that make a whole workflow dead or silently non-working fell through the gaps between a check YAML checks, a check argument checks, a check.",
+      "fix": "after adding or changing a workflow file, run the file."
+    },
+    {
+      "number": 198,
+      "id": "K-198",
+      "anchor": "k-198",
+      "family": "pytest",
+      "title": "GitHub Actions: A check treated a legal empty workflow call trigger as a missing trigger",
+      "symptom": "the check liveness survey of 15 public the repository repositories reported three dead-workflow findings in the repository.",
+      "cause": "a protected setting read a protected setting and treated None as meaning the key was absent.",
+      "fix": "when checking a YAML trigger or mapping key, test whether the key exists before reading its value; a key with a null value is present, not absent."
+    },
+    {
+      "number": 199,
+      "id": "K-199",
+      "anchor": "k-199",
+      "family": "caching",
+      "title": "GitHub Actions: Generated automation fix data drifted from the knowledge note",
+      "symptom": "the repository main was red for hours.",
+      "cause": "the generated fix data is a mirror of the notes (the repository's copy of the knowledge note; shared path the notes), but no blocking check compared the note's rule ids, numbering and titles with both generated files before the.",
+      "fix": "after changing the knowledge note or any generated automation fix data, run the file and regenerate the settings, the settings and the notes in the same change."
+    },
+    {
+      "number": 200,
+      "id": "K-200",
+      "anchor": "k-200",
+      "family": "pytest",
+      "title": "GitHub Actions: New-year rollover broke a test that asserted a literal year",
+      "symptom": "the keepalive hardening test passed every run in 2026, then failed on the first run of 2027 after the clock rolled over from 2026 to 2027.",
+      "cause": "the helper script asserted the literal year \"2026-\" against the notes, a line written by the helper script from the current UTC date.",
+      "fix": "no test may assert a hardcoded year, month or date string that production code derives from the clock."
+    },
+    {
+      "number": 201,
+      "id": "K-201",
+      "anchor": "k-201",
+      "family": "checkout",
+      "title": "GitHub Actions: Customer trial turned valid workflow YAML into Medium findings",
+      "symptom": "the monthly customer-trial workflow failed on main a run at a commit.",
+      "cause": "the strict YAML reader in the helper script rejected valid YAML forms used by public repositories: inline flow maps with quoted values (- {python: '3.15'}), flow lists split over several lines, plain scalar continuation lines, a.",
+      "fix": "add a strict-parser test case for every valid YAML form seen in a real workflow before treating a parse error as a repository finding."
+    },
+    {
+      "number": 202,
+      "id": "K-202",
+      "anchor": "k-202",
+      "family": "checkout",
+      "title": "GitHub Actions: Maintainer dues billed a the repository demo repository",
+      "symptom": "the monthly maintainer dues the issue Collect $19.77 from each customer for 2027-01 billed the customer folder and claimed 2026-12 arrears for Jermont's own demo repository.",
+      "cause": "the helper script a protected setting skipped only dotfiles, unsafe names, symlinks and folders whose name starts with EXAMPLE- through a protected setting.",
+      "fix": "never derive billable customers from folder names alone."
+    },
+    {
+      "number": 203,
+      "id": "K-203",
+      "anchor": "k-203",
+      "family": "checkout",
+      "title": "GitHub Actions: Money paths still used the old folder filter and closed month allowed a second dues issue",
+      "symptom": "after the dues fix, other money paths could still produce reports, payment lines, issues or findings for demo or own-repository folders, and closing a month issue allowed a second dues issue for the.",
+      "cause": "the folder rule lived only in the helper script, while the helper script, the helper script, the helper script, the helper script, the helper script, the helper script, the helper script, the helper script and the helper script.",
+      "fix": "keep the billable-folder rule in one helper in the helper script and call it from every money, invoice, report, ledger, cancel and onboarding path."
+    },
+    {
+      "number": 204,
+      "id": "K-204",
+      "anchor": "k-204",
+      "family": "pytest",
+      "title": "GitHub Actions: Money scripts could copy the folder filter or EXAMPLE- rule again",
+      "symptom": "after the shared money filter and its tests landed, a new or changed script could write its own skip or EXAMPLE- rule or stop calling a protected setting and still pass review and tests until a demo.",
+      "cause": "the billable-folder rule lived in the helper script, but no checker rule scanned customer and money scripts for a local copy of the skip rule or a hardcoded EXAMPLE- check.",
+      "fix": "keep the billable-folder skip rule in the helper script only."
+    },
+    {
+      "number": 205,
+      "id": "K-205",
+      "anchor": "k-205",
+      "family": "pytest",
+      "title": "GitHub Actions: Closed month could be billed twice because maintainer dues skipped closed issues",
+      "symptom": "after a monthly dues issue was closed, running maintainer dues again for the same month could open a second issue and bill the same customers twice.",
+      "cause": "a protected setting skipped issues with state == \"closed\", and a protected setting had to request all states, but no review-time rule stopped a later change from restoring a closed-state skip, removing the marker check, or.",
+      "fix": "keep a protected setting independent of issue state and keep a protected setting on a protected setting, so any open or closed maintainer-dues:<month> issue blocks a second issue for that month."
+    },
+    {
+      "number": 206,
+      "id": "K-206",
+      "anchor": "k-206",
+      "family": "pytest",
+      "title": "GitHub Actions: Maintainer dues demo and the repository own-repository skip had no rule guard",
+      "symptom": "after an earlier cause fixed maintainer dues billing of the repository demo repository, a later change to the helper script, the helper script or the customer folder could remove the example, demo or.",
+      "cause": "the earlier cause fix was protected only by tests in the helper script and the helper script.",
+      "fix": "keep the example, demo and the repository own-repository skip in a protected setting and use it from a protected setting and a protected setting, keep the skipped count on every dues issue body and no-customer line, keep."
+    },
+    {
+      "number": 207,
+      "id": "K-207",
+      "anchor": "k-207",
+      "family": "pytest",
+      "title": "GitHub Actions: Customer workflow YAML parser had no rule guard",
+      "symptom": "after an earlier cause fixed the customer trial, a later change to the helper script, the helper script or the helper script could remove support for a valid workflow YAML form or weaken the strict.",
+      "cause": "the earlier cause fix was protected only by tests in the helper script and the helper script.",
+      "fix": "keep the strict YAML reader support for inline flow maps with quoted values, multi-line flow collections, plain scalar continuations, a plain scalar under an empty key and anchored block scalars, keep invalid quoted and flow YAML."
+    },
+    {
+      "number": 208,
+      "id": "K-208",
+      "anchor": "k-208",
+      "family": "scheduled-runs",
+      "title": "GitHub Actions: Schedule health failed on three known external FAILING workflows",
+      "symptom": "the schedule health a run on main head a commit failed in step Check every scheduled workflow with ##[error]Process completed with exit code 1.",
+      "cause": "rule a check counts a scheduled workflow as FAILING when its last 3 runs on main all failed.",
+      "fix": "when a check reports FAILING, read each plain line and confirm the cause from that workflow's failed run logs before changing code."
     },
     {
       "number": 209,
       "id": "K-209",
       "anchor": "k-209",
       "family": "deploy",
-      "title": "GitHub Actions: Live watch funnel and perf budget failed while the site was under construction",
-      "symptom": "the live watch workflow went red on a run at the \"Check the live buyer funnel\" step, and the performance budget check would have failed the same way, because /, the file, the file and the file.",
-      "cause": "the file file and the file file did not read the construction flag before running, so they treated the intended construction 503 pages as live failures instead of skipping the run.",
-      "fix": "a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off."
+      "title": "GitHub Actions: Runtime check failed while the site was closed for construction",
+      "symptom": "the runtime-check job in a run failed in step Check the live site with the file, the file and the file.",
+      "cause": "the helper script hardcoded HTTP 200 for the file, the file and the file and had no construction-mode awareness.",
+      "fix": "every live check that can run during construction must read the construction state before it sets its expected status, keep strict per-state expectations (503 under construction only while the flag or root marker is on, 200 and."
     },
     {
       "number": 210,
       "id": "K-210",
       "anchor": "k-210",
-      "family": "checkout",
-      "title": "GitHub Actions: Live watch stayed red because the construction skip could not fire",
-      "symptom": "live watch stayed red on an older commit because the construction skip in the file file and the file file could not fire from the deployed site state.",
-      "cause": "the two workflows did not pass a setting into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.",
-      "fix": "a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail."
+      "family": "deploy",
+      "title": "GitHub Actions: A check treated site configuration flags as launch values",
+      "symptom": "the check job in a run failed first at the repository, followed by the file:19 and the file:28 a check findings.",
+      "cause": "the helper script treated every event text and event text value in a job as a launch value that the shared skip gate must name.",
+      "fix": "classify a config flag as a launch value only when it can block launch; keep construction and payment-link configuration in an explicit non-launch set, and add a test proving a new undeclared token still fails a check."
     },
     {
       "number": 211,
       "id": "K-211",
       "anchor": "k-211",
-      "family": "pytest",
-      "title": "GitHub Actions: Payment links had no plain text, QR, or payee check",
-      "symptom": "payment buttons and invoice mail depended on one stored address each, a broken setting could still show a button, a stripped mail link left the customer with no way to pay, and a dead PayPal.Me.",
-      "cause": "the payment UI and invoice mail trusted the settings without a plain-text fallback, a local QR image, or a check that the public payee page shows the payee name.",
-      "fix": "every payment link needs a hidden state for bad settings, a plain-text copy and local QR image, mail text built from the same settings, and a scheduled check that looks for the payee name and never works around a safety or fraud."
+      "family": "deploy",
+      "title": "GitHub Actions: Process guard had no exact entry for the site payment status writer",
+      "symptom": "the process-guard job in a run failed first at the repository and ended with process guard: 1 finding(s) in 1 of 18 repositories.",
+      "cause": "the helper script rule 4 allowed pushes to a protected branch only for the known customer-report writers in the repository.",
+      "fix": "keep protected-branch exceptions to an exact repository and file pair with a stated cause, and add a test that the same file in another repository still fails."
     },
     {
       "number": 212,
       "id": "K-212",
       "anchor": "k-212",
-      "family": "permissions",
-      "title": "GitHub Actions: Payment link check had a broad write scope and a shared start minute",
-      "symptom": "the new weekly payment link workflow tripped the workflow permission guard and the scheduled start minute guard, so site tests failed before the check could run.",
-      "cause": "the workflow declared write permissions at the top level instead of only on the job that opens a failure issue, and its cron minute matched another scheduled workflow.",
-      "fix": "add write permissions only to the job that needs them, keep the top-level workflow read-only, give every scheduled workflow its own cron minute, and update the exact permission guard with the same change."
-    },
-    {
-      "number": 213,
-      "id": "K-213",
-      "anchor": "k-213",
-      "family": "checkout",
-      "title": "GitHub Actions: Payment link styles pushed the shared stylesheet over budget",
-      "symptom": "the shared stylesheet grew past the 9600 byte site speed budget after new payment link classes and raw colours were added, failing the speed and foundation checks.",
-      "cause": "the payment link markup introduced a new set of style classes instead of reusing the existing stack, join, button and next-step classes, and a raw #fff value bypassed the theme colour tokens.",
-      "fix": "reuse existing layout and button classes before adding new ones, use theme colour tokens only, and measure the shared stylesheet against the budget in the same change."
-    },
-    {
-      "number": 214,
-      "id": "K-214",
-      "anchor": "k-214",
-      "family": "permissions",
-      "title": "GitHub Actions: Renamed fix page routes were missing from the public words allow-list",
-      "symptom": "the public words check failed after fix pages moved from the old route prefix to the shared the file route, because allow-list entries still named the retired prefix.",
-      "cause": "the shared route change updated page routing, redirects and sitemap links but did not update the helper script route keys for the existing theme token word entries.",
-      "fix": "when a public route is renamed, update the route keys in the public words allow-list in the same change and run the public words check."
-    },
-    {
-      "number": 215,
-      "id": "K-215",
-      "anchor": "k-215",
-      "family": "checkout",
-      "title": "GitHub Actions: Trust pages and footer wording pushed the FAQ over its compressed budget",
-      "symptom": "the trust pages branch failed the shared footer check on the GitHub Actions wording and the FAQ page answered 2620 compressed bytes against the 2600 byte budget.",
-      "cause": "the shared footer still used the older promise wording without GitHub Actions, and the added trust page copy pushed the compressed the file page over its server budget.",
-      "fix": "keep the shared footer wording aligned with the GitHub Actions promise, and reduce footer markup or static bytes instead of backed FAQ answers when a compressed HTML budget is tight."
-    },
-    {
-      "number": 216,
-      "id": "K-216",
-      "anchor": "k-216",
-      "family": "pytest",
-      "title": "GitHub Actions: Trimming FAQ answers to fit the compressed budget broke the truth guard",
-      "symptom": "the trust pages branch shortened several FAQ answers so the file would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the.",
-      "cause": "the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.",
-      "fix": "when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push."
-    },
-    {
-      "number": 217,
-      "id": "K-217",
-      "anchor": "k-217",
-      "family": "pytest",
-      "title": "GitHub Actions: Adding a produce blueprint setting broke Container start until automation values matched",
-      "symptom": "the Container start job failed at the step that writes container settings from the produce blueprint with \"No automation value for blueprint setting: a setting\".",
-      "cause": "the read-only opening change added the optional read-only setting to the file, but the container start step in the site test workflow has a fixed list of values for blueprint settings and did not include the new key.",
-      "fix": "when you add a the file setting, add the same key to the automation container values in the site test workflow and update the setting count test in the same change."
+      "family": "caching",
+      "title": "GitHub Actions: A check reported external note numbering gaps as the base repository drift",
+      "symptom": "after the earlier fix, the check job still failed on the repository with 23 a check findings an earlier cause to an earlier cause is a gap in the numbering (an earlier cause to an earlier cause) (an.",
+      "cause": "the helper script ran the numbering-gap check on every repository's note, including the external the notes copy in the repository.",
+      "fix": "keep numbering-gap enforcement on the shared note and keep comparing every generated mirror's ids and titles on external notes; never edit another repository to satisfy a local check."
     }
   ]
 }
