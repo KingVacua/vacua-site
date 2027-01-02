@@ -117,7 +117,7 @@ def test_missing_number_gives_404(site):
     unknown = client.get("/no-such-page")
     answer = client.get("/invoice/VAC-2026-9999")
     assert answer.status_code == 404
-    assert re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', answer.text) == re.sub(r'nonce=\"[^\"]*\"', 'nonce=\"\"', unknown.text)
+    assert re.sub(r'nonce="[^"]*"', 'nonce=""', answer.text) == re.sub(r'nonce="[^"]*"', 'nonce=""', unknown.text)
 
 
 def test_page_shows_price_and_both_payment_links(site, monkeypatch):
@@ -146,4 +146,4 @@ def test_page_shows_price_and_both_payment_links(site, monkeypatch):
 def test_no_status_reads_as_new(site):
     client, db_path = site
     rid = create_request(db_path)
-    assert store.get_service_request_customer_status(rid) == "new"
+    assert store.service_request_customer_status(rid) == "new"
