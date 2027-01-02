@@ -4,7 +4,6 @@ on:
     paths: ['.github/relay/trigger']
 permissions:
   contents: write
-  workflows: write
 jobs:
   relay:
     runs-on: ubuntu-24.04
@@ -28,7 +27,8 @@ jobs:
           git apply --verbose "$RUNNER_TEMP/change.patch"
           python -m pip install --quiet --disable-pip-version-check qrcode==8.3.1
           python scripts/build_payment_qr.py
-          rm -rf .github/relay .github/workflows/relay-build.yml
+          rm -f .github/workflows/payment-links-check.yml
+          rm -rf .github/relay
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
