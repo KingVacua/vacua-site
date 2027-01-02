@@ -15,4 +15,4 @@ input,select,textarea{width:100%;min-width:0;background:var(--ground);border:1px
 .payment-link { margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .payment-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .copy-link { margin-left: var(--space-1); padding: var(--space-1) var(--space-2); }
-.payment-qr { display: block; width: 132px; height: 132px; background: #fff; }
+.payment-qr { display: block; width: 132px; height: 132px; }
