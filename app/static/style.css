@@ -9,10 +9,10 @@ input,select,textarea{width:100%;min-width:0;background:var(--ground);border:1px
 .ad-slot{min-height:250px;}.ad-slot .adsbygoogle,.adsbygoogle{display:block;min-height:250px;}
 
 /* Payment link buttons, plain link text and local QR images. */
-.payment-options { display: grid; gap: 1rem; margin: 1rem 0; }
-.payment-option { border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.85rem; }
-.payment-button { display: inline-block; padding: 0.5rem 0.9rem; border: 2px solid currentColor; border-radius: 0.4rem; font-weight: 700; }
-.payment-link { margin: 0.6rem 0; overflow-wrap: anywhere; }
+.payment-options { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.payment-option { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
+.payment-button { display: inline-block; padding: var(--space-2) var(--space-3); border: 2px solid currentColor; border-radius: var(--radius); font-weight: 700; }
+.payment-link { margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .payment-url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.copy-link { margin-left: 0.4rem; padding: 0.25rem 0.6rem; }
+.copy-link { margin-left: var(--space-1); padding: var(--space-1) var(--space-2); }
 .payment-qr { display: block; width: 132px; height: 132px; background: #fff; }
