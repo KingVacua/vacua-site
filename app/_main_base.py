@@ -547,7 +547,7 @@ class ConstructionScreenMiddleware:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
-        if not _construction_enabled():
+        if not _construction_enabled() and not _read_only_enabled():
             await self.app(scope, receive, send)
             return
         # Render's own health check and the well-known security contact must
@@ -556,12 +556,27 @@ class ConstructionScreenMiddleware:
         # Owner backup routes also stay reachable through the public domain,
         # because they carry the owner token and are not public pages.
         path = str(scope.get("path") or "")
+        if path == "/healthz" or path.startswith("/.well-known/"):
+            await self.app(scope, receive, send)
+            return
+        if _read_only_enabled():
+            if _read_only_public_path(path) and str(scope.get("method") or "GET").upper() in ("GET", "HEAD"):
+                await self.app(scope, receive, send)
+                return
+            if _construction_allows(scope):
+                await self.app(scope, receive, send)
+                return
+            response = PlainTextResponse(
+                "Under construction.\n",
+                status_code=503,
+                headers={"retry-after": "3600", "X-Robots-Tag": "noindex, nofollow"},
+            )
+            await response(scope, receive, send)
+            return
         if (
-            path == "/healthz"
-            or path == "/security"
+            path == "/security"
             or path == "/owner"
             or path == "/owner/export"
-            or path.startswith("/.well-known/")
         ):
             await self.app(scope, receive, send)
             return
@@ -569,9 +584,40 @@ class ConstructionScreenMiddleware:
             await self.app(scope, receive, send)
             return
         response = PlainTextResponse(
-            "Under construction.\n", status_code=503, headers={"retry-after": "3600"}
+            "Under construction.\n",
+            status_code=503,
+            headers={"retry-after": "3600", "X-Robots-Tag": "noindex, nofollow"},
         )
         await response(scope, receive, send)
+
+
+READ_ONLY_ROUTES = frozenset({"/", "/fix", "/guides", "/security", "/terms", "/privacy"})
+READ_ONLY_FIX_SLUGS = frozenset(page["slug"] for page in fix_pages.PAGES) | frozenset(
+    page["slug"] for page in fixes_data.FIXES
+)
+READ_ONLY_GUIDE_SLUGS = frozenset(page["slug"] for page in guides.GUIDES)
+
+
+def _read_only_enabled() -> bool:
+    return os.environ.get("VACUA_READ_ONLY", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def _read_only_public_path(path: str) -> bool:
+    """True only for the small public read-only set: home, fixes, guides, trust pages."""
+    if path in READ_ONLY_ROUTES:
+        return True
+    if path.startswith("/static/"):
+        return ".." not in path and "\\" not in path
+    if path.startswith("/fix/"):
+        return path[len("/fix/"):] in READ_ONLY_FIX_SLUGS
+    if path.startswith("/guides/"):
+        return path[len("/guides/"):] in READ_ONLY_GUIDE_SLUGS
+    return False
 
 
 def _construction_enabled() -> bool:
