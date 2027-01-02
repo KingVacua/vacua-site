@@ -20,7 +20,7 @@ CONTENT = {
         ),
         "service_name": "MENDER",
         "footer": "VacuaInterval",
-        "footer_promise": "GitHub Actions checks and failing logs, by email.",
+        "footer_promise": "GitHub Actions checks and failing logs.",
         "contact_href": "/contact",
         "contact_label": "Contact",
         "domain": "vacuainterval.com",
@@ -393,7 +393,7 @@ CONTENT = {
         "questions": (
             {
                 "q": "What does a scan check?",
-                "a": "A scan reads the automation files in one repository and finds problems you can fix.",
+                "a": "A scan reads the automation files in one repository and finds problems you can fix. Covered checks are listed in the report you receive.",
             },
             {
                 "q": "How long does a fix take?",
@@ -401,11 +401,11 @@ CONTENT = {
             },
             {
                 "q": "What happens when a check keeps failing?",
-                "a": "When a check keeps failing, it stays on the list. Each month you get a report with the same checks and a list of new findings. Fixes are sent as small changes you review and accept. I do not promise green checks during a third-party outage.",
+                "a": "When a check keeps failing, it stays on the list. Each month you get a new report with the same checks and a list of new findings. Fixes are sent as small changes you review and accept. I do not promise green checks during a third-party outage.",
             },
             {
                 "q": "What do I need to give you?",
-                "a": "The form asks for your name, email and repository address, plus one optional line. Do not send secrets or access details. Limits: 100 characters for name, 254 for email, 300 for the repository and 500 for the optional line.",
+                "a": "The request form asks for your name, your email and the repository address, plus one optional line. Do not send secrets or access details. Limits: 100 characters for your name, 254 for your email, 300 for the repository address and 500 for the optional line.",
             },
             {
                 "q": "How do I reach you?",
@@ -421,11 +421,11 @@ CONTENT = {
             },
             {
                 "q": "What happens to secrets?",
-                "a": "I do not ask for secrets, store them or handle secret values. Do not send secrets or access details. I have no access beyond what you send. If a finding involves a secret, I tell you the file and line to check without seeing the value.",
+                "a": "I do not ask for secrets, store them or handle secret values. Do not send secrets or access details. I have no access to your data beyond what you send. If a finding involves a secret, I tell you the file and line to check without seeing the value.",
             },
             {
                 "q": "What do the 30 days of watching cover?",
-                "a": "A month of watching is 30 days for one repository. Each month you get a new report with the same checks and a list of new findings. New breaks found in that period are fixed the same way.",
+                "a": "A month of watching is 30 days for one repository. Each month you get a new report with the same checks and a list of new findings. New breaks found in that period are fixed the same way. Fixes are sent as small changes you review and accept.",
             },
         ),
         "cost_heading": "What it cost",
