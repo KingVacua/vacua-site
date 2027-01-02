@@ -34,6 +34,9 @@ CONTENT = {
     "payments": {
         "heading": "How to pay",
         "before_charge": "An invoice comes before any charge.",
+        "own_name": "Pay only from an account in your own name.",
+        "third_party": "A payment from a third party is refunded and the order is cancelled.",
+        "name_mismatch": "A paying name that does not match the invoice pauses the order.",
         "scope": "Service work covers GitHub Actions builds and checks only.",
         "terms": "US dollars; the price shown is the whole price. Use hosted payment links. The site never collects card details. Card statement: Jermont Arthur Powell.",
         "refund": "Full refund before delivery; no refund after delivery. A build log I cannot explain is refunded in full. For a three-report bundle, the undelivered reports are refunded in full, not the whole bundle.",

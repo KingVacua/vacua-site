@@ -771,37 +771,37 @@
   },
   {
     "word": "token",
-    "route": "/fixes/concurrency-cancel",
+    "route": "/fix/concurrency-cancel",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/cve-strict-audit",
+    "route": "/fix/cve-strict-audit",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/empty-table-regression",
+    "route": "/fix/empty-table-regression",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/flaky-network-step",
+    "route": "/fix/flaky-network-step",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/leftover-node-warning",
+    "route": "/fix/leftover-node-warning",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/one-timeout-in-a-large-suite",
+    "route": "/fix/one-timeout-in-a-large-suite",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
     "word": "token",
-    "route": "/fixes/pinned-tool-too-new",
+    "route": "/fix/pinned-tool-too-new",
     "reason": "The page links the shared theme token stylesheet by path."
   },
   {
