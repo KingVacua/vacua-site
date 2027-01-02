@@ -172,6 +172,24 @@ and it closes that issue on the next green run. It needs the same
 `VACUA_BASE_URL` repository variable as `live watch`, and it uses the shared
 launch gate so it skips in plain words before the variable is set.
 
+A small work loop also runs every 30 minutes. `.github/workflows/loop-calls.yml`
+runs at minute 7 and 37 UTC, on `workflow_dispatch`, and on a
+`repository_dispatch` of type `work-calls`. It has one job on a small runner
+with a 5 minute timeout, `contents: read`, and only `github.token`. It reads
+`data/work-calls.json`: each named call has `"on": true` or `false`, and the
+workflow runs only the calls that are on. `scripts/work_calls.py` has three
+read-only calls. `site_code` checks `/` and one fix page answer HTTP 503 with
+the construction body while the site is closed, or HTTP 200 after cutover; it
+reads the repository variable `VACUA_READ_ONLY` so both states work. `links`
+checks every public link on the public pages opens and prints the date checked
+on every run. `demand` runs `scripts/demand_board.py` when that file exists and
+otherwise prints one plain no-op line. Each call prints exactly one plain line.
+A disabled call does not run and prints one line that says it is off. A failed
+call exits 1 and makes the run red. It reuses the shared launch gate with
+`VACUA_BASE_URL`, never edits a public page, closed page or content file, and
+needs no secret. Enable or disable one call by changing its `on` value in
+`data/work-calls.json`.
+
 When the live site does not answer, the issue it opens says the domain may not
 be pointed yet and points to `docs/DNS.md`. The phone steps are in
 [docs/DNS.md](DNS.md). `python scripts/dns_check.py` asks public DNS for

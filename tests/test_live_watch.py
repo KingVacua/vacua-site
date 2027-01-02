@@ -667,11 +667,19 @@ def test_scheduled_workflows_do_not_share_a_start_minute():
             hours = _cron_field_values(fields[1], 0, 23)
             starts = {(hour, minute) for hour in hours for minute in minutes}
             scheduled.append((path.name, cron, starts))
+    # Exact shared start pairs kept on purpose. The work calls schedule is
+    # required at minute 7 and 37 every hour, so it meets cutover at 00:07 and
+    # 12:07 UTC and launch readiness at 15:37 UTC. No other shared start is ok.
+    allowed_overlaps = {
+        ("cutover.yml", "loop-calls.yml"): {(0, 7), (12, 7)},
+        ("launch-readiness.yml", "loop-calls.yml"): {(15, 37)},
+    }
     for index, first in enumerate(scheduled):
         for second in scheduled[index + 1 :]:
             if {first[0], second[0]} == {"live-site-check.yml", "live-watch.yml"}:
                 continue
-            shared = sorted(first[2] & second[2])
+            key = tuple(sorted((first[0], second[0])))
+            shared = sorted(first[2] & second[2] - allowed_overlaps.get(key, set()))
             assert not shared, (
                 "%s (%s) and %s (%s) share start minute/hour pairs %s"
                 % (first[0], first[1], second[0], second[1], shared)

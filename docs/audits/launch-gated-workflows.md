@@ -18,6 +18,7 @@ list. Every gated job calls this helper as its first step after checkout.
 | `live watch` | `.github/workflows/live-watch.yml` | `watch` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `VACUA_BYPASS_TOKEN` | The live site at `VACUA_BASE_URL`. |
 | `live site check` | `.github/workflows/live-site-check.yml` | `check` | `VACUA_BASE_URL`, `VACUA_BYPASS_TOKEN` | The live site at `VACUA_BASE_URL`. |
 | `site health` | `.github/workflows/site-health.yml` | `health` | `VACUA_BASE_URL` | The closed site at `VACUA_BASE_URL`. |
+| `work calls` | `.github/workflows/loop-calls.yml` | `calls` | `VACUA_BASE_URL` | The site at `VACUA_BASE_URL`. The gate skips until the address is set. |
 | `performance budget` | `.github/workflows/perf-budget.yml` | `budget` | `VACUA_BASE_URL` | The live site at `VACUA_BASE_URL`. |
 | `owner digest` | `.github/workflows/owner-digest.yml` | `digest` | `DATABASE_URL`, `VACUA_EMAIL_SENDER`, `RESEND_API_KEY` | The owner digest recipient is fixed in the digest code. |
 | `retention` | `.github/workflows/retention.yml` | `retention` | `VACUA_BASE_URL`, `VACUA_OWNER_TOKEN`, `DATABASE_URL`, `VACUA_BACKUP_KEY` | The live store, today's encrypted backup artifact and the key that unlocks it. |

@@ -67,6 +67,11 @@ WORKFLOW_SPECS = {
         "jobs": ("health",),
         "needs": ("VACUA_BASE_URL",),
     },
+    "work calls": {
+        "file": "loop-calls.yml",
+        "jobs": ("calls",),
+        "needs": ("VACUA_BASE_URL",),
+    },
     "performance budget": {
         "file": "perf-budget.yml",
         "jobs": ("budget",),
