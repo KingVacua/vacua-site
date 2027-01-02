@@ -41,6 +41,14 @@ READY_GUARD_RE = re.compile(
 )
 LAUNCH_ENV_RE = re.compile(r"\$\{\{\s*(?:secrets|vars)\.([A-Z0-9_]+)\s*\}\}")
 
+# Only values that are real launch values (listed in scripts/launch_gate.py)
+# make a workflow launch-gated. Other secrets (for example the CI-only
+# VACUA_SAFEBROWSING_KEY) are not launch values and do not require a gate.
+LAUNCH_VALUE_NAMES = set()
+for _spec in getattr(launch_gate, "WORKFLOW_SPECS", {}).values():
+    LAUNCH_VALUE_NAMES.update(_spec.get("needs", ()) or ())
+    LAUNCH_VALUE_NAMES.update(_spec.get("optional", ()) or ())
+
 
 def _load_yaml(path: Path):
     import yaml
@@ -166,8 +174,10 @@ def _job_has_launch_env(job: dict) -> bool:
         if not isinstance(env, dict):
             continue
         for value in env.values():
-            if isinstance(value, str) and LAUNCH_ENV_RE.search(value):
-                return True
+            if isinstance(value, str):
+                for name in LAUNCH_ENV_RE.findall(value):
+                    if name in LAUNCH_VALUE_NAMES:
+                        return True
     return False
 
 
@@ -237,7 +247,11 @@ def _check_workflows(root: Path, faults: list[str]) -> None:
                     continue
                 for value in step_env.values():
                     if isinstance(value, str):
-                        used.update(LAUNCH_ENV_RE.findall(value))
+                        used.update(
+                            name
+                            for name in LAUNCH_ENV_RE.findall(value)
+                            if name in LAUNCH_VALUE_NAMES
+                        )
             for name in sorted(used - allowed):
                 faults.append(
                     "FAIL a missing value that is not named in the skip line: "

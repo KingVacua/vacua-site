@@ -316,26 +316,55 @@ def test_pack_page_returns_ok_and_price(client):
     assert "$5 one time" in response.text
 
 
-def test_report_page_has_payment_links(client):
+PAYPAL_LINK = "https://www.paypal.com/ncp/payment/SAMPLE123"
+SQUARE_LINK = "https://square.link/u/SAMPLE456"
+
+
+def set_payment_links(monkeypatch):
+    monkeypatch.setenv("VACUA_PAYPAL_LINK", PAYPAL_LINK)
+    monkeypatch.setenv("VACUA_SQUARE_LINK", SQUARE_LINK)
+
+
+def test_report_page_has_payment_links(client, monkeypatch):
+    set_payment_links(monkeypatch)
     answer = client.get("/report")
     assert answer.status_code == 200
     assert "$7.77 one time" in answer.text
-    assert "https://paypal.me/Jermontpowell" in answer.text
-    assert "https://cash.app/$Jermontpowell6" in answer.text
+    assert 'href="%s"' % PAYPAL_LINK in answer.text
+    assert 'href="%s"' % SQUARE_LINK in answer.text
     assert "credit" not in answer.text.lower()
     assert "debit" not in answer.text.lower()
     assert "cvv" not in answer.text.lower()
 
 
-def test_pack_page_has_payment_links(client):
+def test_pack_page_has_payment_links(client, monkeypatch):
+    set_payment_links(monkeypatch)
     response = client.get("/pack")
     assert response.status_code == 200
     assert "$5 one time" in response.text
-    assert "https://paypal.me/Jermontpowell" in response.text
-    assert "https://cash.app/$Jermontpowell6" in response.text
+    assert 'href="%s"' % PAYPAL_LINK in response.text
+    assert 'href="%s"' % SQUARE_LINK in response.text
     assert "credit" not in response.text.lower()
     assert "debit" not in response.text.lower()
     assert "cvv" not in response.text.lower()
+
+
+def test_payment_buttons_hide_when_links_are_not_set(client):
+    page = client.get("/report").text
+    assert CONTENT["payments"]["heading"] in page
+    assert "paypal.com" not in page
+    assert "square.link" not in page
+    assert "Pay by" not in page
+
+
+def test_public_pages_show_no_payment_handles(client, monkeypatch):
+    set_payment_links(monkeypatch)
+    for path in ("/services", "/contact", "/report", "/pack", "/fix-log", "/sponsor"):
+        page = client.get(path).text
+        for handle in ("Jermontpowell", "paypal.me", "cash.app"):
+            assert handle not in page, (path, handle)
+        assert 'href="%s"' % PAYPAL_LINK in page, path
+        assert 'href="%s"' % SQUARE_LINK in page, path
 
 
 def test_paid_pages_use_one_invoice_first_payment_message(client):

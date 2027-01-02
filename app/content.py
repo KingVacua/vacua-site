@@ -32,8 +32,6 @@ CONTENT = {
         "person_check": "What color is the sky on a clear day?",
     },
     "payments": {
-        "paypal": "https://paypal.me/Jermontpowell",
-        "cashapp": "https://cash.app/$Jermontpowell6",
         "heading": "How to pay",
         "before_charge": "An invoice comes before any charge.",
         "scope": "Service work covers GitHub Actions builds and checks only.",

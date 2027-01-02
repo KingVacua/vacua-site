@@ -582,6 +582,10 @@ def test_other_workflows_have_no_write_permissions():
             "pull-requests": "write",
         },
     }
+    payment_link_permissions = {
+        "contents": "write",
+        "issues": "write",
+    }
     for path in paths:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         permissions = data.get("permissions") or {}
@@ -610,6 +614,13 @@ def test_other_workflows_have_no_write_permissions():
                 continue
             if path.name in fix_library_permissions:
                 assert job_permissions == fix_library_permissions[path.name], (
+                    path.name,
+                    job_name,
+                    job_permissions,
+                )
+                continue
+            if path.name == "payment-links-check.yml":
+                assert job_permissions == payment_link_permissions, (
                     path.name,
                     job_name,
                     job_permissions,

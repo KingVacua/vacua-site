@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import os
 import secrets
+import urllib.error
+import urllib.request
 import sys
 import time
 import urllib.parse
@@ -48,6 +50,58 @@ from funnel_check import (  # noqa: E402 - reuse the browser page helpers
 SKIP_LINE = (
     "SKIP funnel live: VACUA_BASE_URL or VACUA_OWNER_TOKEN is not set."
 )
+CONSTRUCTION_SKIP_LINE = "site under construction, funnel check skipped"
+
+
+def _construction_enabled(env=None):
+    source = os.environ if env is None else env
+    getter = getattr(source, "get", None)
+    if getter is None:
+        getter = lambda key, default="": os.environ.get(key, default)
+    if str(getter("VACUA_PREVIEW", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    return str(getter("VACUA_CONSTRUCTION", "")).strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+def _root_under_construction(base_url: str, env=None) -> bool:
+    """Return True when the site root itself answers a construction 503."""
+    source = os.environ if env is None else env
+    getter = getattr(source, "get", None)
+    if getter is None:
+        getter = lambda key, default="": os.environ.get(key, default)
+    if str(getter("VACUA_PREVIEW", "")).strip().lower() in ("1", "true", "yes", "on"):
+        return False
+    url = str(base_url or "").strip().rstrip("/") + "/"
+    if not url or url == "/":
+        return False
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "vacua-funnel-live/1", "Accept": "text/html,*/*"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            status = getattr(response, "status", 200)
+            body = response.read()
+    except urllib.error.HTTPError as error:
+        status = getattr(error, "code", 0)
+        try:
+            body = error.read()
+        except Exception:
+            body = b""
+    except Exception:
+        return False
+    if status != 503:
+        return False
+    return "under construction" in body.decode("utf-8", "replace").lower()
+
+
+# Common names for the root construction check.
+_root_is_under_construction = _root_under_construction
+_root_construction = _root_under_construction
+
 RESEND_TEST_DOMAIN = "resend.dev"
 MAX_PAGE_SECONDS = 2.0
 
@@ -391,9 +445,17 @@ def _run_live(base_url: str, owner_token: str, out) -> int:
     return 0
 
 
-def run(out=print, env=None) -> int:
+def run(out=print, env=None, construction=None) -> int:
     source = os.environ if env is None else env
+    if construction is None:
+        construction = _construction_enabled(source)
+    if construction:
+        out(CONSTRUCTION_SKIP_LINE)
+        return 0
     base_url, owner_token = _read_settings(source)
+    if base_url and _root_under_construction(base_url, source):
+        out(CONSTRUCTION_SKIP_LINE)
+        return 0
     if not base_url or not owner_token:
         out(SKIP_LINE)
         return 0
@@ -404,12 +466,12 @@ def run(out=print, env=None) -> int:
         return 1
 
 
-def main(argv: list[str] | None = None, out=print) -> int:
+def main(argv=None, env=None, out=print) -> int:
     arguments = sys.argv[1:] if argv is None else list(argv)
     if arguments:
         out("Error: funnel_live takes no arguments. Run: python scripts/funnel_live.py")
         return 1
-    return run(out=out)
+    return run(out=out, env=env)
 
 
 if __name__ == "__main__":

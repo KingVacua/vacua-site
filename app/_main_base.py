@@ -36,6 +36,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from xml.sax.saxutils import escape as xml_escape
 
 from app import address_guard, assets, audit, audit_health, canon, checks as checks_module, ci_fixes, customers as customer_feed, dates, discovery, emailer, fix_pages, fixes_data, gate as submission_gate, guides, human, intake, limits, mail_events, music_data, owner, page_register, read as read_module, sample_report, security, site_address, startup, status as status_service, store, structured_data, tokens, job_tokens
+from app import kalshi_bot
 from app.content import CONTENT
 
 BASE = Path(__file__).resolve().parent
@@ -770,6 +771,10 @@ async def lifespan(app: FastAPI):
                 raise
             database_state = "not_ready"
             logger.warning("startup: database not ready")
+    try:
+        kalshi_bot.start_timer()
+    except Exception:  # noqa: BLE001
+        logger.warning("bot timer not started")
     logger.info(
         "boot settings=ok database=%s owner=%s base_url=%s email=%s intake=%s trusted_proxy=%s",
         database_state,
@@ -1583,10 +1588,19 @@ def invoice_page(request: Request, number: str):
     record = store.service_request_by_invoice_number(number)
     if not record:
         raise StarletteHTTPException(status_code=404)
+    invoice = dict(record)
+    if not invoice.get("due_date"):
+        raw = str(invoice.get("date") or invoice.get("invoiced_at") or invoice.get("created_at") or "")[:10]
+        try:
+            from datetime import date as _date, timedelta as _timedelta
+
+            invoice["due_date"] = (_date.fromisoformat(raw) + _timedelta(days=7)).isoformat()
+        except ValueError:
+            invoice["due_date"] = "On receipt"
     return templates.TemplateResponse(
         request,
         "invoice.html",
-        {"invoice": record},
+        {"invoice": invoice},
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
 
@@ -1846,6 +1860,18 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
+def _payment_links_status() -> dict:
+    """Read the last weekly payment link check result for the owner page."""
+    path = BASE / "data" / "payment_links_status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"ok": None, "checked": "", "lines": [], "failures": []}
+
+
 @app.api_route("/owner", methods=["GET", "HEAD", "POST"], response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
@@ -1887,6 +1913,11 @@ def owner_page(request: Request, done: str = ""):
             "form_token": owner.form_token(session_value),
             "job_tokens": job_tokens.list_tokens(),
             "new_token_plaintext": "",
+            "bot_last_run": kalshi_bot.last_run_line(),
+            "bot_last_run_stale": (
+                kalshi_bot.configured() and kalshi_bot.is_stale(kalshi_bot.latest_run())
+            ),
+            "payment_links_status": _payment_links_status(),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
@@ -2332,6 +2363,29 @@ SECURITY_TXT = (
     "Canonical: https://vacuainterval.com/.well-known/security.txt\n"
     "Policy: https://vacuainterval.com/security\n"
 )
+
+
+@app.post("/owner/bot/run")
+async def owner_bot_run(request: Request):
+    await _owner_action_guard(request)
+    from app import timezone as _bot_clock
+
+    _utc = _bot_clock.now_utc()
+    _central = _utc.astimezone(_bot_clock.CENTRAL_TZ)
+    logger.info(
+        "owner bot run: action=bot dry scan route=/owner/bot/run result=started "
+        "client=%s time=%s (Central) | %s (UTC)",
+        security.client_address(request.scope),
+        _central.isoformat(),
+        _utc.isoformat().replace("+00:00", "Z"),
+    )
+    thread = threading.Thread(
+        target=kalshi_bot.dry_scan,
+        kwargs={"timeout": kalshi_bot.DEFAULT_TIMEOUT},
+        daemon=True,
+    )
+    thread.start()
+    return RedirectResponse("/owner?done=bot_started", status_code=303)
 
 
 @app.get("/.well-known/security.txt", response_class=PlainTextResponse)

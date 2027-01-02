@@ -139,6 +139,7 @@ ROUTE_TAGS = {
     ("GET", "/owner/requests/{request_id}/start-audit"): "owner",
     ("HEAD", "/owner/requests/{request_id}/start-audit"): "owner",
     ("POST", "/owner/requests/{request_id}/start-audit"): "owner",
+    ("POST", "/owner/bot/run"): "owner",
     ("GET", "/job"): "machine",
     ("GET", "/job-check"): "machine",
     ("GET", "/jobs"): "machine",

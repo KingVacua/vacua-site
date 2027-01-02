@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "0b83d2b219d0a211e2ed0ff0bd6f889e16fe549425960f15c3318eb10e6f5f63",
+  "source_sha256": "f0bdd94f4c85b93af7ebf4ab2ee6aced9b8edbf9a79a46b5b09731b961111da2",
   "families": [
     {
       "key": "checkout",
@@ -1825,6 +1825,36 @@
       "symptom": "the scheduled store backup failed on every run with FAIL: site did not answer.",
       "cause": "the backup used the direct produce address, which answered a Cloudflare challenge page instead of the app, and its failure line did not say which of the challenge, construction 503, or timeout cases happened.",
       "fix": "never point a scheduled backup at an address that can answer a challenge page; route it through the public domain, allow its maintainer paths through construction, and make every blocked answer fail with its own named cause and."
+    },
+    {
+      "number": 185,
+      "id": "K-185",
+      "anchor": "k-185",
+      "family": "permissions",
+      "title": "GitHub Actions: A check Kalshi bot automation failed on launch gate scope, maintainer form count, inline style, and accessibility live region",
+      "symptom": "after adding the Kalshi bot dry scan, site tests failed in Unit tests, the data store check, Launch rehearsal, Accessibility, and the maintainer page: the new POST the file route was untagged, the.",
+      "cause": "the file file did not tag (POST, the file) as maintainer; the store helper did not list bot runs in schema validation; the file file treated every secret referenced in the file as a launch value, including the Safe Browsing key.",
+      "fix": "when a new maintainer route, table, secret, or maintainer-page element is added, update its access-map tag, schema validation, launch-gate scope, CSP-safe markup, accessibility live region, and form-count expectation in the same."
+    },
+    {
+      "number": 209,
+      "id": "K-209",
+      "anchor": "k-209",
+      "family": "deploy",
+      "title": "GitHub Actions: Live watch funnel and perf budget failed while the site was under construction",
+      "symptom": "the live watch workflow went red on a run at the \"Check the live buyer funnel\" step, and the performance budget check would have failed the same way, because /, the file, the file and the file.",
+      "cause": "the file file and the file file did not read the construction flag before running, so they treated the intended construction 503 pages as live failures instead of skipping the run.",
+      "fix": "a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off."
+    },
+    {
+      "number": 210,
+      "id": "K-210",
+      "anchor": "k-210",
+      "family": "checkout",
+      "title": "GitHub Actions: Live watch stayed red because the construction skip could not fire",
+      "symptom": "live watch stayed red on an older commit because the construction skip in the file file and the file file could not fire from the deployed site state.",
+      "cause": "the two workflows did not pass a setting into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.",
+      "fix": "a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail."
     }
   ]
 }
