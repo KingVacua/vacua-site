@@ -20,7 +20,7 @@ jobs:
           VACUA_PAYPAL_LINK: https://paypal.me/VacuaInterval
           VACUA_SQUARE_LINK: https://cash.app/$JermontPowell6
         run: |
-          set -uo pipefail
+          set -euo pipefail
           exec > >(tee "$RUNNER_TEMP/log") 2>&1
           set -x
           cat .github/relay/part1 .github/relay/part2 .github/relay/part3 .github/relay/part4 | base64 -d | gzip -d > "$RUNNER_TEMP/change.patch"
@@ -33,15 +33,11 @@ jobs:
           git add -A
           git commit -m "Add payment link insurance: plain links, copy, QR, mail, weekly check"
           git push origin HEAD:feat/payment-link-insurance
-      - name: Publish failure log
+      - name: Publish failure annotations
         if: steps.apply.outcome == 'failure'
         run: |
-          {
-            echo "outcome=${{ steps.apply.outcome }}"
-            tail -c 5000 "$RUNNER_TEMP/log"
-          } > relay-result.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add relay-result.txt
-          git commit -m "Record relay result"
-          git push origin HEAD:feat/payment-link-insurance
+          sleep 1
+          tail -n 25 "$RUNNER_TEMP/log" | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          exit 1
