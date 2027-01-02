@@ -337,11 +337,11 @@ def test_last_updated_is_present_and_comes_from_one_place(client, monkeypatch):
         assert "Last updated %s" % dates.LAST_UPDATED in html, path
 
     monkeypatch.setitem(
-        main.templates.env.globals, "last_updated", "January 2, 2027"
+        main.templates.env.globals, "last_updated", "January 3, 2027"
     )
     for path in ("/sample-report", "/faq", "/limits"):
         html = client.get(path).text
-        assert "Last updated January 2, 2027" in html, path
+        assert "Last updated January 3, 2027" in html, path
         assert dates.LAST_UPDATED not in html, path
 
 

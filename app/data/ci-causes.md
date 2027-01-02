@@ -3674,3 +3674,25 @@ Guard: tests/test_funnel_live.py::test_funnel_live_skips_when_construction_flag_
 Prevention (K-209): a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off.
 
 Rule (K-209): never let an intended construction 503 fail a live buyer or performance check; skip only on the real construction flag and run the full check otherwise.
+
+## 2027-01-02 - live watch stayed red because the construction skip could not fire (K-210) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: live watch stayed red on an older commit because the construction skip in scripts/funnel_live.py and scripts/perf_budget_check.py could not fire from the deployed site state.
+
+Status: closed.
+
+Cause (K-210): the two workflows did not pass VACUA_CONSTRUCTION into the steps that run the checks, and the scripts did not detect a construction 503 on the site root, so an intended closure was treated as a live failure.
+
+Evidence: .github/workflows/live-watch.yml and .github/workflows/perf-budget.yml omitted VACUA_CONSTRUCTION from the check steps, and neither script fetched the site root before running.
+
+Fixed by: both workflows now pass VACUA_CONSTRUCTION into the funnel and performance check steps, and both scripts now skip when the site root itself answers a construction 503.
+
+Did not work: passing the flag alone did not help when a workflow forgot the variable, and self-detection alone did not help when the flag was already on.
+
+Guard: manual
+
+Prevention (K-210): a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail.
+
+Rule (K-210): never let an intended construction closure fail a live buyer or performance check; skip only on the real construction flag or a construction 503 from the site root.

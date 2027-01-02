@@ -265,3 +265,44 @@ def test_funnel_live_does_not_skip_when_construction_flag_off(monkeypatch):
         env={"VACUA_BASE_URL": "http://example.com", "VACUA_OWNER_TOKEN": "token"},
     )
     assert answer_code == 0
+
+
+def test_funnel_live_skips_when_root_returns_construction_503(monkeypatch):
+    monkeypatch.setattr(
+        funnel_live, "_root_under_construction", lambda base_url, env=None: True
+    )
+    out = []
+    answer_code = funnel_live.run(
+        out=out.append,
+        env={"VACUA_BASE_URL": "http://example.com", "VACUA_OWNER_TOKEN": "token"},
+    )
+    assert answer_code == 0
+    assert out == [funnel_live.CONSTRUCTION_SKIP_LINE]
+
+
+def test_funnel_live_runs_when_root_returns_200(monkeypatch):
+    monkeypatch.setattr(
+        funnel_live, "_root_under_construction", lambda base_url, env=None: False
+    )
+    monkeypatch.setattr(funnel_live, "_run_live", lambda base_url, owner_token, out: 0)
+    out = []
+    answer_code = funnel_live.run(
+        out=out.append,
+        env={"VACUA_BASE_URL": "http://example.com", "VACUA_OWNER_TOKEN": "token"},
+    )
+    assert answer_code == 0
+    assert out == [] or out[-1] != funnel_live.CONSTRUCTION_SKIP_LINE
+
+
+def test_funnel_live_does_not_skip_when_root_returns_500(monkeypatch):
+    monkeypatch.setattr(
+        funnel_live, "_root_under_construction", lambda base_url, env=None: False
+    )
+    monkeypatch.setattr(funnel_live, "_run_live", lambda base_url, owner_token, out: 1)
+    out = []
+    answer_code = funnel_live.run(
+        out=out.append,
+        env={"VACUA_BASE_URL": "http://example.com", "VACUA_OWNER_TOKEN": "token"},
+    )
+    assert answer_code == 1
+    assert funnel_live.CONSTRUCTION_SKIP_LINE not in out

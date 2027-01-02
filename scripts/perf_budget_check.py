@@ -143,7 +143,8 @@ def _result_body(result) -> bytes:
 def _is_under_construction(result) -> bool:
     if _result_status(result) != 503:
         return False
-    return UNDER_CONSTRUCTION_MARKER in _result_body(result).decode("utf-8", "replace")
+    body = _result_body(result).decode("utf-8", "replace").lower()
+    return "under construction" in body
 
 
 def _fetch(
@@ -186,6 +187,13 @@ def check_budget(config=None, base_url=None, fetcher=None, env=None, constructio
         fetcher = _fetch
     if construction is None:
         construction = _construction_enabled(env)
+    if not construction and base_url:
+        try:
+            root_result = fetcher(base_url + "/", max_seconds)
+        except Exception:  # pragma: no cover - network/runtime
+            root_result = None
+        if root_result is not None and _is_under_construction(root_result):
+            construction = True
 
     pages = config.get("pages", ["/"])
     max_bytes = int(config.get("max_html_bytes", 100000))
