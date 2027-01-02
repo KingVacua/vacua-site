@@ -14,22 +14,14 @@ jobs:
         with:
           ref: feat/closed-site-health
           persist-credentials: true
-      - name: Apply patch and rebuild fixes
+      - name: Apply notes and rebuild fixes
         run: |
           set -euo pipefail
-          base64 -d .github/relay/site_health.patch.b64 | git apply -
-          python3 scripts/build_ci_fixes.py
-          python3 - <<'PY'
-          import sys
-          sys.path.insert(0, 'scripts')
-          import build_ci_fixes as b
-          markdown = b.MARKDOWN.read_text(encoding='utf-8')
-          b.STATE.write_text(b.dump_state(b.state_document(markdown, '2027-01-02')), encoding='utf-8')
-          PY
+          python3 .github/relay/update.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            git commit -m "Apply closed site health patch and rebuild CI fixes"
+            git commit -m "Apply closed site health notes and rebuild CI fixes"
             git push origin HEAD:feat/closed-site-health
           fi
