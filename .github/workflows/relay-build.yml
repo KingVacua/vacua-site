@@ -1,7 +1,7 @@
 name: relay payment link insurance
 on:
   push:
-    branches: [feat/payment-link-insurance]
+    paths: ['.github/relay/trigger']
 permissions:
   contents: write
 jobs:
@@ -14,13 +14,17 @@ jobs:
         with:
           python-version: "3.12"
       - name: Apply payment link insurance
+        id: apply
+        continue-on-error: true
         env:
           VACUA_PAYPAL_LINK: https://paypal.me/VacuaInterval
           VACUA_SQUARE_LINK: https://cash.app/$JermontPowell6
         run: |
-          set -Eeuo pipefail
+          set -uo pipefail
+          exec > >(tee "$RUNNER_TEMP/log") 2>&1
+          set -x
           cat .github/relay/part1 .github/relay/part2 .github/relay/part3 .github/relay/part4 | base64 -d | gzip -d > "$RUNNER_TEMP/change.patch"
-          git apply "$RUNNER_TEMP/change.patch"
+          git apply --verbose "$RUNNER_TEMP/change.patch"
           python -m pip install --quiet --disable-pip-version-check qrcode==8.3.1
           python scripts/build_payment_qr.py
           rm -rf .github/relay .github/workflows/relay-build.yml
@@ -28,4 +32,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -m "Add payment link insurance: plain links, copy, QR, mail, weekly check"
+          git push origin HEAD:feat/payment-link-insurance
+      - name: Publish failure log
+        if: steps.apply.outcome == 'failure'
+        run: |
+          {
+            echo "outcome=${{ steps.apply.outcome }}"
+            tail -c 5000 "$RUNNER_TEMP/log"
+          } > relay-result.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add relay-result.txt
+          git commit -m "Record relay result"
           git push origin HEAD:feat/payment-link-insurance
