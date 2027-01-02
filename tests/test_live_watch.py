@@ -557,6 +557,7 @@ def test_other_workflows_have_no_write_permissions():
     paths = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
     assert paths
     issue_writers = {
+        "site-health.yml",
         "live-watch.yml",
         "live-site-check.yml",
         "site-self-check.yml",

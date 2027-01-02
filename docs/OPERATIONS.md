@@ -159,6 +159,17 @@ When `VACUA_BASE_URL` is empty, `live_watch.py` prints
 With an address set, it exits 1 when the site or a public page check fails. See
 `docs/audits/live-checks-hardening.md` for the live check audit.
 
+A second monitor checks the closed site. `.github/workflows/site-health.yml`
+runs every 15 minutes and calls `scripts/site_health.py`. It requires `/healthz`
+to answer HTTP 200, every route in its closed set to answer HTTP 503 with the
+construction body, and each answer to stay under the 3 second response time
+budget. A closed 503 with the construction body is the closed design and not a
+break. A network error is retried once and logged. A real failure opens one
+issue titled `site health: <what broke>` with the route, the code it got, the
+code it wanted and the time. It does not open a second issue while one is open,
+and it closes that issue on the next green run. It needs the same
+`VACUA_BASE_URL` repository variable as `live watch`.
+
 When the live site does not answer, the issue it opens says the domain may not
 be pointed yet and points to `docs/DNS.md`. The phone steps are in
 [docs/DNS.md](DNS.md). `python scripts/dns_check.py` asks public DNS for

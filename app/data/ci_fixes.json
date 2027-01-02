@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "8d2b1b50a53d6d3032e5a66c10a3a3cf3d795486bd3ef9b5fc3cc4f138961287",
+  "source_sha256": "1bdb08860e1e59a07d75073ff020960d7ca0117874c31c1218cf9835068c6aee",
   "families": [
     {
       "key": "checkout",
@@ -1935,6 +1935,16 @@
       "symptom": "the Container start job failed at the step that writes container settings from the produce blueprint with \"No automation value for blueprint setting: a setting\".",
       "cause": "the read-only opening change added the optional read-only setting to the file, but the container start step in the site test workflow has a fixed list of values for blueprint settings and did not include the new key.",
       "fix": "when you add a the file setting, add the same key to the automation container values in the site test workflow and update the setting count test in the same change."
+    },
+    {
+      "number": 218,
+      "id": "K-218",
+      "anchor": "k-218",
+      "family": "deploy",
+      "title": "GitHub Actions: Closed site health check mistook the construction 503 for an outage",
+      "symptom": "the live watch skipped every page while the construction or read-only screen answered 503, so a real outage of the file or a closed route with a wrong code could not be told apart from the closed.",
+      "cause": "the only public monitor treated the construction screen as a cause to skip live checks, and it did not require the file 200, the closed-route set 503 with the construction body, and a response time budget to hold together while.",
+      "fix": "when a site closes on purpose with a 503 answer, add a scheduled health check that treats the closed code and construction body as expected, still requires the file 200 and a response time budget, and opens one issue per real."
     }
   ]
 }
