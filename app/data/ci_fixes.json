@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "359f815bb5bd4e94c1f9ba29fb0122aa97ed2af667701514b6cf83809ff7d38b",
+  "source_sha256": "8d2b1b50a53d6d3032e5a66c10a3a3cf3d795486bd3ef9b5fc3cc4f138961287",
   "families": [
     {
       "key": "checkout",
@@ -1925,6 +1925,16 @@
       "symptom": "the trust pages branch shortened several FAQ answers so the file would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the.",
       "cause": "the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.",
       "fix": "when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push."
+    },
+    {
+      "number": 217,
+      "id": "K-217",
+      "anchor": "k-217",
+      "family": "pytest",
+      "title": "GitHub Actions: Adding a produce blueprint setting broke Container start until automation values matched",
+      "symptom": "the Container start job failed at the step that writes container settings from the produce blueprint with \"No automation value for blueprint setting: a setting\".",
+      "cause": "the read-only opening change added the optional read-only setting to the file, but the container start step in the site test workflow has a fixed list of values for blueprint settings and did not include the new key.",
+      "fix": "when you add a the file setting, add the same key to the automation container values in the site test workflow and update the setting count test in the same change."
     }
   ]
 }

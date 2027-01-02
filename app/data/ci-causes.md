@@ -3848,3 +3848,25 @@ Guard: tests/test_site_truth_guard.py, tests/test_site_freshness.py
 Prevention (K-216): when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push.
 
 Rule (K-216): never edit backed FAQ answers to meet a size budget; trim markup or footer structure instead.
+
+## 2027-01-02 - adding a Render blueprint setting broke Container start until CI values matched (K-217) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the Container start job failed at the step that writes container settings from the Render blueprint with "No CI value for blueprint setting: VACUA_READ_ONLY".
+
+Status: closed.
+
+Cause (K-217): the read-only opening change added the optional read-only setting to render.yaml, but the container start step in the site test workflow has a fixed list of values for blueprint settings and did not include the new key.
+
+Evidence: the site tests workflow job Container start failed at step Write container settings from blueprint on the read-only opening branch.
+
+Fixed by: adding an empty CI value for the new read-only setting in the container start step, so the blueprint and the app setting list stay in step.
+
+Did not work: skipping the container setting step or removing the blueprint entry would weaken the gate or drop the documented setting.
+
+Guard: tests/test_env_check.py, the Container start job in the site tests workflow
+
+Prevention (K-217): when you add a render.yaml setting, add the same key to the CI container values in the site test workflow and update the setting count test in the same change.
+
+Rule (K-217): every render.yaml setting needs a matching CI value in the container start step.

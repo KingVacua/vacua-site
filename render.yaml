@@ -91,6 +91,9 @@ services:
       # Optional. Show the public construction page. Empty keeps the site open.
       - key: VACUA_CONSTRUCTION
         sync: false
+      # Optional. Open only the small public read-only route set. Empty keeps the normal construction gate.
+      - key: VACUA_READ_ONLY
+        sync: false
       # Optional and secret. Bypass token for live checks while construction is on.
       - key: VACUA_BYPASS_TOKEN
         sync: false
