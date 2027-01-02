@@ -1,17 +1,17 @@
 {% set links = payment_links() %}
 {% if links.paypal or links.cashapp %}
-<div class="payment-options">
+<div class="stack">
   {% if links.paypal %}
-  <div class="payment-option">
-    <p><a class="payment-button" href="{{ links.paypal }}">Pay with PayPal</a></p>
-    <p class="payment-link"><span class="payment-url">{{ payment_display(links.paypal) }}</span> <button type="button" class="copy-link" data-copy="{{ links.paypal }}">Copy</button></p>
+  <div class="join">
+    <p><a class="button" href="{{ links.paypal }}">Pay with PayPal</a></p>
+    <p class="next-step"><span>{{ payment_display(links.paypal) }}</span> <button type="button" data-copy="{{ links.paypal }}">Copy</button></p>
     <img class="payment-qr" src="{{ asset_url('payment-paypal-qr.svg') }}" alt="PayPal payment link QR code" width="132" height="132" loading="lazy">
   </div>
   {% endif %}
   {% if links.cashapp %}
-  <div class="payment-option">
-    <p><a class="payment-button" href="{{ links.cashapp }}">Pay with Cash App</a></p>
-    <p class="payment-link"><span class="payment-url">{{ payment_display(links.cashapp) }}</span> <button type="button" class="copy-link" data-copy="{{ links.cashapp }}">Copy</button></p>
+  <div class="join">
+    <p><a class="button" href="{{ links.cashapp }}">Pay with Cash App</a></p>
+    <p class="next-step"><span>{{ payment_display(links.cashapp) }}</span> <button type="button" data-copy="{{ links.cashapp }}">Copy</button></p>
     <img class="payment-qr" src="{{ asset_url('payment-cashapp-qr.svg') }}" alt="Cash App payment link QR code" width="132" height="132" loading="lazy">
   </div>
   {% endif %}
