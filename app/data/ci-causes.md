@@ -3630,3 +3630,47 @@ Guard: tests/test_cutover_check.py::test_workflow_schedule_odd_minute_and_job_on
 Prevention (P5): when a justified cron change is made, update every test that pins the old schedule in the same commit.
 
 Rule (P5): a cron change is not complete until all tests that assert the old schedule pass.
+
+## 2027-01-02 - P6 Kalshi bot CI failed on launch gate scope, owner form count, inline style, and accessibility live region (K-185) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: after adding the Kalshi bot dry scan, site tests failed in Unit tests, the database check, Launch rehearsal, Accessibility, and the owner page: the new POST /owner/bot/run route was untagged, the new bot_runs table was missing from schema validation, the launch gate check treated the CI-only Safe Browsing secret as a launch value, the owner page used an inline style that violated CSP, and the stale-run warning had no live region.
+
+Status: closed.
+
+Cause (K-185): scripts/access_map.py did not tag (POST, /owner/bot/run) as owner; the store helper did not list bot_runs in schema validation; scripts/launch_gate_check.py treated every secret referenced in ci.yml as a launch value, including the Safe Browsing key; app/templates/owner.html used style="color: #c00" on the stale warning instead of a class; and that warning had no role="alert" or aria-live="assertive". The owner page also had one more owner form than the test expected.
+
+Evidence: PR #260 site tests on head 8d09c3e42e59fb0e6f35ce90093a6963b3778302 failed the listed jobs before the fixes and passed as run 53219011092 after them; main run 53222116174 on merge commit 4023ee993ffeced9118744741e178322857dde3a then passed.
+
+Fixed by: tagged the route as owner in scripts/access_map.py, added bot_runs to the schema table list, limited launch gate checks to launch_gate.WORKFLOW_SPECS, replaced the inline style with class="error", added role="alert" and aria-live="assertive" to the stale warning, and updated the owner form count from 3 to 4.
+
+Did not work: weakening CSP, accessibility, access-map, schema, or launch-gate rules to absorb the new route would hide real gaps, so the checks stay strict.
+
+Guard: tests/test_owner.py, tests/test_access_map.py, tests/test_store.py, tests/test_launch_gate.py, tests/test_a11y_check.py
+
+Prevention (K-185): when a new owner route, table, secret, or owner-page element is added, update its access-map tag, schema validation, launch-gate scope, CSP-safe markup, accessibility live region, and form-count expectation in the same change.
+
+Rule (K-185): a new owner feature is not complete until its route, table, secret scope, markup, accessibility, and form count all pass their checks.
+
+## 2027-01-02 - live watch funnel and perf budget failed while the site was under construction (K-209) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the live watch workflow went red on run 53222176672 at the "Check the live buyer funnel" step, and the performance budget check would have failed the same way, because /, /pricing, /fix and /read answered HTTP 503 while the construction screen was serving the whole zone.
+
+Status: closed.
+
+Cause (K-209): scripts/funnel_live.py and scripts/perf_budget_check.py did not read the construction flag before running, so they treated the intended construction 503 pages as live failures instead of skipping the run.
+
+Evidence: run 53222176672, job watch, step "Check the live buyer funnel", command python scripts/funnel_live.py, on merge commit 4023ee993ffeced9118744741e178322857dde3a; a manual check at 18:36 CT showed 503 on /, /pricing, /fix and /read.
+
+Fixed by: both scripts now check VACUA_CONSTRUCTION first, print one construction skip line, and exit 0; when the flag is off they run exactly as before.
+
+Did not work: deleting or disabling the live watch step would hide real buyer-path and performance faults, so the checks stay live and strict when the flag is off.
+
+Guard: tests/test_funnel_live.py::test_funnel_live_skips_when_construction_flag_set, tests/test_funnel_live.py::test_funnel_live_does_not_skip_when_construction_flag_off, tests/test_perf_budget_check.py::test_perf_budget_check_skips_when_construction_flag_set, tests/test_perf_budget_check.py::test_perf_budget_check_runs_real_check_when_construction_flag_off
+
+Prevention (K-209): a live check must read the construction flag before it fetches pages, skip cleanly with one summary line when the flag is on, and keep every existing page check unchanged when the flag is off.
+
+Rule (K-209): never let an intended construction 503 fail a live buyer or performance check; skip only on the real construction flag and run the full check otherwise.

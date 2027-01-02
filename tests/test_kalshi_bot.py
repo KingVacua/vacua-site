@@ -61,12 +61,13 @@ def test_missing_key_reported_plainly_and_failure_row(monkeypatch, tmp_path):
     monkeypatch.delenv("VACUA_KALSHI_API_KEY", raising=False)
     store.ensure_table()
     result = kalshi_bot.dry_scan()
-    assert result["result"] == "failure"
+    assert result["result"] == "not_configured"
     assert "not set" in result["error"]
     assert "VACUA_KALSHI_API_KEY" in result["error"] or "Kalshi key" in result["error"]
-    assert len(store.bot_runs()) == 1
-    assert store.bot_runs()[0]["result"] == "failure"
-    assert store.bot_runs()[0]["record_count"] == 0
+    assert result["summary"] == "DRY SCAN: not configured yet"
+    assert len(store.bot_runs()) == 0
+    assert kalshi_bot.last_run_line() == "Bot last run: not configured yet"
+    assert not kalshi_bot.configured()
 
 
 def test_stale_last_run_shows_warning(bot_site):
@@ -89,3 +90,13 @@ def test_request_does_not_wait_on_timer(bot_site):
     timer.stop()
     assert answer.status_code == 200
     assert elapsed < 2.0
+
+
+def test_configured_state_still_runs_scan(bot_site):
+    client, db_path, clock = bot_site
+    result = kalshi_bot.dry_scan(requester=lambda key, timeout=10: [{"ticker": "A"}])
+    assert result["ok"] is True
+    assert result["result"] == "success"
+    assert result["markets"] == 1
+    assert len(store.bot_runs()) == 1
+    assert store.bot_runs()[0]["result"] == "success"

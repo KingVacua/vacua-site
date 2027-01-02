@@ -246,3 +246,22 @@ def test_break_server_error_turns_live_check_red(tmp_path):
         stop_local(proc)
 
     assert_live_failure(answer, "any page threw a 500:")
+
+
+def test_funnel_live_skips_when_construction_flag_set():
+    out = []
+    answer_code = funnel_live.run(
+        out=out.append, env={"VACUA_CONSTRUCTION": "1"}
+    )
+    assert answer_code == 0
+    assert out == [funnel_live.CONSTRUCTION_SKIP_LINE]
+
+
+def test_funnel_live_does_not_skip_when_construction_flag_off(monkeypatch):
+    monkeypatch.setattr(funnel_live, "_run_live", lambda base_url, owner_token, out: 0)
+    out = []
+    answer_code = funnel_live.run(
+        out=out.append,
+        env={"VACUA_BASE_URL": "http://example.com", "VACUA_OWNER_TOKEN": "token"},
+    )
+    assert answer_code == 0
