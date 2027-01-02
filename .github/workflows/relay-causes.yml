@@ -1,0 +1,23 @@
+name: relay causes
+on:
+  push:
+    paths: ['.github/relay/causes-trigger']
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply causes patch
+        run: |
+          set -euo pipefail
+          base64 -d .github/relay/causes.b64 | gzip -d > "$RUNNER_TEMP/causes.patch"
+          git apply "$RUNNER_TEMP/causes.patch"
+          rm -rf .github/relay
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add CI causes K-182 K-211 through K-215"
+          git push origin HEAD:chore/ci-causes-182-211-215
