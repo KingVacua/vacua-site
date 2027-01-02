@@ -56,6 +56,9 @@ services:
       # Optional. Mails the app may send in one hour across all forms.
       - key: VACUA_MAIL_HOURLY_LIMIT
         value: "20"
+      # Optional. File path for the public productions list. Empty uses the default path.
+      - key: VACUA_PRODUCTIONS_FILE
+        value: ""
       # Optional. Minimum seconds between opening a form and sending it.
       - key: VACUA_FORM_MIN_SECONDS
         value: "2"
@@ -81,6 +84,18 @@ services:
         sync: false
       # Optional. Paste the Square payment link address with Cash App Pay. Empty hides the Cash App button.
       - key: VACUA_SQUARE_LINK
+        sync: false
+      # Optional. Address guard. Off by default; switch on from the owner dashboard. Empty keeps it off.
+      - key: VACUA_ADDRESS_GUARD
+        value: ""
+      # Optional. Show the public construction page. Empty keeps the site open.
+      - key: VACUA_CONSTRUCTION
+        sync: false
+      # Optional and secret. Bypass token for live checks while construction is on.
+      - key: VACUA_BYPASS_TOKEN
+        sync: false
+      # Optional. Set in preview copies to keep the construction page off.
+      - key: VACUA_PREVIEW
         sync: false
 
 databases:
