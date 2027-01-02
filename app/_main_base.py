@@ -1582,10 +1582,19 @@ def invoice_page(request: Request, number: str):
     record = store.service_request_by_invoice_number(number)
     if not record:
         raise StarletteHTTPException(status_code=404)
+    invoice = dict(record)
+    if not invoice.get("due_date"):
+        raw = str(invoice.get("date") or invoice.get("invoiced_at") or invoice.get("created_at") or "")[:10]
+        try:
+            from datetime import date as _date, timedelta as _timedelta
+
+            invoice["due_date"] = (_date.fromisoformat(raw) + _timedelta(days=7)).isoformat()
+        except ValueError:
+            invoice["due_date"] = "On receipt"
     return templates.TemplateResponse(
         request,
         "invoice.html",
-        {"invoice": record},
+        {"invoice": invoice},
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )
 
@@ -1845,6 +1854,18 @@ async def service_request(request: Request, background_tasks: BackgroundTasks):
     return PlainTextResponse(CONTENT["services"]["sent"], status_code=200)
 
 
+def _payment_links_status() -> dict:
+    """Read the last weekly payment link check result for the owner page."""
+    path = BASE / "data" / "payment_links_status.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"ok": None, "checked": "", "lines": [], "failures": []}
+
+
 @app.api_route("/owner", methods=["GET", "HEAD", "POST"], response_class=HTMLResponse)
 def owner_page(request: Request, done: str = ""):
     query_token = _owner_guard(request)
@@ -1890,6 +1911,7 @@ def owner_page(request: Request, done: str = ""):
             "bot_last_run_stale": (
                 kalshi_bot.configured() and kalshi_bot.is_stale(kalshi_bot.latest_run())
             ),
+            "payment_links_status": _payment_links_status(),
         },
         headers={"X-Robots-Tag": "noindex, nofollow"},
     )

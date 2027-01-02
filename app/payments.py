@@ -41,3 +41,11 @@ def square_link() -> str:
 def links() -> dict:
     """Return both payment links. An unset or bad link is an empty string."""
     return {"paypal": paypal_link(), "cashapp": square_link()}
+
+
+def display_link(url: str) -> str:
+    """Return the link as plain text for copy or a stripped mail client."""
+    text = (url or "").strip()
+    if text.lower().startswith("https://"):
+        text = text[len("https://"):]
+    return text.rstrip("/")

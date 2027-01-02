@@ -1,11 +1,8 @@
 <section class="content-section">
   <h2>{{ content.payments.heading }}</h2>
-  {% set links = payment_links() %}
-  {% if links.paypal or links.cashapp %}
-  <p>Pay by
-    {%- if links.paypal %} <a href="{{ links.paypal }}">PayPal</a>{% endif %}
-    {%- if links.paypal and links.cashapp %} or{% endif %}
-    {%- if links.cashapp %} <a href="{{ links.cashapp }}">Cash App</a>{% endif %}.</p>
+  {% if payment_links().paypal or payment_links().cashapp %}
+  <p>Pay by PayPal or Cash App with the buttons below. Each link is shown as plain text too.</p>
+  {% include "partials/payment_links.html" %}
   {% endif %}
   <p>{{ content.payments.before_charge }}</p>
   <p>{{ content.payments.note }}</p>

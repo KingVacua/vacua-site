@@ -7,17 +7,17 @@
   <h1>{{ invoice.invoice_number }}</h1>
   <p>Invoice number: {{ invoice.invoice_number }}</p>
   <p>Date: {{ invoice.date }}</p>
+  <p>Due date: {{ invoice.due_date or "On receipt" }}</p>
   <p>Customer: {{ invoice.customer_name }}</p>
   <p>Service: {{ invoice.service }}</p>
-  <p>Price: {{ invoice.price }}</p>
+  <p>Amount: {{ invoice.price }}</p>
   <p>Period: {{ invoice.period }}</p>
   <p>Status: {{ invoice.status }}</p>
-  {% set links = payment_links() %}
-  {% if links.paypal or links.cashapp %}
-  <p>Payment is by
-    {%- if links.paypal %} <a href="{{ links.paypal }}">PayPal</a>{% endif %}
-    {%- if links.paypal and links.cashapp %} or{% endif %}
-    {%- if links.cashapp %} <a href="{{ links.cashapp }}">Cash App</a>{% endif %}.</p>
+  {% if payment_links().paypal or payment_links().cashapp %}
+  {% include "partials/payment_links.html" %}
+  {% else %}
+  <p>Payment links are on this invoice page after the settings are set.</p>
   {% endif %}
+  <p>What happens next: reply to the invoice mail when you have paid and the work starts within one business day.</p>
   <p>{{ content.payments.invoice_note }}</p>
 {% endblock %}
