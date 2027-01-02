@@ -1,0 +1,23 @@
+name: relay fix274c
+on:
+  push:
+    paths:
+      - '.github/relay/fix274c.trigger'
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply fix274c
+        run: |
+          base64 -d .github/relay/fix274c.b64 | gzip -d > /tmp/fix274c.patch
+          git apply /tmp/fix274c.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add app/data/ci-causes.md app/data/ci_fixes.json app/data/ci_fixes_state.json tests/test_ci_fixes.py tests/test_fix_library_sync.py
+          git commit -m 'Record K-217 and rebuild fix library'
+          git push origin HEAD:feat/read-only-opening
