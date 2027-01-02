@@ -62,3 +62,14 @@ def test_owner_and_bot_routes_refuse_visitor_without_owner_cookie(site, monkeypa
     assert "bot_last_run" in owner_template
     assert "Warning: last run is older than 6 hours." in owner_template
     assert 'action="/owner/bot/run"' in owner_template
+
+
+def test_public_data_routes_expose_no_bot_data(site):
+    markers = ("kalshi", "bot_runs", "bot last run", "dry scan", "run bot dry scan")
+    for path in ("/structured-data.json", "/feed.xml", "/llms.txt", "/robots.txt", "/sitemap.xml"):
+        answer = site.get(path)
+        assert answer.status_code == 200, path
+        text = answer.text.lower()
+        for marker in markers:
+            assert marker not in text, (path, marker)
+        assert "/owner" not in text and "/owner/bot/run" not in text
