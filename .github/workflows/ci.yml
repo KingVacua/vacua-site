@@ -236,6 +236,8 @@ jobs:
               "VACUA_PREVIEW": "",
               "HARD_PROBLEM_PRICE": "",
               "VACUA_PRODUCTIONS_FILE": "",
+              "VACUA_PAYPAL_LINK": "",
+              "VACUA_SQUARE_LINK": "",
           }
           plan = env_check.parse_blueprint(Path("render.yaml").read_text(encoding="utf-8"))
           keys = []
