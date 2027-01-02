@@ -1048,8 +1048,6 @@ def send_invoice(to=None, record=None, **kwargs):
         "Period: {period}\n\n"
         "View your invoice: {link}\n\n"
         "Payment is by PayPal or Cash App at the links on your invoice page.\n"
-        "PayPal: https://paypal.me/Jermontpowell\n"
-        "Cash App: https://cash.app/$Jermontpowell6\n"
     ).format(**values)
     html = (
         "<!doctype html>\n<html lang='en'>\n<body>\n"

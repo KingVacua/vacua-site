@@ -9,7 +9,10 @@
   <p>{{ content.pricing.reply_time }}</p>
   <p>I send an invoice before any charge. There is no charge if I cannot find the cause.</p>
   <p>Price: {{ content.pricing.fix_log }}</p>
-  <p><a href="{{ content.payments.paypal }}">PayPal</a> <a href="{{ content.payments.cashapp }}">Cash App</a></p>
+  {% set links = payment_links() %}
+  {% if links.paypal or links.cashapp %}
+  <p>{% if links.paypal %}<a href="{{ links.paypal }}">PayPal</a>{% endif %}{% if links.paypal and links.cashapp %} {% endif %}{% if links.cashapp %}<a href="{{ links.cashapp }}">Cash App</a>{% endif %}</p>
+  {% endif %}
   <p><a href="/fixes">See what a fix looks like</a></p>
 </section>
 <section class="content-section">

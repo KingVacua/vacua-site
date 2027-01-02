@@ -1,6 +1,12 @@
 <section class="content-section">
   <h2>{{ content.payments.heading }}</h2>
-  <p>Pay by <a href="{{ content.payments.paypal }}">PayPal</a> or <a href="{{ content.payments.cashapp }}">Cash App</a>.</p>
+  {% set links = payment_links() %}
+  {% if links.paypal or links.cashapp %}
+  <p>Pay by
+    {%- if links.paypal %} <a href="{{ links.paypal }}">PayPal</a>{% endif %}
+    {%- if links.paypal and links.cashapp %} or{% endif %}
+    {%- if links.cashapp %} <a href="{{ links.cashapp }}">Cash App</a>{% endif %}.</p>
+  {% endif %}
   <p>{{ content.payments.before_charge }}</p>
   <p>{{ content.payments.note }}</p>
   {% if payment_after is defined and payment_after %}<p>{{ payment_after }}</p>{% endif %}
