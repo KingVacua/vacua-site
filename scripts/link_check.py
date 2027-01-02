@@ -53,7 +53,6 @@ ALLOWED_EXTERNAL_URLS = frozenset(
         "https://paypal.me/Jermontpowell",
         "https://cash.app/$Jermontpowell6",
         "https://open.spotify.com/track/67iwvByqBnLRyAR9KmFHK6",
-        "https://policies.google.com/technologies/partner-sites",
     }
 )
 ALLOWED_EXTERNAL_HOSTS = frozenset()
@@ -67,7 +66,6 @@ PUBLIC_SUPPORT_PATHS = frozenset(
         "/llms.txt",
         "/feed.xml",
         "/.well-known/security.txt",
-        "/ads.txt",
         "/game/play/",
         "/join",
         "/services/request",
@@ -639,10 +637,6 @@ def non_public_probes(app_main) -> list[tuple[str, str]]:
     for route in app_main.app.routes:
         path = getattr(route, "path", "")
         if not path or path == "/static" or path.startswith("/static/"):
-            continue
-        if path == "/csp-report":
-            continue
-        if "webhook" in path.lower():
             continue
         if path in allowed:
             continue

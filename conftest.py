@@ -35,6 +35,8 @@ APP_ENV = (
     "VACUA_INTAKE_URL",
     "VACUA_INTAKE_TOKEN",
     "VACUA_INTAKE_REPO",
+    "VACUA_PAYPAL_LINK",
+    "VACUA_SQUARE_LINK",
 )
 
 
@@ -63,15 +65,5 @@ def isolate_module_state(monkeypatch):
 
     monkeypatch.setattr(emailer, "LOG", [])
     store._SCHEMA_READY.clear()
-    try:
-        from app import gate as _gate
-        _gate.reset()
-    except Exception:
-        pass
     yield
     store._SCHEMA_READY.clear()
-    try:
-        from app import gate as _gate
-        _gate.reset()
-    except Exception:
-        pass

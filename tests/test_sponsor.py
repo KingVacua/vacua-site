@@ -197,28 +197,40 @@ def test_price_text_on_sponsor_page_matches_site_sponsor_json(
     assert "$10 a month" not in changed
 
 
-def test_sponsor_page_lists_rates_booking_and_safety(client):
+PAYPAL_LINK = "https://www.paypal.com/ncp/payment/SAMPLE123"
+SQUARE_LINK = "https://square.link/u/SAMPLE456"
+
+
+def test_sponsor_page_lists_rates_booking_and_safety(client, monkeypatch):
+    monkeypatch.setenv("VACUA_PAYPAL_LINK", PAYPAL_LINK)
+    monkeypatch.setenv("VACUA_SQUARE_LINK", SQUARE_LINK)
     page = client.get("/sponsor")
     assert page.status_code == 200
     html = page.text
     assert "$15 a month" in html
     assert "$10 a month" in html
-    assert 'href="https://paypal.me/Jermontpowell"' in html
-    assert 'href="https://cash.app/$Jermontpowell6"' in html
+    assert 'href="%s"' % PAYPAL_LINK in html
+    assert 'href="%s"' % SQUARE_LINK in html
     assert "keeps no tracker of its own" in html
     assert "No data leaves the page" in html
     assert "Sponsored" not in html
 
 
-def test_sponsor_page_shows_both_payment_names_and_has_no_third_party_script(client):
+def test_sponsor_page_shows_both_payment_names_and_has_no_third_party_script(
+    client, monkeypatch
+):
+    monkeypatch.setenv("VACUA_PAYPAL_LINK", PAYPAL_LINK)
+    monkeypatch.setenv("VACUA_SQUARE_LINK", SQUARE_LINK)
     html = client.get("/sponsor").text
 
-    assert "@Jermontpowell" in html
-    assert "paypal.me/Jermontpowell" in html
-    assert "$Jermontpowell6" in html
-    assert "cash.app/$Jermontpowell6" in html
-    assert 'href="https://paypal.me/Jermontpowell"' in html
-    assert 'href="https://cash.app/$Jermontpowell6"' in html
+    assert "Pay with PayPal" in html
+    assert "Pay with Cash App" in html
+    assert '@Jermontpowell' not in html
+    assert "Jermontpowell" not in html
+    assert "paypal.me" not in html
+    assert "cash.app" not in html
+    assert 'href="%s"' % PAYPAL_LINK in html
+    assert 'href="%s"' % SQUARE_LINK in html
     for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', html, re.I):
         assert src.startswith("/"), src
     assert not re.search(r'<iframe\b', html, re.I)

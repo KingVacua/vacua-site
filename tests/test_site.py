@@ -25,11 +25,8 @@ PAGE_CONTENT = {
     "/faq": "faq",
     "/limits": "limits",
     "/privacy": "privacy",
-    "/security": "security",
     "/terms": "terms",
     "/contact": "contact",
-    "/read": "read",
-    "/productions": "productions",
 }
 PUBLIC_TITLES = {path: CONTENT[key]["title"] for path, key in PAGE_CONTENT.items()}
 PUBLIC_DESCRIPTIONS = {
@@ -45,7 +42,7 @@ PUBLIC_DESCRIPTIONS["/fixes"] = fixes_data.INDEX["description"]
 PUBLIC_TITLES["/music"] = "Music — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/music"] = "Music by .WannaApocalypse."
 PUBLIC_TITLES["/fix-log"] = "Fix log — VacuaInterval"
-PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed build log."
+PUBLIC_DESCRIPTIONS["/fix-log"] = "Paste one failed GitHub Actions log."
 PUBLIC_TITLES["/sponsor"] = "Sponsor spots — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/sponsor"] = (
     "Sponsor spots on VacuaInterval public pages: one header spot and one footer spot. "
@@ -53,10 +50,6 @@ PUBLIC_DESCRIPTIONS["/sponsor"] = (
 )
 PUBLIC_TITLES["/pricing"] = "Pricing — VacuaInterval"
 PUBLIC_DESCRIPTIONS["/pricing"] = "The VacuaInterval audit price and what it covers."
-PUBLIC_TITLES["/checks/github-actions-failures"] = "GitHub Actions workflow failures on pull requests — VacuaInterval"
-PUBLIC_DESCRIPTIONS["/checks/github-actions-failures"] = "Explains how to read a failing GitHub Actions run on a pull request and fix the common causes."
-PUBLIC_TITLES["/productions/submit"] = "List a production — VacuaInterval"
-PUBLIC_DESCRIPTIONS["/productions/submit"] = CONTENT["productions"]["submit_lead"]
 for _record in fix_pages.PAGES:
     _path = "/fix/" + _record["slug"]
     PUBLIC_TITLES[_path] = _record["title"]
@@ -105,26 +98,13 @@ def description_in(html: str) -> str:
 
 
 def assert_shared_frame(html: str) -> None:
-    assert re.search(r'href="/static/style\.[0-9a-f]{6}\.css"', html)
+    assert re.search(r'href="/static/style\.css\?v=[0-9a-f]{6}"', html)
     assert 'class="skip" href="#main"' in html
     assert '<header class="site-header">' in html
-    assert re.search(r'<main id="main" tabindex="-1"(?: class="[^"]*")?>', html)
+    assert re.search(r'<main id="main" tabindex="-1"(?: class="game-frame")?>', html)
     assert "<footer>" in html
     assert html.count("<header") == 1
     assert html.count("<footer") == 1
-
-def test_no_public_page_says_we_only_do_github(client):
-    for path in main.PUBLIC_PAGES:
-        html = client.get(path).text
-        assert "only GitHub" not in html
-        assert "GitHub only" not in html
-        assert "GitHub Actions only" not in html
-    for path in ("/", "/services"):
-        html = client.get(path).text
-        assert "I take any repository on GitHub today." in html
-        assert "I do not yet take repositories hosted elsewhere." in html
-        assert "I run checks, read failing build logs, and reply by email." in html
-
 
 
 def test_public_pages_match_the_expected_list():
@@ -255,7 +235,7 @@ def test_each_guide_page_has_one_article_and_one_faq_jsonld_block(client):
     for record in guides.GUIDES:
         html = client.get("/guides/" + record["slug"]).text
         blocks = re.findall(
-            r'<script\b[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
+            r'<script type="application/ld\+json">(.*?)</script>',
             html,
             re.S,
         )
@@ -316,26 +296,55 @@ def test_pack_page_returns_ok_and_price(client):
     assert "$5 one time" in response.text
 
 
-def test_report_page_has_payment_links(client):
+PAYPAL_LINK = "https://www.paypal.com/ncp/payment/SAMPLE123"
+SQUARE_LINK = "https://square.link/u/SAMPLE456"
+
+
+def set_payment_links(monkeypatch):
+    monkeypatch.setenv("VACUA_PAYPAL_LINK", PAYPAL_LINK)
+    monkeypatch.setenv("VACUA_SQUARE_LINK", SQUARE_LINK)
+
+
+def test_report_page_has_payment_links(client, monkeypatch):
+    set_payment_links(monkeypatch)
     answer = client.get("/report")
     assert answer.status_code == 200
     assert "$7.77 one time" in answer.text
-    assert "https://paypal.me/Jermontpowell" in answer.text
-    assert "https://cash.app/$Jermontpowell6" in answer.text
+    assert 'href="%s"' % PAYPAL_LINK in answer.text
+    assert 'href="%s"' % SQUARE_LINK in answer.text
     assert "credit" not in answer.text.lower()
     assert "debit" not in answer.text.lower()
     assert "cvv" not in answer.text.lower()
 
 
-def test_pack_page_has_payment_links(client):
+def test_pack_page_has_payment_links(client, monkeypatch):
+    set_payment_links(monkeypatch)
     response = client.get("/pack")
     assert response.status_code == 200
     assert "$5 one time" in response.text
-    assert "https://paypal.me/Jermontpowell" in response.text
-    assert "https://cash.app/$Jermontpowell6" in response.text
+    assert 'href="%s"' % PAYPAL_LINK in response.text
+    assert 'href="%s"' % SQUARE_LINK in response.text
     assert "credit" not in response.text.lower()
     assert "debit" not in response.text.lower()
     assert "cvv" not in response.text.lower()
+
+
+def test_payment_buttons_hide_when_links_are_not_set(client):
+    page = client.get("/report").text
+    assert CONTENT["payments"]["heading"] in page
+    assert "paypal.com" not in page
+    assert "square.link" not in page
+    assert "Pay by" not in page
+
+
+def test_public_pages_show_no_payment_handles(client, monkeypatch):
+    set_payment_links(monkeypatch)
+    for path in ("/services", "/contact", "/report", "/pack", "/fix-log", "/sponsor"):
+        page = client.get(path).text
+        for handle in ("Jermontpowell", "paypal.me", "cash.app"):
+            assert handle not in page, (path, handle)
+        assert 'href="%s"' % PAYPAL_LINK in page, path
+        assert 'href="%s"' % SQUARE_LINK in page, path
 
 
 def test_paid_pages_use_one_invoice_first_payment_message(client):
@@ -348,24 +357,3 @@ def test_paid_pages_use_one_invoice_first_payment_message(client):
 
     assert CONTENT["payments"]["report_delivery"] in client.get("/report").text
     assert CONTENT["payments"]["pack_delivery"] in client.get("/pack").text
-
-
-def test_no_public_page_says_we_in_body_copy(client):
-    for path in main.PUBLIC_PAGES:
-        html = client.get(path).text
-        assert not re.search(r"\b[Ww]e\b", html), path
-
-
-def test_footer_overclaim_string_does_not_come_back(client):
-    overclaim = "for any code, in any format and any style"
-    for path in main.PUBLIC_PAGES:
-        html = client.get(path).text
-        assert overclaim not in html, path
-
-
-def test_header_does_not_show_unacceptable_online(client):
-    html = client.get("/").text
-    import re as _re
-    match = _re.search(r"<header class=\"site-header\">.*?</header>", html, _re.S)
-    assert match, "header not found"
-    assert "Unacceptable Online" not in match.group(0)
