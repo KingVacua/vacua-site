@@ -22,7 +22,7 @@ jobs:
           data = ''.join(p.read_text(encoding='utf-8').strip() for p in parts)
           pathlib.Path('/tmp/loop-calls.patch').write_bytes(gzip.decompress(base64.b64decode(data)))
           PY
-          git apply --binary /tmp/loop-calls.patch
+          git apply --binary --exclude='.github/workflows/loop-calls.yml' /tmp/loop-calls.patch
           rm -rf .relay .github/workflows/apply-loop-calls.yml
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' add -A
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Add 30-minute loop calls'
