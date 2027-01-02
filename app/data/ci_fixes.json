@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "f0ececa58a7545d911515084fe1173a770bc5c46cee37e83a922ee3d07ef3d3e",
+  "source_sha256": "3c72500b7ad630aba27656564391ed6e629f802c94462e8ae783a25a0ae7cfcb",
   "families": [
     {
       "key": "checkout",
@@ -1965,6 +1965,16 @@
       "symptom": "the first site health run failed on live and opened the issue with the file reported as HTTP 503 without the construction body; a normal request to the file without an maintainer token answers HTTP.",
       "cause": "a protected setting in the helper script included the file, a hidden maintainer page.",
       "fix": "keep the closed-route set to public routes that answer HTTP 503 with the construction body; never put a hidden maintainer, maintainer or service route in the closed set when its no-token answer is 404."
+    },
+    {
+      "number": 221,
+      "id": "K-221",
+      "anchor": "k-221",
+      "family": "pytest",
+      "title": "GitHub Actions: Load test timing threshold flaked while two audits ran at once",
+      "symptom": "the push before-push check failed at Run audit gates with the test, while the proposed change audit for the same head and the Unit tests job passed.",
+      "cause": "the load test enforces a strict wall-clock response budget.",
+      "fix": "when the same head has both a push audit and a proposed change audit running at once and only the load-test timing check fails, rerun the audit on a quiet runner and keep the response budget unchanged."
     }
   ]
 }
