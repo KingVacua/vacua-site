@@ -56,7 +56,6 @@ CLOSED_ROUTES = (
     "/report",
     "/pack",
     "/join",
-    "/owner",
     "/invoice/VAC-2026-0001",
     "/status/example-key",
     "/fixes",

@@ -345,6 +345,11 @@ def test_response_over_budget_fails_with_issue_title(fake_server):
     assert "Time: 2026-12-17T03:00:00Z" in issue["body"]
 
 
+def test_closed_routes_leave_private_owner_page_out():
+    assert "/owner" not in health.CLOSED_ROUTES
+    assert "/services" in health.CLOSED_ROUTES
+
+
 def test_workflow_runs_every_fifteen_minutes_with_issue_write_only():
     text = WORKFLOW.read_text(encoding="utf-8")
     workflow = yaml.load(text, Loader=yaml.BaseLoader)

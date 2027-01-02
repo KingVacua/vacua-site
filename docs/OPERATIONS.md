@@ -164,7 +164,8 @@ runs every 15 minutes and calls `scripts/site_health.py`. It requires `/healthz`
 to answer HTTP 200, every route in its closed set to answer HTTP 503 with the
 construction body, and each answer to stay under the 3 second response time
 budget. A closed 503 with the construction body is the closed design and not a
-break. A network error is retried once and logged. A real failure opens one
+break. The closed set is public routes only; the private `/owner` page is not
+in it because a request without an owner token answers 404. A network error is retried once and logged. A real failure opens one
 issue titled `site health: <what broke>` with the route, the code it got, the
 code it wanted and the time. It does not open a second issue while one is open,
 and it closes that issue on the next green run. It needs the same

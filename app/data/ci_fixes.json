@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "41262ef7ff9d6030d779a739e474bf0c5f91a0c772afc462875a11e9a7aa1816",
+  "source_sha256": "f0ececa58a7545d911515084fe1173a770bc5c46cee37e83a922ee3d07ef3d3e",
   "families": [
     {
       "key": "checkout",
@@ -1955,6 +1955,16 @@
       "symptom": "the site tests job Unit tests failed at Test without a data store, and the before-push check failed, because the helper script reported that the job file job health reads a launch value with no gate.",
       "cause": "the new site health workflow read the repository directly, so it was not listed in the shared launch gate catalog and had no shared front gate step.",
       "fix": "when a new workflow reads a repository variable or secret that is a launch value, add it to the helper script, add the shared gate step right after checkout, guard every later step with its ready output, and add the row to the."
+    },
+    {
+      "number": 220,
+      "id": "K-220",
+      "anchor": "k-220",
+      "family": "deploy",
+      "title": "GitHub Actions: Closed site health check expected the hidden maintainer route to answer the closed 503",
+      "symptom": "the first site health run failed on live and opened the issue with the file reported as HTTP 503 without the construction body; a normal request to the file without an maintainer token answers HTTP.",
+      "cause": "a protected setting in the helper script included the file, a hidden maintainer page.",
+      "fix": "keep the closed-route set to public routes that answer HTTP 503 with the construction body; never put a hidden maintainer, maintainer or service route in the closed set when its no-token answer is 404."
     }
   ]
 }
