@@ -3696,3 +3696,155 @@ Guard: manual
 Prevention (K-210): a live construction skip must work both from the passed flag and from a construction 503 on the site root, and a 500 or a 503 on one page while the root is healthy must still fail.
 
 Rule (K-210): never let an intended construction closure fail a live buyer or performance check; skip only on the real construction flag or a construction 503 from the site root.
+
+## 2026-12-31 - shared proof concurrency group cancelled one queued refusal run (K-182) - pre-push-audit
+
+Seen: 2026-12-31
+
+Symptom: three simultaneous workflow_dispatch proof runs used the same concurrency group `apply-sandbox-payload`; two ran, one was cancelled. GitHub keeps only one running and one pending run per group, and a new pending run cancels the older pending one even with `cancel-in-progress: false`.
+
+Cause (K-182): the helper workflow used one shared concurrency group while proof jobs were dispatched at the same time for different repositories.
+
+Evidence: run 52888487755 was cancelled, runs 52888487567 and 52888487609 succeeded after three dispatches at 02:43:57Z; branch workflow `__apply_sandbox.yml` had `group: apply-sandbox-payload`.
+
+Fixed by: adding `run-name: Sandbox proof ${{ inputs.repository }}` and grouping concurrency by `apply-sandbox-payload-${{ inputs.repository }}` in the temporary helper; reran all three proof cases as runs 52888985013, 52888985100 and 52888985170, all success. Production `customer-sandbox.yml` uses `customer-sandbox-${{ github.ref }}` with cancel-in-progress false because one room per ref is intended.
+
+Did not work: `cancel-in-progress: false` alone did not prevent GitHub from cancelling an older pending run in the same group.
+
+Guard: manual - no P rule was added; PR review checks concurrency groups; the production workflow keeps one ref group, and the helper used a per-repository group.
+
+Prevention (K-182): give separately dispatched proof or matrix jobs distinct concurrency groups by input or repository; remember cancel-in-progress false still allows only one pending run per group. Dispatch sequentially when sharing a group, and check run conclusions before citing proof.
+
+Status: closed.
+
+## 2027-01-02 - payment links had no plain text, QR, or payee check (K-211) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: payment buttons and invoice mail depended on one stored address each, a broken setting could still show a button, a stripped mail link left the customer with no way to pay, and a dead PayPal.Me profile answers HTTP 200 with "We can't find this profile" so a status-only watch would call it healthy.
+
+Status: closed.
+
+Cause (K-211): the payment UI and invoice mail trusted the settings without a plain-text fallback, a local QR image, or a check that the public payee page shows the payee name.
+
+Evidence: app/templates/partials/payment.html and app/emailer.py showed only env-driven links, no QR files existed, and no scheduled check opened the links.
+
+Fixed by: a shared payment links partial hides a button when its setting is empty or not an https link, shows the plain link with a Copy button and one local QR image per link, invoice and renewal reminder mail list both links as text with the amount, due date and next step, and a weekly check requires "Jermont Powell" for PayPal and "@VacuaInterval" for Cash App and reports to the owner dashboard and a failure issue. The QR images are built locally by scripts/build_payment_qr.py from the same env values and committed as static files.
+
+Did not work: HTTP 200 alone did not prove the payee page was live, and a button alone did not help when the mail client stripped the link.
+
+Guard: tests/test_payment_links.py::test_payment_qr_files_decode_to_env_values, tests/test_payment_links.py::test_payment_buttons_hide_when_setting_empty_or_bad, tests/test_payment_links.py::test_invoice_and_reminder_mail_links_amount_due_and_next_step, tests/test_payment_links.py::test_weekly_payment_link_check_requires_payee_name, tests/test_payment_links.py::test_owner_dashboard_shows_payment_link_failure
+
+Prevention (K-211): every payment link needs a hidden state for bad settings, a plain-text copy and local QR image, mail text built from the same settings, and a scheduled check that looks for the payee name and never works around a safety or fraud check.
+
+Rule (K-211): never call a payment link healthy from HTTP 200 alone; require the payee name on the page and show every link as plain text next to its button.
+
+## 2027-01-02 - payment link check had a broad write scope and a shared start minute (K-212) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the new weekly payment link workflow tripped the workflow permission guard and the scheduled start minute guard, so site tests failed before the check could run.
+
+Status: closed.
+
+Cause (K-212): the workflow declared write permissions at the top level instead of only on the job that opens a failure issue, and its cron minute matched another scheduled workflow.
+
+Evidence: tests/test_live_watch.py::test_other_workflows_have_no_write_permissions and tests/test_live_watch.py::test_scheduled_workflows_do_not_share_a_start_minute failed on the new payment workflow, `.github/workflows/payment-links-check.yml`.
+
+Fixed by: moving the contents and issues write permissions onto the single payment job while the workflow keeps an empty top-level permissions map, setting the cron to `"49 18 * * 1"`, and listing the exact job permission in the workflow guard test.
+
+Did not work: a workflow-level write permission or a repeated cron minute still failed the existing guards.
+
+Guard: tests/test_live_watch.py::test_other_workflows_have_no_write_permissions, tests/test_live_watch.py::test_scheduled_workflows_do_not_share_a_start_minute
+
+Prevention (K-212): add write permissions only to the job that needs them, keep the top-level workflow read-only, give every scheduled workflow its own cron minute, and update the exact permission guard with the same change.
+
+Rule (K-212): never add a scheduled workflow with workflow-level write permissions or a shared start minute; scope writes to one job and pick a distinct cron minute.
+
+## 2027-01-02 - payment link styles pushed the shared stylesheet over budget (K-213) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the shared stylesheet grew past the 9600 byte site speed budget after new payment link classes and raw colours were added, failing the speed and foundation checks.
+
+Status: closed.
+
+Cause (K-213): the payment link markup introduced a new set of style classes instead of reusing the existing stack, join, button and next-step classes, and a raw `#fff` value bypassed the theme colour tokens.
+
+Evidence: tests/test_site_speed.py stylesheet budget and tests/test_foundation.py raw colour check failed after the payment link change.
+
+Fixed by: restoring `app/static/style.css` to its existing classes, keeping the payment markup on the shared classes and theme tokens, and leaving the committed local QR images to size themselves from their width and height attributes.
+
+Did not work: adding more page-specific classes or a raw hex colour kept the shared file over budget.
+
+Guard: tests/test_site_speed.py stylesheet budget and tests/test_foundation.py raw colour check.
+
+Prevention (K-213): reuse existing layout and button classes before adding new ones, use theme colour tokens only, and measure the shared stylesheet against the budget in the same change.
+
+Rule (K-213): never add page-specific styles or raw colours when an existing class or theme token can carry the layout; keep the shared stylesheet under its byte budget.
+
+## 2027-01-02 - renamed fix page routes were missing from the public words allow-list (K-214) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the public words check failed after fix pages moved from the old route prefix to the canonical `/fix/<slug>` route, because allow-list entries still named the retired prefix.
+
+Status: closed.
+
+Cause (K-214): the canonical route change updated page routing, redirects and sitemap links but did not update `scripts/public_words_allow.json` route keys for the existing theme token word entries.
+
+Evidence: the public words check reported unused allow-list entries for the retired route prefix after the trust pages change.
+
+Fixed by: replacing the retired route prefix with `/fix/<slug>` in the allow-list entries, then running `scripts/public_words_check.py`.
+
+Did not work: keeping old route keys in the allow-list left stale entries and failed the route coverage check.
+
+Guard: tests/test_public_words.py
+
+Prevention (K-214): when a public route is renamed, update the route keys in the public words allow-list in the same change and run the public words check.
+
+Rule (K-214): never rename or move a public route without updating every allow-list route key.
+
+## 2027-01-02 - trust pages and footer wording pushed the FAQ over its compressed budget (K-215) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the trust pages branch failed the shared footer check on the GitHub Actions wording and the FAQ page answered 2620 compressed bytes against the 2600 byte budget.
+
+Status: closed.
+
+Cause (K-215): the shared footer still used the older promise wording without GitHub Actions, and the added trust page copy pushed the compressed `/faq` page over its server budget.
+
+Evidence: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions and tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets failed on the branch.
+
+Fixed by: setting the shared footer promise to GitHub Actions wording, restoring the full FAQ answers, and trimming footer static markup (the unused class and the duplicate footer link to `/checks`) so the compressed page fits the existing budget without changing any test limit.
+
+Did not work: shortening FAQ answers to fit broke the truth guard and backed-claim tests; removing the footer sponsor link broke the sponsor link test; changing the footer separators made the compressed page larger.
+
+Guard: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions, tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets, tests/test_site_truth_guard.py, tests/test_sponsor.py
+
+Prevention (K-215): keep the shared footer wording aligned with the GitHub Actions promise, and reduce footer markup or static bytes instead of backed FAQ answers when a compressed HTML budget is tight.
+
+Rule (K-215): never loosen a page size budget to fit new copy; trim footer markup or static bytes until the existing compressed limit passes.
+
+## 2027-01-02 - trimming FAQ answers to fit the compressed budget broke the truth guard (K-216) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the trust pages branch shortened several FAQ answers so `/faq` would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the limits page and report code.
+
+Status: closed.
+
+Cause (K-216): the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.
+
+Evidence: tests/test_site_truth_guard.py::test_truth_guard_passes_on_the_current_site and tests/test_site_freshness.py::test_every_faq_question_has_a_backing_line_in_report_or_limits_code failed on the branch.
+
+Fixed by: restoring the original FAQ answers and reducing footer static markup instead so the compressed `/faq` page fits the existing budget.
+
+Did not work: trimming FAQ answers to meet the size budget broke the truth guard and backed-claim tests even though the size check passed.
+
+Guard: tests/test_site_truth_guard.py, tests/test_site_freshness.py
+
+Prevention (K-216): when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push.
+
+Rule (K-216): never edit backed FAQ answers to meet a size budget; trim markup or footer structure instead.
