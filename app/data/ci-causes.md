@@ -3914,3 +3914,25 @@ Guard: tests/test_launch_gate.py, tests/test_site_health.py
 Prevention (K-219): when a new workflow reads a repository variable or secret that is a launch value, add it to `scripts/launch_gate.py`, add the shared gate step right after checkout, guard every later step with its ready output, and add the row to `docs/audits/launch-gated-workflows.md`.
 
 Rule (K-219): every workflow job that reads a launch value needs the shared launch gate step and a catalog row.
+
+## 2027-01-02 - closed site health check expected the private owner route to answer the closed 503 (K-220) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the first site health run failed on live and opened issue #276 with `/owner` reported as HTTP 503 without the construction body; a normal request to `/owner` without an owner token answers HTTP 404. The same run also saw `/healthz` answer HTTP 503 for about a minute.
+
+Status: closed.
+
+Cause (K-220): `CLOSED_ROUTES` in `scripts/site_health.py` included `/owner`, a private owner page. With no owner token the owner guard hides it with a 404 page, and a rolling deploy briefly answered plain 503 on every path, so the check treated a normal private route as a broken closed route.
+
+Evidence: workflow run 53313339295 job 165105249224 on main `f7a8b07297708ca7bcf2d3ead1082788403facb5`; issue #276 body listed `/owner` Code got HTTP 503, wanted HTTP 503 with the construction body; direct requests after the run return `/owner` 404 and `/healthz` 200.
+
+Fixed by: removing `/owner` from `CLOSED_ROUTES` in `scripts/site_health.py`, adding a guard test that keeps the private owner page out of the closed set, and describing the public-only closed set in `docs/OPERATIONS.md`.
+
+Did not work: keeping `/owner` in the closed set reports a break while the site is closed by design; treating a 404 from `/owner` as the closed state would hide a real missing construction page on a public route.
+
+Guard: tests/test_site_health.py
+
+Prevention (K-220): keep the closed-route set to public routes that answer HTTP 503 with the construction body; never put a private owner, admin or API route in the closed set when its no-token answer is 404.
+
+Rule (K-220): the closed site health check covers public closed routes only, never the private owner page.
