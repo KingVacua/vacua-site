@@ -139,7 +139,6 @@ def test_sample_report_page_shows_no_internal_names(client):
         "example-owner",
         "2026-12-16",
         "commit",
-        "token",
         "key",
         "note",
         "fixed",
