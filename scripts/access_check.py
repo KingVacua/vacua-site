@@ -109,6 +109,16 @@ PUBLIC_PAGES = frozenset(
         "/fix/deploy-health-check-fails",
         "/fix/flaky-timeout",
         "/fix/cache-restore-miss",
+        "/fix/push-to-protected-main",
+        "/fix/concurrency-cancel",
+        "/fix/missing-permission",
+        "/fix/pinned-tool-too-new",
+        "/fix/flaky-network-step",
+        "/fix/cve-strict-audit",
+        "/fix/dead-model-id",
+        "/fix/empty-table-regression",
+        "/fix/one-timeout-in-a-large-suite",
+        "/fix/leftover-node-warning",
         "/fixes/push-to-protected-main",
         "/fixes/concurrency-cancel",
         "/fixes/missing-permission",
@@ -173,6 +183,8 @@ class RouteSpec:
 def classify_route(method: str, path: str) -> str:
     method = method.upper()
     if method == "GET":
+        if path == "/fixes/{slug}":
+            return "public redirect"
         if path in PUBLIC_PAGES:
             return "public page"
         if path in PUBLIC_SUPPORT:
@@ -453,6 +465,9 @@ def _validate_route_case(
             findings.append(
                 "FAIL Access check: %s has no main content" % label
             )
+    elif spec.access == "public redirect":
+        if status != 301 or response.headers.get("location") != "/fix/1":
+            findings.append("FAIL Access check: %s did not redirect to the canonical fix" % label)
     elif spec.access == "public support":
         if status != 200:
             findings.append(

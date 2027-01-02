@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% set page_path = "/fixes/" ~ fixes_entry.slug if fixes_entry else "/fixes" %}
+{% set page_path = "/fix/" ~ fixes_entry.slug if fixes_entry else "/fixes" %}
 {% from "partials/blocks.html" import intro %}
 {% block title %}{% if fixes_entry %}{{ fixes_entry.title }} — VacuaInterval{% elif fixes_page %}{{ fixes_page.label }} fixes — VacuaInterval{% else %}{{ fixes_index.title }}{% endif %}{% endblock %}
-{% block description %}{% if fixes_entry %}{{ fixes_entry.symptom }}{% elif fixes_page %}Plain fixes for {{ fixes_page.label|lower }} problems in GitHub Actions. Each entry shows the symptom, the cause and the fix.{% else %}{{ fixes_index.description }}{% endif %}{% endblock %}
+{% block description %}{% if fixes_entry %}GitHub Actions: {{ fixes_entry.symptom }}{% elif fixes_page %}Plain fixes for {{ fixes_page.label|lower }} problems in GitHub Actions. Each entry shows the symptom, the cause and the fix.{% else %}{{ fixes_index.description }}{% endif %}{% endblock %}
 {% block content %}
 {% if fixes_entry %}
   <h1>{{ fixes_entry.title }}</h1>
@@ -61,7 +61,7 @@
     <h2>{{ fixes_index.short_heading }}</h2>
     <ul class="plain-list">
       {% for entry in fixes %}
-      <li><a href="/fixes/{{ entry.slug }}">{{ entry.title }}</a></li>
+      <li><a href="/fix/{{ entry.slug }}">{{ entry.title }}</a></li>
       {% endfor %}
     </ul>
   </section>

@@ -74,7 +74,7 @@ def render_pages(content):
         if template == "guide.html":
             context["guide"] = guides.page(path[len("/guides/"):])
         if template == "fixes.html" and path != "/fixes":
-            context["fixes_entry"] = fixes_data.page(path[len("/fixes/"):])
+            context["fixes_entry"] = fixes_data.page(path[len("/fix/"):])
         html = env.get_template(template).render(
             page_path=path,
             state="form",
@@ -385,7 +385,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
     }
     pages["/pricing"] = {
         "title": "Pricing — VacuaInterval",
-        "description": "The VacuaInterval audit price and what it covers.",
+        "description": "Prices and limits for GitHub Actions checks and fixes.",
     }
     pages["/security"] = {
         "title": "Security — VacuaInterval",
@@ -400,7 +400,7 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
         "description": CONTENT["productions"]["submit_lead"],
     }
     for record in fixes_data.FIXES:
-        pages["/fixes/" + record["slug"]] = record
+        pages["/fix/" + record["slug"]] = record
     for record in guides.GUIDES:
         pages["/guides/" + record["slug"]] = record
     pages["/guides"] = guides.INDEX
@@ -419,6 +419,8 @@ def test_every_public_page_has_canonical_and_share_meta_from_its_page_data(clien
             if "VacuaInterval" not in expected_title:
                 expected_title = expected_title + " — VacuaInterval"
             expected_description = data.get("description", data.get("symptom", ""))
+            if path.startswith("/fix/") and "symptom" in data and "description" not in data:
+                expected_description = "GitHub Actions: " + expected_description
         else:
             expected_title = CONTENT[data]["title"]
             expected_description = CONTENT[data]["description"].replace(

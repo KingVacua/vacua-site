@@ -28,7 +28,6 @@
       <li>One-off report: {{ content.pricing.one_time }}.</li>
       <li>Guide pack: {{ content.pricing.pack }}.</li>
       <li>Broken build mail: {{ content.pricing.fix_log }}.</li>
-      <li>Hard problem solving: {% if HARD_PROBLEM_PRICE %}{{ HARD_PROBLEM_PRICE }}{% else %}Price agreed in writing before any work starts. Numbered invoice comes first.{% endif %}</li>
     </ul>
   </section>
 
@@ -45,7 +44,7 @@
 
   <section class="content-section">
     <h2>What I do and do not promise</h2>
-    <p>I find and fix problems. I do not promise a specific result, uptime, or that a repository will be error free.</p>
+    <p>{{ content.payments.scope }} I do not promise a specific result, uptime, or that a repository will be error free.</p>
     <p>Automated fixes are applied only after every check passes.</p>
   </section>
 

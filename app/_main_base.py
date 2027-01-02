@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qsl, unquote, unquote_to_bytes, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, unquote_to_bytes, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -426,7 +426,7 @@ PAGE_ROUTES = (
     ("/read", "read.html"),
     ("/productions", "productions.html"),
     ("/productions/submit", "productions_submit.html"),
-) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fixes/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
+) + tuple(("/fix/" + page["slug"], "fix_page.html") for page in fix_pages.PAGES) + tuple(("/fix/" + page["slug"], "fixes.html") for page in fixes_data.FIXES) + tuple(("/guides/" + page["slug"], "guide.html") for page in guides.GUIDES) + (("/guides", "guides_index.html"),)
 PUBLIC_PAGES = tuple(path for path, _ in PAGE_ROUTES)
 
 
@@ -842,6 +842,7 @@ def _page_view(template_name: str, form_scope: str = "", fix_slug: str = "", gui
             context["fixes_entry"] = fixes_data.page(fixes_slug)
         if template_name == "fixes.html" and not fixes_slug:
             context["fixes_page"] = ci_fixes.page_for_request(request.query_params)
+            context["noindex"] = context["fixes_page"] is not None
         if template_name == "guide.html":
             context["guide"] = guides.page(guide_slug)
         if template_name in ("productions.html", "productions_submit.html"):
@@ -861,7 +862,7 @@ for _path, _template in PAGE_ROUTES:
     if _path == "/":
         continue
     _fix_slug = _path[len("/fix/"):] if _template == "fix_page.html" else ""
-    _fixes_slug = _path[len("/fixes/"):] if _template == "fixes.html" and _path != "/fixes" else ""
+    _fixes_slug = _path[len("/fix/"):] if _template == "fixes.html" and _path != "/fixes" else ""
     _guide_slug = _path[len("/guides/"):] if _template == "guide.html" else ""
     app.add_api_route(
         _path,
@@ -876,6 +877,11 @@ for _path, _template in PAGE_ROUTES:
         response_class=HTMLResponse,
         name="page_" + _path.strip("/").replace("/", "_"),
     )
+
+
+@app.get("/fixes/{slug}", include_in_schema=False)
+def legacy_fix_redirect(slug: str) -> RedirectResponse:
+    return RedirectResponse("/fix/" + quote(slug, safe=""), status_code=301)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -2460,9 +2466,14 @@ def llms_txt() -> str:
             desc = fix_pages.INDEX["description"]
         elif path.startswith("/fix/"):
             slug = path[len("/fix/"):]
-            page = fix_pages.page(slug)
-            title = page["title"]
-            desc = page["description"]
+            if template == "fix_page.html":
+                page = fix_pages.page(slug)
+                title = page["title"]
+                desc = page["description"]
+            else:
+                page = fixes_data.page(slug)
+                title = page["title"] + " — VacuaInterval"
+                desc = "GitHub Actions: " + page["symptom"]
         elif path == "/guides":
             title = guides.INDEX["title"]
             desc = guides.INDEX["description"]

@@ -91,6 +91,36 @@ def test_footer_links_to_pricing_and_the_guides_link_goes_to_guides(client):
         assert 'href="/checks">Guides</a>' not in footer, path
 
 
+def test_trust_pages_share_the_complete_refund_and_payment_rules(client):
+    for path in ("/pricing", "/terms", "/faq", "/limits"):
+        html = client.get(path).text
+        assert CONTENT["payments"]["refund"] in html, path
+        assert CONTENT["payments"]["terms"] in html, path
+        assert "Full refund before delivery; no refund after delivery." in html
+        assert "A build log I cannot explain is refunded in full." in html
+        assert "the undelivered reports are refunded in full, not the whole bundle" in html
+        assert "US dollars" in html and "whole price" in html
+        assert "hosted payment links" in html and "never collects card details" in html
+        assert "Jermont Arthur Powell" in html
+
+
+def test_pricing_has_scope_and_a_real_public_sample_fix(client):
+    html = client.get("/pricing").text
+    assert CONTENT["payments"]["scope"] in html
+    assert 'href="/fix/missing-permission">Sample fix:' in html
+    sample = client.get("/fix/missing-permission").text
+    assert "Resource not accessible by integration" in sample
+    assert "no customer data" in sample
+
+
+def test_shared_footer_is_limited_to_github_actions(client):
+    for path in main.PUBLIC_PAGES:
+        footer = client.get(path).text.split("<footer>", 1)[1]
+        assert CONTENT["site"]["footer_promise"] in footer
+        assert "GitHub Actions" in footer
+        assert "any code, in any format and any style" not in footer.lower()
+
+
 def test_guides_and_fix_pages_offer_the_scan_and_show_pricing(client):
     paths = ["/guides", "/fixes", "/fix"]
     paths += ["/guides/" + guide["slug"] for guide in guides.GUIDES]
