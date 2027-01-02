@@ -20,7 +20,7 @@ CONTENT = {
         ),
         "service_name": "MENDER",
         "footer": "VacuaInterval",
-        "footer_promise": "GitHub Actions checks and failing logs, by email.",
+        "footer_promise": "I run checks, read failing build logs, and reply by email.",
         "contact_href": "/contact",
         "contact_label": "Contact",
         "domain": "vacuainterval.com",
