@@ -1,6 +1,6 @@
 {
   "source": "app/data/ci-causes.md",
-  "source_sha256": "b8818e874e389ef30fd29afe5cdc9a59d0d118e5beb3d5d4b89066524d56cc89",
+  "source_sha256": "359f815bb5bd4e94c1f9ba29fb0122aa97ed2af667701514b6cf83809ff7d38b",
   "families": [
     {
       "key": "checkout",
@@ -1913,8 +1913,18 @@
       "family": "checkout",
       "title": "GitHub Actions: Trust pages and footer wording pushed the FAQ over its compressed budget",
       "symptom": "the trust pages branch failed the shared footer check on the GitHub Actions wording and the FAQ page answered 2620 compressed bytes against the 2600 byte budget.",
-      "cause": "the shared footer was still using the older promise wording without GitHub Actions, and the added FAQ copy pushed the compressed the file page over its server budget.",
-      "fix": "keep the shared footer wording aligned with the GitHub Actions promise, and measure the compressed HTML budget after adding trust page or FAQ copy instead of loosening the limit."
+      "cause": "the shared footer still used the older promise wording without GitHub Actions, and the added trust page copy pushed the compressed the file page over its server budget.",
+      "fix": "keep the shared footer wording aligned with the GitHub Actions promise, and reduce footer markup or static bytes instead of backed FAQ answers when a compressed HTML budget is tight."
+    },
+    {
+      "number": 216,
+      "id": "K-216",
+      "anchor": "k-216",
+      "family": "pytest",
+      "title": "GitHub Actions: Trimming FAQ answers to fit the compressed budget broke the truth guard",
+      "symptom": "the trust pages branch shortened several FAQ answers so the file would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the.",
+      "cause": "the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.",
+      "fix": "when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push."
     }
   ]
 }

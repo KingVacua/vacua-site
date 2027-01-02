@@ -3813,16 +3813,38 @@ Symptom: the trust pages branch failed the shared footer check on the GitHub Act
 
 Status: closed.
 
-Cause (K-215): the shared footer was still using the older promise wording without GitHub Actions, and the added FAQ copy pushed the compressed `/faq` page over its server budget.
+Cause (K-215): the shared footer still used the older promise wording without GitHub Actions, and the added trust page copy pushed the compressed `/faq` page over its server budget.
 
 Evidence: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions and tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets failed on the branch.
 
-Fixed by: setting the shared footer promise to the GitHub Actions wording used by the trust pages, and shortening long FAQ answers so the compressed page fits the existing budget without changing any test limit.
+Fixed by: setting the shared footer promise to GitHub Actions wording, restoring the full FAQ answers, and trimming footer static markup (the unused class and the duplicate footer link to `/checks`) so the compressed page fits the existing budget without changing any test limit.
 
-Did not work: keeping the older footer wording failed the footer check, and only trimming repeated text inside the FAQ left the compressed size over budget.
+Did not work: shortening FAQ answers to fit broke the truth guard and backed-claim tests; removing the footer sponsor link broke the sponsor link test; changing the footer separators made the compressed page larger.
 
-Guard: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions, tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets
+Guard: tests/test_pricing_page.py::test_shared_footer_is_limited_to_github_actions, tests/test_site_freshness.py::test_sample_report_faq_and_limits_fit_the_s31_byte_budgets, tests/test_site_truth_guard.py, tests/test_sponsor.py
 
-Prevention (K-215): keep the shared footer wording aligned with the GitHub Actions promise, and measure the compressed HTML budget after adding trust page or FAQ copy instead of loosening the limit.
+Prevention (K-215): keep the shared footer wording aligned with the GitHub Actions promise, and reduce footer markup or static bytes instead of backed FAQ answers when a compressed HTML budget is tight.
 
-Rule (K-215): never loosen a page size budget to fit new copy; keep footer wording consistent and trim unique page text until the existing compressed limit passes.
+Rule (K-215): never loosen a page size budget to fit new copy; trim footer markup or static bytes until the existing compressed limit passes.
+
+## 2027-01-02 - trimming FAQ answers to fit the compressed budget broke the truth guard (K-216) - vacua-site
+
+Seen: 2027-01-02
+
+Symptom: the trust pages branch shortened several FAQ answers so `/faq` would fit the compressed budget, and the truth guard and FAQ backing tests then failed because the answers no longer matched the limits page and report code.
+
+Status: closed.
+
+Cause (K-216): the FAQ answers were edited to save compressed bytes, but the truth guard requires each FAQ promise to match a backing line in the limits page or report code.
+
+Evidence: tests/test_site_truth_guard.py::test_truth_guard_passes_on_the_current_site and tests/test_site_freshness.py::test_every_faq_question_has_a_backing_line_in_report_or_limits_code failed on the branch.
+
+Fixed by: restoring the original FAQ answers and reducing footer static markup instead so the compressed `/faq` page fits the existing budget.
+
+Did not work: trimming FAQ answers to meet the size budget broke the truth guard and backed-claim tests even though the size check passed.
+
+Guard: tests/test_site_truth_guard.py, tests/test_site_freshness.py
+
+Prevention (K-216): when a compressed page budget is tight, trim static footer markup or shared structure, never backed FAQ copy; run the truth guard and freshness tests before push.
+
+Rule (K-216): never edit backed FAQ answers to meet a size budget; trim markup or footer structure instead.
