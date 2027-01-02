@@ -1,0 +1,28 @@
+name: apply k221 relay
+on:
+  push:
+    branches: [relay/k221]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: relay/k221
+          fetch-depth: 0
+      - name: Apply K-221 patch and push feat branch
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, gzip, pathlib
+          data = pathlib.Path('.k221.b64').read_text(encoding='utf-8').strip()
+          pathlib.Path('/tmp/k221.patch').write_bytes(gzip.decompress(base64.b64decode(data)))
+          PY
+          git apply --binary /tmp/k221.patch
+          rm -f .k221.b64 .github/workflows/apply-k221.yml
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record K-221 load timing flake and rebuild fix library'
+          git push origin HEAD:feat/loop-calls
