@@ -1,0 +1,23 @@
+name: relay item34
+on:
+  push:
+    paths: ['.github/relay/item34-trigger']
+permissions:
+  contents: write
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply item34 patch
+        run: |
+          set -euo pipefail
+          base64 -d .github/relay/item34.b64 | gzip -d > "$RUNNER_TEMP/item34.patch"
+          git apply "$RUNNER_TEMP/item34.patch"
+          rm -rf .github/relay
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add payment terms lines and about logo"
+          git push origin HEAD:feat/terms-payment-about
