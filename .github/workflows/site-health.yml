@@ -1,0 +1,48 @@
+# Purpose: Check the closed site health every 15 minutes and keep one GitHub issue in step.
+# State: live
+name: site health
+
+on:
+  schedule:
+    # Every 15 minutes at a phase that no other scheduled workflow uses.
+    - cron: "6,21,36,51 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Check the closed site health
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check launch values
+        id: launch_gate
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+        run: python3 scripts/launch_gate.py "site health"
+      - name: Check the closed site health
+        if: steps.launch_gate.outputs.ready == 'true'
+        env:
+          VACUA_BASE_URL: ${{ vars.VACUA_BASE_URL }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          set -o pipefail
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            python3 scripts/site_health.py 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python3 scripts/site_health.py
+          fi
